@@ -1,0 +1,75 @@
+"""Template environment and the render() helper every route uses."""
+
+import re
+from collections.abc import Iterable, Mapping
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+from fastapi import Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+from jinja2 import ChoiceLoader, Environment, FileSystemLoader, select_autoescape
+from markupsafe import Markup
+
+from app import __version__
+from app.web import STATIC_DIR, TEMPLATES_DIR
+
+ICON_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+def create_templates(extra_dirs: Iterable[Path] = ()) -> Jinja2Templates:
+    loaders = [FileSystemLoader(TEMPLATES_DIR), *(FileSystemLoader(d) for d in extra_dirs)]
+    env = Environment(
+        loader=ChoiceLoader(loaders),
+        autoescape=select_autoescape(["html", "xml"]),
+        trim_blocks=True,
+        lstrip_blocks=True,
+    )
+    env.globals.update(icon=icon, static=static_url, app_version=__version__)
+    return Jinja2Templates(env=env)
+
+
+def static_url(path: str) -> str:
+    """Relative URL with the app version, so a deploy busts browser caches."""
+    return f"/static/{path}?v={__version__}"
+
+
+@cache
+def _icon_svg(name: str) -> str:
+    if not ICON_NAME.match(name):
+        raise ValueError(f"Tên icon không hợp lệ: {name!r}")
+    raw = (STATIC_DIR / "icons" / f"{name}.svg").read_text(encoding="utf-8")
+    svg = raw[raw.index("<svg") :]
+    svg = re.sub(r'\s(?:class|width|height)="[^"]*"', "", svg)
+    return re.sub(r"\s+", " ", svg).replace("> <", "><").strip()
+
+
+def icon(name: str, cls: str = "ico") -> Markup:
+    svg = _icon_svg(name).replace(
+        "<svg", f'<svg class="{cls}" aria-hidden="true" focusable="false"', 1
+    )
+    return Markup(svg)  # noqa: S704 - bundled SVG files, name validated above
+
+
+def render(
+    request: Request,
+    name: str,
+    *,
+    status_code: int = 200,
+    headers: Mapping[str, str] | None = None,
+    **context: Any,
+) -> HTMLResponse:
+    state = request.app.state
+    base_context = {
+        "nav_sections": state.nav.sections(request.url.path),
+        "settings": state.settings,
+        "current_user": None,
+    }
+    return state.templates.TemplateResponse(
+        request,
+        name,
+        {**base_context, **context},
+        status_code=status_code,
+        headers=dict(headers) if headers else None,
+    )

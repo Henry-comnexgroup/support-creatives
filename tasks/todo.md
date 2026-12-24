@@ -240,14 +240,14 @@ Ghi giấy phép (OFL, 0BSD, ISC) vào `app/web/static/LICENSES.md`. Mount `/sta
 
 **Acceptance criteria:**
 
-- [ ] `GET /` trả 200, có logo "SC", tiêu đề "Support Creatives" và chữ "Chưa có module nào" đúng dấu.
-- [ ] HTML trả về không có `src`/`href` trỏ ra host ngoài.
-- [ ] Mục đăng ký qua `nav.register()` hiện đúng nhóm và đúng thứ tự trong sidebar.
+- [x] `GET /` trả 200, có logo "SC", tiêu đề "Support Creatives" và chữ "Chưa có module nào" đúng dấu.
+- [x] HTML trả về không có `src`/`href` trỏ ra host ngoài.
+- [x] Mục đăng ký qua `nav.register()` hiện đúng nhóm và đúng thứ tự trong sidebar.
 
 **Verification:**
 
-- [ ] `uv run pytest tests/integration/test_layout.py tests/unit/test_nav.py` xanh.
-- [ ] Gate xanh.
+- [x] `uv run pytest tests/integration/test_layout.py tests/unit/test_nav.py` xanh.
+- [x] Gate xanh.
 
 **Dependencies:** Task 8
 
