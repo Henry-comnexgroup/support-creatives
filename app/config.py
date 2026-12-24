@@ -80,7 +80,8 @@ def check(env_file: str | None = ".env") -> int:
         Settings(_env_file=env_file)
     except ValidationError as error:
         for detail in error.errors():
-            print(f"Cấu hình sai: {detail['msg']}", file=sys.stderr)
+            message = detail["msg"].removeprefix("Value error, ")
+            print(f"Cấu hình sai: {message}", file=sys.stderr)
         return 1
     return 0
 

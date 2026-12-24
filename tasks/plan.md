@@ -61,12 +61,12 @@ Làm trong worktree `D:\support-creatives-core`, nhánh `feat/core`. Khi xong th
 - [x] Task 4: Mã hóa dữ liệu bí mật (`app/crypto.py`)
 - [x] Task 5: Lớp database và migration baseline
 - [x] Task 6: Endpoint `/healthz`
-- [ ] Task 7: Image runtime, entrypoint và `compose.yaml`
+- [x] Task 7: Image runtime, entrypoint và `compose.yaml`
 
 ### Checkpoint 2
 
-- [ ] Gate xanh, coverage ≥ 80%
-- [ ] Image runtime trả `/healthz` 200, chạy bằng uid 1000, dừng đúng khi thiếu khóa
+- [x] Gate xanh, coverage ≥ 80%
+- [x] Image runtime trả `/healthz` 200, chạy bằng uid 1000, dừng đúng khi thiếu khóa
 
 ### Phase 3: Khung giao diện
 

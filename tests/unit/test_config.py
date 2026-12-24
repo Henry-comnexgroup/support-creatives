@@ -92,4 +92,6 @@ def test_check_reports_problems_and_exit_code(capsys: pytest.CaptureFixture[str]
     from app.config import check
 
     assert check(env_file=None) == 1
-    assert "SC_SECRET_KEY" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert err.startswith("Cấu hình sai: SC_SECRET_KEY")
+    assert "Value error" not in err

@@ -172,19 +172,19 @@ báo exception nghiệp vụ, không để lộ dữ liệu trong thông báo l�
 
 **Acceptance criteria:**
 
-- [ ] Container runtime (chạy không mở cổng) trả `/healthz` 200 khi gọi từ bên trong.
-- [ ] Container chạy bằng uid 1000; trong image không có `/app/.env`.
-- [ ] Thiếu khóa → container dừng với mã khác 0, log nêu đúng tên biến.
+- [x] Container runtime (chạy không mở cổng) trả `/healthz` 200 khi gọi từ bên trong.
+- [x] Container chạy bằng uid 1000; trong image không có `/app/.env`.
+- [x] Thiếu khóa → container dừng với mã khác 0, log nêu đúng tên biến.
 
 **Verification** (trong worktree, không dùng `docker compose up` vì hook chặn):
 
-- [ ] `docker compose config -q` hợp lệ.
-- [ ] `docker build --target runtime -t support-creatives:runtime .`
-- [ ] `docker run -d --name sc-verify -e SC_SECRET_KEY=... -e SC_ENCRYPTION_KEY=... support-creatives:runtime`, rồi
+- [x] `docker compose config -q` hợp lệ.
+- [x] `docker build --target runtime -t support-creatives:runtime .`
+- [x] `docker run -d --name sc-verify -e SC_SECRET_KEY=... -e SC_ENCRYPTION_KEY=... support-creatives:runtime`, rồi
       `docker exec sc-verify python -c "<gọi /healthz>"`, `docker exec sc-verify id -u`,
       `docker exec sc-verify test ! -e /app/.env`, cuối cùng `docker rm -f sc-verify`.
-- [ ] `docker run --rm support-creatives:runtime` khi không có khóa: thoát mã khác 0, log có `SC_SECRET_KEY`.
-- [ ] Gate xanh.
+- [x] `docker run --rm support-creatives:runtime` khi không có khóa: thoát mã khác 0, log có `SC_SECRET_KEY`.
+- [x] Gate xanh.
 
 **Dependencies:** Task 2, Task 6
 
@@ -194,9 +194,9 @@ báo exception nghiệp vụ, không để lộ dữ liệu trong thông báo l�
 
 ### Checkpoint 2
 
-- [ ] Gate xanh, coverage ≥ 80%.
-- [ ] Lệnh "Test Linux" xanh.
-- [ ] Đã kiểm tra image runtime như Task 7.
+- [x] Gate xanh, coverage ≥ 80%.
+- [x] Lệnh "Test Linux" xanh.
+- [x] Đã kiểm tra image runtime như Task 7.
 
 ---
 

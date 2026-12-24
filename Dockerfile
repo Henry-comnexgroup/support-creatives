@@ -45,6 +45,23 @@ RUN camoucat fetch
 FROM deps AS test
 
 RUN uv sync --frozen --no-install-project
+COPY --chown=app:app alembic.ini ./
+COPY --chown=app:app migrations ./migrations
 COPY --chown=app:app app ./app
 COPY --chown=app:app tests ./tests
 CMD ["pytest"]
+
+# ---------- runtime: the app served by uvicorn ----------
+FROM deps AS runtime
+
+ENV SC_ENV=prod \
+    SC_DATABASE_URL=sqlite:////data/app.db \
+    SC_DATA_DIR=/data
+
+COPY --chown=app:app alembic.ini ./
+COPY --chown=app:app migrations ./migrations
+COPY --chown=app:app app ./app
+COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+
+EXPOSE 8000
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
