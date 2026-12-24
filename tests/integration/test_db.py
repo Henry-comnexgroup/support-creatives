@@ -40,10 +40,9 @@ def test_each_test_gets_its_own_migrated_database(settings: Settings, db: Sessio
     assert settings.database_url.endswith("/app.db")
 
 
-def test_get_db_gives_each_request_a_session(app: FastAPI) -> None:
+def test_get_db_gives_each_request_a_session(app: FastAPI, client: TestClient) -> None:
     @app.get("/_probe-db")
     def probe(db: DbSession) -> dict[str, int]:
         return {"one": db.execute(text("SELECT 1")).scalar_one()}
 
-    with TestClient(app) as client:
-        assert client.get("/_probe-db").json() == {"one": 1}
+    assert client.get("/_probe-db").json() == {"one": 1}

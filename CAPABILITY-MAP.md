@@ -35,6 +35,9 @@ Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths`
 | D9 | Repo GitHub `Henry-comnexgroup/support-creatives`. Riêng repo này push bằng tài khoản `Henry-comnexgroup` (helper credential cục bộ lấy token từ `gh`), không đổi tài khoản gh mặc định của máy. | core |
 | D10 | Logo tạm: chữ "SC" trong ô vuông bo góc màu nhấn `--ac`. | core |
 | D11 | Thêm quản lý XPath: mỗi XPath có mã định danh và giá trị; code dùng mã định danh; chỉ admin quản lý. | xpaths |
+| D12 | Đăng nhập bằng email + mật khẩu; phiên có hiệu lực 7 ngày kể từ lúc đăng nhập, không hết hạn vì không hoạt động. | identity |
+| D13 | Khi tạo tài khoản hoặc đặt lại mật khẩu, hệ thống sinh mật khẩu tạm, hiện một lần; người dùng phải đổi ở lần đăng nhập đầu. | identity |
+| D14 | Nhật ký hoạt động và 2FA khi đăng nhập app để sau, không nằm trong identity v1. | identity |
 
 ## Giả định chờ xác nhận ở spec của module tương ứng
 
@@ -48,6 +51,11 @@ Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths`
   - Code gọi `get_xpath("mã")`; mã không tồn tại thì báo lỗi ngay, không trả rỗng.
 - **browser-runtime:** proxy của profile không kết nối được thì từ chối mở trình duyệt, không bao giờ mở bằng kết nối thẳng (tránh lộ IP thật).
 
+## Để sau (chưa thuộc module nào trong thứ tự làm)
+
+- **Nhật ký hoạt động** (`/audit`): ghi ai làm gì, lúc nào, từ IP nào (đăng nhập, sửa tài khoản, xem mật khẩu Gmail...). Khi làm sẽ thành một module riêng, phụ thuộc `identity`.
+- **2FA khi đăng nhập app** (ví dụ mã TOTP): lớp bảo vệ thêm vì app lưu mật khẩu Gmail.
+
 ## Ranh giới giữa các module
 
 - Liên kết profile ↔ Gmail nằm trong `profiles` (bảng nối, ràng buộc mỗi Gmail thuộc tối đa 1 profile), để `gmail-accounts` không phụ thuộc ngược vào `profiles`.
@@ -58,8 +66,8 @@ Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths`
 
 | File | Trạng thái |
 |---|---|
-| `SPEC-core.md` | Đã duyệt 2026-12-24; code xong trên nhánh `feat/core`, đã lên bench, chờ người dùng soát rồi mở PR |
-| `SPEC-identity.md` | Chưa viết |
+| `SPEC-core.md` | Đã duyệt 2026-12-24; code xong, PR #1 (`feat/core` → `main`) |
+| `SPEC-identity.md` | Đã duyệt 2026-12-24; nhánh `feat/identity` xếp chồng lên `feat/core` cho tới khi PR #1 merge |
 | `SPEC-proxies.md` | Chưa viết |
 | `SPEC-gmail-accounts.md` | Chưa viết |
 | `SPEC-xpaths.md` | Chưa viết |

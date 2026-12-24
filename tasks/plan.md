@@ -1,116 +1,112 @@
-# Implementation Plan: core (support-creatives)
+# Implementation Plan: identity (support-creatives)
 
-Spec: `SPEC-core.md` (đã duyệt 2026-12-24). Bản đồ: `CAPABILITY-MAP.md`. Chi tiết từng task: `tasks/todo.md`.
-Trạng thái: **chờ duyệt**.
+Spec: `SPEC-identity.md` (đã duyệt 2026-12-24). Bản đồ: `CAPABILITY-MAP.md`. Chi tiết từng task: `tasks/todo.md`.
+Plan của module trước: `tasks/archive/core-plan.md`. Trạng thái: **chờ duyệt**.
 
 ## Overview
 
-Dựng khung dự án mà mọi module sau dùng chung:
+Đưa cả app vào sau đăng nhập, rồi thêm quản lý tài khoản và nhóm quyền, kèm cơ chế quyền mà các module sau dùng lại:
+`registry.declare(...)`, `require(...)`, `can(...)` và lọc menu theo quyền.
 
-- app FastAPI chạy được trên Windows (để test) và trong Docker (Linux)
-- SQLite + Alembic, dữ liệu nằm trên volume
-- khung giao diện theo bản demo
-- image có sẵn Camoucat, kèm test chứng minh trình duyệt mở được
-
-Làm trong worktree `D:\support-creatives-core`, nhánh `feat/core`. Khi xong thì đưa lên bench `D:\support-creatives`
-(`main` local, cổng 8000) và mở PR vào `origin/main`.
+Làm trong worktree `D:\support-creatives-identity`, nhánh `feat/identity`. Nhánh này đang xếp chồng lên `feat/core`.
+Khi PR #1 merge, rebase chỉ phần của identity lên `origin/main` bằng
+`git rebase --onto origin/main caf723b feat/identity` (`caf723b` là đỉnh của `feat/core` lúc tách nhánh).
 
 ## Architecture Decisions
 
-- **App factory `create_app(settings)`.** Settings được truyền vào, nên test tự tạo cấu hình riêng mà không đụng biến
-  môi trường của máy.
-- **Engine DB gắn vào `app.state`, không để biến toàn cục.** Mỗi test có DB riêng, và test được trường hợp DB hỏng
-  (`/healthz` trả 503).
-- **SQLite được bật sẵn `journal_mode=WAL` và `foreign_keys=ON`** mỗi khi mở kết nối.
-- **Test dựng DB bằng chính migration Alembic.** Mỗi phiên test chạy migration một lần ra một DB mẫu, rồi chép file đó
-  cho từng test để chạy nhanh.
-- **Migration baseline rỗng (`0001_baseline`).** `core` chưa có bảng nào; các module sau nối migration của mình vào sau
-  baseline này.
-- **Template dùng `ChoiceLoader`:** thư mục template chung, cộng thư mục `templates/` của từng module khi module đăng ký.
-  Một hàm `render(request, name, **ctx)` dùng chung cho mọi route.
-- **Menu sidebar dùng registry `app/nav.py`.**
-  - Mỗi mục là `NavItem(label, href, icon, section, permission=None)`; module tự đăng ký mục của mình.
-  - `identity` sau này lọc menu theo quyền của người dùng.
-- **Docker:**
-  - `uv` chép từ image chính thức, virtualenv đặt ở `/app/.venv`.
-  - `HOME=/home/app`, nên Camoucat lưu trình duyệt ở `/home/app/.cache/camoucat`.
-  - `camoucat fetch` chạy bằng user `app` lúc build image.
-- **`.gitattributes` ép xuống dòng kiểu LF.** Repo đang ở Windows với `autocrlf`; nếu `entrypoint.sh` bị đổi sang CRLF
-  thì container Linux không chạy được.
-- **Test Linux tự bỏ qua ngoài Linux:** `tests/conftest.py` bỏ qua mọi test đánh dấu `linux` khi
-  `sys.platform != "linux"`.
-- **e2e dùng Playwright có sẵn**, vì `camoucat` đã kéo Playwright về. Trên máy dev chỉ cần cài thêm Chromium cho
-  Playwright, không thêm thư viện mới.
+- **Danh sách module ở `app/modules/__init__.py`.** `create_app()` lần lượt gọi `register(app)` của từng module, `identity`
+  đứng đầu vì nó gắn middleware.
+- **Middleware viết dạng ASGI thuần, không dùng `BaseHTTPMiddleware`.** Một middleware làm ba việc:
+  - nạp phiên, gắn `user` và quyền vào `request.state`;
+  - chặn mặc định mọi đường dẫn không công khai;
+  - kiểm tra CSRF.
+
+  Với form `application/x-www-form-urlencoded`, middleware đọc body để lấy `csrf_token` rồi trả lại nguyên body cho route.
+  Form `multipart` phải gửi token qua header (HTMX).
+- **Hook cho `render()` của core:** thêm danh sách `app.state.context_processors`. `identity` đăng ký một hàm đưa
+  `current_user`, `can()`, `csrf_token` vào template và lọc menu theo quyền.
+- **Đồng hồ thay được trong test:** `app/modules/identity/clock.py` có `now()`, test thay hàm này để kiểm tra phiên
+  hết hạn và khóa đăng nhập.
+- **Thời gian lưu UTC có múi giờ:** thêm kiểu `UTCDateTime` vào `app/db.py`, vì SQLite trả về datetime không múi giờ.
+- **Quyền của `admin`** là một giá trị đặc biệt "tất cả", không lưu từng dòng. Nhờ vậy quyền của module mới tự có ngay.
+- **Argon2id trong test** dùng tham số nhẹ (chỉ khi `SC_ENV=test`), để test không chậm.
+- **Fixture test mới:**
+  - `client`: admin đã đăng nhập và tự gửi header CSRF; đổi nghĩa so với core để test cũ vẫn chạy;
+  - `anon_client`: chưa đăng nhập;
+  - `make_user()` và `login_as()`: tạo phiên trực tiếp qua service, không đi qua form.
+- **e2e cần tài khoản admin trên bench:**
+  - `.env` của bench có `SC_ADMIN_EMAIL`/`SC_ADMIN_PASSWORD` (mật khẩu khởi tạo);
+  - e2e đọc `SC_E2E_ADMIN_EMAIL`/`SC_E2E_ADMIN_PASSWORD` từ `var/e2e.env` (cục bộ, không commit);
+  - fixture e2e: nếu admin còn bị bắt đổi mật khẩu thì đổi từ mật khẩu khởi tạo sang mật khẩu e2e, nên chạy lại bao nhiêu
+    lần cũng được.
 
 ## Task List
 
-### Phase 1: Nền móng và rủi ro lớn nhất
+### Phase 1: Nền dữ liệu và quyền
 
-- [x] Task 1: Khung dự án và gate chạy được
-- [x] Task 2: Image test có Camoucat và mở được trình duyệt trong container
+- [x] Task 1: Danh sách module, model identity, migration `0002_identity` có sẵn nhóm `admin` và `member`
+- [x] Task 2: Mật khẩu: băm Argon2id, quy tắc, sinh mật khẩu tạm
+- [x] Task 3: Registry quyền, đồng bộ khi khởi động, tính quyền thực tế
 
 ### Checkpoint 1
 
-- [x] Gate xanh trên Windows
-- [x] Image test xanh khi chạy với `--network none`
-- [ ] Báo bạn kết quả rồi mới làm tiếp
+- [x] Gate xanh; migration lên/xuống sạch; test "model khớp migration" xanh
 
-### Phase 2: Cấu hình, database, health, image chạy thật
+### Phase 2: Đăng nhập
 
-- [x] Task 3: Cấu hình `SC_*`, chặn khóa thiếu hoặc khóa mẫu, lệnh sinh khóa
-- [x] Task 4: Mã hóa dữ liệu bí mật (`app/crypto.py`)
-- [x] Task 5: Lớp database và migration baseline
-- [x] Task 6: Endpoint `/healthz`
-- [x] Task 7: Image runtime, entrypoint và `compose.yaml`
+- [x] Task 4: Service phiên: tạo, nạp, hết hạn 7 ngày, thu hồi; cookie
+- [x] Task 5: Middleware chặn mặc định, phản hồi 401 theo loại request, `current_user`; chuyển test cũ sang fixture đã đăng nhập
+- [x] Task 6: `require(permission)`, trang 403, `can()` trong template, lọc menu, chân sidebar dùng người dùng thật
+- [x] Task 7: Trang đăng nhập/đăng xuất, CSRF cho form đăng nhập, khóa sau 5 lần sai, chặn `next` ra ngoài
+- [x] Task 8: CSRF cho mọi request thay đổi dữ liệu (`csrf_field()`, `hx-headers`)
+- [x] Task 9: Admin đầu tiên từ biến môi trường, hướng dẫn trên `/login`, lệnh `reset_password`
+- [x] Task 10: Bắt đổi mật khẩu, `/account/password`, `/account` (tên, phiên đang mở, đăng xuất phiên khác)
 
 ### Checkpoint 2
 
-- [x] Gate xanh, coverage ≥ 80%
-- [x] Image runtime trả `/healthz` 200, chạy bằng uid 1000, dừng đúng khi thiếu khóa
+- [x] Gate xanh; test Linux xanh
+- [x] Luồng đăng nhập → bắt đổi mật khẩu → vào app chạy đủ trong test integration
 
-### Phase 3: Khung giao diện
+### Phase 3: Quản trị
 
-- [x] Task 8: Asset tự host: font, HTMX, icon, giấy phép
-- [x] Task 9: Layout chung, sidebar, registry menu, trang chủ tạm
-- [x] Task 10: Thành phần tĩnh và trang `/_ui`
-- [x] Task 11: Thành phần tương tác: panel trượt, hộp xác nhận, toast
-- [x] Task 12: Trang lỗi 404/500
+- [x] Task 11: `/users`: danh sách, tìm, lọc, phân trang
+- [x] Task 12: Thêm/sửa tài khoản trong panel, hiện mật khẩu tạm một lần
+- [x] Task 13: Đặt lại mật khẩu, khóa/mở khóa, quy tắc admin cuối cùng
+- [x] Task 14: `/roles`: danh sách, thêm/sửa với quyền chia theo nhóm, xóa có điều kiện, `admin` chỉ xem
 
 ### Checkpoint 3
 
-- [x] Gate xanh
-- [x] Test của các thành phần giao diện xanh (soát bằng mắt để dành cho bench ở Task 13)
+- [x] Gate xanh, coverage ≥ 80%; test Linux xanh
 
 ### Phase 4: Hoàn tất
 
-- [x] Task 13: e2e, README, đưa lên bench và chuẩn bị PR
+- [ ] Task 15: e2e identity, cho e2e core đăng nhập trước, cập nhật `.env.example` và README
+- [ ] Task 16: Đưa lên bench, chạy toàn bộ e2e, chuẩn bị PR
 
 ### Checkpoint cuối
 
-- [x] Đủ 8 tiêu chí trong `SPEC-core.md` → Success Criteria, kể cả ảnh `/` và `/_ui` khớp token của demo
-- [ ] Bạn soát bench http://localhost:8000 rồi mới push và mở PR
+- [ ] Đủ 11 tiêu chí trong `SPEC-identity.md` → Success Criteria
+- [ ] Bạn soát bench rồi mới push và mở PR
 
 ## Làm song song
 
 Chỉ có một người làm nên các task chạy tuần tự. Những chỗ có thể tách nếu cần:
 
-- Task 3, 4 không phụ thuộc Task 2.
-- Phase 3 (Task 8–12) chỉ cần Task 1, không cần Task 5–7.
+- Task 2 và Task 3 không phụ thuộc nhau.
+- Task 11–14 chỉ cần Phase 2 xong; Task 14 (nhóm quyền) không phụ thuộc Task 11–13.
 
 ## Risks and Mitigations
 
 | Rủi ro | Mức | Cách xử lý |
 |---|---|---|
-| Camoucat cần thư viện Linux mà tài liệu không liệt kê, nên image build được nhưng trình duyệt không mở | Cao | Làm Task 2 đầu tiên. Thêm dần gói apt cho tới khi test mở trình duyệt xanh, rồi ghi danh sách cuối cùng vào Dockerfile. |
-| Lần chạy đầu tải thêm model fingerprint hoặc trình duyệt, khiến môi trường không có mạng chạy lỗi | Trung bình | `camoucat fetch` lúc build. Chạy test với `--network none` để chứng minh không tải gì lúc chạy. |
-| `camoucat fetch` bị GitHub giới hạn số lần gọi API khi build nhiều lần | Thấp | Nếu gặp, truyền `GITHUB_TOKEN` vào bước build bằng build secret, không ghi token vào image. |
-| Camoucat vừa đổi tên 11 ngày trước, phiên bản thay đổi nhanh | Trung bình | Ghim `==0.5.12` và khóa bằng `uv.lock`. Nâng cấp phải hỏi trước. |
-| Xuống dòng CRLF làm hỏng `entrypoint.sh` trong container | Trung bình | `.gitattributes` ở Task 1. Task 7 kiểm tra container khởi động thật. |
-| Chạy headless trên server không có GPU thì render bằng phần mềm, sinh cảnh báo về fingerprint | Thấp với `core` | `core` chỉ kiểm tra trình duyệt mở được; cách xử lý thuộc spec `browser-runtime`. |
-| Image lớn (Firefox vài trăm MB) | Thấp | Base slim, cài apt không giữ cache. Chấp nhận kích thước. |
-| Docker Desktop bị treo | Thấp | Theo rule: tự khởi động lại Docker Desktop rồi báo bạn. |
+| Middleware đọc body để kiểm tra CSRF làm route mất dữ liệu form | Cao | Test riêng: form nhiều trường có dấu tiếng Việt, body lớn, form multipart không có header bị 403, request JSON |
+| Bật đăng nhập làm vỡ toàn bộ test của core | Cao | Task 5 đổi fixture `client` thành admin đã đăng nhập ngay trong cùng task; gate phải xanh mới commit |
+| htmx không theo `HX-Redirect` khi nhận 401 | Trung bình | e2e kiểm tra request HTMX hết phiên thì về `/login`; nếu htmx không theo thì trả 200 kèm `HX-Redirect` cho riêng request HTMX |
+| SQLite trả datetime không múi giờ, so sánh hạn phiên sai | Trung bình | Kiểu `UTCDateTime` ở Task 1 và test hết hạn bằng đồng hồ giả |
+| Argon2id làm test chậm | Thấp | Tham số nhẹ khi `SC_ENV=test`; bản chạy thật giữ tham số mặc định của pwdlib |
+| Rebase sau khi PR #1 được squash merge gây xung đột | Trung bình | Dùng `git rebase --onto origin/main caf723b`, chỉ mang commit của identity |
+| Hook một-bench chặn nhầm lệnh có `-p` hoặc có chữ `docker compose up` | Thấp | Tách lệnh ghi file và lệnh Docker; viết README bằng công cụ ghi file |
 
 ## Open Questions
 
-1. Task 13 cần cài Chromium cho Playwright trên máy dev (`uv run playwright install chromium`, khoảng 150 MB) để chạy e2e.
-   Bạn đồng ý chứ?
+Không còn.

@@ -36,18 +36,20 @@ def test_static_links_carry_the_version_for_cache_busting(client: TestClient) ->
     assert re.search(r'src="/static/js/htmx\.min\.js\?v=[\d.]+"', html)
 
 
-def test_registered_nav_items_show_in_their_sections(app: FastAPI) -> None:
+def test_registered_nav_items_show_in_their_sections(app: FastAPI, client: TestClient) -> None:
     app.state.nav.register(NavItem("Proxy", "/proxies", "globe", order=20))
     app.state.nav.register(NavItem("Profile", "/profiles", "app-window", order=10))
-    app.state.nav.register(NavItem("Tài khoản", "/users", "users", section="admin"))
+    app.state.nav.register(NavItem("Thử nghiệm", "/thu-nghiem", "users", section="admin"))
 
-    with TestClient(app) as client:
-        html = client.get("/").text
+    html = client.get("/").text
 
     assert html.index("Profile") < html.index("Proxy") < html.index("Quản trị")
-    assert html.index("Quản trị") < html.index("Tài khoản")
+    assert html.index("Quản trị") < html.index("Thử nghiệm")
     assert 'href="/proxies"' in html
 
 
-def test_user_footer_only_renders_with_a_current_user(client: TestClient) -> None:
-    assert "sb-foot" not in client.get("/").text
+def test_user_footer_shows_the_logged_in_admin(client: TestClient) -> None:
+    html = client.get("/").text
+
+    assert '<span class="av">QV</span>' in html
+    assert "Quản Trị Viên" in html

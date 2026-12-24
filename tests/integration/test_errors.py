@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from tests.conftest import create_user, login_as
+
 
 def test_unknown_page_renders_the_404_page_inside_the_shell(client: TestClient) -> None:
     response = client.get("/khong-co-trang-nay")
@@ -39,7 +41,9 @@ def _boom_app(app: FastAPI) -> TestClient:
     def boom() -> None:
         raise RuntimeError("chi tiết nội bộ không được lộ ra")
 
-    return TestClient(app, raise_server_exceptions=False)
+    test_client = TestClient(app, raise_server_exceptions=False)
+    login_as(app, test_client, create_user(app, roles=("admin",)))
+    return test_client
 
 
 def test_server_error_renders_the_500_page_without_details(app: FastAPI) -> None:

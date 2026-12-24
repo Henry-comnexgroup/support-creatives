@@ -6,6 +6,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Res
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.web.render import render
+from app.web.toast import hx_toast
 
 FALLBACK_500 = (
     '<!doctype html><html lang="vi"><meta charset="utf-8"><title>Lỗi máy chủ</title>'
@@ -23,8 +24,13 @@ def wants_json(request: Request) -> bool:
 async def _http_error(request: Request, exc: StarletteHTTPException) -> Response:
     if request.url.path.startswith("/static/"):
         return PlainTextResponse("Not Found", status_code=exc.status_code)
-    if exc.status_code != 404 or wants_json(request):
+    if exc.status_code not in (403, 404) or wants_json(request):
         return await http_exception_handler(request, exc)
+    if exc.status_code == 403:
+        message = exc.detail if isinstance(exc.detail, str) else "Bạn không có quyền."
+        if request.headers.get("hx-request") == "true":
+            return hx_toast(Response(status_code=403), message, "error")
+        return render(request, "errors/403.html", status_code=403, message=message)
     return render(request, "errors/404.html", status_code=404, path=request.url.path)
 
 

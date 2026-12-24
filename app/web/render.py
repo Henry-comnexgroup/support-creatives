@@ -2,9 +2,11 @@
 
 import re
 from collections.abc import Iterable, Mapping
+from datetime import UTC, datetime, timedelta, timezone
 from functools import cache
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 from fastapi import Request
 from fastapi.responses import HTMLResponse
@@ -18,6 +20,7 @@ from app.web.toast import COOKIE as TOAST_COOKIE
 from app.web.toast import pop_toast
 
 ICON_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+LOCAL_TZ = timezone(timedelta(hours=7), "ICT")  # Vietnam: UTC+7 all year, no DST
 
 
 def create_templates(extra_dirs: Iterable[Path] = ()) -> Jinja2Templates:
@@ -28,8 +31,28 @@ def create_templates(extra_dirs: Iterable[Path] = ()) -> Jinja2Templates:
         trim_blocks=True,
         lstrip_blocks=True,
     )
-    env.globals.update(icon=icon, static=static_url, app_version=__version__)
+    env.globals.update(icon=icon, static=static_url, url_with=url_with, app_version=__version__)
+    env.filters["dt"] = format_datetime
     return Jinja2Templates(env=env)
+
+
+def format_datetime(value: datetime | None) -> str:
+    """dd/mm/yyyy HH:MM in Vietnam time; a dash when there is no value."""
+    if value is None:
+        return "—"
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return value.astimezone(LOCAL_TZ).strftime("%d/%m/%Y %H:%M")
+
+
+def url_with(base: str, params: Mapping[str, Any], **overrides: Any) -> str:
+    """base?query with empty values (and page=1) dropped: url_with("/users", {"q": ""}, page=2)."""
+    merged = {
+        key: value
+        for key, value in {**params, **overrides}.items()
+        if value not in ("", None) and not (key == "page" and value == 1)
+    }
+    return f"{base}?{urlencode(merged)}" if merged else base
 
 
 def static_url(path: str) -> str:
@@ -66,12 +89,19 @@ def render(
 ) -> HTMLResponse:
     state = request.app.state
     toast, clear_toast = pop_toast(request)
-    base_context = {
-        "nav_sections": state.nav.sections(request.url.path),
+    base_context: dict[str, Any] = {
         "settings": state.settings,
         "current_user": None,
+        "csrf_token": "",
+        "can": lambda _permission: False,
+        "nav_can_see": None,
         "toast": toast,
     }
+    for processor in getattr(state, "context_processors", ()):
+        base_context.update(processor(request))
+    base_context["nav_sections"] = state.nav.sections(
+        request.url.path, can_see=base_context["nav_can_see"]
+    )
     response = state.templates.TemplateResponse(
         request,
         name,
