@@ -130,9 +130,9 @@ Dòng sai báo `ProxyLineError` kèm lý do tiếng Việt. Thêm `parse_many(te
 
 **Acceptance criteria:**
 
-- [ ] Lọc "Lỗi" chỉ ra proxy lỗi; tìm theo IP ra tìm được.
-- [ ] Trang không chứa mật khẩu proxy nào.
-- [ ] Người không có `proxies.view`: không thấy menu, vào thẳng bị 403.
+- [x] Lọc "Lỗi" chỉ ra proxy lỗi; tìm theo IP ra tìm được.
+- [x] Trang không chứa mật khẩu proxy nào.
+- [x] Người không có `proxies.view`: không thấy menu, vào thẳng bị 403.
 
 **Verification:** `uv run pytest tests/integration/proxies/test_list.py`, gate xanh.
 

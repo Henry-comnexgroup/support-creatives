@@ -4,14 +4,16 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from urllib.parse import quote
 
-from sqlalchemy import select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.crypto import Cipher
 from app.modules.identity import clock
 from app.modules.proxies.checker import CheckResult
-from app.modules.proxies.models import SCHEMES, Proxy
+from app.modules.proxies.models import SCHEMES, STATUSES, Proxy
 from app.modules.proxies.parsing import ParsedProxy, parse_many, valid_host
+from app.pagination import Page, paginate
+from app.text import search_key
 
 UsageCounter = Callable[[Session, int], int]
 _usage_counters: list[UsageCounter] = []
@@ -226,3 +228,49 @@ def apply_check_result(db: Session, proxy: Proxy, result: CheckResult) -> None:
     else:
         proxy.status, proxy.last_error = "error", result.error
     db.commit()
+
+
+# ---------- listing ----------
+
+
+@dataclass(frozen=True, slots=True)
+class ProxyFilter:
+    q: str = ""
+    status: str = ""
+    scheme: str = ""
+    country: str = ""
+
+    def params(self) -> dict[str, str]:
+        return {"q": self.q, "status": self.status, "scheme": self.scheme, "country": self.country}
+
+
+def _filtered(filters: ProxyFilter) -> Select[tuple[Proxy]]:
+    stmt = select(Proxy)
+    if key := search_key(filters.q.strip()):
+        stmt = stmt.where(
+            or_(
+                func.sc_search_key(Proxy.name).contains(key, autoescape=True),
+                func.sc_search_key(Proxy.host).contains(key, autoescape=True),
+                func.sc_search_key(func.coalesce(Proxy.exit_ip, "")).contains(key, autoescape=True),
+            )
+        )
+    if filters.status in STATUSES:
+        stmt = stmt.where(Proxy.status == filters.status)
+    if filters.scheme in SCHEMES:
+        stmt = stmt.where(Proxy.scheme == filters.scheme)
+    if filters.country:
+        stmt = stmt.where(Proxy.country_code == filters.country.upper())
+    return stmt
+
+
+def list_proxies(db: Session, filters: ProxyFilter, page: int = 1) -> Page:
+    return paginate(db, _filtered(filters).order_by(Proxy.id.desc()), page)
+
+
+def filtered_ids(db: Session, filters: ProxyFilter) -> list[int]:
+    return list(db.scalars(_filtered(filters).with_only_columns(Proxy.id).order_by(Proxy.id)))
+
+
+def country_codes(db: Session) -> list[str]:
+    stmt = select(Proxy.country_code).where(Proxy.country_code.is_not(None)).distinct()
+    return sorted(code for code in db.scalars(stmt) if code)

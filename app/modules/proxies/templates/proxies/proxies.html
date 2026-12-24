@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, search_box, select, button %}
+{% block title %}Proxy{% endblock %}
+{% block content %}
+{% call page_header("Proxy", page.total ~ " proxy") %}
+  {% if can("proxies.manage") %}
+  {{ button("Nhập danh sách", icon_name="copy", attrs={"hx-get": "/proxies/import", "hx-target": "#panel-body", "id": "import-proxies"}) }}
+  {{ button("Thêm proxy", "primary", "plus", attrs={"hx-get": "/proxies/new", "hx-target": "#panel-body", "id": "add-proxy"}) }}
+  {% endif %}
+{% endcall %}
+<form class="filters" id="proxy-filters" action="/proxies" method="get" hx-get="/proxies" hx-target="#proxies-table" hx-push-url="true"
+      hx-trigger="input changed delay:300ms from:find input[name=q], change from:find select">
+  {{ search_box(value=filters.q, placeholder="Tìm theo tên, host hoặc IP ra") }}
+  {{ select("status", status_options, value=filters.status, label="Trạng thái") }}
+  {{ select("scheme", scheme_options, value=filters.scheme, label="Loại") }}
+  {{ select("country", country_options, value=filters.country, label="Quốc gia") }}
+</form>
+{% block bulk_bar %}{% endblock %}
+<div id="proxies-table" hx-get="/proxies" hx-include="#proxy-filters" hx-trigger="proxiesChanged from:body" hx-target="this">
+  {% include "proxies/_table.html" %}
+</div>
+{% endblock %}
