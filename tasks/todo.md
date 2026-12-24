@@ -305,5 +305,5 @@ dòng lỗi (số dòng + lý do). Bảng tự làm mới.
 
 ### Checkpoint cuối
 
-- [ ] Bạn đồng ý sau khi soát bench.
-- [ ] Push `feat/proxies` và mở PR (nhánh đích `feat/identity`) khi bạn bảo.
+- [x] Bạn đồng ý sau khi soát bench.
+- [x] Push `feat/proxies` và mở PR (nhánh đích `feat/identity`) khi bạn bảo.

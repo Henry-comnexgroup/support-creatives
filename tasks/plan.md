@@ -1,7 +1,7 @@
 # Implementation Plan: proxies (support-creatives)
 
 Spec: `SPEC-proxies.md` (đã duyệt 2026-12-24). Bản đồ: `CAPABILITY-MAP.md` (D15). Chi tiết từng task: `tasks/todo.md`.
-Plan cũ: `tasks/archive/`. Trạng thái: **chờ duyệt**.
+Plan cũ: `tasks/archive/`. Trạng thái: **xong**, PR #3.
 
 ## Overview
 
@@ -85,7 +85,7 @@ Làm trong worktree `D:\support-creatives-proxies`, nhánh `feat/proxies`, xếp
 ### Checkpoint cuối
 
 - [x] Đủ 8 tiêu chí trong `SPEC-proxies.md` → Success Criteria
-- [ ] Bạn soát bench rồi mới push và mở PR
+- [x] Bạn soát bench rồi mới push và mở PR (PR #3)
 
 ## Risks and Mitigations
 
