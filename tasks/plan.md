@@ -50,7 +50,7 @@ Khi PR #1 merge, rebase chỉ phần của identity lên `origin/main` bằng
 
 ### Checkpoint 1
 
-- [ ] Gate xanh; migration lên/xuống sạch; test "model khớp migration" xanh
+- [x] Gate xanh; migration lên/xuống sạch; test "model khớp migration" xanh
 
 ### Phase 2: Đăng nhập
 

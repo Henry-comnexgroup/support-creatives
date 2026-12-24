@@ -88,7 +88,7 @@ gate xanh.
 
 ### Checkpoint 1
 
-- [ ] Gate xanh; migration lên/xuống sạch; test "model khớp migration" xanh.
+- [x] Gate xanh; migration lên/xuống sạch; test "model khớp migration" xanh.
 
 ---
 

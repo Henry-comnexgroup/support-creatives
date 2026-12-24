@@ -75,16 +75,12 @@ def test_label_changes_in_code_are_applied(db: Session) -> None:
 
 def test_effective_permissions(db: Session) -> None:
     sync_permissions(db, registry_with(VIEW, MANAGE))
-    extra = Role(
-        key="proxy_admin",
-        name="Quản lý proxy",
-        permissions=[db.get(PermissionRow, "proxies.manage")],
-    )
-    member = User(email="m@example.com", name="M", password_hash="x", roles=[role(db, "member")])
-    both = User(
-        email="b@example.com", name="B", password_hash="x", roles=[role(db, "member"), extra]
-    )
-    admin = User(email="a@example.com", name="A", password_hash="x", roles=[role(db, "admin")])
+    member_role, admin_role = role(db, "member"), role(db, "admin")
+    manage = db.get(PermissionRow, "proxies.manage")
+    extra = Role(key="proxy_admin", name="Quản lý proxy", permissions=[manage])
+    member = User(email="m@example.com", name="M", password_hash="x", roles=[member_role])
+    both = User(email="b@example.com", name="B", password_hash="x", roles=[member_role, extra])
+    admin = User(email="a@example.com", name="A", password_hash="x", roles=[admin_role])
     db.add_all([extra, member, both, admin])
     db.commit()
 
