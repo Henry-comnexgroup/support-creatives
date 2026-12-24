@@ -80,11 +80,11 @@ Làm trong worktree `D:\support-creatives-proxies`, nhánh `feat/proxies`, xếp
 
 ### Phase 4: Hoàn tất
 
-- [ ] Task 11: e2e proxies, README, đưa lên bench, chuẩn bị PR
+- [x] Task 11: e2e proxies, README, đưa lên bench, chuẩn bị PR
 
 ### Checkpoint cuối
 
-- [ ] Đủ 8 tiêu chí trong `SPEC-proxies.md` → Success Criteria
+- [x] Đủ 8 tiêu chí trong `SPEC-proxies.md` → Success Criteria
 - [ ] Bạn soát bench rồi mới push và mở PR
 
 ## Risks and Mitigations
