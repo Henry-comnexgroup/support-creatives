@@ -1,0 +1,10 @@
+{% from "_macros.html" import table, empty_row, pagination %}
+<p class="tbl-meta" data-total="{{ page.total }}">{{ page.total }} XPath</p>
+{% call table(["Mã định danh", "Giá trị", "Cập nhật", ("", "act")], label="Danh sách XPath") %}
+  {% for x in page.items %}
+  {% include "xpaths/_row.html" %}
+  {% else %}
+  {{ empty_row(4, "Chưa có XPath nào khớp bộ lọc.", "Thêm XPath để code gọi theo mã định danh.") }}
+  {% endfor %}
+{% endcall %}
+{{ pagination(page, "/xpaths", params, target="#xpaths-table") }}

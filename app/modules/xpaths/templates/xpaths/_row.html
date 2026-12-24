@@ -1,0 +1,10 @@
+{% from "_macros.html" import icon_button %}
+<tr data-xpath-row="{{ x.code }}" id="xpath-{{ x.id }}">
+  <td>
+    <span class="code-line"><code id="xpath-code-{{ x.id }}">{{ x.code }}</code>{{ icon_button("copy", "Sao chép mã " ~ x.code, attrs={"data-copy": "#xpath-code-%d" % x.id}) }}</span>
+    {% if x.description %}<small class="sub">{{ x.description | truncate(80) }}</small>{% endif %}
+  </td>
+  <td><code class="xpath-value" title="{{ x.value }}">{{ x.value | truncate(80, True) }}</code></td>
+  <td>{{ x.updated_at | dt }}<small class="sub">{{ names.get(x.updated_by_id) or "—" }}</small></td>
+  <td class="act"></td>
+</tr>

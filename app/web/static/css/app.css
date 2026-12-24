@@ -328,3 +328,7 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .totp-box code { flex: 1; padding: 0; border: 0; background: none; font-size: 24px; font-weight: 600; letter-spacing: .12em; }
 .totp-left { color: var(--fa); font-size: 12px; white-space: nowrap; }
 .totp-left.low b { color: var(--rd); }
+
+/* XPath list: the code with its copy button, and the value as a single clipped line */
+.code-line { display: inline-flex; align-items: center; gap: 4px; }
+.xpath-value { background: none; padding: 0; color: var(--t2); }

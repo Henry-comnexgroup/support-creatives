@@ -123,10 +123,10 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Tìm bằng chữ không dấu ra XPath có mô tả có dấu; lọc nhóm `gmail` chỉ ra các mã bắt đầu bằng `gmail.`.
-- [ ] Giá trị dài bị cắt trong bảng và có `title` chứa đủ giá trị.
-- [ ] Người dùng `member` mặc định: không thấy menu, vào thẳng bị 403. Người có `xpaths.view` thấy trang và menu.
-- [ ] Hiện tên người sửa; XPath chưa có người sửa (người đã bị xóa) hiện "—".
+- [x] Tìm bằng chữ không dấu ra XPath có mô tả có dấu; lọc nhóm `gmail` chỉ ra các mã bắt đầu bằng `gmail.`.
+- [x] Giá trị dài bị cắt trong bảng và có `title` chứa đủ giá trị.
+- [x] Người dùng `member` mặc định: không thấy menu, vào thẳng bị 403. Người có `xpaths.view` thấy trang và menu.
+- [x] Hiện tên người sửa; XPath chưa có người sửa (người đã bị xóa) hiện "—".
 
 **Verification:** `uv run pytest tests/integration/xpaths/test_list.py`, gate xanh.
 

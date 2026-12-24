@@ -55,7 +55,7 @@ Làm trong worktree `D:\support-creatives-xpaths`, nhánh `feat/xpaths`, xếp c
 
 ### Phase 2: Màn hình
 
-- [ ] Task 4: `/xpaths`: bảng, tìm, lọc nhóm, phân trang, menu
+- [x] Task 4: `/xpaths`: bảng, tìm, lọc nhóm, phân trang, menu
 - [ ] Task 5: Panel thêm/sửa, xóa một XPath
 - [ ] Task 6: Panel lịch sử và "Dùng lại"
 
