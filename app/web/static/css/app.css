@@ -227,6 +227,18 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ac); }
 .kv-list dt { color: var(--fa); }
 .kv-list dd { margin: 0; color: var(--fg); }
 
+fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.field legend { font-size: 13px; font-weight: 500; color: var(--t2); padding: 0; margin-bottom: 6px; }
+.check { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--ln); border-radius: var(--r-sm); cursor: pointer; }
+.check + .check { margin-top: 6px; }
+.check:hover { background: var(--bg); }
+.check input { margin-top: 3px; }
+.check b { display: block; font-weight: 500; font-size: 13px; }
+.check small { display: block; color: var(--fa); font-size: 12px; }
+fieldset.field.invalid .check { border-color: #FECACA; }
+.secret-box { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px dashed #CBD5E1; border-radius: var(--r); background: var(--bg); }
+.secret-box code { flex: 1; font-size: 16px; letter-spacing: .04em; background: none; padding: 0; color: var(--fg); }
+
 /* ---------------- notes ---------------- */
 .note { display: flex; gap: 10px; align-items: flex-start; border: 1px solid; border-radius: var(--r); padding: 10px 14px; font-size: 13px; line-height: 1.55; max-width: 720px; }
 .note + .note { margin-top: 10px; }

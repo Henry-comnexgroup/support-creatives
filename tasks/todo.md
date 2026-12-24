@@ -308,10 +308,10 @@ gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] Email trùng (khác hoa thường) → lỗi ở ô email; không chọn nhóm nào → lỗi.
-- [ ] Tạo xong: mật khẩu tạm có trong phản hồi đó và không xuất hiện ở bất kỳ trang nào khác; đăng nhập bằng nó thì bị bắt
+- [x] Email trùng (khác hoa thường) → lỗi ở ô email; không chọn nhóm nào → lỗi.
+- [x] Tạo xong: mật khẩu tạm có trong phản hồi đó và không xuất hiện ở bất kỳ trang nào khác; đăng nhập bằng nó thì bị bắt
       đổi mật khẩu.
-- [ ] Người có `users.view` nhưng không có `users.manage` gọi thẳng `POST` → 403.
+- [x] Người có `users.view` nhưng không có `users.manage` gọi thẳng `POST` → 403.
 
 **Verification:** `uv run pytest tests/integration/identity/test_users_edit.py`, gate xanh.
 

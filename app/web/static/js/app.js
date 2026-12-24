@@ -149,6 +149,17 @@
       dismissToast(toastClose.closest(".toast"));
       return;
     }
+    const copy = target.closest("[data-copy]");
+    if (copy) {
+      const source = document.querySelector(copy.dataset.copy);
+      if (source && navigator.clipboard) {
+        navigator.clipboard.writeText(source.textContent.trim()).then(
+          () => showToast("Đã sao chép.", "success"),
+          () => showToast("Không sao chép được, hãy chọn và sao chép thủ công.", "error"),
+        );
+      }
+      return;
+    }
     const trigger = target.closest("[data-popover]");
     if (trigger) {
       const popover = document.getElementById(trigger.dataset.popover);
