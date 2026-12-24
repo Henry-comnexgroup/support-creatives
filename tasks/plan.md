@@ -47,7 +47,7 @@ Làm trong worktree `D:\support-creatives-xpaths`, nhánh `feat/xpaths`, xếp c
 
 - [x] Task 1: Model `XPath` + `XPathRevision`, migration `0005_xpaths`, quyền, đăng ký module
 - [x] Task 2: Thư viện `lxml`, `validation.py`: mã định danh và kiểm tra giá trị
-- [ ] Task 3: Service: thêm/sửa/xóa, lịch sử, "Dùng lại", `get_xpath`/`get_xpaths`, tìm và lọc; hàm `display_names` ở identity
+- [x] Task 3: Service: thêm/sửa/xóa, lịch sử, "Dùng lại", `get_xpath`/`get_xpaths`, tìm và lọc; hàm `display_names` ở identity
 
 ### Checkpoint 1
 

@@ -86,14 +86,14 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Thêm xong có đúng một dòng lịch sử, giá trị đúng, người đúng.
-- [ ] Mã sai dạng, trùng, giá trị sai, mô tả quá 500 ký tự → `XPathFormError` có lỗi theo từng ô; không có gì được ghi.
-- [ ] Sửa giá trị → `get_xpath` trả giá trị mới ngay; có thêm một dòng lịch sử. Sửa chỉ mô tả, hoặc lưu đúng giá trị cũ → không
+- [x] Thêm xong có đúng một dòng lịch sử, giá trị đúng, người đúng.
+- [x] Mã sai dạng, trùng, giá trị sai, mô tả quá 500 ký tự → `XPathFormError` có lỗi theo từng ô; không có gì được ghi.
+- [x] Sửa giá trị → `get_xpath` trả giá trị mới ngay; có thêm một dòng lịch sử. Sửa chỉ mô tả, hoặc lưu đúng giá trị cũ → không
       thêm dòng. Truyền mã khác khi sửa → mã không đổi.
-- [ ] `revert_xpath` đặt lại giá trị, thêm một dòng mới, giữ các dòng cũ; dòng của XPath khác → lỗi.
-- [ ] Xóa XPath → lịch sử mất theo.
-- [ ] `get_xpath` thiếu mã → `XPathNotFound` nêu mã; `get_xpaths` với hai mã thiếu nêu cả hai, và trả đủ dict khi có đủ.
-- [ ] Tìm không dấu theo mã, mô tả, giá trị; lọc theo nhóm; `groups()` trả các nhóm đang có, sắp xếp.
+- [x] `revert_xpath` đặt lại giá trị, thêm một dòng mới, giữ các dòng cũ; dòng của XPath khác → lỗi.
+- [x] Xóa XPath → lịch sử mất theo.
+- [x] `get_xpath` thiếu mã → `XPathNotFound` nêu mã; `get_xpaths` với hai mã thiếu nêu cả hai, và trả đủ dict khi có đủ.
+- [x] Tìm không dấu theo mã, mô tả, giá trị; lọc theo nhóm; `groups()` trả các nhóm đang có, sắp xếp.
 
 **Verification:** `uv run pytest tests/integration/xpaths/test_service.py tests/integration/identity/test_display_names.py`, gate xanh.
 
