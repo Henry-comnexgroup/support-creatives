@@ -47,18 +47,20 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 - Thêm `lxml` vào `pyproject.toml` (ghim bản có wheel cho Windows và Linux) và cập nhật `uv.lock`.
 - `validate_code(code)`: bỏ khoảng trắng hai đầu, kiểm tra theo giả định 1 của spec; lỗi tiếng Việt nêu quy tắc.
-- `validate_value(value)`: bỏ khoảng trắng hai đầu, tối đa 2.000 ký tự, biên dịch bằng `lxml` rồi chạy thử trên tài liệu rỗng
-  cố định; lỗi tiếng Việt, phân biệt: rỗng, sai cú pháp, hàm không có trong XPath 1.0, tiền tố chưa khai báo, biến.
+- `validate_value(value)`: bỏ khoảng trắng hai đầu, tối đa 2.000 ký tự, biên dịch bằng `lxml` (không chạy), rồi đọc
+  biểu thức đã bỏ phần trong dấu nháy; lỗi tiếng Việt, phân biệt: rỗng, sai cú pháp, hàm không có trong XPath 1.0, tiền tố chưa khai báo, biến.
 
 **Acceptance criteria:**
 
-- [ ] Mã: nhận `gmail.login.email_input`, `a1.b_2`; từ chối chữ hoa, một đoạn, đoạn rỗng, bắt đầu bằng số, ký tự lạ, dấu chấm
+- [x] Mã: nhận `gmail.login.email_input`, `a1.b_2`; từ chối chữ hoa, một đoạn, đoạn rỗng, bắt đầu bằng số, ký tự lạ, dấu chấm
       đầu hoặc cuối, quá 100 ký tự, rỗng.
-- [ ] Giá trị: nhận `//input[@type="email"]`, `//button[contains(., 'Tiếp theo')]`, `(//a)[1]`,
+- [x] Giá trị: nhận `//input[@type="email"]`, `//button[contains(., 'Tiếp theo')]`, `(//a)[1]`,
       `//div[@aria-label='Đăng nhập']`, `//td[normalize-space(.)='x']`, `//a/following-sibling::b[1]`.
-- [ ] Giá trị: từ chối `//div[`, `//`, rỗng, `//a b`, `//a[lower-case(.)='x']`, `//a[matches(., 'x')]`,
+- [x] Giá trị: hàm ngoài XPath 1.0, tiền tố và biến bị từ chối cả khi nằm trong `[...]`; chữ trong dấu nháy không bị tính
+      (`//a[contains(@title, 'a:b(c)')]` được nhận).
+- [x] Giá trị: từ chối `//div[`, `//`, rỗng, `//a b`, `//a[lower-case(.)='x']`, `//a[matches(., 'x')]`,
       `//a[ends-with(@href,'x')]`, `//svg:path`, `$x`, và chuỗi quá 2.000 ký tự.
-- [ ] Mỗi loại lỗi có câu thông báo riêng (test so sánh nội dung).
+- [x] Mỗi loại lỗi có câu thông báo riêng (test so sánh nội dung).
 
 **Verification:** `uv run pytest tests/unit/xpaths`, gate xanh; `uv run python -c "import lxml.etree"` chạy được trong image test ở Checkpoint 1.
 

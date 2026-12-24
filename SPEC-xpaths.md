@@ -34,12 +34,14 @@ phải sửa code hay triển khai lại.
      theo nhóm lấy từ các mã đang có
 2. **Giá trị** là biểu thức XPath 1.0 (loại trình duyệt chạy được, kể cả Camoucat), tối đa 2.000 ký tự, bỏ khoảng trắng hai
    đầu. Lưu nguyên văn (giữ nguyên chữ hoa, chữ thường), không mã hóa vì không phải bí mật.
-3. **Kiểm tra khi lưu:** biên dịch biểu thức bằng `lxml` rồi chạy thử trên một tài liệu rỗng cố định. Cách này bắt được:
+3. **Kiểm tra khi lưu:** biên dịch biểu thức bằng `lxml` (chỉ biên dịch, không chạy) để bắt lỗi cú pháp, rồi đọc phần còn lại
+   của biểu thức (bỏ các đoạn trong dấu nháy). Không chạy thử trên tài liệu mẫu vì hàm hay tiền tố nằm trong `[...]` chỉ bị
+   tra khi có phần tử khớp, nên chạy thử sẽ bỏ sót. Cách này bắt được, ở mọi vị trí trong biểu thức:
    - sai cú pháp (`//div[`, `//`, ngoặc thiếu)
    - hàm của XPath 2.0 mà trình duyệt không có (`lower-case`, `matches`, `ends-with`)
    - tiền tố không khai báo (`//svg:path`) và biến (`$x`)
 
-   Không kiểm tra được biểu thức có tìm ra phần tử trên trang thật hay không.
+   Không kiểm tra được biểu thức có tìm ra phần tử trên trang thật hay không, và không kiểm tra số đối số của hàm.
 4. **Mô tả** (không bắt buộc, tối đa 500 ký tự) ghi XPath dùng để làm gì.
 5. **Lịch sử:**
    - mỗi lần **giá trị** đổi (kể cả lúc tạo) ghi một dòng gồm giá trị, người đổi, giờ đổi
@@ -158,7 +160,7 @@ e2e/test_xpaths.py
 - **Luôn làm:**
   - kiểm tra giá trị bằng `lxml` trước khi lưu, kể cả khi dùng lại giá trị cũ
   - ghi lịch sử mỗi lần giá trị đổi
-  - chỉ biên dịch và chạy XPath trên tài liệu rỗng cố định của chính module, không bao giờ trên dữ liệu người dùng hay trang web
+  - chỉ biên dịch XPath để kiểm tra, không bao giờ chạy nó trên bất kỳ dữ liệu nào
 - **Hỏi trước:** thêm khả năng đổi mã định danh; code tự tạo hoặc tự sửa XPath trong database.
 - **Không bao giờ:** trả chuỗi rỗng khi thiếu mã; cho đổi mã định danh sau khi tạo.
 

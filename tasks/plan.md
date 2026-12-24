@@ -20,11 +20,12 @@ Làm trong worktree `D:\support-creatives-xpaths`, nhánh `feat/xpaths`, xếp c
 - **Đi theo khuôn của `proxies` và `gmail-accounts`:** model + service + routes + template, panel bên phải, bảng tự làm mới
   qua sự kiện `xpathsChanged` (tên không có dấu `:` vì htmx).
 - **Kiểm tra làm sớm (Phase 1)** vì `lxml` là thư viện mới duy nhất và là phần rủi ro nhất: cài được trong image Linux không,
-  và chạy thử trên tài liệu rỗng có bắt đúng các ca đã thử không.
+  và có bắt đúng các ca đã thử không (đã thấy một ca: hàm nằm trong `[...]` không bị bắt khi chạy thử trên tài liệu rỗng).
 - **`validation.py` là hàm thuần:**
   - `validate_code(code)` trả mã đã chuẩn hóa hoặc ném `XPathCodeError` (tiếng Việt);
-  - `validate_value(value)` biên dịch bằng `lxml` rồi chạy thử trên một tài liệu rỗng cố định, ném `XPathValueError` kèm lý
-    do dễ hiểu (cú pháp, hàm không có trong XPath 1.0, tiền tố, biến); không bao giờ chạy trên dữ liệu khác.
+  - `validate_value(value)` biên dịch bằng `lxml` (chỉ biên dịch, không chạy) để bắt lỗi cú pháp, rồi đọc biểu thức đã bỏ
+    phần trong dấu nháy để tìm hàm ngoài XPath 1.0, tiền tố, biến; ném `XPathValueError` kèm lý do dễ hiểu. Không chạy thử
+    trên tài liệu mẫu vì hàm trong `[...]` chỉ bị tra khi có phần tử khớp.
 - **Mã định danh không đổi được:** form sửa không có ô mã, và route sửa không đọc trường `code` nên gửi kèm mã khác cũng bị
   bỏ qua; `update_xpath` không nhận mã.
 - **Ghi lịch sử cùng giao dịch với thay đổi giá trị** (một `commit`), để không có giá trị nào đổi mà thiếu dòng lịch sử.
@@ -45,7 +46,7 @@ Làm trong worktree `D:\support-creatives-xpaths`, nhánh `feat/xpaths`, xếp c
 ### Phase 1: Dữ liệu và phần rủi ro
 
 - [x] Task 1: Model `XPath` + `XPathRevision`, migration `0005_xpaths`, quyền, đăng ký module
-- [ ] Task 2: Thư viện `lxml`, `validation.py`: mã định danh và kiểm tra giá trị
+- [x] Task 2: Thư viện `lxml`, `validation.py`: mã định danh và kiểm tra giá trị
 - [ ] Task 3: Service: thêm/sửa/xóa, lịch sử, "Dùng lại", `get_xpath`/`get_xpaths`, tìm và lọc; hàm `display_names` ở identity
 
 ### Checkpoint 1
