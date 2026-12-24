@@ -1,237 +1,269 @@
-# Todo: xpaths (support-creatives)
+# Todo: profiles (support-creatives)
 
-Plan: `tasks/plan.md`. Spec: `SPEC-xpaths.md`. Worktree `D:\support-creatives-xpaths`, nhánh `feat/xpaths`.
+Plan: `tasks/plan.md`. Spec: `SPEC-profiles.md`. Worktree `D:\support-creatives-profiles`, nhánh `feat/profiles`.
 
 Lệnh dùng chung:
 
 - **Gate:** `uv run ruff check . && uv run ruff format --check . && uv run pytest --cov`
 - **Commit:** `bash var/commit.sh <task|-> "<subject>" ["<body>"]`: chạy gate trước, gate đỏ thì không commit.
-- **Test Linux:** `docker build --target test -t support-creatives:test . && docker run --rm --shm-size=1g --network none support-creatives:test`
+- **Test Linux:** `docker build --target test -t support-creatives:test-profiles . && docker run --rm --shm-size=1g --network none support-creatives:test-profiles`
 
 Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/commit.sh`.
 
 ---
 
-## Phase 1: Dữ liệu và phần rủi ro
+## Phase 1: Dữ liệu và lõi
 
-### Task 1: Model `XPath` + `XPathRevision`, migration `0005_xpaths`, quyền, đăng ký module
+### Task 1: Model, migration `0006_profiles`, quyền, đăng ký module
 
 **Mô tả:**
 
-- Package `app/modules/xpaths` với `register(app)`, thêm vào danh sách module.
-- Quyền `xpaths.view` và `xpaths.manage`, không có `default_roles`.
-- Hai model như mục Dữ liệu của spec; migration `0005_xpaths` (sinh tự động rồi soát lại).
-- Menu "XPath" (icon `code-xml`) ở nhóm `admin`, `order=30`, cần `xpaths.view`.
+- Package `app/modules/profiles` với `register(app)`, thêm vào `MODULES` sau `gmail_accounts`.
+- Quyền `profiles.view`, `profiles.manage`, mặc định cho `member`.
+- Model `Profile` và `ProfileGmailAccount` theo mục Dữ liệu của spec; migration `0006_profiles` (sinh tự động rồi soát lại,
+  `down_revision = "0005_xpaths"`).
+- Menu "Profile" (`app-window`, nhóm chính, `order=10`, cần `profiles.view`).
+- Đăng ký hàm đếm với `proxies.service.register_usage_counter` và `gmail_accounts.service.register_usage_counter`.
 
 **Acceptance criteria:**
 
-- [x] `upgrade`/`downgrade` sạch; test "model khớp migration" xanh.
-- [x] Trùng `code` → `IntegrityError`.
-- [x] Xóa một `XPath` thì các dòng `xpath_revisions` của nó bị xóa theo (kể cả khi xóa bằng SQL, nhờ `ON DELETE CASCADE`).
-- [x] Xóa người dùng đã sửa thì `updated_by_id` và `changed_by_id` về `NULL`, dữ liệu còn nguyên.
-- [x] Sau khi khởi động, nhóm `member` **không** có `xpaths.*`; người dùng admin có (`ALL`).
+- [ ] `upgrade`/`downgrade` sạch; test "model khớp migration" xanh.
+- [ ] Trùng `name_key` hoặc `data_key` → `IntegrityError`; một Gmail gán cho hai profile → `IntegrityError`.
+- [ ] Xóa profile → các dòng `profile_gmail_accounts` mất theo (`CASCADE`); xóa proxy hoặc Gmail đang gán bằng SQL → bị chặn
+      (`RESTRICT`).
+- [ ] Sau khi khởi động, nhóm `member` có `profiles.view` và `profiles.manage`.
+- [ ] `proxies.service.usage_count` và `gmail_accounts.service.usage_count` đếm đúng số profile đang dùng.
 
-**Verification:** `uv run pytest tests/integration/xpaths/test_models.py`, gate xanh.
+**Verification:** `uv run pytest tests/integration/profiles/test_models.py`, gate xanh.
 
 **Dependencies:** Không
 
-**Files:** `app/modules/__init__.py`, `app/modules/xpaths/__init__.py`, `app/modules/xpaths/permissions.py`,
-`app/modules/xpaths/models.py`, `app/models.py`, `migrations/versions/0005_xpaths.py`,
-`tests/integration/xpaths/__init__.py`, `tests/integration/xpaths/test_models.py`, `tests/unit/xpaths/__init__.py`
+**Files:** `app/modules/__init__.py`, `app/modules/profiles/{__init__,permissions,models}.py`, `app/models.py`,
+`migrations/versions/0006_profiles.py`, `tests/integration/profiles/{__init__,conftest,test_models}.py`,
+`tests/unit/profiles/__init__.py`
 
 **Scope:** M
 
-### Task 2: Thư viện `lxml`, `validation.py`
+### Task 2: `fingerprint.py` và `storage.py`
 
 **Mô tả:**
 
-- Thêm `lxml` vào `pyproject.toml` (ghim bản có wheel cho Windows và Linux) và cập nhật `uv.lock`.
-- `validate_code(code)`: bỏ khoảng trắng hai đầu, kiểm tra theo giả định 1 của spec; lỗi tiếng Việt nêu quy tắc.
-- `validate_value(value)`: bỏ khoảng trắng hai đầu, tối đa 2.000 ký tự, biên dịch bằng `lxml` (không chạy), rồi đọc
-  biểu thức đã bỏ phần trong dấu nháy; lỗi tiếng Việt, phân biệt: rỗng, sai cú pháp, hàm không có trong XPath 1.0, tiền tố chưa khai báo, biến.
+- `fingerprint.generate(os, generator=None)`: mặc định gọi Camoucat với `Screen(max_width=1920, max_height=1080)`; `os` thuộc
+  `windows`/`macos`/`linux`.
+- `pack`/`unpack` (JSON + zlib mức 9); `summarize` trả user agent, nền tảng, màn hình, số nhân, GPU; thiếu khóa nào thì để
+  trống, không lỗi.
+- Fingerprint mẫu cắt gọn trong `tests/fixtures/profiles/fingerprint-windows.json`.
+- `storage.new_key()`, `storage.data_dir(root, key)`, `storage.ensure(...)`, `storage.remove(...)`.
 
 **Acceptance criteria:**
 
-- [x] Mã: nhận `gmail.login.email_input`, `a1.b_2`; từ chối chữ hoa, một đoạn, đoạn rỗng, bắt đầu bằng số, ký tự lạ, dấu chấm
-      đầu hoặc cuối, quá 100 ký tự, rỗng.
-- [x] Giá trị: nhận `//input[@type="email"]`, `//button[contains(., 'Tiếp theo')]`, `(//a)[1]`,
-      `//div[@aria-label='Đăng nhập']`, `//td[normalize-space(.)='x']`, `//a/following-sibling::b[1]`.
-- [x] Giá trị: hàm ngoài XPath 1.0, tiền tố và biến bị từ chối cả khi nằm trong `[...]`; chữ trong dấu nháy không bị tính
-      (`//a[contains(@title, 'a:b(c)')]` được nhận).
-- [x] Giá trị: từ chối `//div[`, `//`, rỗng, `//a b`, `//a[lower-case(.)='x']`, `//a[matches(., 'x')]`,
-      `//a[ends-with(@href,'x')]`, `//svg:path`, `$x`, và chuỗi quá 2.000 ký tự.
-- [x] Mỗi loại lỗi có câu thông báo riêng (test so sánh nội dung).
+- [ ] `unpack(pack(fp)) == fp`; kết quả nén của fingerprint thật nhỏ hơn 60 KB.
+- [ ] `summarize` của mẫu ra đúng "Windows", màn hình, số nhân, GPU.
+- [ ] Hàm sinh thật: màn hình ≤ 1920×1080; `os="macos"` cho user agent macOS (một test, đánh dấu chậm vừa phải, chạy trên
+      Windows và Linux).
+- [ ] `data_dir` từ chối `..`, `/`, chữ hoa, độ dài sai; đường dẫn luôn nằm trong `<root>/profiles`.
+- [ ] `remove` thư mục không có thì không lỗi; không bao giờ xóa ngoài `<root>/profiles` (test bằng thư mục tạm).
 
-**Verification:** `uv run pytest tests/unit/xpaths`, gate xanh; `uv run python -c "import lxml.etree"` chạy được trong image test ở Checkpoint 1.
+**Verification:** `uv run pytest tests/unit/profiles`, gate xanh.
 
 **Dependencies:** Không
 
-**Files:** `pyproject.toml`, `uv.lock`, `app/modules/xpaths/validation.py`, `tests/unit/xpaths/test_validation.py`
+**Files:** `app/modules/profiles/fingerprint.py`, `app/modules/profiles/storage.py`,
+`tests/unit/profiles/test_fingerprint.py`, `tests/unit/profiles/test_storage.py`,
+`tests/fixtures/profiles/fingerprint-windows.json`
 
 **Scope:** M
 
-### Task 3: Service
+### Task 3: Service phần 1
 
 **Mô tả:**
 
-- Identity: thêm `service_users.display_names(db, ids) -> dict[int, str]` (tên hiển thị, bỏ qua id không có) và test riêng.
-- `XPathForm` (`code`, `value`, `description`), `XPathFormError` (lỗi theo từng ô), `XPathNotFound`.
-- `create_xpath(db, actor, form)`: kiểm tra mã và giá trị, không trùng mã; ghi dòng lịch sử đầu.
-- `update_xpath(db, actor, xpath, form)`: bỏ qua `form.code`; đổi giá trị thì ghi lịch sử; đặt `updated_at` và `updated_by_id`
-  khi giá trị hoặc mô tả đổi.
-- `delete_xpath(db, xpath)`.
-- `list_revisions(db, xpath, limit=50)` (mới nhất trước, kèm tên người đổi), `revert_xpath(db, actor, xpath, revision_id)`.
-- `get_xpath(db, code)` và `get_xpaths(db, codes)`.
-- `XPathFilter(q, group)` với `list_xpaths` (kèm tên người sửa), `group_of(code)`, `groups(db)`.
+- `ProfileForm` (`name`, `os`, `proxy_id`, `gmail_ids`, `notes`), `ProfileFormError` (lỗi theo ô), `ProfileActionError`.
+- `create_profile(db, settings, actor, form, generator=None)`:
+  - kiểm tra tên, OS, proxy có thật, Gmail có thật và chưa thuộc profile khác;
+  - sinh fingerprint, tóm tắt, `data_key`;
+  - tạo thư mục sau khi commit.
+- `update_profile(...)`: không đổi OS hay fingerprint; thay danh sách Gmail.
+- `delete_profile`, `delete_many` (bỏ qua dòng bị guard chặn, trả số đã xóa và số bỏ qua).
+- `gmail_accounts.service.GmailFilter.exclude_ids`.
+- `ProfileFilter(q, os, proxy)` với `list_profiles` (kèm proxy và Gmail của từng dòng, lấy qua service của module đó),
+  `filtered_ids`.
 
 **Acceptance criteria:**
 
-- [x] Thêm xong có đúng một dòng lịch sử, giá trị đúng, người đúng.
-- [x] Mã sai dạng, trùng, giá trị sai, mô tả quá 500 ký tự → `XPathFormError` có lỗi theo từng ô; không có gì được ghi.
-- [x] Sửa giá trị → `get_xpath` trả giá trị mới ngay; có thêm một dòng lịch sử. Sửa chỉ mô tả, hoặc lưu đúng giá trị cũ → không
-      thêm dòng. Truyền mã khác khi sửa → mã không đổi.
-- [x] `revert_xpath` đặt lại giá trị, thêm một dòng mới, giữ các dòng cũ; dòng của XPath khác → lỗi.
-- [x] Xóa XPath → lịch sử mất theo.
-- [x] `get_xpath` thiếu mã → `XPathNotFound` nêu mã; `get_xpaths` với hai mã thiếu nêu cả hai, và trả đủ dict khi có đủ.
-- [x] Tìm không dấu theo mã, mô tả, giá trị; lọc theo nhóm; `groups()` trả các nhóm đang có, sắp xếp.
+- [ ] Thêm hợp lệ: có fingerprint, tóm tắt, thư mục; người tạo đúng.
+- [ ] Tên trùng (khác hoa thường), tên rỗng, tên quá 100 ký tự, ghi chú quá 500 ký tự, OS lạ, proxy không có → lỗi theo
+      đúng ô, không ghi gì.
+- [ ] Gmail đã thuộc profile khác → lỗi ở ô Gmail nêu email đó; sửa profile giữ Gmail của chính nó thì không lỗi.
+- [ ] Sửa không đổi fingerprint.
+- [ ] Xóa → thư mục mất, Gmail và proxy được giải phóng (`usage_count` về 0).
+- [ ] Tìm không dấu theo tên, ghi chú, email Gmail, host proxy; lọc OS, "Có proxy", "Chưa có proxy", "Proxy lỗi"; phân trang.
+- [ ] `exclude_ids` của Gmail có test riêng ở `tests/integration/gmail_accounts`.
 
-**Verification:** `uv run pytest tests/integration/xpaths/test_service.py tests/integration/identity/test_display_names.py`, gate xanh.
+**Verification:** `uv run pytest tests/integration/profiles/test_service.py tests/integration/gmail_accounts`, gate xanh.
 
 **Dependencies:** Task 1, Task 2
 
-**Files:** `app/modules/xpaths/service.py`, `app/modules/identity/service_users.py`,
-`tests/integration/xpaths/conftest.py`, `tests/integration/xpaths/test_service.py`,
-`tests/integration/identity/test_display_names.py`
+**Files:** `app/modules/profiles/service.py`, `app/modules/gmail_accounts/service.py`,
+`tests/integration/profiles/test_service.py`, `tests/integration/gmail_accounts/test_service.py`
+
+**Scope:** M
+
+### Task 4: Service phần 2
+
+**Mô tả:**
+
+- `clone_profile(db, settings, actor, profile, generator=None)`: tên "(bản sao)", "(bản sao 2)"...; cùng OS, proxy, ghi chú;
+  fingerprint và `data_key` mới; không Gmail.
+- `regenerate_fingerprint(db, actor, profile, os, generator=None)`: bị guard chặn thì báo lý do; giữ thư mục.
+- `register_delete_guard(fn) -> unregister`, `blocked_reason(profile_id)`.
+- `LaunchSpec` + `launch_spec(db, cipher, settings, profile)`; `mark_opened(db, profile_id)`.
+- `RowExtension` + `register_row_extension(ext) -> unregister`, `row_extensions()`.
+
+**Acceptance criteria:**
+
+- [ ] Nhân bản hai lần ra "(bản sao)" và "(bản sao 2)"; fingerprint và `data_key` khác bản gốc; không có Gmail.
+- [ ] Tạo lại fingerprint: fingerprint, tóm tắt, `fingerprint_created_at` đổi; `data_key` và thư mục giữ nguyên; đổi được OS.
+- [ ] Guard trả lý do → xóa, xóa nhiều, tạo lại đều không làm gì và báo lý do.
+- [ ] `launch_spec` trả fingerprint bằng đúng bản trong database, proxy dạng Playwright (có mật khẩu đã giải mã), thư mục đã
+      tồn tại; profile không proxy → `proxy=None`.
+- [ ] `mark_opened` ghi `last_opened_at`.
+
+**Verification:** `uv run pytest tests/integration/profiles/test_service_more.py`, gate xanh.
+
+**Dependencies:** Task 3
+
+**Files:** `app/modules/profiles/service.py`, `tests/integration/profiles/test_service_more.py`
 
 **Scope:** M
 
 ### Checkpoint 1
 
-- [x] Gate xanh; test Linux xanh (image cài được `lxml`).
+- [ ] Gate xanh; test Linux xanh (thêm `tests/linux/test_profiles_fingerprint.py`: sinh fingerprint thật trong image).
 
 ---
 
 ## Phase 2: Màn hình
 
-### Task 4: `/xpaths`: bảng, tìm, lọc nhóm, phân trang, menu
+### Task 5: `/profiles`: bảng, tìm, lọc, phân trang, menu, trang chủ
 
 **Mô tả:**
 
-- Bảng theo spec: mã (chữ đơn cách, mô tả bên dưới, nút sao chép), giá trị cắt bớt (rê chuột thấy đủ), cập nhật lúc và bởi ai.
-- Tìm, lọc nhóm; 50 dòng mỗi trang; HTMX thay riêng phần bảng; số lượng làm mới cùng bảng.
-- Mục menu "XPath" ở nhóm Quản trị. Nút thao tác hiện theo quyền (chưa có panel; nút chỉ xuất hiện ở các task sau).
+- Bảng theo spec (tên + ghi chú, fingerprint tóm tắt, proxy + pill, Gmail + "+N", mở gần nhất, thao tác).
+- Tìm, lọc OS và proxy; 50 dòng mỗi trang; HTMX thay riêng phần bảng.
+- `_row.html` `include` các template của `row_extensions()`.
+- Trang chủ chuyển sang `/profiles` khi có `profiles.view`; câu chữ mới cho người không có quyền đó.
 
 **Acceptance criteria:**
 
-- [x] Tìm bằng chữ không dấu ra XPath có mô tả có dấu; lọc nhóm `gmail` chỉ ra các mã bắt đầu bằng `gmail.`.
-- [x] Giá trị dài bị cắt trong bảng và có `title` chứa đủ giá trị.
-- [x] Người dùng `member` mặc định: không thấy menu, vào thẳng bị 403. Người có `xpaths.view` thấy trang và menu.
-- [x] Hiện tên người sửa; XPath chưa có người sửa (người đã bị xóa) hiện "—".
+- [ ] Tìm không dấu ra profile có tên có dấu; lọc "Chưa có proxy" chỉ ra profile không có proxy.
+- [ ] Rê chuột ô fingerprint thấy user agent; ô Gmail thấy đủ danh sách.
+- [ ] Không có `profiles.view` → không thấy menu, 403; chỉ có view → không có nút ghi.
+- [ ] Một `RowExtension` thử (đăng ký trong test) hiện thêm cột và nội dung trong mỗi dòng.
+- [ ] `/` chuyển sang `/profiles` với `member`; admin cũng vậy.
 
-**Verification:** `uv run pytest tests/integration/xpaths/test_list.py`, gate xanh.
-
-**Dependencies:** Task 3
-
-**Files:** `app/modules/xpaths/routes.py`, `app/modules/xpaths/templates/xpaths/xpaths.html`,
-`app/modules/xpaths/templates/xpaths/_table.html`, `app/modules/xpaths/templates/xpaths/_row.html`,
-`app/modules/xpaths/__init__.py`, `tests/integration/xpaths/test_list.py`
-
-**Scope:** M
-
-### Task 5: Panel thêm/sửa, xóa một XPath
-
-**Mô tả:**
-
-- Panel thêm (`xpaths.manage`): mã, giá trị, mô tả; lỗi xác thực trả 422 và hiện lại trong panel kèm giá trị đã gõ.
-- Panel sửa: mã chỉ đọc; giá trị, mô tả; dòng nhắc rằng code gọi theo tên và đổi có hiệu lực ngay.
-- Xóa qua hộp xác nhận nhắc code đang gọi sẽ báo lỗi.
-- Bảng tự làm mới qua sự kiện `xpathsChanged`.
-
-**Acceptance criteria:**
-
-- [x] Thêm XPath hợp lệ → bảng hiện dòng mới; `get_xpath` trả đúng giá trị.
-- [x] Mã trùng, mã sai dạng, giá trị `//div[` → 422, lỗi dưới đúng ô, giá trị đã gõ vẫn còn trong panel.
-- [x] Panel sửa không có ô nhập mã; POST sửa kèm `code=khac.ma` thì mã không đổi.
-- [x] Người chỉ có `xpaths.view` → 403 ở thêm, sửa, xóa; không thấy các nút đó.
-- [x] Xóa → dòng biến mất, lịch sử mất theo.
-
-**Verification:** `uv run pytest tests/integration/xpaths/test_edit.py`, gate xanh.
+**Verification:** `uv run pytest tests/integration/profiles/test_list.py tests/integration/test_layout.py`, gate xanh.
 
 **Dependencies:** Task 4
 
-**Files:** `app/modules/xpaths/routes.py`, `app/modules/xpaths/templates/xpaths/_panel.html`,
-`app/modules/xpaths/templates/xpaths/_row.html`, `app/modules/xpaths/templates/xpaths/xpaths.html`,
-`tests/integration/xpaths/test_edit.py`
+**Files:** `app/modules/profiles/routes.py`, `app/modules/profiles/templates/profiles/{profiles,_table,_row}.html`,
+`app/web/routes.py`, `app/web/templates/home.html`, `tests/integration/profiles/test_list.py`
 
 **Scope:** M
 
-### Task 6: Panel lịch sử và "Dùng lại"
+### Task 6: Panel thêm/sửa
 
 **Mô tả:**
 
-- Thêm icon `history` từ `lucide-static` 1.96.0.
-- `GET /xpaths/{id}/history` (`xpaths.view`): tối đa 50 dòng mới nhất, mỗi dòng có giờ, người đổi, giá trị, nút sao chép; dòng
-  đầu đánh dấu "Đang dùng"; các dòng còn lại có "Dùng lại" (`xpaths.manage`, qua hộp xác nhận).
-- `POST /xpaths/{id}/revert/{revision_id}` (`xpaths.manage`).
+- Panel thêm: tên, OS, ô chọn proxy, ô chọn Gmail, ghi chú.
+- `GET /profiles/_proxy-options?q=` (tối đa 20, tìm theo tên, host, IP ra, quốc gia; có "Không dùng proxy").
+- `GET /profiles/_gmail-options?q=&selected=` (tối đa 20, chỉ Gmail còn trống hoặc của profile đang sửa).
+- Panel sửa: OS chỉ đọc, khối Fingerprint chỉ đọc, dòng nhắc khi profile đang mở (qua `blocked_reason`).
+- Lỗi xác thực trả 422, hiện dưới ô, giữ giá trị đã gõ và Gmail đã chọn.
 
 **Acceptance criteria:**
 
-- [x] Sau 3 lần đổi giá trị: panel có 3 dòng đúng thứ tự, đúng người; dòng đầu là "Đang dùng".
-- [x] "Dùng lại" dòng cũ → giá trị hiện tại đổi, panel có 4 dòng, bảng làm mới.
-- [x] `revision_id` của XPath khác → 404; người chỉ có `xpaths.view` thấy lịch sử nhưng không có nút "Dùng lại" và POST bị 403.
-- [x] Giá trị cũ không còn hợp lệ theo `lxml` (ví dụ dữ liệu cũ) → báo lỗi, không đổi gì.
+- [ ] Thêm profile có proxy và 2 Gmail → bảng hiện dòng mới.
+- [ ] Ô chọn Gmail không hiện Gmail của profile khác; POST thẳng id của Gmail đó → 422 kèm lỗi.
+- [ ] Ô chọn proxy tìm được theo IP ra; chọn "Không dùng proxy" → profile không có proxy.
+- [ ] Panel sửa hiện user agent, màn hình, số nhân, GPU.
+- [ ] Chỉ có `profiles.view` → 403 ở thêm, sửa và hai route tìm.
 
-**Verification:** `uv run pytest tests/integration/xpaths/test_history.py tests/unit/test_icons.py`, gate xanh.
+**Verification:** `uv run pytest tests/integration/profiles/test_edit.py`, gate xanh.
 
 **Dependencies:** Task 5
 
-**Files:** `app/web/static/icons/history.svg`, `app/modules/xpaths/routes.py`,
-`app/modules/xpaths/templates/xpaths/_history.html`, `app/modules/xpaths/templates/xpaths/_row.html`,
-`tests/integration/xpaths/test_history.py`
+**Files:** `app/modules/profiles/routes.py`,
+`app/modules/profiles/templates/profiles/{_panel,_proxy_options,_gmail_options}.html`, `app/web/static/js/app.js` (chọn
+bằng bàn phím, nếu cần), `tests/integration/profiles/test_edit.py`
+
+**Scope:** L (gần giới hạn; nếu quá 5 file thì tách ô chọn Gmail thành task 6b)
+
+### Task 7: Tạo lại fingerprint, nhân bản, xóa
+
+**Mô tả:**
+
+- Hộp xác nhận "Tạo lại fingerprint" (chọn lại OS), "Nhân bản" (nêu cái gì được chép), "Xóa" (nêu cookie và đăng nhập mất).
+- Chọn nhiều dòng: "Xóa đã chọn", báo số đã xóa và số bỏ qua.
+- Guard chặn thì toast báo lý do.
+
+**Acceptance criteria:**
+
+- [ ] Tạo lại → khối fingerprint trong panel đổi; bảng làm mới.
+- [ ] Nhân bản → bảng có "(bản sao)", panel sửa của bản sao mở ra.
+- [ ] Xóa một và xóa nhiều → dòng mất, thư mục mất; guard thử (đăng ký trong test) chặn được cả hai.
+- [ ] Chỉ có `profiles.view` → 403 ở cả ba.
+
+**Verification:** `uv run pytest tests/integration/profiles/test_actions.py`, gate xanh.
+
+**Dependencies:** Task 6
+
+**Files:** `app/modules/profiles/routes.py`, `app/modules/profiles/templates/profiles/{_confirm,_row,profiles}.html`,
+`tests/integration/profiles/test_actions.py`
 
 **Scope:** M
 
 ### Checkpoint 2
 
-- [x] Gate xanh, coverage ≥ 80%; test Linux xanh.
+- [ ] Gate xanh, coverage ≥ 80%; test Linux xanh.
 
 ---
 
 ## Phase 3: Hoàn tất
 
-### Task 7: e2e xpaths, README, đưa lên bench, chuẩn bị PR
+### Task 8: e2e profiles, README, bench
 
 **Mô tả:**
 
-- e2e:
-  - admin thêm XPath, thấy trong bảng; giá trị sai cú pháp thấy lỗi dưới ô;
-  - sửa giá trị, mở lịch sử thấy hai dòng, "Dùng lại" dòng cũ;
-  - xóa; dọn dữ liệu e2e khi xong.
-- Một test e2e với người không phải admin (nhóm `member`) không thấy menu XPath và bị 403 khi vào thẳng, nếu e2e identity đã
-  có cách tạo người dùng sẵn; nếu không thì để ở test integration.
-- README: mục XPath (quy tắc mã định danh, cách code gọi `get_xpath`).
+- `e2e/test_profiles.py`:
+  - tạo proxy và 2 Gmail e2e;
+  - thêm profile gán chúng, thấy trong bảng;
+  - mở panel sửa thấy fingerprint; tạo lại thấy đổi;
+  - nhân bản; xóa;
+  - dọn mọi dữ liệu e2e (profile, proxy, Gmail).
+- README: mục Profile (fingerprint cố định, giới hạn màn hình, thư mục dữ liệu, nhân bản, xóa).
 - Bench theo rule một bench:
-  1. Lấy khóa bench.
-  2. Merge `--no-ff feat/xpaths` vào `main` local.
-  3. Dựng lại bench (migration `0005` chạy khi khởi động).
-  4. Chạy toàn bộ e2e hai lần.
-  5. Chụp `/xpaths` và các panel để soát giao diện.
-  6. Báo bạn, rồi trả khóa.
+  1. lấy khóa;
+  2. merge `--no-ff feat/profiles` vào `main` local;
+  3. dựng lại bench (migration `0006`);
+  4. chạy toàn bộ e2e hai lần;
+  5. chụp `/profiles` và các panel;
+  6. trả khóa.
 
 **Acceptance criteria:**
 
-- [x] e2e (core + identity + proxies + gmail + xpaths) xanh hai lần liên tiếp trên bench.
-- [x] Đủ 8 tiêu chí trong `SPEC-xpaths.md`.
+- [ ] e2e (core + identity + proxies + gmail + xpaths + profiles) xanh hai lần liên tiếp trên bench.
+- [ ] Đủ 9 tiêu chí trong `SPEC-profiles.md`.
 
-**Verification:** e2e xanh; bạn đã soát http://localhost:8000/xpaths.
+**Verification:** e2e xanh; bạn soát http://localhost:8000/profiles.
 
-**Dependencies:** Task 1–6
+**Dependencies:** Task 1–7
 
-**Files:** `e2e/test_xpaths.py`, `README.md`
+**Files:** `e2e/test_profiles.py`, `README.md`, `CAPABILITY-MAP.md` (trạng thái)
 
 **Scope:** M
 
 ### Checkpoint cuối
 
-- [x] Bạn đồng ý sau khi soát bench.
-- [x] Push `feat/xpaths` và mở PR (nhánh đích `feat/gmail-accounts`) khi bạn bảo.
+- [ ] Bạn đồng ý sau khi soát bench.
+- [ ] Push `feat/profiles` và mở PR (nhánh đích `feat/xpaths`) khi bạn bảo.
