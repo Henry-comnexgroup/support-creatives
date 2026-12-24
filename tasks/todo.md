@@ -75,10 +75,10 @@ Dòng sai báo `ProxyLineError` kèm lý do tiếng Việt. Thêm `parse_many(te
 
 **Acceptance criteria:**
 
-- [ ] Qua proxy HTTP và proxy SOCKS5 (cả có và không có mật khẩu): `ok`, có IP ra, độ trễ ≥ 0.
-- [ ] Không kết nối được, sai mật khẩu (407), quá thời gian chờ, server trả 5xx, trả dữ liệu không phải IP → đúng câu lỗi
+- [x] Qua proxy HTTP và proxy SOCKS5 (cả có và không có mật khẩu): `ok`, có IP ra, độ trễ ≥ 0.
+- [x] Không kết nối được, sai mật khẩu (407), quá thời gian chờ, server trả 5xx, trả dữ liệu không phải IP → đúng câu lỗi
       tiếng Việt.
-- [ ] `country_of` dùng reader giả trả đúng mã; không có file → `None`.
+- [x] `country_of` dùng reader giả trả đúng mã; không có file → `None`.
 
 **Verification:** `uv run pytest tests/unit/proxies/test_geoip.py tests/integration/proxies/test_checker.py`; test Linux xanh.
 
