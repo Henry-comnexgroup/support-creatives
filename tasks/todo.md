@@ -150,13 +150,13 @@ báo exception nghiệp vụ, không để lộ dữ liệu trong thông báo l�
 
 **Acceptance criteria:**
 
-- [ ] DB tốt → 200, `version` trùng `pyproject.toml`.
-- [ ] DB hỏng (engine trỏ tới đường dẫn không mở được) → 503, `"db":"error"`, không lộ chi tiết lỗi ra response.
+- [x] DB tốt → 200, `version` trùng `pyproject.toml`.
+- [x] DB hỏng (engine trỏ tới đường dẫn không mở được) → 503, `"db":"error"`, không lộ chi tiết lỗi ra response.
 
 **Verification:**
 
-- [ ] `uv run pytest tests/integration/test_health.py` xanh.
-- [ ] Gate xanh.
+- [x] `uv run pytest tests/integration/test_health.py` xanh.
+- [x] Gate xanh.
 
 **Dependencies:** Task 5
 
