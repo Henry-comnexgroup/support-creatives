@@ -2,7 +2,7 @@
 {% from "_macros.html" import page_header, search_box, select, button %}
 {% block title %}Proxy{% endblock %}
 {% block content %}
-{% call page_header("Proxy", page.total ~ " proxy") %}
+{% call page_header("Proxy") %}
   {% if can("proxies.manage") %}
   {{ button("Kiểm tra tất cả", icon_name="refresh-cw", attrs={"hx-post": "/proxies/check", "hx-vals": '{"all": "1"}', "hx-include": "#proxy-filters", "hx-target": "#check-progress", "id": "check-all"}) }}
   {{ button("Nhập danh sách", icon_name="copy", attrs={"hx-get": "/proxies/import", "hx-target": "#panel-body", "id": "import-proxies"}) }}
@@ -11,7 +11,7 @@
 {% endcall %}
 <form class="filters" id="proxy-filters" action="/proxies" method="get" hx-get="/proxies" hx-target="#proxies-table" hx-push-url="true"
       hx-trigger="input changed delay:300ms from:find input[name=q], change from:find select">
-  {{ search_box(value=filters.q, placeholder="Tìm theo tên, host hoặc IP ra") }}
+  {{ search_box(value=filters.q, placeholder="Tìm tên, host, IP ra") }}
   {{ select("status", status_options, value=filters.status, label="Trạng thái") }}
   {{ select("scheme", scheme_options, value=filters.scheme, label="Loại") }}
   {{ select("country", country_options, value=filters.country, label="Quốc gia") }}

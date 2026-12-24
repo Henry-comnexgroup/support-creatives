@@ -2,7 +2,7 @@
 {% from "_macros.html" import page_header, search_box, select, button %}
 {% block title %}Tài khoản{% endblock %}
 {% block content %}
-{% call page_header("Tài khoản", page.total ~ " tài khoản") %}
+{% call page_header("Tài khoản") %}
   {% if can("users.manage") %}
   {{ button("Thêm tài khoản", "primary", "user-plus", attrs={"hx-get": "/users/new", "hx-target": "#panel-body", "id": "add-user"}) }}
   {% endif %}

@@ -103,3 +103,16 @@ def test_members_see_proxies_but_people_without_permissions_do_not(
     assert 'href="/proxies"' in member.get("/").text
     assert nobody.get("/proxies").status_code == 403
     assert 'href="/proxies"' not in nobody.get("/").text
+
+
+def test_the_count_lives_in_the_table_so_it_refreshes_with_it(
+    app: FastAPI, client: TestClient
+) -> None:
+    add(app, "1.1.1.1")
+    add(app, "2.2.2.2")
+
+    partial = client.get(
+        "/proxies", headers={"HX-Request": "true", "HX-Target": "proxies-table"}
+    ).text
+
+    assert '<p class="tbl-meta" data-total="2">2 proxy</p>' in partial
