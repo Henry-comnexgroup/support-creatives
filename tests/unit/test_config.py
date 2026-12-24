@@ -1,0 +1,95 @@
+import pytest
+from cryptography.fernet import Fernet
+from pydantic import ValidationError
+
+from app.config import EXAMPLE_ENCRYPTION_KEY, EXAMPLE_SECRET_KEY, Env, Settings
+from app.tools import genkeys
+
+GOOD_SECRET = "s" * 48
+GOOD_FERNET = Fernet.generate_key().decode()
+
+
+@pytest.fixture(autouse=True)
+def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("SC_ENV", "SC_SECRET_KEY", "SC_ENCRYPTION_KEY", "SC_DATABASE_URL", "SC_DATA_DIR"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def make(**values: object) -> Settings:
+    return Settings(_env_file=None, **values)
+
+
+@pytest.mark.parametrize("env", ["dev", "prod"])
+def test_missing_keys_are_named(env: str) -> None:
+    with pytest.raises(ValidationError) as error:
+        make(env=env)
+
+    assert "SC_SECRET_KEY" in str(error.value)
+    assert "SC_ENCRYPTION_KEY" in str(error.value)
+
+
+def test_example_values_are_rejected() -> None:
+    with pytest.raises(ValidationError) as error:
+        make(env="prod", secret_key=EXAMPLE_SECRET_KEY, encryption_key=EXAMPLE_ENCRYPTION_KEY)
+
+    assert "SC_SECRET_KEY" in str(error.value)
+    assert "SC_ENCRYPTION_KEY" in str(error.value)
+
+
+def test_short_secret_key_is_rejected() -> None:
+    with pytest.raises(ValidationError) as error:
+        make(env="prod", secret_key="short", encryption_key=GOOD_FERNET)
+
+    assert "SC_SECRET_KEY" in str(error.value)
+    assert "SC_ENCRYPTION_KEY" not in str(error.value)
+
+
+def test_invalid_fernet_key_is_rejected() -> None:
+    with pytest.raises(ValidationError) as error:
+        make(env="prod", secret_key=GOOD_SECRET, encryption_key="not-a-fernet-key")
+
+    assert "SC_ENCRYPTION_KEY" in str(error.value)
+    assert "SC_SECRET_KEY" not in str(error.value)
+
+
+def test_valid_keys_are_accepted() -> None:
+    settings = make(env="prod", secret_key=GOOD_SECRET, encryption_key=GOOD_FERNET)
+
+    assert settings.env is Env.PROD
+
+
+def test_test_env_generates_temporary_keys() -> None:
+    settings = make(env="test")
+
+    assert len(settings.secret_key) >= 32
+    Fernet(settings.encryption_key.encode())
+
+
+def test_values_come_from_sc_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SC_ENV", "prod")
+    monkeypatch.setenv("SC_SECRET_KEY", GOOD_SECRET)
+    monkeypatch.setenv("SC_ENCRYPTION_KEY", GOOD_FERNET)
+    monkeypatch.setenv("SC_DATA_DIR", "/data")
+
+    settings = make()
+
+    assert settings.env is Env.PROD
+    assert settings.data_dir.as_posix() == "/data"
+
+
+def test_genkeys_prints_keys_that_settings_accept(capsys: pytest.CaptureFixture[str]) -> None:
+    genkeys.main()
+
+    lines = dict(line.split("=", 1) for line in capsys.readouterr().out.strip().splitlines())
+    settings = make(
+        env="prod", secret_key=lines["SC_SECRET_KEY"], encryption_key=lines["SC_ENCRYPTION_KEY"]
+    )
+
+    assert settings.secret_key == lines["SC_SECRET_KEY"]
+
+
+def test_check_reports_problems_and_exit_code(capsys: pytest.CaptureFixture[str]) -> None:
+    from app.config import check
+
+    assert check(env_file=None) == 1
+    assert "SC_SECRET_KEY" in capsys.readouterr().err
