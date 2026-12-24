@@ -46,16 +46,16 @@ Commit đầu tiên của nhánh gồm luôn `CAPABILITY-MAP.md`, `SPEC-core.md`
 
 **Acceptance criteria:**
 
-- [ ] `docker build --target test` thành công.
-- [ ] Container test chạy với `--network none` vẫn xanh, kể cả test Camoucat: trình duyệt và model fingerprint đã nằm
+- [x] `docker build --target test` thành công.
+- [x] Container test chạy với `--network none` vẫn xanh, kể cả test Camoucat: trình duyệt và model fingerprint đã nằm
       sẵn trong image.
-- [ ] Trên Windows, `uv run pytest` báo test Camoucat là skipped, không lỗi.
+- [x] Trên Windows, `uv run pytest` báo test Camoucat là skipped, không lỗi.
 
 **Verification:**
 
-- [ ] Lệnh "Test Linux" ở đầu file xanh.
-- [ ] `docker run --rm support-creatives:test id -u` in ra `1000`.
-- [ ] Gate xanh.
+- [x] Lệnh "Test Linux" ở đầu file xanh.
+- [x] `docker run --rm support-creatives:test id -u` in ra `1000`.
+- [x] Gate xanh.
 
 **Dependencies:** Task 1
 
@@ -65,8 +65,8 @@ Commit đầu tiên của nhánh gồm luôn `CAPABILITY-MAP.md`, `SPEC-core.md`
 
 ### Checkpoint 1
 
-- [ ] Gate xanh trên Windows.
-- [ ] Image test xanh với `--network none`.
+- [x] Gate xanh trên Windows.
+- [x] Image test xanh với `--network none`.
 - [ ] Báo bạn danh sách gói apt cuối cùng và kích thước image, rồi mới làm Phase 2.
 
 ---

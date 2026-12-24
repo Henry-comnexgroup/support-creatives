@@ -47,12 +47,12 @@ Làm trong worktree `D:\support-creatives-core`, nhánh `feat/core`. Khi xong th
 ### Phase 1: Nền móng và rủi ro lớn nhất
 
 - [x] Task 1: Khung dự án và gate chạy được
-- [ ] Task 2: Image test có Camoucat và mở được trình duyệt trong container
+- [x] Task 2: Image test có Camoucat và mở được trình duyệt trong container
 
 ### Checkpoint 1
 
-- [ ] Gate xanh trên Windows
-- [ ] Image test xanh khi chạy với `--network none`
+- [x] Gate xanh trên Windows
+- [x] Image test xanh khi chạy với `--network none`
 - [ ] Báo bạn kết quả rồi mới làm tiếp
 
 ### Phase 2: Cấu hình, database, health, image chạy thật
