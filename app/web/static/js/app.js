@@ -145,6 +145,42 @@
     });
   }
 
+  // ---------- select many rows ----------
+  // A checkbox with data-select-all="<form id>" ticks every checkbox bound to that form
+  // (form="<form id>"); [data-selected-count="<form id>"] shows how many are ticked.
+  function rowBoxes(formId) {
+    return [...document.querySelectorAll(`input[type="checkbox"][form="${formId}"]`)];
+  }
+
+  function refreshSelection(formId) {
+    const boxes = rowBoxes(formId);
+    const ticked = boxes.filter((box) => box.checked).length;
+    document.querySelectorAll(`[data-selected-count="${formId}"]`).forEach((el) => {
+      el.textContent = `${ticked} đã chọn`;
+    });
+    document.querySelectorAll(`[data-select-all="${formId}"]`).forEach((all) => {
+      all.checked = boxes.length > 0 && ticked === boxes.length;
+      all.indeterminate = ticked > 0 && ticked < boxes.length;
+    });
+  }
+
+  document.addEventListener("change", (event) => {
+    const target = event.target;
+    if (target.matches("[data-select-all]")) {
+      rowBoxes(target.dataset.selectAll).forEach((box) => {
+        box.checked = target.checked;
+      });
+      refreshSelection(target.dataset.selectAll);
+    } else if (target.matches('input[type="checkbox"][form]')) {
+      refreshSelection(target.getAttribute("form"));
+    }
+  });
+
+  // The table was replaced: the new rows start unticked.
+  document.addEventListener("htmx:afterSettle", () => {
+    document.querySelectorAll("[data-select-all]").forEach((all) => refreshSelection(all.dataset.selectAll));
+  });
+
   // ---------- shared listeners ----------
   document.addEventListener("click", (event) => {
     const target = event.target;

@@ -1,0 +1,18 @@
+{% from "_macros.html" import pill, icon_button %}
+{% set status_map = {"ok": ("Hoạt động", "green"), "error": ("Lỗi", "red"), "unchecked": ("Chưa kiểm tra", "gray")} %}
+<tr data-proxy-row="{{ p.host }}" id="proxy-{{ p.id }}">
+  <td class="sel">{% if can("proxies.manage") %}<input type="checkbox" name="ids" value="{{ p.id }}" form="proxy-bulk" aria-label="Chọn {{ p.label }}">{% endif %}</td>
+  <td><b>{{ p.label }}</b><small class="sub">{{ p.endpoint }}</small></td>
+  <td>{{ p.username or "—" }}</td>
+  <td><span{% if p.status == "error" and p.last_error %} title="{{ p.last_error }}"{% endif %}>{{ pill(*status_map[p.status]) }}</span></td>
+  <td>{% if p.exit_ip %}{{ p.exit_ip }}{% if p.country_code %} <span class="chip">{{ p.country_code }}</span>{% endif %}{% else %}<span class="dash">—</span>{% endif %}</td>
+  <td class="num">{{ "%d ms" % p.latency_ms if p.latency_ms is not none else "—" }}</td>
+  <td>{{ p.last_checked_at | dt if p.last_checked_at else "Chưa kiểm tra" }}</td>
+  <td class="act">
+    {% if can("proxies.manage") %}
+    {{ icon_button("refresh-cw", "Kiểm tra " ~ p.label, attrs={"hx-post": "/proxies/%d/check" % p.id, "hx-target": "#proxy-%d" % p.id, "hx-swap": "outerHTML"}) }}
+    {{ icon_button("pencil", "Sửa " ~ p.label, attrs={"hx-get": "/proxies/%d/edit" % p.id, "hx-target": "#panel-body"}) }}
+    {{ icon_button("trash-2", "Xóa " ~ p.label, "danger", attrs={"hx-post": "/proxies/%d/delete" % p.id, "hx-swap": "none", "hx-confirm": "Xóa proxy " ~ p.label ~ "?", "data-confirm-ok": "Xóa"}) }}
+    {% endif %}
+  </td>
+</tr>

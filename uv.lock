@@ -499,6 +499,11 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/89/cf/47238c5b6763fb4467dd13e2b5a2c17b95bf96838280421a8f9818655c9b/httpx2-2.18.2-py3-none-any.whl", hash = "sha256:fd5a5442460e9ee9ca8c20cb8a804353a6405b53ede0deb63eecc530e357acc9", size = 100319, upload-time = "2026-12-23T19:01:50.627Z" },
 ]
 
+[package.optional-dependencies]
+socks = [
+    { name = "socksio" },
+]
+
 [[package]]
 name = "httpx2-jsfetch"
 version = "1.0"
@@ -1089,6 +1094,15 @@ wheels = [
 ]
 
 [[package]]
+name = "socksio"
+version = "1.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/f8/5c/48a7d9495be3d1c651198fd99dbb6ce190e2274d0f28b9051307bdec6b85/socksio-1.0.0.tar.gz", hash = "sha256:f88beb3da5b5c38b9890469de67d0cb0f9d494b78b106ca1845f96c10b91c4ac", size = 19055, upload-time = "2020-04-17T15:50:34.664Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/37/c3/6eeb6034408dac0fa653d126c9204ade96b819c936e136c5e8a6897eee9c/socksio-1.0.0-py3-none-any.whl", hash = "sha256:95dc1f15f9b34e8d7b16f06d74b8ccf48f609af32ab33c608d08761c5dcbb1f3", size = 12763, upload-time = "2020-04-17T15:50:31.878Z" },
+]
+
+[[package]]
 name = "sqlalchemy"
 version = "2.1.10"
 source = { registry = "https://pypi.org/simple" }
@@ -1132,7 +1146,9 @@ dependencies = [
     { name = "camoucat", extra = ["geoip"] },
     { name = "cryptography" },
     { name = "fastapi" },
+    { name = "httpx2", extra = ["socks"] },
     { name = "jinja2" },
+    { name = "maxminddb" },
     { name = "pwdlib", extra = ["argon2"] },
     { name = "pydantic-settings" },
     { name = "python-multipart" },
@@ -1142,7 +1158,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "httpx2" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "ruff" },
@@ -1154,7 +1169,9 @@ requires-dist = [
     { name = "camoucat", extras = ["geoip"], specifier = "==0.5.12" },
     { name = "cryptography", specifier = ">=51,<52" },
     { name = "fastapi", specifier = ">=0.168,<0.169" },
+    { name = "httpx2", extras = ["socks"], specifier = ">=2.18,<2.19" },
     { name = "jinja2", specifier = ">=3.1.6,<3.2" },
+    { name = "maxminddb", specifier = ">=3.3,<4" },
     { name = "pwdlib", extras = ["argon2"], specifier = ">=0.4,<0.5" },
     { name = "pydantic-settings", specifier = ">=2.16,<2.17" },
     { name = "python-multipart", specifier = ">=0.0.37" },
@@ -1164,7 +1181,6 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "httpx2", specifier = ">=2.18,<2.19" },
     { name = "pytest", specifier = ">=9.2,<9.3" },
     { name = "pytest-cov", specifier = ">=7.1,<7.2" },
     { name = "ruff", specifier = ">=0.17,<0.18" },

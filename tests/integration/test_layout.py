@@ -37,15 +37,15 @@ def test_static_links_carry_the_version_for_cache_busting(client: TestClient) ->
 
 
 def test_registered_nav_items_show_in_their_sections(app: FastAPI, client: TestClient) -> None:
-    app.state.nav.register(NavItem("Proxy", "/proxies", "globe", order=20))
-    app.state.nav.register(NavItem("Profile", "/profiles", "app-window", order=10))
+    app.state.nav.register(NavItem("Mục thử hai", "/thu-hai", "globe", order=2))
+    app.state.nav.register(NavItem("Mục thử một", "/thu-mot", "app-window", order=1))
     app.state.nav.register(NavItem("Thử nghiệm", "/thu-nghiem", "users", section="admin"))
 
     html = client.get("/").text
 
-    assert html.index("Profile") < html.index("Proxy") < html.index("Quản trị")
-    assert html.index("Quản trị") < html.index("Thử nghiệm")
-    assert 'href="/proxies"' in html
+    assert html.index("Mục thử một") < html.index("Mục thử hai") < html.index(">Quản trị<")
+    assert html.index(">Quản trị<") < html.index("Thử nghiệm")
+    assert 'href="/thu-hai"' in html
 
 
 def test_user_footer_shows_the_logged_in_admin(client: TestClient) -> None:

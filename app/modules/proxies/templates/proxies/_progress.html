@@ -1,0 +1,9 @@
+{% if run %}
+<div class="progress{% if run.finished %} done{% endif %}"{% if not run.finished %} hx-get="/proxies/check/status" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %} data-check-progress>
+  <div class="progress-text">
+    {% if run.finished %}Đã kiểm tra xong {{ run.total }} proxy: {{ run.ok }} hoạt động, {{ run.failed }} lỗi.
+    {% else %}Đang kiểm tra {{ run.done }}/{{ run.total }} proxy…{% endif %}
+  </div>
+  <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="{{ run.total }}" aria-valuenow="{{ run.done }}"><span style="width: {{ run.percent }}%"></span></div>
+</div>
+{% endif %}
