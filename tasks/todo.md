@@ -103,14 +103,14 @@ báo exception nghiệp vụ, không để lộ dữ liệu trong thông báo l�
 
 **Acceptance criteria:**
 
-- [ ] Mã hóa rồi giải mã ra đúng chuỗi ban đầu, kể cả tiếng Việt có dấu.
-- [ ] Giải mã bằng khóa khác → `DecryptionError`, thông báo không chứa dữ liệu.
-- [ ] Mã hóa hai lần cùng một chuỗi cho ra hai kết quả khác nhau.
+- [x] Mã hóa rồi giải mã ra đúng chuỗi ban đầu, kể cả tiếng Việt có dấu.
+- [x] Giải mã bằng khóa khác → `DecryptionError`, thông báo không chứa dữ liệu.
+- [x] Mã hóa hai lần cùng một chuỗi cho ra hai kết quả khác nhau.
 
 **Verification:**
 
-- [ ] `uv run pytest tests/unit/test_crypto.py` xanh.
-- [ ] Gate xanh.
+- [x] `uv run pytest tests/unit/test_crypto.py` xanh.
+- [x] Gate xanh.
 
 **Dependencies:** Task 3
 
