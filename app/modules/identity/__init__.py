@@ -4,4 +4,7 @@ from fastapi import FastAPI
 
 
 def register(app: FastAPI) -> None:
-    """Attach identity to the app (middleware, routes, menu); filled in by later tasks."""
+    from app.modules.identity.service_roles import sync_permissions
+
+    with app.state.sessionmaker() as db:
+        sync_permissions(db)

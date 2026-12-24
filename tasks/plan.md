@@ -46,7 +46,7 @@ Khi PR #1 merge, rebase chỉ phần của identity lên `origin/main` bằng
 
 - [x] Task 1: Danh sách module, model identity, migration `0002_identity` có sẵn nhóm `admin` và `member`
 - [x] Task 2: Mật khẩu: băm Argon2id, quy tắc, sinh mật khẩu tạm
-- [ ] Task 3: Registry quyền, đồng bộ khi khởi động, tính quyền thực tế
+- [x] Task 3: Registry quyền, đồng bộ khi khởi động, tính quyền thực tế
 
 ### Checkpoint 1
 

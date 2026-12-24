@@ -71,10 +71,10 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Khai báo trùng mã → lỗi. Mã phải đúng dạng `<module>.<hành động>`.
-- [ ] Đồng bộ lần hai sau khi admin bỏ một quyền khỏi `member` thì không tự thêm lại; quyền bị xóa khỏi code biến mất khỏi
+- [x] Khai báo trùng mã → lỗi. Mã phải đúng dạng `<module>.<hành động>`.
+- [x] Đồng bộ lần hai sau khi admin bỏ một quyền khỏi `member` thì không tự thêm lại; quyền bị xóa khỏi code biến mất khỏi
       mọi nhóm.
-- [ ] Người thuộc `admin` có cả quyền vừa khai báo sau đó; người thuộc hai nhóm có hợp quyền của hai nhóm.
+- [x] Người thuộc `admin` có cả quyền vừa khai báo sau đó; người thuộc hai nhóm có hợp quyền của hai nhóm.
 
 **Verification:** `uv run pytest tests/unit/identity/test_permissions.py tests/integration/identity/test_permission_sync.py`,
 gate xanh.
