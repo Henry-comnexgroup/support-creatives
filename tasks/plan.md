@@ -59,7 +59,7 @@ Làm trong worktree `D:\support-creatives-core`, nhánh `feat/core`. Khi xong th
 
 - [x] Task 3: Cấu hình `SC_*`, chặn khóa thiếu hoặc khóa mẫu, lệnh sinh khóa
 - [x] Task 4: Mã hóa dữ liệu bí mật (`app/crypto.py`)
-- [ ] Task 5: Lớp database và migration baseline
+- [x] Task 5: Lớp database và migration baseline
 - [ ] Task 6: Endpoint `/healthz`
 - [ ] Task 7: Image runtime, entrypoint và `compose.yaml`
 

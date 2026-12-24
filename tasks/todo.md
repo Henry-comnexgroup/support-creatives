@@ -126,14 +126,14 @@ báo exception nghiệp vụ, không để lộ dữ liệu trong thông báo l�
 
 **Acceptance criteria:**
 
-- [ ] `alembic upgrade head` rồi `alembic downgrade base` chạy sạch trên DB trống.
-- [ ] Kết nối mới có `PRAGMA journal_mode` = `wal` và `PRAGMA foreign_keys` = `1`.
-- [ ] Fixture `db` cho mỗi test một DB riêng, đã chạy migration.
+- [x] `alembic upgrade head` rồi `alembic downgrade base` chạy sạch trên DB trống.
+- [x] Kết nối mới có `PRAGMA journal_mode` = `wal` và `PRAGMA foreign_keys` = `1`.
+- [x] Fixture `db` cho mỗi test một DB riêng, đã chạy migration.
 
 **Verification:**
 
-- [ ] `uv run pytest tests/integration/test_migrations.py tests/integration/test_db.py` xanh.
-- [ ] Gate xanh.
+- [x] `uv run pytest tests/integration/test_migrations.py tests/integration/test_db.py` xanh.
+- [x] Gate xanh.
 
 **Dependencies:** Task 3
 
