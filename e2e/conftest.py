@@ -81,7 +81,7 @@ def new_context(browser: Browser, **options: Any) -> BrowserContext:
 
 
 @pytest.fixture(scope="session")
-def admin_state(browser: Browser, base_url: str) -> dict[str, Any]:
+def admin_state(browser: Browser, base_url: str) -> Iterator[dict[str, Any]]:
     """Log the bench admin in once; on a fresh bench, swap the first-admin password first."""
     email = os.environ["SC_E2E_ADMIN_EMAIL"]
     password = os.environ["SC_E2E_ADMIN_PASSWORD"]
@@ -95,7 +95,15 @@ def admin_state(browser: Browser, base_url: str) -> dict[str, Any]:
     expect(page.locator(".sb-user")).to_be_visible()
     state = context.storage_state()
     context.close()
-    return state
+    yield state
+    # log this run's admin session out so runs do not pile up sessions on the bench
+    context = new_context(browser, storage_state=state)
+    page = context.new_page()
+    page.goto(f"{base_url}/")
+    page.click(".sb-user")
+    page.get_by_role("menuitem", name="Đăng xuất").click()
+    page.wait_for_url(f"{base_url}/login")
+    context.close()
 
 
 @pytest.fixture
