@@ -43,8 +43,10 @@ def _icon_svg(name: str) -> str:
         raise ValueError(f"Tên icon không hợp lệ: {name!r}")
     raw = (STATIC_DIR / "icons" / f"{name}.svg").read_text(encoding="utf-8")
     svg = raw[raw.index("<svg") :]
-    svg = re.sub(r'\s(?:class|width|height)="[^"]*"', "", svg)
-    return re.sub(r"\s+", " ", svg).replace("> <", "><").strip()
+    open_tag, rest = svg.split(">", 1)
+    # Size and class come from CSS, but only on the root <svg>: inner <rect> keeps its own.
+    open_tag = re.sub(r'\s(?:class|width|height)="[^"]*"', "", open_tag)
+    return re.sub(r"\s+", " ", f"{open_tag}>{rest}").replace("> <", "><").strip()
 
 
 def icon(name: str, cls: str = "ico") -> Markup:
