@@ -373,7 +373,7 @@ gate xanh.
 
 ### Checkpoint 3
 
-- [ ] Gate xanh, coverage ≥ 80%; test Linux xanh.
+- [x] Gate xanh, coverage ≥ 80%; test Linux xanh.
 
 ---
 

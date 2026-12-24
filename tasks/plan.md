@@ -76,7 +76,7 @@ Khi PR #1 merge, rebase chỉ phần của identity lên `origin/main` bằng
 
 ### Checkpoint 3
 
-- [ ] Gate xanh, coverage ≥ 80%; test Linux xanh
+- [x] Gate xanh, coverage ≥ 80%; test Linux xanh
 
 ### Phase 4: Hoàn tất
 
