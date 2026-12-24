@@ -357,9 +357,9 @@ gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] Tạo nhóm có `users.view` rồi gán cho thành viên → thành viên thấy `/users` nhưng không thấy nút thêm/sửa.
-- [ ] Gọi thẳng `POST` sửa nhóm `admin` hoặc xóa `member` → bị từ chối, dữ liệu không đổi.
-- [ ] Xóa nhóm còn người → bị chặn và báo số người; nhóm trống → xóa được.
+- [x] Tạo nhóm có `users.view` rồi gán cho thành viên → thành viên thấy `/users` nhưng không thấy nút thêm/sửa.
+- [x] Gọi thẳng `POST` sửa nhóm `admin` hoặc xóa `member` → bị từ chối, dữ liệu không đổi.
+- [x] Xóa nhóm còn người → bị chặn và báo số người; nhóm trống → xóa được.
 
 **Verification:** `uv run pytest tests/integration/identity/test_roles.py`, gate xanh.
 

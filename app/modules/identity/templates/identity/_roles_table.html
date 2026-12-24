@@ -1,0 +1,16 @@
+{% from "_macros.html" import table, pill, icon_button %}
+{% call table(["Nhóm", ("Số người", "num"), "Quyền", ("", "act")], label="Danh sách nhóm quyền") %}
+  {% for r, holders in rows %}
+  <tr data-role-row="{{ r.key }}">
+    <td><b>{{ r.name }}</b>{% if r.description %}<small class="sub">{{ r.description }}</small>{% endif %}</td>
+    <td class="num">{{ holders }}</td>
+    <td>{% if r.is_system %}{{ pill("Toàn quyền", "blue") }}{% else %}{{ r.permissions | length }} quyền{% endif %}</td>
+    <td class="act">
+      {{ icon_button("pencil", "Sửa nhóm " ~ r.name, attrs={"hx-get": "/roles/%d/edit" % r.id, "hx-target": "#panel-body"}) }}
+      {% if not r.is_system and r.key != "member" %}
+      {{ icon_button("trash-2", "Xóa nhóm " ~ r.name, "danger", attrs={"hx-post": "/roles/%d/delete" % r.id, "hx-swap": "none", "hx-confirm": "Xóa nhóm " ~ r.name ~ "?", "data-confirm-ok": "Xóa"}) }}
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+{% endcall %}

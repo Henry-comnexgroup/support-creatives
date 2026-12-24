@@ -29,11 +29,11 @@ def template_context(request: Request) -> dict[str, Any]:
 
 
 def register(app: FastAPI) -> None:
-    from app.modules.identity import routes_account, routes_auth, routes_users
+    from app.modules.identity import routes_account, routes_auth, routes_roles, routes_users
     from app.modules.identity.bootstrap import ensure_first_admin
     from app.modules.identity.middleware import AuthMiddleware
     from app.modules.identity.passwords import Passwords
-    from app.modules.identity.permissions import USERS_VIEW
+    from app.modules.identity.permissions import ROLES_MANAGE, USERS_VIEW
     from app.modules.identity.service_roles import sync_permissions
 
     app.state.passwords = Passwords(fast=app.state.settings.env is Env.TEST)
@@ -45,7 +45,18 @@ def register(app: FastAPI) -> None:
     app.include_router(routes_auth.router)
     app.include_router(routes_account.router)
     app.include_router(routes_users.router)
+    app.include_router(routes_roles.router)
     app.state.nav.register(
         NavItem("Tài khoản", "/users", "users", section="admin", order=10, permission=USERS_VIEW)
+    )
+    app.state.nav.register(
+        NavItem(
+            "Nhóm quyền",
+            "/roles",
+            "shield-check",
+            section="admin",
+            order=20,
+            permission=ROLES_MANAGE,
+        )
     )
     app.add_middleware(AuthMiddleware)

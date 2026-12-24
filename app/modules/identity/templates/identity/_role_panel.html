@@ -1,0 +1,33 @@
+{% from "_macros.html" import panel, field, button, note %}
+{% set readonly = role is not none and role.is_system %}
+{% call panel(("Nhóm " ~ role.name) if role else "Thêm nhóm quyền") %}
+<form class="panel-form" hx-post="{{ '/roles/%d' % role.id if role else '/roles' }}" hx-target="#panel-body">
+  <div class="panel-b">
+    {% if readonly %}
+    {{ note("Nhóm Quản trị viên luôn có toàn quyền, kể cả quyền của các chức năng thêm sau. Nhóm này không sửa được.", "blue") }}
+    {% else %}
+    {{ field("name", "Tên nhóm", value=form.name, required=True, error=errors.name, attrs={"autofocus": True}) }}
+    {{ field("description", "Mô tả", value=form.description, error=errors.description) }}
+    {% endif %}
+    {% for group, perms in permission_groups %}
+    <fieldset class="field checks">
+      <legend>{{ group }}</legend>
+      {% for p in perms %}
+      <label class="check">
+        <input type="checkbox" name="permissions" value="{{ p.key }}"{% if readonly or p.key in form.permissions %} checked{% endif %}{% if readonly %} disabled{% endif %}>
+        <span><b>{{ p.label }}</b><small>{{ p.key }}</small></span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    {% endfor %}
+  </div>
+  <div class="panel-f">
+    {% if readonly %}
+    {{ button("Đóng", attrs={"data-panel-close": ""}) }}
+    {% else %}
+    {{ button("Hủy", attrs={"data-panel-close": ""}) }}
+    {{ button("Lưu nhóm" if role else "Tạo nhóm", "primary", type="submit") }}
+    {% endif %}
+  </div>
+</form>
+{% endcall %}
