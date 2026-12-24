@@ -66,7 +66,8 @@ curl http://localhost:8000/healthz
   - e2e đọc `var/e2e.env` (không commit) gồm `SC_E2E_ADMIN_EMAIL`, `SC_E2E_ADMIN_PASSWORD`, `SC_ADMIN_PASSWORD`, và
     `SC_BASE_URL` (tùy chọn).
   - Lần đầu, e2e tự đổi mật khẩu khởi tạo của admin sang `SC_E2E_ADMIN_PASSWORD`.
-  - Mỗi lần chạy tạo vài tài khoản `e2e-…@example.com` (cuối cùng bị khóa).
+  - Mỗi lần chạy tạo vài tài khoản `e2e-…@example.com` trên bench (bài test khóa tài khoản khóa một trong số đó) và
+    tự đăng xuất phiên admin của nó khi xong.
 
 ## Quy trình làm một module
 
