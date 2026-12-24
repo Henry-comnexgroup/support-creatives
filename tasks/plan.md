@@ -1,111 +1,102 @@
-# Implementation Plan: identity (support-creatives)
+# Implementation Plan: proxies (support-creatives)
 
-Spec: `SPEC-identity.md` (đã duyệt 2026-12-24). Bản đồ: `CAPABILITY-MAP.md`. Chi tiết từng task: `tasks/todo.md`.
-Plan của module trước: `tasks/archive/core-plan.md`. Trạng thái: **xong**, PR #2.
+Spec: `SPEC-proxies.md` (đã duyệt 2026-12-24). Bản đồ: `CAPABILITY-MAP.md` (D15). Chi tiết từng task: `tasks/todo.md`.
+Plan cũ: `tasks/archive/`. Trạng thái: **chờ duyệt**.
 
 ## Overview
 
-Đưa cả app vào sau đăng nhập, rồi thêm quản lý tài khoản và nhóm quyền, kèm cơ chế quyền mà các module sau dùng lại:
-`registry.declare(...)`, `require(...)`, `can(...)` và lọc menu theo quyền.
+Thêm kho proxy:
 
-Làm trong worktree `D:\support-creatives-identity`, nhánh `feat/identity`. Nhánh này đang xếp chồng lên `feat/core`.
-Khi PR #1 merge, rebase chỉ phần của identity lên `origin/main` bằng
-`git rebase --onto origin/main caf723b feat/identity` (`caf723b` là đỉnh của `feat/core` lúc tách nhánh).
+- thêm, sửa, xóa; dán cả danh sách để nhập một lần;
+- kiểm tra một hoặc nhiều proxy: còn sống không, IP ra, quốc gia, độ trễ;
+- cung cấp hàm cho `profiles` và `browser-runtime` dùng sau này.
+
+Làm trong worktree `D:\support-creatives-proxies`, nhánh `feat/proxies`, xếp chồng lên `feat/identity`. PR sẽ có nhánh đích là
+`feat/identity`; khi các PR trước merge thì rebase `--onto`.
 
 ## Architecture Decisions
 
-- **Danh sách module ở `app/modules/__init__.py`.** `create_app()` lần lượt gọi `register(app)` của từng module, `identity`
-  đứng đầu vì nó gắn middleware.
-- **Middleware viết dạng ASGI thuần, không dùng `BaseHTTPMiddleware`.** Một middleware làm ba việc:
-  - nạp phiên, gắn `user` và quyền vào `request.state`;
-  - chặn mặc định mọi đường dẫn không công khai;
-  - kiểm tra CSRF.
+- **Kiểm tra proxy làm sớm (Phase 1)** vì là phần rủi ro nhất: `httpx2` là bản fork mới, cần xác nhận cách truyền proxy và
+  socks5 chạy được.
+- **`checker.check(url, settings, transport=None)` là hàm async thuần:** không đụng database, trả về kết quả (thành công hoặc
+  lỗi đã dịch). Trong test, phần mạng được thay bằng proxy tạm thật hoặc bằng `MockTransport`.
+- **Proxy tạm thật trong test** (thư viện chuẩn Python, luồng riêng, cổng ngẫu nhiên trên 127.0.0.1):
+  - proxy HTTP: chuyển tiếp request dạng URL đầy đủ, có thể đòi tên đăng nhập/mật khẩu để sinh lỗi 407;
+  - proxy SOCKS5: có và không có tên đăng nhập;
+  - một server tạm trả `{"ip": "..."}` làm `SC_PROXY_CHECK_URL`.
 
-  Với form `application/x-www-form-urlencoded`, middleware đọc body để lấy `csrf_token` rồi trả lại nguyên body cho route.
-  Form `multipart` phải gửi token qua header (HTMX).
-- **Hook cho `render()` của core:** thêm danh sách `app.state.context_processors`. `identity` đăng ký một hàm đưa
-  `current_user`, `can()`, `csrf_token` vào template và lọc menu theo quyền.
-- **Đồng hồ thay được trong test:** `app/modules/identity/clock.py` có `now()`, test thay hàm này để kiểm tra phiên
-  hết hạn và khóa đăng nhập.
-- **Thời gian lưu UTC có múi giờ:** thêm kiểu `UTCDateTime` vào `app/db.py`, vì SQLite trả về datetime không múi giờ.
-- **Quyền của `admin`** là một giá trị đặc biệt "tất cả", không lưu từng dòng. Nhờ vậy quyền của module mới tự có ngay.
-- **Argon2id trong test** dùng tham số nhẹ (chỉ khi `SC_ENV=test`), để test không chậm.
-- **Fixture test mới:**
-  - `client`: admin đã đăng nhập và tự gửi header CSRF; đổi nghĩa so với core để test cũ vẫn chạy;
-  - `anon_client`: chưa đăng nhập;
-  - `make_user()` và `login_as()`: tạo phiên trực tiếp qua service, không đi qua form.
-- **e2e cần tài khoản admin trên bench:**
-  - `.env` của bench có `SC_ADMIN_EMAIL`/`SC_ADMIN_PASSWORD` (mật khẩu khởi tạo);
-  - e2e đọc `SC_E2E_ADMIN_EMAIL`/`SC_E2E_ADMIN_PASSWORD` từ `var/e2e.env` (cục bộ, không commit);
-  - fixture e2e: nếu admin còn bị bắt đổi mật khẩu thì đổi từ mật khẩu khởi tạo sang mật khẩu e2e, nên chạy lại bao nhiêu
-    lần cũng được.
+  Chạy được trên Windows và trong container `--network none`.
+- **Tra quốc gia:**
+  - `geoip.py` mở file `.mmdb` lần đầu cần dùng, theo `SC_GEOIP_DB` hoặc tự tìm trong `~/.cache/camoucore/geoip/mmdb/`;
+  - không có file thì trả `None` (máy dev Windows thường không có);
+  - test dùng một reader giả.
+- **Kiểm tra hàng loạt chạy trong event loop của uvicorn:**
+  - `asyncio.create_task` cùng `Semaphore(SC_PROXY_CHECK_CONCURRENCY)`;
+  - trạng thái lượt chạy (tổng, đã xong, lỗi) giữ ở `app.state.proxy_check_run`; mỗi lúc chỉ một lượt;
+  - ghi database qua `run_in_threadpool`;
+  - giao diện hỏi lại tiến độ bằng HTMX (`hx-trigger="every 2s"`) và phát `proxiesChanged` khi xong.
+
+  App chạy một worker nên cách này đủ dùng; nếu sau này chạy nhiều worker thì phải đổi.
+- **Route async** chỉ dùng cho phần kiểm tra; các thao tác database trong đó chạy qua `run_in_threadpool` để không chặn
+  event loop.
+- **Đọc dòng proxy** là hàm thuần `parse_line(line, default_scheme)`. Host nhận IPv4 hoặc tên miền; IPv6 để sau.
+- **Chặn xóa proxy đang dùng:** danh sách hàm đếm `register_usage_counter(fn)`. Chưa có `profiles` thì danh sách rỗng, xóa
+  luôn được.
+- **"Hiện mật khẩu":** `GET /proxies/{id}/password` trả một đoạn HTML nhỏ, `Cache-Control: no-store`, cần `proxies.manage`.
+- **Tên sự kiện htmx** dạng camelCase (`proxiesChanged`), không có `:` (bài học từ identity).
 
 ## Task List
 
-### Phase 1: Nền dữ liệu và quyền
+### Phase 1: Dữ liệu và phần rủi ro
 
-- [x] Task 1: Danh sách module, model identity, migration `0002_identity` có sẵn nhóm `admin` và `member`
-- [x] Task 2: Mật khẩu: băm Argon2id, quy tắc, sinh mật khẩu tạm
-- [x] Task 3: Registry quyền, đồng bộ khi khởi động, tính quyền thực tế
+- [ ] Task 1: Model `Proxy`, migration `0003_proxies`, quyền, đăng ký module
+- [ ] Task 2: Đọc dòng proxy theo 4 định dạng
+- [ ] Task 3: Thư viện mới, tra quốc gia offline, `checker.check()` với proxy HTTP/SOCKS5 tạm trong test
+- [ ] Task 4: Service: thêm/sửa/xóa, mã hóa mật khẩu, `playwright_proxy`, đếm số profile đang dùng
 
 ### Checkpoint 1
 
-- [x] Gate xanh; migration lên/xuống sạch; test "model khớp migration" xanh
+- [ ] Gate xanh; test Linux xanh (proxy tạm chạy được khi container tắt mạng)
 
-### Phase 2: Đăng nhập
+### Phase 2: Màn hình
 
-- [x] Task 4: Service phiên: tạo, nạp, hết hạn 7 ngày, thu hồi; cookie
-- [x] Task 5: Middleware chặn mặc định, phản hồi 401 theo loại request, `current_user`; chuyển test cũ sang fixture đã đăng nhập
-- [x] Task 6: `require(permission)`, trang 403, `can()` trong template, lọc menu, chân sidebar dùng người dùng thật
-- [x] Task 7: Trang đăng nhập/đăng xuất, CSRF cho form đăng nhập, khóa sau 5 lần sai, chặn `next` ra ngoài
-- [x] Task 8: CSRF cho mọi request thay đổi dữ liệu (`csrf_field()`, `hx-headers`)
-- [x] Task 9: Admin đầu tiên từ biến môi trường, hướng dẫn trên `/login`, lệnh `reset_password`
-- [x] Task 10: Bắt đổi mật khẩu, `/account/password`, `/account` (tên, phiên đang mở, đăng xuất phiên khác)
+- [ ] Task 5: `/proxies`: bảng, tìm, lọc, phân trang, menu
+- [ ] Task 6: Panel thêm/sửa, "Hiện mật khẩu", xóa một proxy
+- [ ] Task 7: Panel nhập hàng loạt
+- [ ] Task 8: Chọn nhiều dòng để xóa
 
 ### Checkpoint 2
 
-- [x] Gate xanh; test Linux xanh
-- [x] Luồng đăng nhập → bắt đổi mật khẩu → vào app chạy đủ trong test integration
+- [ ] Gate xanh, coverage ≥ 80%
 
-### Phase 3: Quản trị
+### Phase 3: Kiểm tra trên giao diện
 
-- [x] Task 11: `/users`: danh sách, tìm, lọc, phân trang
-- [x] Task 12: Thêm/sửa tài khoản trong panel, hiện mật khẩu tạm một lần
-- [x] Task 13: Đặt lại mật khẩu, khóa/mở khóa, quy tắc admin cuối cùng
-- [x] Task 14: `/roles`: danh sách, thêm/sửa với quyền chia theo nhóm, xóa có điều kiện, `admin` chỉ xem
+- [ ] Task 9: Nút "Kiểm tra" một dòng, thay dòng đó trong bảng
+- [ ] Task 10: Kiểm tra hàng loạt chạy nền, thanh tiến độ, chặn lượt thứ hai, "Kiểm tra đã chọn" và "Kiểm tra tất cả"
 
 ### Checkpoint 3
 
-- [x] Gate xanh, coverage ≥ 80%; test Linux xanh
+- [ ] Gate xanh; test Linux xanh
 
 ### Phase 4: Hoàn tất
 
-- [x] Task 15: e2e identity, cho e2e core đăng nhập trước, cập nhật `.env.example` và README
-- [x] Task 16: Đưa lên bench, chạy toàn bộ e2e, chuẩn bị PR
+- [ ] Task 11: e2e proxies, README, đưa lên bench, chuẩn bị PR
 
 ### Checkpoint cuối
 
-- [x] Đủ 11 tiêu chí trong `SPEC-identity.md` → Success Criteria
-- [x] Bạn soát bench rồi mới push và mở PR (PR #2)
-
-## Làm song song
-
-Chỉ có một người làm nên các task chạy tuần tự. Những chỗ có thể tách nếu cần:
-
-- Task 2 và Task 3 không phụ thuộc nhau.
-- Task 11–14 chỉ cần Phase 2 xong; Task 14 (nhóm quyền) không phụ thuộc Task 11–13.
+- [ ] Đủ 8 tiêu chí trong `SPEC-proxies.md` → Success Criteria
+- [ ] Bạn soát bench rồi mới push và mở PR
 
 ## Risks and Mitigations
 
 | Rủi ro | Mức | Cách xử lý |
 |---|---|---|
-| Middleware đọc body để kiểm tra CSRF làm route mất dữ liệu form | Cao | Test riêng: form nhiều trường có dấu tiếng Việt, body lớn, form multipart không có header bị 403, request JSON |
-| Bật đăng nhập làm vỡ toàn bộ test của core | Cao | Task 5 đổi fixture `client` thành admin đã đăng nhập ngay trong cùng task; gate phải xanh mới commit |
-| htmx không theo `HX-Redirect` khi nhận 401 | Trung bình | e2e kiểm tra request HTMX hết phiên thì về `/login`; nếu htmx không theo thì trả 200 kèm `HX-Redirect` cho riêng request HTMX |
-| SQLite trả datetime không múi giờ, so sánh hạn phiên sai | Trung bình | Kiểu `UTCDateTime` ở Task 1 và test hết hạn bằng đồng hồ giả |
-| Argon2id làm test chậm | Thấp | Tham số nhẹ khi `SC_ENV=test`; bản chạy thật giữ tham số mặc định của pwdlib |
-| Rebase sau khi PR #1 được squash merge gây xung đột | Trung bình | Dùng `git rebase --onto origin/main caf723b`, chỉ mang commit của identity |
-| Hook một-bench chặn nhầm lệnh có `-p` hoặc có chữ `docker compose up` | Thấp | Tách lệnh ghi file và lệnh Docker; viết README bằng công cụ ghi file |
+| `httpx2` khác `httpx` ở cách truyền proxy hoặc socks5 | Cao | Task 3 làm sớm, chạy với proxy HTTP và SOCKS5 thật trong test |
+| Lượt kiểm tra hàng loạt chạy nền khó test với TestClient | Trung bình | Test hỏi lại tiến độ tới khi xong; thời gian chờ ngắn và có giới hạn; logic giới hạn số proxy chạy cùng lúc test riêng ở mức unit |
+| Thao tác database đồng bộ trong route async chặn event loop | Trung bình | Dùng `run_in_threadpool` cho mọi thao tác database trong route async |
+| Máy dev không có file GeoIP | Thấp | Không có thì trả `None`; test dùng reader giả; container có file thật |
+| Windows hỏi tường lửa khi test mở server tạm | Thấp | Chỉ mở trên 127.0.0.1, cổng 0 (hệ điều hành tự chọn) |
+| Không có proxy thật để e2e trường hợp thành công | Thấp | Trường hợp thành công đã có test integration với proxy tạm; e2e kiểm tra trường hợp lỗi |
 
 ## Open Questions
 

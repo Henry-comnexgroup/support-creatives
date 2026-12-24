@@ -38,11 +38,12 @@ Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths`
 | D12 | Đăng nhập bằng email + mật khẩu; phiên có hiệu lực 7 ngày kể từ lúc đăng nhập, không hết hạn vì không hoạt động. | identity |
 | D13 | Khi tạo tài khoản hoặc đặt lại mật khẩu, hệ thống sinh mật khẩu tạm, hiện một lần; người dùng phải đổi ở lần đăng nhập đầu. | identity |
 | D14 | Nhật ký hoạt động và 2FA khi đăng nhập app để sau, không nằm trong identity v1. | identity |
+| D15 | Proxy: nhập hàng loạt bằng dán văn bản (4 định dạng dòng); IP ra lấy qua api.ipify.org, quốc gia tra offline bằng GeoIP của Camoucat; member mặc định có quyền xem và quản lý proxy; một proxy dùng chung được cho nhiều profile. | proxies |
 
 ## Giả định chờ xác nhận ở spec của module tương ứng
 
 - **identity:** danh mục quyền do code khai báo (mỗi tính năng mới đem theo quyền của nó). Admin tạo nhóm quyền mới và tick quyền cho nhóm, nhưng không tự đặt ra quyền mà code không kiểm tra. Một người dùng có thể thuộc nhiều nhóm.
-- **profiles:** một proxy có thể dùng chung cho nhiều profile (giao diện hiện số profile đang dùng). Mỗi Gmail thuộc tối đa 1 profile.
+- **profiles:** mỗi Gmail thuộc tối đa 1 profile. (Proxy dùng chung nhiều profile đã chốt ở D15.)
 - **xpaths:**
   - Mã định danh viết thường, phân cấp bằng dấu chấm, ví dụ `gmail.login.email_input`. Không đổi được sau khi tạo, vì code đang dùng nó.
   - Mỗi XPath có thêm mô tả, nhóm (trang web hoặc màn hình) và người sửa gần nhất.
@@ -68,7 +69,7 @@ Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths`
 |---|---|
 | `SPEC-core.md` | Đã duyệt 2026-12-24; code xong, PR #1 (`feat/core` → `main`) |
 | `SPEC-identity.md` | Đã duyệt 2026-12-24; code xong, PR #2 (`feat/identity` → `feat/core`, chuyển sang `main` khi PR #1 merge) |
-| `SPEC-proxies.md` | Chờ duyệt (nhánh `feat/proxies`, xếp chồng lên `feat/identity`) |
+| `SPEC-proxies.md` | Đã duyệt 2026-12-24 (nhánh `feat/proxies`, xếp chồng lên `feat/identity`) |
 | `SPEC-gmail-accounts.md` | Chưa viết |
 | `SPEC-xpaths.md` | Chưa viết |
 | `SPEC-profiles.md` | Chưa viết |

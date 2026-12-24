@@ -1,6 +1,6 @@
 # Spec: proxies — quản lý proxy
 
-Module id: `proxies` (xem `CAPABILITY-MAP.md`). Phụ thuộc: `identity`. Trạng thái: **chờ duyệt**.
+Module id: `proxies` (xem `CAPABILITY-MAP.md`). Phụ thuộc: `identity`. Trạng thái: **đã duyệt** ngày 2026-12-24.
 
 Quy ước chung theo `SPEC-core.md`; quyền, đăng nhập, CSRF theo `SPEC-identity.md`. Spec này chỉ ghi phần riêng của `proxies`.
 
@@ -193,9 +193,10 @@ e2e/test_proxies.py
 
 ## Open Questions
 
-1. **Nhập hàng loạt:** dán văn bản là đủ, hay cần thêm tải file `.txt`/`.csv`?
-2. **Định dạng dòng:** 4 định dạng ở trên đã đủ chưa? Nhà cung cấp bạn hay dùng có định dạng khác không (ví dụ `host:port@user:pass`)?
-3. **Dịch vụ lấy IP ra:** dùng `api.ipify.org` (công khai, miễn phí) được không, hay bạn muốn dịch vụ khác?
-4. **Proxy thật để test:** bạn có proxy nào để e2e kiểm tra được trường hợp "Hoạt động" trên bench không? Không có thì e2e chỉ
-   kiểm tra trường hợp lỗi, còn trường hợp thành công được kiểm tra bằng proxy tạm trong test integration.
-5. **Quyền mặc định:** nhóm `member` có sẵn cả `proxies.view` và `proxies.manage` như giả định, hay chỉ `proxies.view`?
+Không còn. Duyệt ngày 2026-12-24 không kèm câu trả lời, nên chốt theo phương án mặc định đã nêu (D15 trong bản đồ module):
+
+1. Nhập hàng loạt chỉ bằng dán văn bản, chưa có tải file.
+2. Bốn định dạng dòng ở trên là đủ.
+3. Lấy IP ra qua `https://api.ipify.org?format=json`.
+4. Chưa có proxy thật: e2e kiểm tra trường hợp lỗi; trường hợp thành công kiểm tra bằng proxy tạm trong test integration.
+5. Nhóm `member` mặc định có cả `proxies.view` và `proxies.manage`.
