@@ -157,9 +157,9 @@ gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] Route mẫu có `require` trả 403 cho người thiếu quyền, 200 cho người có quyền và cho admin.
-- [ ] Menu không hiện mục mà người dùng không có quyền.
-- [ ] Chân sidebar hiện đúng tên người đang đăng nhập.
+- [x] Route mẫu có `require` trả 403 cho người thiếu quyền, 200 cho người có quyền và cho admin.
+- [x] Menu không hiện mục mà người dùng không có quyền.
+- [x] Chân sidebar hiện đúng tên người đang đăng nhập.
 
 **Verification:** `uv run pytest tests/integration/identity/test_permissions_http.py`, gate xanh.
 

@@ -1,7 +1,5 @@
 """/_ui: every shared component on one page. Not mounted when SC_ENV=prod."""
 
-from types import SimpleNamespace
-
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 
@@ -10,12 +8,10 @@ from app.web.toast import hx_toast, redirect_with_toast
 
 router = APIRouter(prefix="/_ui", include_in_schema=False)
 
-DEMO_USER = SimpleNamespace(initials="NV", name="Người dùng mẫu", role_label="Quản trị viên")
-
 
 @router.get("", response_class=HTMLResponse)
 def ui_kit(request: Request) -> HTMLResponse:
-    return render(request, "ui_kit.html", current_user=DEMO_USER)
+    return render(request, "ui_kit.html")
 
 
 @router.get("/panel-demo", response_class=HTMLResponse)

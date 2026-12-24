@@ -66,12 +66,19 @@ def render(
 ) -> HTMLResponse:
     state = request.app.state
     toast, clear_toast = pop_toast(request)
-    base_context = {
-        "nav_sections": state.nav.sections(request.url.path),
+    base_context: dict[str, Any] = {
         "settings": state.settings,
         "current_user": None,
+        "csrf_token": "",
+        "can": lambda _permission: False,
+        "nav_can_see": None,
         "toast": toast,
     }
+    for processor in getattr(state, "context_processors", ()):
+        base_context.update(processor(request))
+    base_context["nav_sections"] = state.nav.sections(
+        request.url.path, can_see=base_context["nav_can_see"]
+    )
     response = state.templates.TemplateResponse(
         request,
         name,

@@ -25,7 +25,9 @@
       {{ icon("chevron-down", "ico chev") }}
     </button>
     <div class="pop" id="user-menu" role="menu" hidden>
+      <a class="ddi" href="/account" role="menuitem">{{ icon("user") }}Tài khoản của tôi</a>
       <form method="post" action="/logout">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button class="ddi" type="submit" role="menuitem">{{ icon("log-out") }}Đăng xuất</button>
       </form>
     </div>

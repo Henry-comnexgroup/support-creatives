@@ -48,5 +48,8 @@ def test_registered_nav_items_show_in_their_sections(app: FastAPI, client: TestC
     assert 'href="/proxies"' in html
 
 
-def test_user_footer_only_renders_with_a_current_user(client: TestClient) -> None:
-    assert "sb-foot" not in client.get("/").text
+def test_user_footer_shows_the_logged_in_admin(client: TestClient) -> None:
+    html = client.get("/").text
+
+    assert '<span class="av">QV</span>' in html
+    assert "Quản Trị Viên" in html

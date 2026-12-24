@@ -43,6 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.sessionmaker = make_sessionmaker(app.state.engine)
     app.state.templates = create_templates()
     app.state.nav = NavRegistry()
+    app.state.context_processors = []
     register_all(app)
     app.include_router(health.router)
     app.include_router(routes.router)

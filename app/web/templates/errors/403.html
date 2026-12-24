@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "_macros.html" import link_button %}
+{% block title %}Không có quyền{% endblock %}
+{% block content %}
+<div class="errpage">
+  <p class="errcode">Lỗi 403</p>
+  <h1>{{ message }}</h1>
+  <p class="muted">Nếu bạn cần quyền này, hãy nhờ quản trị viên thêm bạn vào nhóm quyền phù hợp.</p>
+  <div class="ctrls">{{ link_button("Về trang chủ", "/", "primary", "house") }}</div>
+</div>
+{% endblock %}
