@@ -182,9 +182,9 @@ gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] Đúng mật khẩu → có cookie phiên và về `next`; sai → "Email hoặc mật khẩu không đúng.", không có cookie.
-- [ ] Lần thứ 6 trong 15 phút bị từ chối kể cả khi đúng mật khẩu; sau 15 phút (đồng hồ giả) đăng nhập lại được.
-- [ ] `next=//evil.com` hay `next=https://evil.com` → về `/`; sau đăng xuất, cookie cũ bị chuyển về `/login`.
+- [x] Đúng mật khẩu → có cookie phiên và về `next`; sai → "Email hoặc mật khẩu không đúng.", không có cookie.
+- [x] Lần thứ 6 trong 15 phút bị từ chối kể cả khi đúng mật khẩu; sau 15 phút (đồng hồ giả) đăng nhập lại được.
+- [x] `next=//evil.com` hay `next=https://evil.com` → về `/`; sau đăng xuất, cookie cũ bị chuyển về `/login`.
 
 **Verification:** `uv run pytest tests/integration/identity/test_login.py tests/unit/identity/test_next_url.py`, gate xanh.
 

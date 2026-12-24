@@ -1,0 +1,37 @@
+{% from "_macros.html" import field, button, note %}
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng nhập · Support Creatives</title>
+  <link rel="preload" href="{{ static('fonts/be-vietnam-pro-vietnamese-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ static('css/app.css') }}">
+</head>
+<body class="auth-body">
+  <main class="auth">
+    <div class="auth-brand"><span class="auth-logo" aria-hidden="true">SC</span>Support Creatives</div>
+    <div>
+      <h1>Đăng nhập</h1>
+      <p class="muted">Dùng email và mật khẩu mà quản trị viên đã cấp cho bạn.</p>
+    </div>
+    {% if bootstrap_hint %}
+    {{ note("Chưa có tài khoản quản trị nào. Đặt SC_ADMIN_EMAIL và SC_ADMIN_PASSWORD trong .env rồi khởi động lại ứng dụng.", "amber") }}
+    {% endif %}
+    {% if error %}{{ note(error, "red") }}{% endif %}
+    <form method="post" action="/login" class="auth-form">
+      <input type="hidden" name="csrf_token" value="{{ login_csrf }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      {{ field("email", "Email", value=email, type="email", required=True, autocomplete="username", attrs={"autofocus": True}) }}
+      {{ field("password", "Mật khẩu", type="password", required=True, autocomplete="current-password") }}
+      {{ button("Đăng nhập", "primary block", type="submit") }}
+    </form>
+  </main>
+  <div class="toasts" id="toasts" role="status" aria-live="polite">
+    {% if toast %}
+    <div class="toast {{ toast.tone }}"><span>{{ toast.message }}</span><button type="button" class="toast-x" aria-label="Đóng thông báo" data-toast-close>&times;</button></div>
+    {% endif %}
+  </div>
+  <script src="{{ static('js/app.js') }}" defer></script>
+</body>
+</html>

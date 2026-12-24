@@ -1,11 +1,15 @@
 """identity: login, sessions, users, roles and permissions."""
 
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Request
+from jinja2 import FileSystemLoader
 
 from app.config import Env
 from app.nav import NavItem
+
+TEMPLATES = Path(__file__).resolve().parent / "templates"
 
 
 def template_context(request: Request) -> dict[str, Any]:
@@ -25,12 +29,15 @@ def template_context(request: Request) -> dict[str, Any]:
 
 
 def register(app: FastAPI) -> None:
+    from app.modules.identity import routes_auth
     from app.modules.identity.middleware import AuthMiddleware
     from app.modules.identity.passwords import Passwords
     from app.modules.identity.service_roles import sync_permissions
 
     app.state.passwords = Passwords(fast=app.state.settings.env is Env.TEST)
+    app.state.templates.env.loader.loaders.append(FileSystemLoader(TEMPLATES))
     with app.state.sessionmaker() as db:
         sync_permissions(db)
     app.state.context_processors.append(template_context)
+    app.include_router(routes_auth.router)
     app.add_middleware(AuthMiddleware)
