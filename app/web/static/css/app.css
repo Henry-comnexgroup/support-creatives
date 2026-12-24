@@ -204,6 +204,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ac); }
 .switch input:checked + .sl::after { transform: translateX(12px); }
 .switch input:focus-visible + .sl { outline: 2px solid var(--ac); outline-offset: 2px; }
 
+.bulk-bar { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 4px 0 8px; font-size: 13px; }
+.bulk-bar .sp { flex: 1; }
+.check-inline { display: inline-flex; align-items: center; gap: 8px; color: var(--t2); cursor: pointer; }
+
 /* ---------------- forms ---------------- */
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 24px; max-width: 880px; }
 .field { display: flex; flex-direction: column; gap: 6px; }

@@ -56,14 +56,14 @@ Làm trong worktree `D:\support-creatives-proxies`, nhánh `feat/proxies`, xếp
 
 ### Checkpoint 1
 
-- [ ] Gate xanh; test Linux xanh (proxy tạm chạy được khi container tắt mạng)
+- [x] Gate xanh; test Linux xanh (proxy tạm chạy được khi container tắt mạng)
 
 ### Phase 2: Màn hình
 
 - [x] Task 5: `/proxies`: bảng, tìm, lọc, phân trang, menu
 - [x] Task 6: Panel thêm/sửa, "Hiện mật khẩu", xóa một proxy
 - [x] Task 7: Panel nhập hàng loạt
-- [ ] Task 8: Chọn nhiều dòng để xóa
+- [x] Task 8: Chọn nhiều dòng để xóa
 
 ### Checkpoint 2
 

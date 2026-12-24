@@ -114,7 +114,7 @@ Dòng sai báo `ProxyLineError` kèm lý do tiếng Việt. Thêm `parse_many(te
 
 ### Checkpoint 1
 
-- [ ] Gate xanh; test Linux xanh (proxy tạm chạy được khi container tắt mạng).
+- [x] Gate xanh; test Linux xanh (proxy tạm chạy được khi container tắt mạng).
 
 ---
 
@@ -196,9 +196,9 @@ dòng lỗi (số dòng + lý do). Bảng tự làm mới.
 
 **Acceptance criteria:**
 
-- [ ] Chọn 3 dòng rồi xóa → còn lại đúng các dòng khác; toast nêu số đã xóa.
-- [ ] Có dòng đang được dùng → dòng đó còn lại, toast nêu số bị bỏ qua.
-- [ ] Không chọn gì → nút không gửi request (hoặc server trả lỗi rõ ràng).
+- [x] Chọn 3 dòng rồi xóa → còn lại đúng các dòng khác; toast nêu số đã xóa.
+- [x] Có dòng đang được dùng → dòng đó còn lại, toast nêu số bị bỏ qua.
+- [x] Không chọn gì → nút không gửi request (hoặc server trả lỗi rõ ràng).
 
 **Verification:** `uv run pytest tests/integration/proxies/test_bulk_delete.py`, gate xanh.
 

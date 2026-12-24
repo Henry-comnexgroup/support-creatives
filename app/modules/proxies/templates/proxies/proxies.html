@@ -15,7 +15,15 @@
   {{ select("scheme", scheme_options, value=filters.scheme, label="Loại") }}
   {{ select("country", country_options, value=filters.country, label="Quốc gia") }}
 </form>
-{% block bulk_bar %}{% endblock %}
+{% if can("proxies.manage") %}
+<form id="proxy-bulk" class="bulk-bar" hx-post="/proxies/bulk-delete" hx-swap="none"
+      hx-confirm="Xóa các proxy đã chọn? Proxy đang được profile dùng sẽ được giữ lại." data-confirm-ok="Xóa">
+  <label class="check-inline"><input type="checkbox" data-select-all="proxy-bulk"> Chọn tất cả trên trang</label>
+  <span class="muted" data-selected-count="proxy-bulk">0 đã chọn</span>
+  <span class="sp"></span>
+  {{ button("Xóa đã chọn", "danger", "trash-2", type="submit", attrs={"id": "bulk-delete"}) }}
+</form>
+{% endif %}
 <div id="proxies-table" hx-get="/proxies" hx-include="#proxy-filters" hx-trigger="proxiesChanged from:body" hx-target="this">
   {% include "proxies/_table.html" %}
 </div>

@@ -19,6 +19,7 @@ from app.modules.proxies.service import (
     ProxyFormError,
     country_codes,
     create_proxy,
+    delete_many,
     delete_proxy,
     get_proxy,
     import_proxies,
@@ -184,13 +185,13 @@ def import_submit(
     return hx_toast(response, message, "success" if result.added else "info", extra=CHANGED)
 
 
-@router.get("/{proxy_id}/edit", response_class=HTMLResponse)
+@router.get("/{proxy_id:int}/edit", response_class=HTMLResponse)
 def edit_panel(request: Request, db: DbSession, _user: CanManage, proxy_id: int) -> HTMLResponse:
     proxy = _get(db, proxy_id)
     return _panel(request, ProxyForm.of(proxy), proxy=proxy)
 
 
-@router.post("/{proxy_id}", response_class=HTMLResponse)
+@router.post("/{proxy_id:int}", response_class=HTMLResponse)
 def update(
     request: Request,
     db: DbSession,
@@ -214,7 +215,7 @@ def update(
     return _done(f"Đã lưu proxy {proxy.label}.")
 
 
-@router.get("/{proxy_id}/password", response_class=HTMLResponse)
+@router.get("/{proxy_id:int}/password", response_class=HTMLResponse)
 def show_password(request: Request, db: DbSession, _user: CanManage, proxy_id: int) -> HTMLResponse:
     proxy = _get(db, proxy_id)
     return render(
@@ -225,7 +226,7 @@ def show_password(request: Request, db: DbSession, _user: CanManage, proxy_id: i
     )
 
 
-@router.post("/{proxy_id}/delete")
+@router.post("/{proxy_id:int}/delete")
 def delete(db: DbSession, _user: CanManage, proxy_id: int) -> Response:
     proxy = _get(db, proxy_id)
     label = proxy.label
@@ -234,3 +235,17 @@ def delete(db: DbSession, _user: CanManage, proxy_id: int) -> Response:
     except ProxyActionError as error:
         return _refused(error.message)
     return _done(f"Đã xóa proxy {label}.", close_panel=False)
+
+
+IdList = Annotated[list[int] | None, Form()]
+
+
+@router.post("/bulk-delete")
+def bulk_delete(db: DbSession, _user: CanManage, ids: IdList = None) -> Response:
+    if not ids:
+        return hx_toast(Response(status_code=422), "Chưa chọn proxy nào.", "error")
+    deleted, skipped = delete_many(db, ids)
+    message = f"Đã xóa {deleted} proxy."
+    if skipped:
+        message += f" Bỏ qua {skipped} proxy đang được profile dùng."
+    return _done(message, close_panel=False)
