@@ -220,8 +220,8 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] e2e (core + identity + proxies + gmail + xpaths) xanh hai lần liên tiếp trên bench.
-- [ ] Đủ 8 tiêu chí trong `SPEC-xpaths.md`.
+- [x] e2e (core + identity + proxies + gmail + xpaths) xanh hai lần liên tiếp trên bench.
+- [x] Đủ 8 tiêu chí trong `SPEC-xpaths.md`.
 
 **Verification:** e2e xanh; bạn đã soát http://localhost:8000/xpaths.
 

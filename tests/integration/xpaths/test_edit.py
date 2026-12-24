@@ -194,3 +194,24 @@ def test_unknown_xpath_is_404(client: TestClient) -> None:
     assert client.get("/xpaths/999/edit", headers=HX).status_code == 404
     assert client.post("/xpaths/999", data={"value": "//a"}, headers=HX).status_code == 404
     assert client.post("/xpaths/999/delete").status_code == 404
+
+
+def test_without_any_xpath_permission_every_route_is_403(
+    app: FastAPI, admin: User, client_with: Callable[..., TestClient]
+) -> None:
+    xpath_id = add_xpath(app, admin)
+    nobody = client_with()
+
+    responses = [
+        nobody.get("/xpaths", headers=HX),
+        nobody.get("/xpaths/new", headers=HX),
+        nobody.get(f"/xpaths/{xpath_id}/edit", headers=HX),
+        nobody.get(f"/xpaths/{xpath_id}/history", headers=HX),
+        nobody.post("/xpaths", data=FORM | {"code": "gmail.new.one"}, headers=HX),
+        nobody.post(f"/xpaths/{xpath_id}", data={"value": "//b", "description": ""}, headers=HX),
+        nobody.post(f"/xpaths/{xpath_id}/delete", headers=HX),
+        nobody.post(f"/xpaths/{xpath_id}/revert/1", headers=HX),
+    ]
+
+    assert [r.status_code for r in responses] == [403] * len(responses)
+    assert stored(app).value == EMAIL_INPUT  # type: ignore[union-attr]
