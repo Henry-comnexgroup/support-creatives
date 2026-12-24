@@ -248,9 +248,9 @@ dòng lỗi (số dòng + lý do). Bảng tự làm mới.
 
 **Acceptance criteria:**
 
-- [ ] 50 proxy tạm: số proxy chạy cùng lúc không vượt giới hạn; xong thì tiến độ báo 50/50.
-- [ ] Bấm lần hai khi đang chạy → 409 kèm toast "Đang có lượt kiểm tra".
-- [ ] "Kiểm tra tất cả" kèm bộ lọc "Lỗi" chỉ kiểm tra proxy lỗi.
+- [x] 50 proxy tạm: số proxy chạy cùng lúc không vượt giới hạn; xong thì tiến độ báo 50/50.
+- [x] Bấm lần hai khi đang chạy → 409 kèm toast "Đang có lượt kiểm tra".
+- [x] "Kiểm tra tất cả" kèm bộ lọc "Lỗi" chỉ kiểm tra proxy lỗi.
 
 **Verification:** `uv run pytest tests/integration/proxies/test_check_run.py tests/unit/proxies/test_run.py`, gate xanh.
 

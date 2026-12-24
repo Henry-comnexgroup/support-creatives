@@ -1,12 +1,17 @@
 """Check a proxy: fetch our public IP through it, time it, look up the country offline."""
 
+import asyncio
 import ipaddress
 import json
+import logging
 import time
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
 from typing import Protocol
 
 import httpx2
+
+logger = logging.getLogger(__name__)
 
 TIMEOUT = "Hết thời gian chờ"
 BAD_LOGIN_HTTP = "Sai tên đăng nhập hoặc mật khẩu proxy (407)"
@@ -88,3 +93,59 @@ async def check(
         return _failed(NO_IP)
     country = geoip.country_of(exit_ip) if geoip is not None else None
     return CheckResult(ok=True, exit_ip=exit_ip, country_code=country, latency_ms=latency_ms)
+
+
+@dataclass(slots=True)
+class CheckRun:
+    """Progress of one background "check many" run (one at a time per app)."""
+
+    total: int
+    done: int = 0
+    ok: int = 0
+    failed: int = 0
+    running: int = 0
+    max_running: int = 0
+    finished: bool = False
+    reported: bool = False
+    task: asyncio.Task[None] | None = field(default=None, repr=False)
+
+    @property
+    def percent(self) -> int:
+        return round(100 * self.done / self.total) if self.total else 100
+
+
+async def run_checks(
+    run: CheckRun,
+    items: list[tuple[int, str]],
+    *,
+    check_one: Callable[[str], Awaitable[CheckResult]],
+    save: Callable[[int, CheckResult], Awaitable[None]],
+    concurrency: int,
+) -> None:
+    """Check every (proxy id, proxy url), at most `concurrency` at once, saving each result."""
+    gate = asyncio.Semaphore(concurrency)
+
+    async def one(proxy_id: int, url: str) -> None:
+        async with gate:
+            run.running += 1
+            run.max_running = max(run.max_running, run.running)
+            try:
+                result = await check_one(url)
+            finally:
+                run.running -= 1
+            try:
+                await save(proxy_id, result)
+                ok = result.ok
+            except Exception:  # keep the run going; the proxy keeps its previous result
+                logger.exception("Could not save the check result of proxy %s", proxy_id)
+                ok = False
+            run.done += 1
+            if ok:
+                run.ok += 1
+            else:
+                run.failed += 1
+
+    try:
+        await asyncio.gather(*(one(proxy_id, url) for proxy_id, url in items))
+    finally:
+        run.finished = True

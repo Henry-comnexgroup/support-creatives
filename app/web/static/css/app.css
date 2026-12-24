@@ -208,6 +208,11 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ac); }
 .bulk-bar .sp { flex: 1; }
 .check-inline { display: inline-flex; align-items: center; gap: 8px; color: var(--t2); cursor: pointer; }
 
+.progress { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--ln); border-radius: var(--r); background: var(--bg); font-size: 13px; }
+.progress-bar { height: 6px; border-radius: 3px; background: var(--act); overflow: hidden; }
+.progress-bar span { display: block; height: 100%; background: var(--ac); transition: width .3s ease; }
+.progress.done .progress-bar span { background: var(--grd); }
+
 /* ---------------- forms ---------------- */
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 24px; max-width: 880px; }
 .field { display: flex; flex-direction: column; gap: 6px; }

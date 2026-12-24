@@ -72,7 +72,7 @@ Làm trong worktree `D:\support-creatives-proxies`, nhánh `feat/proxies`, xếp
 ### Phase 3: Kiểm tra trên giao diện
 
 - [x] Task 9: Nút "Kiểm tra" một dòng, thay dòng đó trong bảng
-- [ ] Task 10: Kiểm tra hàng loạt chạy nền, thanh tiến độ, chặn lượt thứ hai, "Kiểm tra đã chọn" và "Kiểm tra tất cả"
+- [x] Task 10: Kiểm tra hàng loạt chạy nền, thanh tiến độ, chặn lượt thứ hai, "Kiểm tra đã chọn" và "Kiểm tra tất cả"
 
 ### Checkpoint 3
 

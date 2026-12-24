@@ -1,5 +1,6 @@
 """/proxies: the list (proxies.view); create, edit, import, check, delete (proxies.manage)."""
 
+import asyncio
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -10,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from app.db import DbSession
 from app.modules.identity.deps import require
 from app.modules.identity.models import User
-from app.modules.proxies.checker import check
+from app.modules.proxies.checker import CheckResult, CheckRun, check, run_checks
 from app.modules.proxies.models import SCHEMES, Proxy
 from app.modules.proxies.parsing import ProxyLineError
 from app.modules.proxies.permissions import PROXIES_MANAGE, PROXIES_VIEW
@@ -24,6 +25,7 @@ from app.modules.proxies.service import (
     create_proxy,
     delete_many,
     delete_proxy,
+    filtered_ids,
     get_proxy,
     import_proxies,
     list_proxies,
@@ -52,6 +54,7 @@ SCHEME_OPTIONS = [("", "Tất cả"), *((s, s) for s in SCHEMES)]
 
 def list_context(db: Session, filters: ProxyFilter, page: int) -> dict[str, Any]:
     return {
+        "check_run": None,
         "page": list_proxies(db, filters, page),
         "params": filters.params(),
         "filters": filters,
@@ -73,6 +76,8 @@ def proxies_page(
     page: str | None = None,
 ) -> HTMLResponse:
     context = list_context(db, ProxyFilter(q, status, scheme, country), parse_page(page))
+    run = getattr(request.app.state, "proxy_check_run", None)
+    context["check_run"] = run if run is not None and not run.finished else None
     if request.headers.get("hx-target") == TABLE_TARGET:
         return render(request, "proxies/_table.html", **context)
     return render(request, "proxies/proxies.html", **context)
@@ -285,3 +290,77 @@ async def check_one(request: Request, _user: CanManage, proxy_id: int) -> Respon
         message = f"{proxy.label} hoạt động: IP {result.exit_ip}, {result.latency_ms} ms."
         return hx_toast(response, message)
     return hx_toast(response, f"{proxy.label} lỗi: {result.error}", "error")
+
+
+# ---------- check many, in the background ----------
+
+BUSY = "Đang có lượt kiểm tra, đợi lượt đó xong rồi chạy lại."
+
+
+def _save_result(state: Any, proxy_id: int, result: CheckResult) -> None:
+    with state.sessionmaker() as db:
+        proxy = get_proxy(db, proxy_id)
+        if proxy is not None:  # deleted meanwhile
+            apply_check_result(db, proxy, result)
+
+
+@router.post("/check", response_class=HTMLResponse)
+async def check_many(
+    request: Request,
+    _user: CanManage,
+    ids: IdList = None,
+    all: FormStr = "",
+    q: FormStr = "",
+    status: FormStr = "",
+    scheme: FormStr = "",
+    country: FormStr = "",
+) -> Response:
+    state = request.app.state
+    current: CheckRun | None = getattr(state, "proxy_check_run", None)
+    if current is not None and not current.finished:
+        return hx_toast(Response(status_code=409), BUSY, "error")
+
+    def load() -> list[tuple[int, str]]:
+        with state.sessionmaker() as db:
+            wanted = filtered_ids(db, ProxyFilter(q, status, scheme, country)) if all else ids or []
+            proxies = [get_proxy(db, proxy_id) for proxy_id in wanted]
+            return [(p.id, proxy_url(p, state.cipher)) for p in proxies if p is not None]
+
+    items = await run_in_threadpool(load)
+    if not items:
+        return hx_toast(Response(status_code=422), "Chưa chọn proxy nào.", "error")
+
+    settings = state.settings
+    run = CheckRun(total=len(items))
+    state.proxy_check_run = run
+
+    async def check_one(url: str) -> CheckResult:
+        return await check(
+            url,
+            url=settings.proxy_check_url,
+            timeout=settings.proxy_check_timeout,
+            geoip=state.geoip,
+        )
+
+    async def save(proxy_id: int, result: CheckResult) -> None:
+        await run_in_threadpool(_save_result, state, proxy_id, result)
+
+    run.task = asyncio.create_task(
+        run_checks(
+            run, items, check_one=check_one, save=save, concurrency=settings.proxy_check_concurrency
+        )
+    )
+    return render(request, "proxies/_progress.html", run=run)
+
+
+@router.get("/check/status", response_class=HTMLResponse)
+def check_status(request: Request, _user: CanView) -> Response:
+    run: CheckRun | None = getattr(request.app.state, "proxy_check_run", None)
+    if run is None:
+        return HTMLResponse("")
+    response = render(request, "proxies/_progress.html", run=run)
+    if run.finished and not run.reported:
+        run.reported = True
+        message = f"Đã kiểm tra {run.total} proxy: {run.ok} hoạt động, {run.failed} lỗi."
+        return hx_toast(response, message, "success" if not run.failed else "info", extra=CHANGED)
+    return response
