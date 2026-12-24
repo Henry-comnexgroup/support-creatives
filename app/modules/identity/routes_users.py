@@ -12,11 +12,15 @@ from app.modules.identity.deps import require
 from app.modules.identity.models import Role, User
 from app.modules.identity.permissions import USERS_MANAGE, USERS_VIEW
 from app.modules.identity.service_users import (
+    UserActionError,
     UserForm,
     UserFormError,
+    admin_reset_password,
     create_user,
     list_users,
+    lock_user,
     role_choices,
+    unlock_user,
     update_user,
 )
 from app.pagination import parse_page
@@ -163,3 +167,51 @@ def update_user_submit(
         return _panel(request, db, form, user=user, errors=error.errors, status_code=422)
     response = Response(headers={"HX-Reswap": "none"})
     return hx_toast(response, f"Đã lưu {user.email}.", extra={"sc:panel-close": True, **CHANGED})
+
+
+def _refused(error: UserActionError) -> Response:
+    return hx_toast(Response(status_code=409), error.message, "error")
+
+
+@router.post("/{user_id}/reset-password", response_class=HTMLResponse)
+def reset_password_submit(
+    request: Request, db: DbSession, actor: CanManage, user_id: int
+) -> Response:
+    user = _get_user(db, user_id)
+    try:
+        temporary = admin_reset_password(db, request.app.state.passwords, user, actor)
+    except UserActionError as error:
+        return _refused(error)
+    return temporary_password_panel(
+        request,
+        user,
+        temporary,
+        title="Đã đặt lại mật khẩu",
+        message=f"Đã đặt lại mật khẩu của {user.email} và đăng xuất mọi phiên cũ.",
+        toast=f"Đã đặt lại mật khẩu cho {user.email}.",
+    )
+
+
+@router.post("/{user_id}/lock")
+def lock_submit(db: DbSession, actor: CanManage, user_id: int) -> Response:
+    user = _get_user(db, user_id)
+    try:
+        lock_user(db, user, actor)
+    except UserActionError as error:
+        return _refused(error)
+    return hx_toast(
+        Response(headers={"HX-Reswap": "none"}),
+        f"Đã khóa {user.email}.",
+        extra={"sc:panel-close": True, **CHANGED},
+    )
+
+
+@router.post("/{user_id}/unlock")
+def unlock_submit(db: DbSession, _actor: CanManage, user_id: int) -> Response:
+    user = _get_user(db, user_id)
+    unlock_user(db, user)
+    return hx_toast(
+        Response(headers={"HX-Reswap": "none"}),
+        f"Đã mở khóa {user.email}.",
+        extra={"sc:panel-close": True, **CHANGED},
+    )

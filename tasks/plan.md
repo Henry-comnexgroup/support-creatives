@@ -71,7 +71,7 @@ Khi PR #1 merge, rebase chỉ phần của identity lên `origin/main` bằng
 
 - [x] Task 11: `/users`: danh sách, tìm, lọc, phân trang
 - [x] Task 12: Thêm/sửa tài khoản trong panel, hiện mật khẩu tạm một lần
-- [ ] Task 13: Đặt lại mật khẩu, khóa/mở khóa, quy tắc admin cuối cùng
+- [x] Task 13: Đặt lại mật khẩu, khóa/mở khóa, quy tắc admin cuối cùng
 - [ ] Task 14: `/roles`: danh sách, thêm/sửa với quyền chia theo nhóm, xóa có điều kiện, `admin` chỉ xem
 
 ### Checkpoint 3

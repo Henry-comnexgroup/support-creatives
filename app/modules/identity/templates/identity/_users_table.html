@@ -13,6 +13,11 @@
     <td class="act">
       {% if can("users.manage") %}
       {{ icon_button("pencil", "Sửa " ~ u.email, attrs={"hx-get": "/users/%d/edit" % u.id, "hx-target": "#panel-body"}) }}
+      {% if u.is_active %}
+      {{ icon_button("lock", "Khóa " ~ u.email, "danger", attrs={"hx-post": "/users/%d/lock" % u.id, "hx-swap": "none", "hx-confirm": "Khóa " ~ u.email ~ "? Người này bị đăng xuất ngay.", "data-confirm-ok": "Khóa"}) }}
+      {% else %}
+      {{ icon_button("lock-open", "Mở khóa " ~ u.email, attrs={"hx-post": "/users/%d/unlock" % u.id, "hx-swap": "none"}) }}
+      {% endif %}
       {% endif %}
     </td>
   </tr>

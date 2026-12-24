@@ -144,3 +144,32 @@ def update_user(db: Session, user: User, form: UserForm) -> None:
 
 def role_choices(db: Session) -> Sequence[Role]:
     return list(db.scalars(select(Role).order_by(Role.id)))
+
+
+class UserActionError(Exception):
+    """The action is not allowed; the message is shown to the admin as an error toast."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+def lock_user(db: Session, user: User, actor: User) -> None:
+    if user.id == actor.id:
+        raise UserActionError("Bạn không thể tự khóa tài khoản của mình.")
+    if is_last_active_admin(db, user):
+        raise UserActionError(LAST_ADMIN)
+    user.is_active = False
+    db.commit()
+    sessions.revoke_all(db, user.id)
+
+
+def unlock_user(db: Session, user: User) -> None:
+    user.is_active = True
+    db.commit()
+
+
+def admin_reset_password(db: Session, passwords: Passwords, user: User, actor: User) -> str:
+    if user.id == actor.id:
+        raise UserActionError("Hãy đổi mật khẩu của bạn ở trang Tài khoản của tôi.")
+    return reset_password(db, passwords, user)

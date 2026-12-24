@@ -333,9 +333,9 @@ gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] Sau khi khóa hoặc đặt lại mật khẩu, client đang đăng nhập của người đó bị chuyển về `/login`.
-- [ ] Ba trường hợp bị chặn đều trả thông báo rõ ràng và không đổi dữ liệu.
-- [ ] Tài khoản bị khóa không đăng nhập được (vẫn báo câu chung "Email hoặc mật khẩu không đúng.").
+- [x] Sau khi khóa hoặc đặt lại mật khẩu, client đang đăng nhập của người đó bị chuyển về `/login`.
+- [x] Ba trường hợp bị chặn đều trả thông báo rõ ràng và không đổi dữ liệu.
+- [x] Tài khoản bị khóa không đăng nhập được (vẫn báo câu chung "Email hoặc mật khẩu không đúng.").
 
 **Verification:** `uv run pytest tests/integration/identity/test_users_actions.py`, gate xanh.
 

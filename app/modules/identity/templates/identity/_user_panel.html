@@ -17,7 +17,25 @@
     {% if not user %}
     {{ note("Hệ thống sẽ sinh mật khẩu tạm và hiện một lần sau khi tạo. Người dùng phải đổi mật khẩu ở lần đăng nhập đầu.", "blue") }}
     {% endif %}
-    {% block user_actions %}{% endblock %}
+    {% if user %}
+    <div class="panel-section">
+      <h3>Thao tác</h3>
+      <div class="ctrls">
+        {{ button("Đặt lại mật khẩu", icon_name="key-round", attrs={
+             "hx-post": "/users/%d/reset-password" % user.id, "hx-target": "#panel-body",
+             "hx-confirm": "Đặt lại mật khẩu cho " ~ user.email ~ "? Mọi phiên đăng nhập của người này sẽ bị đăng xuất.",
+             "data-confirm-ok": "Đặt lại"}) }}
+        {% if user.is_active %}
+        {{ button("Khóa tài khoản", "danger", "lock", attrs={
+             "hx-post": "/users/%d/lock" % user.id, "hx-swap": "none",
+             "hx-confirm": "Khóa " ~ user.email ~ "? Người này bị đăng xuất ngay và không đăng nhập được nữa.",
+             "data-confirm-ok": "Khóa"}) }}
+        {% else %}
+        {{ button("Mở khóa", icon_name="lock-open", attrs={"hx-post": "/users/%d/unlock" % user.id, "hx-swap": "none"}) }}
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
   </div>
   <div class="panel-f">
     {{ button("Hủy", attrs={"data-panel-close": ""}) }}
