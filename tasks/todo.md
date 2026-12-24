@@ -100,9 +100,9 @@ Dòng sai báo `ProxyLineError` kèm lý do tiếng Việt. Thêm `parse_many(te
 
 **Acceptance criteria:**
 
-- [ ] Mật khẩu lưu dạng mã hóa, `reveal_password` trả đúng; `repr(Proxy)` không chứa mật khẩu.
-- [ ] Dữ liệu sai (host trống, cổng sai, loại sai, trùng) → `ProxyFormError` có lỗi theo từng ô.
-- [ ] Khi có hàm đếm báo proxy đang được dùng → `delete_proxy` báo lỗi nêu số profile.
+- [x] Mật khẩu lưu dạng mã hóa, `reveal_password` trả đúng; `repr(Proxy)` không chứa mật khẩu.
+- [x] Dữ liệu sai (host trống, cổng sai, loại sai, trùng) → `ProxyFormError` có lỗi theo từng ô.
+- [x] Khi có hàm đếm báo proxy đang được dùng → `delete_proxy` báo lỗi nêu số profile.
 
 **Verification:** `uv run pytest tests/integration/proxies/test_service.py`, gate xanh.
 

@@ -41,7 +41,7 @@ class ParseResult:
     errors: list[tuple[int, str, str]] = field(default_factory=list)  # (line no, line, reason)
 
 
-def _valid_host(host: str) -> bool:
+def valid_host(host: str) -> bool:
     if re.fullmatch(r"[\d.]+", host):
         parts = host.split(".")
         return len(parts) == 4 and all(p.isdigit() and int(p) <= 255 for p in parts)
@@ -84,7 +84,7 @@ def parse_line(line: str, default_scheme: str = "http") -> ParsedProxy:
 
     if encoded:
         username, password = unquote(username), unquote(password)
-    if not _valid_host(host):
+    if not valid_host(host):
         raise ProxyLineError(f"Host không hợp lệ: {host}")
     port = _port(raw_port)
     if bool(username) != bool(password):
