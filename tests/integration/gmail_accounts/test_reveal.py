@@ -131,3 +131,25 @@ def test_copy_has_a_fallback_for_pages_served_over_plain_http(client: TestClient
 
     assert "execCommand" in script and "isSecureContext" in script
     assert "[data-countdown]" in script
+
+
+def test_an_editor_without_reveal_can_edit_but_sees_no_secret_anywhere(
+    app: FastAPI,
+    full_account: int,
+    client_with,  # type: ignore[no-untyped-def]
+) -> None:
+    editor = client_with("gmail.view", "gmail.manage")
+
+    panel = editor.get(f"/gmail/{full_account}/edit", headers=HX)
+    saved = editor.post(
+        f"/gmail/{full_account}",
+        data={"email": "ban.hang@gmail.com", "status": "verify", "notes": "đã sửa"},
+        headers=HX,
+    )
+    page = editor.get("/gmail")
+
+    assert panel.status_code == 200 and "mat-khau-bi-mat" not in panel.text
+    assert saved.status_code == 200
+    assert "Cần xác minh" in page.text and "đã sửa" in page.text
+    assert not re.search(r"/gmail/\d+/login", page.text)
+    assert RFC_SECRET not in page.text and "mat-khau-bi-mat" not in page.text
