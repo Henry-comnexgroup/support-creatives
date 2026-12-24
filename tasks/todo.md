@@ -264,7 +264,7 @@ dòng lỗi (số dòng + lý do). Bảng tự làm mới.
 
 ### Checkpoint 3
 
-- [ ] Gate xanh; test Linux xanh.
+- [x] Gate xanh; test Linux xanh.
 
 ---
 

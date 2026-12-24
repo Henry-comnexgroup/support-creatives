@@ -76,7 +76,7 @@ Làm trong worktree `D:\support-creatives-proxies`, nhánh `feat/proxies`, xếp
 
 ### Checkpoint 3
 
-- [ ] Gate xanh; test Linux xanh
+- [x] Gate xanh; test Linux xanh
 
 ### Phase 4: Hoàn tất
 
