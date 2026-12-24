@@ -32,5 +32,6 @@ def test_every_bundled_asset_has_a_licence() -> None:
 
     for name in ("Be Vietnam Pro", "htmx", "Lucide"):
         assert name in licences
-    for path in ("licenses/be-vietnam-pro-OFL.txt", "licenses/htmx-0BSD.txt", "licenses/lucide-ISC.txt"):
+    for name in ("be-vietnam-pro-OFL.txt", "htmx-0BSD.txt", "lucide-ISC.txt"):
+        path = f"licenses/{name}"
         assert (STATIC / path).is_file(), path
