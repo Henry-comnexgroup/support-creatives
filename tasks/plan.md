@@ -61,7 +61,7 @@ Làm trong worktree `D:\support-creatives-xpaths`, nhánh `feat/xpaths`, xếp c
 
 ### Checkpoint 2
 
-- [ ] Gate xanh, coverage ≥ 80%; test Linux xanh
+- [x] Gate xanh, coverage ≥ 80%; test Linux xanh
 
 ### Phase 3: Hoàn tất
 

@@ -193,7 +193,7 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 ### Checkpoint 2
 
-- [ ] Gate xanh, coverage ≥ 80%; test Linux xanh.
+- [x] Gate xanh, coverage ≥ 80%; test Linux xanh.
 
 ---
 
