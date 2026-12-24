@@ -59,7 +59,10 @@
     const target = event.detail.target;
     if (target && target.id === "panel-body" && target.childElementCount > 0) openPanel();
   });
-  document.addEventListener("sc:panel-close", closePanel);
+  // Close on the next tick: htmx fires the HX-Trigger events one after another on the element
+  // inside the panel; emptying the panel now would detach it before the later events
+  // (usersChanged, rolesChanged) bubble up to <body>.
+  document.addEventListener("sc:panel-close", () => setTimeout(closePanel, 0));
 
   // ---------- confirm dialog ----------
   function askConfirm(message, okLabel) {

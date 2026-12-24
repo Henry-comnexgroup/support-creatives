@@ -88,6 +88,7 @@ def test_view_only_role_shows_the_list_without_edit_buttons(
     page.locator("#panel label.check", has_text=role_name).locator("input").check()
     page.locator("#panel").get_by_role("button", name="Lưu thay đổi").click()
     expect(page.locator("#toasts .toast").last).to_contain_text("Đã lưu")
+    expect(page.locator(f'tr[data-user-row="{member.email}"]')).to_contain_text(role_name)
 
     member.page.goto(f"{base_url}/users")
     expect(member.page.locator("#users-table")).to_be_visible()
