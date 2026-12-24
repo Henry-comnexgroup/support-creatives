@@ -13,7 +13,7 @@
   {{ select("role", role_options, value=role, label="Nhóm") }}
   {{ select("status", status_options, value=status, label="Trạng thái") }}
 </form>
-<div id="users-table" hx-get="/users" hx-include=".filters" hx-trigger="users:changed from:body" hx-target="this">
+<div id="users-table" hx-get="/users" hx-include=".filters" hx-trigger="usersChanged from:body" hx-target="this">
   {% include "identity/_users_table.html" %}
 </div>
 {% endblock %}

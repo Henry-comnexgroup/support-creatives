@@ -26,7 +26,8 @@ from app.web.toast import hx_toast
 router = APIRouter(prefix="/roles", include_in_schema=False)
 CanManage = Annotated[User, Depends(require(ROLES_MANAGE))]
 PermissionKeys = Annotated[list[str] | None, Form()]
-CHANGED = {"roles:changed": True}
+# htmx trigger names allow only [_$a-zA-Z0-9]: no ":" or "-" in event names used by hx-trigger
+CHANGED = {"rolesChanged": True}
 TABLE_TARGET = "roles-table"
 
 

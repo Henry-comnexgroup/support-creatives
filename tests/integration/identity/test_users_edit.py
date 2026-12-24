@@ -50,7 +50,7 @@ def test_create_shows_the_temporary_password_once(app: FastAPI, client: TestClie
     temp = re.search(r'<code id="temp-password"[^>]*>([^<]+)</code>', response.text).group(1)  # type: ignore[union-attr]
     assert len(temp) == 16
     assert response.headers["cache-control"] == "no-store"
-    assert "users:changed" in json.loads(response.headers["HX-Trigger"])
+    assert "usersChanged" in json.loads(response.headers["HX-Trigger"])
     user = load(app, "minh@example.com")
     assert user is not None and user.must_change_password
     assert sorted(r.key for r in user.roles) == ["admin", "member"]
@@ -93,7 +93,7 @@ def test_edit_updates_and_closes_the_panel(
 
     assert 'value="Tên Cũ"' in panel
     events = json.loads(response.headers["HX-Trigger"])
-    assert events["sc:panel-close"] is True and "users:changed" in events
+    assert events["sc:panel-close"] is True and "usersChanged" in events
     saved = load(app, "moi@example.com")
     assert saved is not None and saved.name == "Tên Mới"
 

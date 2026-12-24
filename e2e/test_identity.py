@@ -27,6 +27,8 @@ def admin_creates_user(admin: Page, base_url: str, email: str, name: str) -> str
     admin.locator("#panel").get_by_role("button", name="Tạo tài khoản").click()
     temp = admin.locator("#temp-password").inner_text()
     admin.locator("#panel").get_by_role("button", name="Xong").click()
+    expect(admin.locator("#panel")).to_be_hidden()
+    expect(admin.locator(f'tr[data-user-row="{email}"]')).to_be_visible()  # table refreshed itself
     return temp.strip()
 
 

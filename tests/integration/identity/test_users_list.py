@@ -70,3 +70,10 @@ def test_users_without_the_permission_see_neither_menu_nor_page(
 
     assert 'href="/users"' not in member.get("/").text
     assert member.get("/users").status_code == 403
+
+
+def test_table_refresh_trigger_uses_a_name_htmx_can_parse(client: TestClient) -> None:
+    html = client.get("/users").text
+
+    # htmx's trigger tokenizer only accepts [_$a-zA-Z0-9] in event names
+    assert 'hx-trigger="usersChanged from:body"' in html
