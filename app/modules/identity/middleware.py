@@ -20,6 +20,8 @@ PUBLIC_PATHS = frozenset({"/login", "/healthz"})
 PUBLIC_PREFIXES = ("/static/",)
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 MAX_FORM_BYTES = 1_000_000
+FORCED_CHANGE_ALLOWED = frozenset({"/account/password", "/logout"})
+MUST_CHANGE = "Bạn phải đổi mật khẩu trước khi tiếp tục."
 CSRF_REFUSED = "Yêu cầu bị từ chối vì thiếu mã bảo vệ (CSRF). Hãy tải lại trang rồi thử lại."
 
 
@@ -45,6 +47,14 @@ def unauthenticated(request: Request) -> Response:
         return JSONResponse({"detail": "Chưa đăng nhập"}, status_code=401)
     target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
     return RedirectResponse(f"/login?next={quote(target, safe='/')}", status_code=303)
+
+
+def password_change_required(request: Request) -> Response:
+    if request.headers.get("hx-request") == "true":
+        return Response(status_code=403, headers={"HX-Redirect": "/account/password"})
+    if wants_json(request):
+        return JSONResponse({"detail": MUST_CHANGE}, status_code=403)
+    return RedirectResponse("/account/password", status_code=303)
 
 
 def csrf_refused(request: Request) -> Response:
@@ -121,6 +131,14 @@ class AuthMiddleware:
         public = is_public(scope["path"])
         if user is None and not public:
             await unauthenticated(request)(scope, receive, send)
+            return
+        if (
+            user is not None
+            and user.must_change_password
+            and not public
+            and scope["path"] not in FORCED_CHANGE_ALLOWED
+        ):
+            await password_change_required(request)(scope, receive, send)
             return
         if session is not None and not public and scope["method"] in UNSAFE_METHODS:
             ok, receive = await check_csrf(scope, receive, session.csrf_token)

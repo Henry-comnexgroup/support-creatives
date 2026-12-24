@@ -32,3 +32,12 @@ def test_inner_shapes_keep_their_own_size(name: str) -> None:
     assert re.search(r'\swidth="', root) is None  # stroke-width is fine
     assert "<rect" in inner
     assert re.search(r'<rect[^>]*\swidth="', inner)  # the rect keeps its size
+
+
+def test_datetime_filter_shows_vietnam_time() -> None:
+    from datetime import UTC, datetime
+
+    from app.web.render import format_datetime
+
+    assert format_datetime(datetime(2026, 12, 24, 17, 30, tzinfo=UTC)) == "25/12/2026 00:30"
+    assert format_datetime(None) == "—"

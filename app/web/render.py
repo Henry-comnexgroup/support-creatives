@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Iterable, Mapping
+from datetime import UTC, datetime, timedelta, timezone
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,7 @@ from app.web.toast import COOKIE as TOAST_COOKIE
 from app.web.toast import pop_toast
 
 ICON_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+LOCAL_TZ = timezone(timedelta(hours=7), "ICT")  # Vietnam: UTC+7 all year, no DST
 
 
 def create_templates(extra_dirs: Iterable[Path] = ()) -> Jinja2Templates:
@@ -29,7 +31,17 @@ def create_templates(extra_dirs: Iterable[Path] = ()) -> Jinja2Templates:
         lstrip_blocks=True,
     )
     env.globals.update(icon=icon, static=static_url, app_version=__version__)
+    env.filters["dt"] = format_datetime
     return Jinja2Templates(env=env)
+
+
+def format_datetime(value: datetime | None) -> str:
+    """dd/mm/yyyy HH:MM in Vietnam time; a dash when there is no value."""
+    if value is None:
+        return "—"
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return value.astimezone(LOCAL_TZ).strftime("%d/%m/%Y %H:%M")
 
 
 def static_url(path: str) -> str:

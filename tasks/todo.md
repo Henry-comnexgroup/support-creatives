@@ -252,9 +252,9 @@ gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] Có cờ → vào `/` bị chuyển; đổi xong → vào được và cờ biến mất.
-- [ ] Mật khẩu hiện tại sai, mật khẩu mới trùng mật khẩu cũ, nhập lại không khớp → báo lỗi đúng ô.
-- [ ] "Đăng xuất các phiên khác" làm phiên ở client thứ hai bị chuyển về `/login`, phiên hiện tại vẫn dùng được.
+- [x] Có cờ → vào `/` bị chuyển; đổi xong → vào được và cờ biến mất.
+- [x] Mật khẩu hiện tại sai, mật khẩu mới trùng mật khẩu cũ, nhập lại không khớp → báo lỗi đúng ô.
+- [x] "Đăng xuất các phiên khác" làm phiên ở client thứ hai bị chuyển về `/login`, phiên hiện tại vẫn dùng được.
 
 **Verification:** `uv run pytest tests/integration/identity/test_account.py`, gate xanh.
 

@@ -29,7 +29,7 @@ def template_context(request: Request) -> dict[str, Any]:
 
 
 def register(app: FastAPI) -> None:
-    from app.modules.identity import routes_auth
+    from app.modules.identity import routes_account, routes_auth
     from app.modules.identity.bootstrap import ensure_first_admin
     from app.modules.identity.middleware import AuthMiddleware
     from app.modules.identity.passwords import Passwords
@@ -42,4 +42,5 @@ def register(app: FastAPI) -> None:
         ensure_first_admin(db, app.state.settings, app.state.passwords)
     app.state.context_processors.append(template_context)
     app.include_router(routes_auth.router)
+    app.include_router(routes_account.router)
     app.add_middleware(AuthMiddleware)
