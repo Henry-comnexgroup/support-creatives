@@ -1,0 +1,34 @@
+{% from "_macros.html" import panel, field, button %}
+{% macro saved_secret(has_value) %}{% if has_value %}Đã lưu. Để trống nếu không đổi.{% endif %}{% endmacro %}
+{% call panel(("Sửa tài khoản " ~ account.email) if account else "Thêm tài khoản Gmail") %}
+<form class="panel-form" hx-post="{{ '/gmail/%d' % account.id if account else '/gmail' }}" hx-target="#panel-body">
+  <div class="panel-b">
+    {{ field("email", "Email", value=form.email, required=True, error=errors.email, placeholder="ten@gmail.com", autocomplete="off", attrs={"autofocus": True}) }}
+    {{ field("password", "Mật khẩu", type="password", required=not account, error=errors.password, help=(saved_secret(True) if account else None), autocomplete="new-password") }}
+    <div class="form-row">
+      {{ field("recovery_email", "Email khôi phục", value=form.recovery_email, error=errors.recovery_email, autocomplete="off") }}
+      {{ field("recovery_phone", "Số điện thoại khôi phục", value=form.recovery_phone, error=errors.recovery_phone, autocomplete="off") }}
+    </div>
+    {{ field("totp_secret", "Khóa 2FA", type="password", error=errors.totp_secret, help=(saved_secret(account.has_totp) if account and account.has_totp else "Chuỗi chữ và số Google đưa khi cài ứng dụng xác thực, ví dụ JBSW Y3DP EHPK 3PXP."), autocomplete="off") }}
+    {% if account and account.has_totp %}
+    <label class="check-inline"><input type="checkbox" name="clear_totp" value="1"{% if form.clear_totp %} checked{% endif %}> Bỏ khóa 2FA đang lưu</label>
+    {% endif %}
+    {{ field("backup_codes", "Mã dự phòng", type="textarea", error=errors.backup_codes, help=(saved_secret(account.has_backup_codes) if account and account.has_backup_codes else "Mỗi mã một dòng, hoặc dán nguyên khối."), attrs={"class": "mono", "autocomplete": "off"}) }}
+    {% if account and account.has_backup_codes %}
+    <label class="check-inline"><input type="checkbox" name="clear_backup_codes" value="1"{% if form.clear_backup_codes %} checked{% endif %}> Bỏ mã dự phòng đang lưu</label>
+    {% endif %}
+    <div class="field{% if errors.status %} invalid{% endif %}">
+      <label for="f-status">Trạng thái</label>
+      <select id="f-status" name="status">
+        {% for value, label in status_options %}<option value="{{ value }}"{% if value == form.status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      {% if errors.status %}<p class="err">{{ errors.status }}</p>{% endif %}
+    </div>
+    {{ field("notes", "Ghi chú", value=form.notes, type="textarea", error=errors.notes) }}
+  </div>
+  <div class="panel-f">
+    {{ button("Hủy", attrs={"data-panel-close": ""}) }}
+    {{ button("Lưu thay đổi" if account else "Thêm tài khoản", "primary", type="submit") }}
+  </div>
+</form>
+{% endcall %}

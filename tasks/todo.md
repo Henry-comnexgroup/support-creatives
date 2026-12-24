@@ -138,10 +138,10 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Thêm tài khoản đủ ba bí mật → bảng hiện dòng mới; database lưu bản mã hóa.
-- [ ] Sửa để trống mật khẩu thì mật khẩu cũ giữ; tick "Bỏ giá trị đang lưu" ở khóa 2FA thì khóa bị bỏ, cột 2FA thành "—".
-- [ ] Panel sửa không chứa bí mật nào; form lỗi 422 không chứa mật khẩu vừa gõ.
-- [ ] Người chỉ có `gmail.view` → 403 ở cả thêm, sửa, xóa.
+- [x] Thêm tài khoản đủ ba bí mật → bảng hiện dòng mới; database lưu bản mã hóa.
+- [x] Sửa để trống mật khẩu thì mật khẩu cũ giữ; tick "Bỏ giá trị đang lưu" ở khóa 2FA thì khóa bị bỏ, cột 2FA thành "—".
+- [x] Panel sửa không chứa bí mật nào; form lỗi 422 không chứa mật khẩu vừa gõ.
+- [x] Người chỉ có `gmail.view` → 403 ở cả thêm, sửa, xóa.
 
 **Verification:** `uv run pytest tests/integration/gmail_accounts/test_edit.py`, gate xanh.
 

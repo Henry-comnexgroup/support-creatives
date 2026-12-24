@@ -2,18 +2,29 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.orm import Session
 
 from app.db import DbSession
 from app.modules.gmail_accounts.models import STATUS_LABELS, STATUSES, GmailAccount
 from app.modules.gmail_accounts.permissions import GMAIL_MANAGE, GMAIL_REVEAL, GMAIL_VIEW
-from app.modules.gmail_accounts.service import GmailFilter, get_account, list_accounts
+from app.modules.gmail_accounts.service import (
+    GmailActionError,
+    GmailFilter,
+    GmailForm,
+    GmailFormError,
+    create_account,
+    delete_account,
+    get_account,
+    list_accounts,
+    update_account,
+)
 from app.modules.identity.deps import require
 from app.modules.identity.models import User
 from app.pagination import parse_page
 from app.web.render import render
+from app.web.toast import hx_toast
 
 router = APIRouter(prefix="/gmail", include_in_schema=False)
 CanView = Annotated[User, Depends(require(GMAIL_VIEW))]
@@ -57,3 +68,161 @@ def _get(db: Session, account_id: int) -> GmailAccount:
     if account is None:
         raise HTTPException(status_code=404)
     return account
+
+
+def _panel(
+    request: Request,
+    form: GmailForm,
+    *,
+    account: GmailAccount | None = None,
+    errors: dict[str, str] | None = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    return render(
+        request,
+        "gmail/_panel.html",
+        status_code=status_code,
+        form=form,
+        account=account,
+        errors=errors or {},
+        status_options=STATUS_OPTIONS[1:],
+    )
+
+
+def _done(message: str, *, close_panel: bool = True) -> Response:
+    extra = {**CHANGED, "sc:panel-close": True} if close_panel else CHANGED
+    return hx_toast(Response(headers={"HX-Reswap": "none"}), message, extra=extra)
+
+
+def _refused(message: str) -> Response:
+    return hx_toast(Response(status_code=409), message, "error")
+
+
+FormStr = Annotated[str, Form()]
+
+
+def _form(
+    email: str,
+    password: str,
+    recovery_email: str,
+    recovery_phone: str,
+    totp_secret: str,
+    backup_codes: str,
+    status: str,
+    notes: str,
+    clear_totp: str,
+    clear_backup_codes: str,
+) -> GmailForm:
+    return GmailForm(
+        email,
+        password,
+        recovery_email,
+        recovery_phone,
+        totp_secret,
+        backup_codes,
+        status,
+        notes,
+        bool(clear_totp),
+        bool(clear_backup_codes),
+    )
+
+
+def _forget_secrets(form: GmailForm) -> None:
+    """Never echo typed secrets back into a panel."""
+    form.password = form.totp_secret = form.backup_codes = ""
+
+
+@router.get("/new", response_class=HTMLResponse)
+def new_panel(request: Request, _user: CanManage) -> HTMLResponse:
+    return _panel(request, GmailForm())
+
+
+@router.post("", response_class=HTMLResponse)
+def create(
+    request: Request,
+    db: DbSession,
+    _user: CanManage,
+    email: FormStr = "",
+    password: FormStr = "",
+    recovery_email: FormStr = "",
+    recovery_phone: FormStr = "",
+    totp_secret: FormStr = "",
+    backup_codes: FormStr = "",
+    status: FormStr = "new",
+    notes: FormStr = "",
+    clear_totp: FormStr = "",
+    clear_backup_codes: FormStr = "",
+) -> Response:
+    form = _form(
+        email,
+        password,
+        recovery_email,
+        recovery_phone,
+        totp_secret,
+        backup_codes,
+        status,
+        notes,
+        clear_totp,
+        clear_backup_codes,
+    )
+    try:
+        account = create_account(db, request.app.state.cipher, form)
+    except GmailFormError as error:
+        _forget_secrets(form)
+        return _panel(request, form, errors=error.errors, status_code=422)
+    return _done(f"Đã thêm tài khoản {account.email}.")
+
+
+@router.get("/{account_id:int}/edit", response_class=HTMLResponse)
+def edit_panel(request: Request, db: DbSession, _user: CanManage, account_id: int) -> HTMLResponse:
+    account = _get(db, account_id)
+    return _panel(request, GmailForm.of(account), account=account)
+
+
+@router.post("/{account_id:int}", response_class=HTMLResponse)
+def update(
+    request: Request,
+    db: DbSession,
+    _user: CanManage,
+    account_id: int,
+    email: FormStr = "",
+    password: FormStr = "",
+    recovery_email: FormStr = "",
+    recovery_phone: FormStr = "",
+    totp_secret: FormStr = "",
+    backup_codes: FormStr = "",
+    status: FormStr = "new",
+    notes: FormStr = "",
+    clear_totp: FormStr = "",
+    clear_backup_codes: FormStr = "",
+) -> Response:
+    account = _get(db, account_id)
+    form = _form(
+        email,
+        password,
+        recovery_email,
+        recovery_phone,
+        totp_secret,
+        backup_codes,
+        status,
+        notes,
+        clear_totp,
+        clear_backup_codes,
+    )
+    try:
+        update_account(db, request.app.state.cipher, account, form)
+    except GmailFormError as error:
+        _forget_secrets(form)
+        return _panel(request, form, account=account, errors=error.errors, status_code=422)
+    return _done(f"Đã lưu tài khoản {account.email}.")
+
+
+@router.post("/{account_id:int}/delete")
+def delete(db: DbSession, _user: CanManage, account_id: int) -> Response:
+    account = _get(db, account_id)
+    email = account.email
+    try:
+        delete_account(db, account)
+    except GmailActionError as error:
+        return _refused(error.message)
+    return _done(f"Đã xóa tài khoản {email}.", close_panel=False)
