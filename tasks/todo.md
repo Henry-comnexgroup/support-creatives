@@ -1,6 +1,6 @@
-# Todo: proxies (support-creatives)
+# Todo: gmail-accounts (support-creatives)
 
-Plan: `tasks/plan.md`. Spec: `SPEC-proxies.md`. Worktree `D:\support-creatives-proxies`, nhánh `feat/proxies`.
+Plan: `tasks/plan.md`. Spec: `SPEC-gmail-accounts.md`. Worktree `D:\support-creatives-gmail`, nhánh `feat/gmail-accounts`.
 
 Lệnh dùng chung:
 
@@ -12,298 +12,253 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 ---
 
-## Phase 1: Dữ liệu và phần rủi ro
+## Phase 1: Dữ liệu và hàm lõi
 
-### Task 1: Model `Proxy`, migration `0003_proxies`, quyền, đăng ký module
+### Task 1: Model `GmailAccount`, migration `0004_gmail_accounts`, quyền, đăng ký module
 
 **Mô tả:**
 
-- Package `app/modules/proxies` với `register(app)`, thêm vào danh sách module.
-- Quyền `proxies.view` và `proxies.manage` (`default_roles=("member",)`).
-- Model `Proxy` như mục Dữ liệu của spec; migration `0003_proxies` (sinh tự động rồi soát lại).
+- Package `app/modules/gmail_accounts` với `register(app)`, thêm vào danh sách module.
+- Quyền `gmail.view`, `gmail.manage`, `gmail.reveal` (`default_roles=("member",)`).
+- Model `GmailAccount` như mục Dữ liệu của spec; migration `0004_gmail_accounts` (sinh tự động rồi soát lại).
 
 **Acceptance criteria:**
 
-- [x] `upgrade`/`downgrade` sạch; test "model khớp migration" xanh.
-- [x] Trùng (`scheme`, `host`, `port`, `username`) → `IntegrityError`.
-- [x] Sau khi khởi động, nhóm `member` có `proxies.view` và `proxies.manage`.
+- [ ] `upgrade`/`downgrade` sạch; test "model khớp migration" xanh.
+- [ ] Trùng `email` → `IntegrityError`; `status` mặc định `new`.
+- [ ] Sau khi khởi động, nhóm `member` có cả ba quyền của module.
+- [ ] `repr(GmailAccount)` không chứa cột bí mật nào.
 
-**Verification:** `uv run pytest tests/integration/proxies/test_models.py`, gate xanh.
+**Verification:** `uv run pytest tests/integration/gmail_accounts/test_models.py`, gate xanh.
 
 **Dependencies:** Không
 
-**Files:** `app/modules/__init__.py`, `app/modules/proxies/__init__.py`, `app/modules/proxies/permissions.py`,
-`app/modules/proxies/models.py`, `app/models.py`, `migrations/versions/0003_proxies.py`,
-`tests/integration/proxies/test_models.py`
+**Files:** `app/modules/__init__.py`, `app/modules/gmail_accounts/__init__.py`,
+`app/modules/gmail_accounts/permissions.py`, `app/modules/gmail_accounts/models.py`, `app/models.py`,
+`migrations/versions/0004_gmail_accounts.py`, `tests/integration/gmail_accounts/test_models.py`
 
 **Scope:** M
 
-### Task 2: Đọc dòng proxy theo 4 định dạng
+### Task 2: Hàm thuần: TOTP và đọc dòng dán
 
-**Mô tả:** `parse_line(line, default_scheme) -> ParsedProxy`, nhận các định dạng:
+**Mô tả:**
 
-- `host:port`
-- `host:port:user:pass`
-- `user:pass@host:port`
-- `scheme://[user:pass@]host:port`
-
-Dòng sai báo `ProxyLineError` kèm lý do tiếng Việt. Thêm `parse_many(text)` trả danh sách dòng hợp lệ và dòng lỗi (kèm số dòng).
+- `totp.py`: `normalize(secret)`, `code(secret, at)`, `seconds_left(at)`, `now()`; lỗi `TotpSecretError` tiếng Việt.
+- `parsing.py`: `parse_line(line) -> ParsedAccount(email, password)` tự nhận dấu ngăn (`|` `:` `;` `,` tab);
+  `parse_many(text)` trả dòng hợp lệ và dòng lỗi kèm số dòng, bỏ dòng trống và dòng `#`, quá 5.000 dòng thì báo lỗi.
+- `valid_email(value)` dùng chung cho form và dòng dán.
 
 **Acceptance criteria:**
 
-- [x] Đủ 4 định dạng, với IPv4 và tên miền; mật khẩu có ký tự `:` ở định dạng có `@` vẫn đọc đúng.
-- [x] Cổng ngoài 1–65535, loại không hỗ trợ (`socks4`), thiếu phần → lỗi rõ ràng.
-- [x] Dòng trống và dòng bắt đầu bằng `#` bị bỏ qua; quá 5.000 dòng → lỗi.
+- [ ] Khóa `GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ` ở thời điểm 59 → `287082`; thời điểm 1111111109 → `081804` (mẫu RFC 6238).
+- [ ] Khóa có dấu cách, chữ thường vẫn nhận; khóa có ký tự ngoài base32 hoặc rỗng bị từ chối.
+- [ ] `seconds_left(59)` = 1, `seconds_left(60)` = 30.
+- [ ] Đọc đúng cả 5 dấu ngăn; mật khẩu chứa `|` hay `:` giữ nguyên văn; khoảng trắng quanh dấu ngăn bị bỏ.
+- [ ] Email sai, thiếu mật khẩu → lỗi có lý do; quá 5.000 dòng → lỗi.
 
-**Verification:** `uv run pytest tests/unit/proxies/test_parsing.py`, gate xanh.
+**Verification:** `uv run pytest tests/unit/gmail_accounts`, gate xanh.
 
 **Dependencies:** Không
 
-**Files:** `app/modules/proxies/parsing.py`, `tests/unit/proxies/test_parsing.py`
+**Files:** `app/modules/gmail_accounts/totp.py`, `app/modules/gmail_accounts/parsing.py`,
+`tests/unit/gmail_accounts/test_totp.py`, `tests/unit/gmail_accounts/test_parsing.py`
 
 **Scope:** S
 
-### Task 3: Thư viện mới, tra quốc gia offline, `checker.check()`
+### Task 3: Service
 
 **Mô tả:**
 
-- Chuyển `httpx2` từ nhóm dev sang thư viện chạy thật, thêm extra `socks`; khai báo `maxminddb`.
-- Thêm `SC_PROXY_CHECK_URL`, `SC_PROXY_CHECK_TIMEOUT`, `SC_PROXY_CHECK_CONCURRENCY`, `SC_GEOIP_DB` vào settings.
-- `geoip.country_of(ip)`.
-- `checker.check(proxy_url, settings)` trả `CheckResult(ok, exit_ip, country_code, latency_ms, error)`.
-- Trong test có proxy HTTP tạm (có thể đòi mật khẩu), proxy SOCKS5 tạm và server tạm trả IP.
+- `GmailForm` cùng `create_account`, `update_account` (ô bí mật trống thì giữ; `clear_totp`, `clear_backup_codes` thì bỏ),
+  `delete_account`, `get_account`.
+- `import_accounts(text)` trả số dòng thêm, số dòng trùng, các dòng lỗi.
+- `set_status_many(ids, status)`, `delete_many(ids)` (bỏ qua tài khoản đang gán, trả số đã xóa và số bị giữ).
+- `reveal(cipher, account)` trả mật khẩu, khóa 2FA, mã dự phòng; `current_code(cipher, account)` trả mã và số giây còn lại.
+- `register_usage_counter(fn)` trả hàm hủy; `usage_count(db, account_id)`.
+- `GmailFilter` (q, status, totp) với `list_accounts`, `filtered_ids`.
 
 **Acceptance criteria:**
 
-- [x] Qua proxy HTTP và proxy SOCKS5 (cả có và không có mật khẩu): `ok`, có IP ra, độ trễ ≥ 0.
-- [x] Không kết nối được, sai mật khẩu (407), quá thời gian chờ, server trả 5xx, trả dữ liệu không phải IP → đúng câu lỗi
-      tiếng Việt.
-- [x] `country_of` dùng reader giả trả đúng mã; không có file → `None`.
+- [ ] Ba bí mật lưu dạng mã hóa (database không chứa chuỗi gốc); `reveal` trả đúng.
+- [ ] Email sai, trùng, thiếu mật khẩu khi thêm, khóa 2FA sai, ghi chú quá 1.000 ký tự → `GmailFormError` có lỗi theo từng ô.
+- [ ] Sửa để trống thì giữ bí mật; `clear_totp` bỏ khóa 2FA.
+- [ ] Có hàm đếm báo tài khoản đang được dùng → `delete_account` báo lỗi, `delete_many` giữ lại tài khoản đó.
+- [ ] Tìm không dấu theo email, email khôi phục, ghi chú; lọc theo trạng thái và có/không có 2FA.
 
-**Verification:** `uv run pytest tests/unit/proxies/test_geoip.py tests/integration/proxies/test_checker.py`; test Linux xanh.
-
-**Dependencies:** Không
-
-**Files:** `pyproject.toml`, `uv.lock`, `app/config.py`, `app/modules/proxies/geoip.py`, `app/modules/proxies/checker.py`,
-`tests/support/proxies.py`, `tests/integration/proxies/test_checker.py`, `tests/unit/proxies/test_geoip.py`
-
-**Scope:** M (phần proxy tạm trong test là phần lớn nhất)
-
-### Task 4: Service: thêm/sửa/xóa, mã hóa mật khẩu, `playwright_proxy`, đếm số profile đang dùng
-
-**Mô tả:**
-
-- `ProxyForm` cùng các hàm `create_proxy`, `update_proxy` (mật khẩu trống thì giữ nguyên), `delete_proxy`, `get_proxy`,
-  `reveal_password`.
-- `import_proxies(text, default_scheme)` trả số dòng thêm, số dòng trùng, các dòng lỗi.
-- `playwright_proxy(proxy, cipher)`; `register_usage_counter(fn)` và `usage_count(db, proxy_id)`.
-
-**Acceptance criteria:**
-
-- [x] Mật khẩu lưu dạng mã hóa, `reveal_password` trả đúng; `repr(Proxy)` không chứa mật khẩu.
-- [x] Dữ liệu sai (host trống, cổng sai, loại sai, trùng) → `ProxyFormError` có lỗi theo từng ô.
-- [x] Khi có hàm đếm báo proxy đang được dùng → `delete_proxy` báo lỗi nêu số profile.
-
-**Verification:** `uv run pytest tests/integration/proxies/test_service.py`, gate xanh.
+**Verification:** `uv run pytest tests/integration/gmail_accounts/test_service.py`, gate xanh.
 
 **Dependencies:** Task 1, Task 2
 
-**Files:** `app/modules/proxies/service.py`, `tests/integration/proxies/test_service.py`
+**Files:** `app/modules/gmail_accounts/service.py`, `tests/integration/gmail_accounts/conftest.py`,
+`tests/integration/gmail_accounts/test_service.py`
 
 **Scope:** M
 
 ### Checkpoint 1
 
-- [x] Gate xanh; test Linux xanh (proxy tạm chạy được khi container tắt mạng).
+- [ ] Gate xanh.
 
 ---
 
 ## Phase 2: Màn hình
 
-### Task 5: `/proxies`: bảng, tìm, lọc, phân trang, menu
+### Task 4: `/gmail`: bảng, tìm, lọc, phân trang, menu
 
 **Mô tả:**
 
-- Bảng theo spec; tìm theo tên, host, IP ra (không dấu); lọc theo trạng thái, loại, quốc gia (chỉ hiện các quốc gia đang có).
-- 50 dòng mỗi trang; HTMX thay riêng phần bảng.
-- Mục menu "Proxy" (`proxies.view`).
+- Bảng theo spec (email, trạng thái, email khôi phục, 2FA, cập nhật lúc, thao tác); số lượng ở đầu bảng làm mới cùng bảng.
+- Tìm, lọc trạng thái, lọc 2FA; 50 dòng mỗi trang; HTMX thay riêng phần bảng.
+- Mục menu "Gmail" (`gmail.view`). Nút thao tác hiện theo quyền.
 
 **Acceptance criteria:**
 
-- [x] Lọc "Lỗi" chỉ ra proxy lỗi; tìm theo IP ra tìm được.
-- [x] Trang không chứa mật khẩu proxy nào.
-- [x] Người không có `proxies.view`: không thấy menu, vào thẳng bị 403.
+- [ ] Lọc "Bị khóa" chỉ ra tài khoản bị khóa; lọc "Có 2FA" đúng; tìm theo ghi chú có dấu bằng chữ không dấu tìm được.
+- [ ] Trang không chứa mật khẩu, khóa 2FA, mã dự phòng nào.
+- [ ] Người không có `gmail.view`: không thấy menu, vào thẳng bị 403. Người không có `gmail.reveal`: không thấy nút
+      "Đăng nhập".
 
-**Verification:** `uv run pytest tests/integration/proxies/test_list.py`, gate xanh.
+**Verification:** `uv run pytest tests/integration/gmail_accounts/test_list.py`, gate xanh.
+
+**Dependencies:** Task 3
+
+**Files:** `app/modules/gmail_accounts/routes.py`, `app/modules/gmail_accounts/templates/gmail/gmail.html`,
+`app/modules/gmail_accounts/templates/gmail/_table.html`, `app/modules/gmail_accounts/templates/gmail/_row.html`,
+`app/modules/gmail_accounts/__init__.py`, `tests/integration/gmail_accounts/test_list.py`
+
+**Scope:** M
+
+### Task 5: Panel thêm/sửa, xóa một tài khoản
+
+**Mô tả:**
+
+- Panel thêm/sửa (`gmail.manage`): lỗi xác thực trả 422 và hiện lại trong panel, không trả lại ô bí mật đã gõ.
+- Khi sửa: ô bí mật trống kèm chữ "Đã lưu" nếu đang có giá trị; ô "Bỏ giá trị đang lưu" cho khóa 2FA và mã dự phòng.
+- Xóa qua hộp xác nhận; tài khoản đang gán thì báo lỗi.
+- Bảng tự làm mới qua sự kiện `gmailChanged`.
+
+**Acceptance criteria:**
+
+- [ ] Thêm tài khoản đủ ba bí mật → bảng hiện dòng mới; database lưu bản mã hóa.
+- [ ] Sửa để trống mật khẩu thì mật khẩu cũ giữ; tick "Bỏ giá trị đang lưu" ở khóa 2FA thì khóa bị bỏ, cột 2FA thành "—".
+- [ ] Panel sửa không chứa bí mật nào; form lỗi 422 không chứa mật khẩu vừa gõ.
+- [ ] Người chỉ có `gmail.view` → 403 ở cả thêm, sửa, xóa.
+
+**Verification:** `uv run pytest tests/integration/gmail_accounts/test_edit.py`, gate xanh.
 
 **Dependencies:** Task 4
 
-**Files:** `app/modules/proxies/routes.py`, `app/modules/proxies/templates/proxies/proxies.html`,
-`app/modules/proxies/templates/proxies/_table.html`, `app/modules/proxies/__init__.py`,
-`tests/integration/proxies/test_list.py`
+**Files:** `app/modules/gmail_accounts/routes.py`, `app/modules/gmail_accounts/templates/gmail/_panel.html`,
+`tests/integration/gmail_accounts/test_edit.py`
 
 **Scope:** M
 
-### Task 6: Panel thêm/sửa, "Hiện mật khẩu", xóa một proxy
+### Task 6: Panel thông tin đăng nhập, ô mã 2FA tự đổi, sao chép có đường dự phòng
 
 **Mô tả:**
 
-- Panel thêm/sửa (`proxies.manage`): lỗi xác thực trả 422 và hiện lại trong panel.
-- "Hiện mật khẩu" trả mật khẩu một lần, `no-store`.
-- Xóa qua hộp xác nhận; proxy đang được dùng thì báo lỗi.
-- Bảng tự làm mới qua sự kiện `proxiesChanged`.
+- `GET /gmail/{id}/login` (`gmail.reveal`, `no-store`): email, mật khẩu, mã dự phòng, email và số điện thoại khôi phục, mỗi
+  thứ có nút sao chép.
+- `GET /gmail/{id}/totp` (`gmail.reveal`, `no-store`): ô mã 2FA, tự gọi lại khi hết chu kỳ; số giây do `app.js` đếm lùi.
+- `app.js`: bộ đếm `data-countdown`; sao chép dự phòng bằng `textarea` tạm khi không có Clipboard API.
 
 **Acceptance criteria:**
 
-- [x] Thêm proxy socks5 có mật khẩu → bảng hiện dòng mới, database lưu mật khẩu đã mã hóa.
-- [x] "Hiện mật khẩu": 200 với `proxies.manage`, 403 với người chỉ có `proxies.view`.
-- [x] Sửa mà để trống mật khẩu thì mật khẩu cũ giữ nguyên.
+- [ ] Đặt giờ ở thời điểm 59 với khóa mẫu → ô mã 2FA có `287082` và 1 giây còn lại; `hx-trigger` hẹn gọi lại sau 1 giây.
+- [ ] Người có `gmail.view` + `gmail.manage` nhưng không có `gmail.reveal` → 403 ở cả hai đường dẫn.
+- [ ] Cả hai phản hồi có `Cache-Control: no-store`; tài khoản không có khóa 2FA thì panel không có ô mã và
+      `/totp` trả 404.
 
-**Verification:** `uv run pytest tests/integration/proxies/test_edit.py`, gate xanh.
+**Verification:** `uv run pytest tests/integration/gmail_accounts/test_reveal.py`, gate xanh; xem bằng mắt trên bench ở Task 9.
 
-**Dependencies:** Task 5
+**Dependencies:** Task 4
 
-**Files:** `app/modules/proxies/routes.py`, `app/modules/proxies/templates/proxies/_panel.html`,
-`app/modules/proxies/templates/proxies/_password.html`, `app/modules/proxies/templates/proxies/_table.html`,
-`tests/integration/proxies/test_edit.py`
+**Files:** `app/modules/gmail_accounts/routes.py`, `app/modules/gmail_accounts/templates/gmail/_login.html`,
+`app/modules/gmail_accounts/templates/gmail/_totp.html`, `app/web/static/js/app.js`, `app/web/static/css/app.css`,
+`tests/integration/gmail_accounts/test_reveal.py`
 
 **Scope:** M
 
-### Task 7: Panel nhập hàng loạt
+### Task 7: Panel dán danh sách
 
-**Mô tả:** Panel có ô dán văn bản và chọn loại mặc định. Kết quả hiện ngay trong panel: số dòng thêm, số dòng trùng, danh sách
-dòng lỗi (số dòng + lý do). Bảng tự làm mới.
+**Mô tả:** Panel có ô dán văn bản và hướng dẫn định dạng `email|mật khẩu`. Kết quả hiện ngay trong panel: số dòng thêm, số
+dòng trùng, danh sách dòng lỗi (số dòng + lý do). Bảng tự làm mới.
 
 **Acceptance criteria:**
 
-- [x] 6 dòng (4 định dạng, 1 trùng, 1 sai) → thêm 4, trùng 1, lỗi 1 kèm số dòng.
-- [x] Hơn 5.000 dòng → báo lỗi, không thêm gì.
-- [x] Mật khẩu từ dòng nhập được mã hóa như khi thêm tay.
+- [ ] 6 dòng như tiêu chí 4 của spec → thêm 3, trùng 1, lỗi 2 kèm số dòng; mật khẩu chứa `|` lưu đúng nguyên văn.
+- [ ] Hơn 5.000 dòng → báo lỗi, không thêm gì.
+- [ ] Kết quả không in lại mật khẩu của dòng nào.
 
-**Verification:** `uv run pytest tests/integration/proxies/test_import.py`, gate xanh.
+**Verification:** `uv run pytest tests/integration/gmail_accounts/test_import.py`, gate xanh.
 
-**Dependencies:** Task 6
+**Dependencies:** Task 5
 
-**Files:** `app/modules/proxies/routes.py`, `app/modules/proxies/templates/proxies/_import_panel.html`,
-`app/modules/proxies/templates/proxies/_import_result.html`, `tests/integration/proxies/test_import.py`
+**Files:** `app/modules/gmail_accounts/routes.py`, `app/modules/gmail_accounts/templates/gmail/_import_panel.html`,
+`app/modules/gmail_accounts/templates/gmail/_import_result.html`, `tests/integration/gmail_accounts/test_import.py`
 
 **Scope:** S
 
-### Task 8: Chọn nhiều dòng để xóa
+### Task 8: Chọn nhiều dòng: đổi trạng thái, xóa
 
-**Mô tả:** Checkbox mỗi dòng và checkbox "chọn tất cả trên trang"; nút "Xóa đã chọn" qua hộp xác nhận. Proxy đang được dùng thì
-được bỏ qua và báo lại.
+**Mô tả:** Checkbox mỗi dòng và "Chọn tất cả trên trang"; thanh thao tác có ô chọn trạng thái + nút "Đổi trạng thái đã
+chọn", và nút "Xóa đã chọn" qua hộp xác nhận. Tài khoản đang gán thì được giữ lại và báo.
 
 **Acceptance criteria:**
 
-- [x] Chọn 3 dòng rồi xóa → còn lại đúng các dòng khác; toast nêu số đã xóa.
-- [x] Có dòng đang được dùng → dòng đó còn lại, toast nêu số bị bỏ qua.
-- [x] Không chọn gì → nút không gửi request (hoặc server trả lỗi rõ ràng).
+- [ ] Chọn 3 tài khoản, đổi sang "Bị khóa" → cả 3 đổi; toast nêu số đã đổi.
+- [ ] Xóa hàng loạt có tài khoản đang gán → tài khoản đó còn lại, toast nêu số bị giữ.
+- [ ] Không chọn gì hoặc trạng thái không hợp lệ → lỗi rõ ràng, không đổi gì.
 
-**Verification:** `uv run pytest tests/integration/proxies/test_bulk_delete.py`, gate xanh.
+**Verification:** `uv run pytest tests/integration/gmail_accounts/test_bulk.py`, gate xanh.
 
-**Dependencies:** Task 6
+**Dependencies:** Task 5
 
-**Files:** `app/modules/proxies/routes.py`, `app/modules/proxies/templates/proxies/_table.html`,
-`app/modules/proxies/templates/proxies/proxies.html`, `app/web/static/js/app.js`,
-`tests/integration/proxies/test_bulk_delete.py`
+**Files:** `app/modules/gmail_accounts/routes.py`, `app/modules/gmail_accounts/templates/gmail/gmail.html`,
+`tests/integration/gmail_accounts/test_bulk.py`
 
 **Scope:** S
 
 ### Checkpoint 2
 
-- [x] Gate xanh, coverage ≥ 80%.
+- [ ] Gate xanh, coverage ≥ 80%; test Linux xanh.
 
 ---
 
-## Phase 3: Kiểm tra trên giao diện
+## Phase 3: Hoàn tất
 
-### Task 9: Nút "Kiểm tra" một dòng
-
-**Mô tả:** `POST /proxies/{id}/check` (`proxies.manage`): chạy `checker.check`, lưu kết quả qua `run_in_threadpool`, trả lại
-đúng dòng đó để htmx thay vào bảng.
-
-**Acceptance criteria:**
-
-- [x] Qua proxy HTTP tạm → dòng hiện "Hoạt động", IP ra, độ trễ.
-- [x] Proxy hỏng → dòng hiện "Lỗi", rê chuột thấy lý do.
-- [x] Người chỉ có `proxies.view` → 403.
-
-**Verification:** `uv run pytest tests/integration/proxies/test_check_one.py`, gate xanh.
-
-**Dependencies:** Task 3, Task 6
-
-**Files:** `app/modules/proxies/routes.py`, `app/modules/proxies/service.py`,
-`app/modules/proxies/templates/proxies/_row.html`, `tests/integration/proxies/test_check_one.py`
-
-**Scope:** S
-
-### Task 10: Kiểm tra hàng loạt chạy nền
-
-**Mô tả:**
-
-- `POST /proxies/check` nhận danh sách id đã chọn hoặc `all=1` theo bộ lọc hiện tại, rồi tạo lượt chạy nền.
-- `GET /proxies/check/status` trả thanh tiến độ; htmx hỏi lại mỗi 2 giây; xong thì phát `proxiesChanged` và dừng hỏi.
-- Mỗi lúc chỉ một lượt; giới hạn số proxy chạy cùng lúc theo `SC_PROXY_CHECK_CONCURRENCY`.
-
-**Acceptance criteria:**
-
-- [x] 50 proxy tạm: số proxy chạy cùng lúc không vượt giới hạn; xong thì tiến độ báo 50/50.
-- [x] Bấm lần hai khi đang chạy → 409 kèm toast "Đang có lượt kiểm tra".
-- [x] "Kiểm tra tất cả" kèm bộ lọc "Lỗi" chỉ kiểm tra proxy lỗi.
-
-**Verification:** `uv run pytest tests/integration/proxies/test_check_run.py tests/unit/proxies/test_run.py`, gate xanh.
-
-**Dependencies:** Task 9
-
-**Files:** `app/modules/proxies/checker.py`, `app/modules/proxies/routes.py`,
-`app/modules/proxies/templates/proxies/_progress.html`, `app/modules/proxies/templates/proxies/proxies.html`,
-`tests/integration/proxies/test_check_run.py`, `tests/unit/proxies/test_run.py`
-
-**Scope:** M
-
-### Checkpoint 3
-
-- [x] Gate xanh; test Linux xanh.
-
----
-
-## Phase 4: Hoàn tất
-
-### Task 11: e2e proxies, README, đưa lên bench, chuẩn bị PR
+### Task 9: e2e Gmail, README, đưa lên bench, chuẩn bị PR
 
 **Mô tả:**
 
 - e2e:
-  - thêm proxy socks5 có mật khẩu, kiểm tra mật khẩu không hiện ở bảng, "Hiện mật khẩu" ra đúng;
-  - nhập hàng loạt 6 dòng;
-  - kiểm tra proxy hỏng `127.0.0.1:1` ra "Lỗi";
-  - kiểm tra hàng loạt có thanh tiến độ;
-  - chọn nhiều dòng để xóa;
-  - dọn proxy e2e khi xong.
-- README: mục Proxy.
+  - thêm tài khoản có khóa 2FA, kiểm tra bảng không lộ mật khẩu;
+  - mở panel đăng nhập: mật khẩu đúng, mã 2FA 6 số, số giây đếm lùi;
+  - dán danh sách 6 dòng;
+  - đổi trạng thái hàng loạt, xóa hàng loạt;
+  - dọn tài khoản e2e khi xong.
+- README: mục Gmail (cách dán, quyền, cần đồng bộ giờ máy chủ cho mã 2FA).
 - Bench theo rule một bench:
   1. Lấy khóa bench.
-  2. Merge `--no-ff feat/proxies` vào `main` local.
-  3. Dựng lại bench.
+  2. Merge `--no-ff feat/gmail-accounts` vào `main` local.
+  3. Dựng lại bench (migration `0004` chạy khi khởi động).
   4. Chạy toàn bộ e2e hai lần.
-  5. Chụp `/proxies` để soát giao diện.
+  5. Chụp `/gmail` và panel đăng nhập để soát giao diện.
   6. Báo bạn, rồi trả khóa.
 
 **Acceptance criteria:**
 
-- [x] e2e (core + identity + proxies) xanh hai lần liên tiếp trên bench.
-- [x] Đủ 8 tiêu chí trong `SPEC-proxies.md`.
+- [ ] e2e (core + identity + proxies + gmail) xanh hai lần liên tiếp trên bench.
+- [ ] Đủ 8 tiêu chí trong `SPEC-gmail-accounts.md`.
 
-**Verification:** e2e xanh; bạn đã soát http://localhost:8000/proxies.
+**Verification:** e2e xanh; bạn đã soát http://localhost:8000/gmail.
 
-**Dependencies:** Task 1–10
+**Dependencies:** Task 1–8
 
-**Files:** `e2e/test_proxies.py`, `README.md`
+**Files:** `e2e/test_gmail.py`, `README.md`
 
 **Scope:** M
 
 ### Checkpoint cuối
 
-- [x] Bạn đồng ý sau khi soát bench.
-- [x] Push `feat/proxies` và mở PR (nhánh đích `feat/identity`) khi bạn bảo.
+- [ ] Bạn đồng ý sau khi soát bench.
+- [ ] Push `feat/gmail-accounts` và mở PR (nhánh đích `feat/proxies`) khi bạn bảo.
