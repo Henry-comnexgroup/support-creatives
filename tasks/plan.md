@@ -61,7 +61,7 @@ Làm trong worktree `D:\support-creatives-proxies`, nhánh `feat/proxies`, xếp
 ### Phase 2: Màn hình
 
 - [x] Task 5: `/proxies`: bảng, tìm, lọc, phân trang, menu
-- [ ] Task 6: Panel thêm/sửa, "Hiện mật khẩu", xóa một proxy
+- [x] Task 6: Panel thêm/sửa, "Hiện mật khẩu", xóa một proxy
 - [ ] Task 7: Panel nhập hàng loạt
 - [ ] Task 8: Chọn nhiều dòng để xóa
 

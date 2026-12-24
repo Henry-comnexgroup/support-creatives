@@ -240,6 +240,10 @@ fieldset.field.invalid .check { border-color: #FECACA; }
 .secret-box { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px dashed #CBD5E1; border-radius: var(--r); background: var(--bg); }
 .secret-box code { flex: 1; font-size: 16px; letter-spacing: .04em; background: none; padding: 0; color: var(--fg); }
 
+.form-row { display: grid; grid-template-columns: 1fr 120px; gap: 12px; }
+.reveal { margin-top: 6px; }
+.reveal .btn.ghost { padding: 0 6px; height: 28px; }
+
 /* ---------------- notes ---------------- */
 .note { display: flex; gap: 10px; align-items: flex-start; border: 1px solid; border-radius: var(--r); padding: 10px 14px; font-size: 13px; line-height: 1.55; max-width: 720px; }
 .note + .note { margin-top: 10px; }

@@ -155,9 +155,9 @@ Dòng sai báo `ProxyLineError` kèm lý do tiếng Việt. Thêm `parse_many(te
 
 **Acceptance criteria:**
 
-- [ ] Thêm proxy socks5 có mật khẩu → bảng hiện dòng mới, database lưu mật khẩu đã mã hóa.
-- [ ] "Hiện mật khẩu": 200 với `proxies.manage`, 403 với người chỉ có `proxies.view`.
-- [ ] Sửa mà để trống mật khẩu thì mật khẩu cũ giữ nguyên.
+- [x] Thêm proxy socks5 có mật khẩu → bảng hiện dòng mới, database lưu mật khẩu đã mã hóa.
+- [x] "Hiện mật khẩu": 200 với `proxies.manage`, 403 với người chỉ có `proxies.view`.
+- [x] Sửa mà để trống mật khẩu thì mật khẩu cũ giữ nguyên.
 
 **Verification:** `uv run pytest tests/integration/proxies/test_edit.py`, gate xanh.
 

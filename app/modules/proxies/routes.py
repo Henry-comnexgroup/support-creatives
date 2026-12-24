@@ -2,18 +2,31 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.orm import Session
 
 from app.db import DbSession
 from app.modules.identity.deps import require
 from app.modules.identity.models import User
-from app.modules.proxies.models import SCHEMES
+from app.modules.proxies.models import SCHEMES, Proxy
 from app.modules.proxies.permissions import PROXIES_MANAGE, PROXIES_VIEW
-from app.modules.proxies.service import ProxyFilter, country_codes, list_proxies
+from app.modules.proxies.service import (
+    ProxyActionError,
+    ProxyFilter,
+    ProxyForm,
+    ProxyFormError,
+    country_codes,
+    create_proxy,
+    delete_proxy,
+    get_proxy,
+    list_proxies,
+    reveal_password,
+    update_proxy,
+)
 from app.pagination import parse_page
 from app.web.render import render
+from app.web.toast import hx_toast
 
 router = APIRouter(prefix="/proxies", include_in_schema=False)
 CanView = Annotated[User, Depends(require(PROXIES_VIEW))]
@@ -56,3 +69,126 @@ def proxies_page(
     if request.headers.get("hx-target") == TABLE_TARGET:
         return render(request, "proxies/_table.html", **context)
     return render(request, "proxies/proxies.html", **context)
+
+
+def _get(db: Session, proxy_id: int) -> Proxy:
+    proxy = get_proxy(db, proxy_id)
+    if proxy is None:
+        raise HTTPException(status_code=404)
+    return proxy
+
+
+def _panel(
+    request: Request,
+    form: ProxyForm,
+    *,
+    proxy: Proxy | None = None,
+    errors: dict[str, str] | None = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    return render(
+        request,
+        "proxies/_panel.html",
+        status_code=status_code,
+        form=form,
+        proxy=proxy,
+        errors=errors or {},
+        schemes=SCHEMES,
+    )
+
+
+def _done(message: str, *, close_panel: bool = True) -> Response:
+    extra = {**CHANGED, "sc:panel-close": True} if close_panel else CHANGED
+    return hx_toast(Response(headers={"HX-Reswap": "none"}), message, extra=extra)
+
+
+def _refused(message: str) -> Response:
+    return hx_toast(Response(status_code=409), message, "error")
+
+
+FormStr = Annotated[str, Form()]
+
+
+def _form(
+    name: str, scheme: str, host: str, port: str, username: str, password: str, notes: str
+) -> ProxyForm:
+    return ProxyForm(name, scheme, host, port, username, password, notes)
+
+
+@router.get("/new", response_class=HTMLResponse)
+def new_panel(request: Request, _user: CanManage) -> HTMLResponse:
+    return _panel(request, ProxyForm())
+
+
+@router.post("", response_class=HTMLResponse)
+def create(
+    request: Request,
+    db: DbSession,
+    _user: CanManage,
+    name: FormStr = "",
+    scheme: FormStr = "http",
+    host: FormStr = "",
+    port: FormStr = "",
+    username: FormStr = "",
+    password: FormStr = "",
+    notes: FormStr = "",
+) -> Response:
+    form = _form(name, scheme, host, port, username, password, notes)
+    try:
+        proxy = create_proxy(db, request.app.state.cipher, form)
+    except ProxyFormError as error:
+        form.password = ""  # never echo a typed password back
+        return _panel(request, form, errors=error.errors, status_code=422)
+    return _done(f"Đã thêm proxy {proxy.label}.")
+
+
+@router.get("/{proxy_id}/edit", response_class=HTMLResponse)
+def edit_panel(request: Request, db: DbSession, _user: CanManage, proxy_id: int) -> HTMLResponse:
+    proxy = _get(db, proxy_id)
+    return _panel(request, ProxyForm.of(proxy), proxy=proxy)
+
+
+@router.post("/{proxy_id}", response_class=HTMLResponse)
+def update(
+    request: Request,
+    db: DbSession,
+    _user: CanManage,
+    proxy_id: int,
+    name: FormStr = "",
+    scheme: FormStr = "http",
+    host: FormStr = "",
+    port: FormStr = "",
+    username: FormStr = "",
+    password: FormStr = "",
+    notes: FormStr = "",
+) -> Response:
+    proxy = _get(db, proxy_id)
+    form = _form(name, scheme, host, port, username, password, notes)
+    try:
+        update_proxy(db, request.app.state.cipher, proxy, form)
+    except ProxyFormError as error:
+        form.password = ""
+        return _panel(request, form, proxy=proxy, errors=error.errors, status_code=422)
+    return _done(f"Đã lưu proxy {proxy.label}.")
+
+
+@router.get("/{proxy_id}/password", response_class=HTMLResponse)
+def show_password(request: Request, db: DbSession, _user: CanManage, proxy_id: int) -> HTMLResponse:
+    proxy = _get(db, proxy_id)
+    return render(
+        request,
+        "proxies/_password.html",
+        headers={"Cache-Control": "no-store"},
+        password=reveal_password(request.app.state.cipher, proxy),
+    )
+
+
+@router.post("/{proxy_id}/delete")
+def delete(db: DbSession, _user: CanManage, proxy_id: int) -> Response:
+    proxy = _get(db, proxy_id)
+    label = proxy.label
+    try:
+        delete_proxy(db, proxy)
+    except ProxyActionError as error:
+        return _refused(error.message)
+    return _done(f"Đã xóa proxy {label}.", close_panel=False)
