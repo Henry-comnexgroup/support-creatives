@@ -46,7 +46,7 @@ Làm trong worktree `D:\support-creatives-gmail`, nhánh `feat/gmail-accounts`, 
 ### Phase 1: Dữ liệu và hàm lõi
 
 - [x] Task 1: Model `GmailAccount`, migration `0004_gmail_accounts`, quyền, đăng ký module
-- [ ] Task 2: Hàm thuần: TOTP và đọc dòng dán
+- [x] Task 2: Hàm thuần: TOTP và đọc dòng dán
 - [ ] Task 3: Service: thêm/sửa/xóa, mã hóa bí mật, nhập hàng loạt, đổi trạng thái hàng loạt, xem bí mật, đếm profile đang
       dùng, lọc
 

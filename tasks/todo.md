@@ -50,11 +50,11 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Khóa `GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ` ở thời điểm 59 → `287082`; thời điểm 1111111109 → `081804` (mẫu RFC 6238).
-- [ ] Khóa có dấu cách, chữ thường vẫn nhận; khóa có ký tự ngoài base32 hoặc rỗng bị từ chối.
-- [ ] `seconds_left(59)` = 1, `seconds_left(60)` = 30.
-- [ ] Đọc đúng cả 5 dấu ngăn; mật khẩu chứa `|` hay `:` giữ nguyên văn; khoảng trắng quanh dấu ngăn bị bỏ.
-- [ ] Email sai, thiếu mật khẩu → lỗi có lý do; quá 5.000 dòng → lỗi.
+- [x] Khóa `GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ` ở thời điểm 59 → `287082`; thời điểm 1111111109 → `081804` (mẫu RFC 6238).
+- [x] Khóa có dấu cách, chữ thường vẫn nhận; khóa có ký tự ngoài base32 hoặc rỗng bị từ chối.
+- [x] `seconds_left(59)` = 1, `seconds_left(60)` = 30.
+- [x] Đọc đúng cả 5 dấu ngăn; mật khẩu chứa `|` hay `:` giữ nguyên văn; khoảng trắng quanh dấu ngăn bị bỏ.
+- [x] Email sai, thiếu mật khẩu → lỗi có lý do; quá 5.000 dòng → lỗi.
 
 **Verification:** `uv run pytest tests/unit/gmail_accounts`, gate xanh.
 

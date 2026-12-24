@@ -1,0 +1,95 @@
+import pytest
+
+from app.modules.gmail_accounts.parsing import (
+    MAX_LINES,
+    AccountLineError,
+    ParsedAccount,
+    parse_line,
+    parse_many,
+    valid_email,
+)
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("a@gmail.com|mat-khau-1", ParsedAccount("a@gmail.com", "mat-khau-1")),
+        ("a@gmail.com:mat-khau-1", ParsedAccount("a@gmail.com", "mat-khau-1")),
+        ("a@gmail.com;mat-khau-1", ParsedAccount("a@gmail.com", "mat-khau-1")),
+        ("a@gmail.com,mat-khau-1", ParsedAccount("a@gmail.com", "mat-khau-1")),
+        ("a@gmail.com\tmat-khau-1", ParsedAccount("a@gmail.com", "mat-khau-1")),
+        ("  a@gmail.com  |  mat-khau-1  ", ParsedAccount("a@gmail.com", "mat-khau-1")),
+        ("A.B@Gmail.COM|x", ParsedAccount("a.b@gmail.com", "x")),
+        ("ten@congty.com.vn|x", ParsedAccount("ten@congty.com.vn", "x")),
+    ],
+)
+def test_every_separator_is_recognised(line: str, expected: ParsedAccount) -> None:
+    assert parse_line(line) == expected
+
+
+@pytest.mark.parametrize(
+    "password", ["a|b", "a:b", "a;b", "a,b", "a\tb", "p@ss:w|rd;1,2", "|dau", "cuoi|"]
+)
+def test_the_password_keeps_separator_characters(password: str) -> None:
+    assert parse_line(f"a@gmail.com|{password}").password == password.strip()
+
+
+def test_the_first_separator_wins() -> None:
+    assert parse_line("a@gmail.com:pw|x") == ParsedAccount("a@gmail.com", "pw|x")
+
+
+@pytest.mark.parametrize(
+    ("line", "reason"),
+    [
+        ("khong-phai-email|pw", "Email không hợp lệ"),
+        ("a@b|pw", "Email không hợp lệ"),
+        ("@gmail.com|pw", "Email không hợp lệ"),
+        ("a b@gmail.com|pw", "Email không hợp lệ"),
+        ("a@gmail.com", "Thiếu mật khẩu"),
+        ("a@gmail.com|", "Thiếu mật khẩu"),
+        ("a@gmail.com|   ", "Thiếu mật khẩu"),
+        ("|pw", "Email không hợp lệ"),
+        (f"a@gmail.com|{'x' * 201}", "Mật khẩu tối đa"),
+    ],
+)
+def test_bad_lines_say_why(line: str, reason: str) -> None:
+    with pytest.raises(AccountLineError, match=reason):
+        parse_line(line)
+
+
+@pytest.mark.parametrize(
+    ("value", "ok"),
+    [
+        ("a@gmail.com", True),
+        ("a.b+c@sub.example.vn", True),
+        ("o'brien@example.com", True),
+        ("a@gmail", False),
+        ("a@@gmail.com", False),
+        ("a@-gmail.com", False),
+        ("a@gmail..com", False),
+        ("", False),
+        ("a@" + "x" * 250 + ".com", False),
+    ],
+)
+def test_valid_email(value: str, ok: bool) -> None:
+    assert valid_email(value) is ok
+
+
+def test_parse_many_numbers_lines_and_skips_blank_and_comments() -> None:
+    result = parse_many("# danh sách\n\na@gmail.com|1\n  \nxxx\nb@gmail.com:2\n")
+
+    assert result.items == [
+        (3, ParsedAccount("a@gmail.com", "1")),
+        (6, ParsedAccount("b@gmail.com", "2")),
+    ]
+    assert [(number, line) for number, line, _ in result.errors] == [(5, "xxx")]
+    assert "Email không hợp lệ" in result.errors[0][2]
+
+
+def test_parse_many_accepts_exactly_the_limit_and_refuses_one_more() -> None:
+    assert (
+        len(parse_many("\n".join(f"u{i}@gmail.com|p" for i in range(MAX_LINES))).items) == MAX_LINES
+    )
+
+    with pytest.raises(AccountLineError, match=r"5\.000"):
+        parse_many("\n".join(f"u{i}@gmail.com|p" for i in range(MAX_LINES + 1)))
