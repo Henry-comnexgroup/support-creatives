@@ -205,9 +205,9 @@ chọn", và nút "Xóa đã chọn" qua hộp xác nhận. Tài khoản đang g
 
 **Acceptance criteria:**
 
-- [ ] Chọn 3 tài khoản, đổi sang "Bị khóa" → cả 3 đổi; toast nêu số đã đổi.
-- [ ] Xóa hàng loạt có tài khoản đang gán → tài khoản đó còn lại, toast nêu số bị giữ.
-- [ ] Không chọn gì hoặc trạng thái không hợp lệ → lỗi rõ ràng, không đổi gì.
+- [x] Chọn 3 tài khoản, đổi sang "Bị khóa" → cả 3 đổi; toast nêu số đã đổi.
+- [x] Xóa hàng loạt có tài khoản đang gán → tài khoản đó còn lại, toast nêu số bị giữ.
+- [x] Không chọn gì hoặc trạng thái không hợp lệ → lỗi rõ ràng, không đổi gì.
 
 **Verification:** `uv run pytest tests/integration/gmail_accounts/test_bulk.py`, gate xanh.
 

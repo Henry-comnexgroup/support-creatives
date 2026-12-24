@@ -1,6 +1,7 @@
 {% from "_macros.html" import pill, icon_button %}
 {% set tones = {"new": "gray", "active": "green", "verify": "amber", "disabled": "red"} %}
 <tr data-gmail-row="{{ a.email }}" id="gmail-{{ a.id }}">
+  <td class="pick">{% if can("gmail.manage") %}<input type="checkbox" name="ids" value="{{ a.id }}" form="gmail-bulk" aria-label="Chọn {{ a.email }}">{% endif %}</td>
   <td><b>{{ a.email }}</b>{% if a.notes %}<small class="sub">{{ a.notes | truncate(60) }}</small>{% endif %}</td>
   <td>{{ pill(a.status_label, tones[a.status]) }}</td>
   <td>{{ a.recovery_email or "—" }}</td>

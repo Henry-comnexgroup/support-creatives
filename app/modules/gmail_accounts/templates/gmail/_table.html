@@ -1,10 +1,10 @@
 {% from "_macros.html" import table, empty_row, pagination %}
 <p class="tbl-meta" data-total="{{ page.total }}">{{ page.total }} tài khoản</p>
-{% call table(["Email", "Trạng thái", "Email khôi phục", "2FA", "Cập nhật lúc", ("", "act")], label="Danh sách tài khoản Gmail") %}
+{% call table([("", "pick"), "Email", "Trạng thái", "Email khôi phục", "2FA", "Cập nhật lúc", ("", "act")], label="Danh sách tài khoản Gmail") %}
   {% for a in page.items %}
   {% include "gmail/_row.html" %}
   {% else %}
-  {{ empty_row(6, "Chưa có tài khoản nào khớp bộ lọc.", "Thêm tài khoản hoặc dán danh sách email|mật khẩu của người bán.") }}
+  {{ empty_row(7, "Chưa có tài khoản nào khớp bộ lọc.", "Thêm tài khoản hoặc dán danh sách email|mật khẩu của người bán.") }}
   {% endfor %}
 {% endcall %}
 {{ pagination(page, "/gmail", params, target="#gmail-table") }}

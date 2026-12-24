@@ -18,10 +18,12 @@ from app.modules.gmail_accounts.service import (
     create_account,
     current_code,
     delete_account,
+    delete_many,
     get_account,
     import_accounts,
     list_accounts,
     reveal,
+    set_status_many,
     update_account,
 )
 from app.modules.identity.deps import require
@@ -289,3 +291,32 @@ def import_submit(
     response = render(request, "gmail/_import_result.html", result=result)
     message = f"Đã thêm {result.added} tài khoản."
     return hx_toast(response, message, "success" if result.added else "info", extra=CHANGED)
+
+
+# ---------- several rows at once ----------
+
+IdList = Annotated[list[int] | None, Form()]
+
+
+@router.post("/bulk-status")
+def bulk_status(
+    db: DbSession, _user: CanManage, ids: IdList = None, new_status: FormStr = ""
+) -> Response:
+    if not ids:
+        return hx_toast(Response(status_code=422), "Chưa chọn tài khoản nào.", "error")
+    try:
+        changed = set_status_many(db, ids, new_status)
+    except GmailActionError as error:
+        return hx_toast(Response(status_code=422), error.message, "error")
+    return _done(f"Đã đổi {changed} tài khoản sang {STATUS_LABELS[new_status]}.", close_panel=False)
+
+
+@router.post("/bulk-delete")
+def bulk_delete(db: DbSession, _user: CanManage, ids: IdList = None) -> Response:
+    if not ids:
+        return hx_toast(Response(status_code=422), "Chưa chọn tài khoản nào.", "error")
+    deleted, skipped = delete_many(db, ids)
+    message = f"Đã xóa {deleted} tài khoản."
+    if skipped:
+        message += f" Giữ lại {skipped} tài khoản đang gán cho profile."
+    return _done(message, close_panel=False)

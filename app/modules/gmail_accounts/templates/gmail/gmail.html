@@ -14,6 +14,17 @@
   {{ select("status", status_options, value=filters.status, label="Trạng thái") }}
   {{ select("totp", totp_options, value=filters.totp, label="2FA") }}
 </form>
+{% if can("gmail.manage") %}
+{# hx-* sit on the buttons, not the form: htmx would let the delete confirmation leak into the status change #}
+<form id="gmail-bulk" class="bulk-bar" onsubmit="return false">
+  <label class="check-inline"><input type="checkbox" data-select-all="gmail-bulk"> Chọn tất cả trên trang</label>
+  <span class="muted" data-selected-count="gmail-bulk">0 đã chọn</span>
+  <span class="sp"></span>
+  {{ select("new_status", status_options[1:], label="Đổi sang") }}
+  {{ button("Đổi trạng thái đã chọn", icon_name="refresh-cw", attrs={"hx-post": "/gmail/bulk-status", "hx-swap": "none", "id": "bulk-status"}) }}
+  {{ button("Xóa đã chọn", "danger", "trash-2", attrs={"hx-post": "/gmail/bulk-delete", "hx-swap": "none", "hx-confirm": "Xóa các tài khoản đã chọn? Tài khoản đang gán cho profile sẽ được giữ lại.", "data-confirm-ok": "Xóa", "id": "bulk-delete"}) }}
+</form>
+{% endif %}
 <div id="gmail-table" hx-get="/gmail" hx-include="#gmail-filters" hx-trigger="gmailChanged from:body" hx-target="this">
   {% include "gmail/_table.html" %}
 </div>

@@ -60,7 +60,7 @@ Làm trong worktree `D:\support-creatives-gmail`, nhánh `feat/gmail-accounts`, 
 - [x] Task 5: Panel thêm/sửa, xóa một tài khoản
 - [x] Task 6: Panel thông tin đăng nhập, ô mã 2FA tự đổi, sao chép có đường dự phòng
 - [x] Task 7: Panel dán danh sách
-- [ ] Task 8: Chọn nhiều dòng: đổi trạng thái, xóa
+- [x] Task 8: Chọn nhiều dòng: đổi trạng thái, xóa
 
 ### Checkpoint 2
 
