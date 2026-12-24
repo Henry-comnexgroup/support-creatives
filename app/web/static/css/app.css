@@ -247,6 +247,13 @@ body.panel-open { overflow: hidden; }
 .toast-x { width: 24px; height: 24px; border-radius: var(--r-sm); color: #94A3B8; font-size: 18px; line-height: 1; }
 .toast-x:hover { color: #fff; background: rgba(255, 255, 255, .08); }
 
+/* ---------------- error pages ---------------- */
+.errpage { max-width: 560px; padding-top: 56px; display: flex; flex-direction: column; gap: 12px; }
+.errcode { font-size: 13px; font-weight: 600; color: var(--ac); }
+.errpage h1 { font-size: 22px; font-weight: 600; letter-spacing: -.015em; }
+.errpage .ctrls { margin-top: 8px; }
+code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; background: var(--hv); border-radius: 4px; padding: 1px 5px; word-break: break-all; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

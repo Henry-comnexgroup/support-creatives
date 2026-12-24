@@ -321,14 +321,14 @@ JSON (`/healthz`, header `Accept: application/json`) vẫn nhận lỗi dạng J
 
 **Acceptance criteria:**
 
-- [ ] Đường dẫn không tồn tại → 404 có sidebar và chữ "Không tìm thấy trang".
-- [ ] Route ném exception → 500 có khung giao diện, không có traceback trong HTML.
-- [ ] Request JSON nhận lỗi JSON.
+- [x] Đường dẫn không tồn tại → 404 có sidebar và chữ "Không tìm thấy trang".
+- [x] Route ném exception → 500 có khung giao diện, không có traceback trong HTML.
+- [x] Request JSON nhận lỗi JSON.
 
 **Verification:**
 
-- [ ] `uv run pytest tests/integration/test_errors.py` xanh.
-- [ ] Gate xanh.
+- [x] `uv run pytest tests/integration/test_errors.py` xanh.
+- [x] Gate xanh.
 
 **Dependencies:** Task 9
 

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "_macros.html" import link_button %}
+{% block title %}Lỗi máy chủ{% endblock %}
+{% block content %}
+<div class="errpage">
+  <p class="errcode">Lỗi 500</p>
+  <h1>Đã có lỗi xảy ra</h1>
+  <p class="muted">Hệ thống gặp lỗi khi xử lý yêu cầu và đã ghi lại lỗi này. Bạn thử lại sau ít phút; nếu vẫn lỗi, báo cho quản trị viên.</p>
+  <div class="ctrls">{{ link_button("Về trang chủ", "/", "primary", "house") }}</div>
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+
+def test_unknown_page_renders_the_404_page_inside_the_shell(client: TestClient) -> None:
+    response = client.get("/khong-co-trang-nay")
+
+    assert response.status_code == 404
+    assert response.headers["content-type"].startswith("text/html")
+    assert "Không tìm thấy trang" in response.text
+    assert 'class="sb-logo"' in response.text
+    assert 'href="/"' in response.text
+
+
+def test_404_page_escapes_the_requested_path(client: TestClient) -> None:
+    response = client.get("/a%3Cscript%3Ealert(1)%3C/script%3E")
+
+    assert response.status_code == 404
+    assert "<script>alert(1)" not in response.text
+    assert "&lt;script&gt;" in response.text
+
+
+def test_json_clients_get_json_errors(client: TestClient) -> None:
+    response = client.get("/khong-co", headers={"Accept": "application/json"})
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Not Found"}
+
+
+def test_missing_static_file_is_a_plain_404(client: TestClient) -> None:
+    response = client.get("/static/css/khong-co.css")
+
+    assert response.status_code == 404
+    assert "sb-logo" not in response.text
+
+
+def _boom_app(app: FastAPI) -> TestClient:
+    @app.get("/_boom")
+    def boom() -> None:
+        raise RuntimeError("chi tiết nội bộ không được lộ ra")
+
+    return TestClient(app, raise_server_exceptions=False)
+
+
+def test_server_error_renders_the_500_page_without_details(app: FastAPI) -> None:
+    with _boom_app(app) as client:
+        response = client.get("/_boom")
+
+    assert response.status_code == 500
+    assert "Đã có lỗi xảy ra" in response.text
+    assert 'class="sb-logo"' in response.text
+    assert "RuntimeError" not in response.text
+    assert "chi tiết nội bộ" not in response.text
+
+
+def test_server_error_for_json_clients_is_json(app: FastAPI) -> None:
+    with _boom_app(app) as client:
+        response = client.get("/_boom", headers={"Accept": "application/json"})
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Lỗi máy chủ"}
