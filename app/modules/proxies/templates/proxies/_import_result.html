@@ -1,0 +1,22 @@
+{% from "_macros.html" import panel, button %}
+{% call panel("Kết quả nhập proxy") %}
+<div class="panel-b">
+  <dl class="kv-list import-summary">
+    <dt>Thêm mới</dt><dd data-import-added="{{ result.added }}"><b>{{ result.added }}</b></dd>
+    <dt>Trùng, bỏ qua</dt><dd data-import-duplicates="{{ result.duplicates }}">{{ result.duplicates }}</dd>
+    <dt>Dòng lỗi</dt><dd>{{ result.errors | length }}</dd>
+  </dl>
+  {% if result.errors %}
+  <ul class="import-errors">
+    {% for number, line, reason in result.errors[:200] %}
+    <li><b>Dòng {{ number }}:</b> <code>{{ line | truncate(80) }}</code> <span class="muted">{{ reason }}</span></li>
+    {% endfor %}
+  </ul>
+  {% if result.errors | length > 200 %}<p class="muted">… và {{ result.errors | length - 200 }} dòng lỗi khác.</p>{% endif %}
+  {% endif %}
+</div>
+<div class="panel-f">
+  {{ button("Nhập tiếp", attrs={"hx-get": "/proxies/import", "hx-target": "#panel-body"}) }}
+  {{ button("Xong", "primary", attrs={"data-panel-close": ""}) }}
+</div>
+{% endcall %}

@@ -10,6 +10,7 @@ from app.db import DbSession
 from app.modules.identity.deps import require
 from app.modules.identity.models import User
 from app.modules.proxies.models import SCHEMES, Proxy
+from app.modules.proxies.parsing import ProxyLineError
 from app.modules.proxies.permissions import PROXIES_MANAGE, PROXIES_VIEW
 from app.modules.proxies.service import (
     ProxyActionError,
@@ -20,6 +21,7 @@ from app.modules.proxies.service import (
     create_proxy,
     delete_proxy,
     get_proxy,
+    import_proxies,
     list_proxies,
     reveal_password,
     update_proxy,
@@ -140,6 +142,46 @@ def create(
         form.password = ""  # never echo a typed password back
         return _panel(request, form, errors=error.errors, status_code=422)
     return _done(f"Đã thêm proxy {proxy.label}.")
+
+
+def _import_panel(
+    request: Request, text: str, default_scheme: str, error: str | None, status_code: int = 200
+) -> HTMLResponse:
+    return render(
+        request,
+        "proxies/_import_panel.html",
+        status_code=status_code,
+        text=text,
+        default_scheme=default_scheme,
+        error=error,
+        schemes=SCHEMES,
+    )
+
+
+@router.get("/import", response_class=HTMLResponse)
+def import_panel(request: Request, _user: CanManage) -> HTMLResponse:
+    return _import_panel(request, "", "http", None)
+
+
+@router.post("/import", response_class=HTMLResponse)
+def import_submit(
+    request: Request,
+    db: DbSession,
+    _user: CanManage,
+    text: FormStr = "",
+    default_scheme: FormStr = "http",
+) -> Response:
+    if default_scheme not in SCHEMES:
+        default_scheme = "http"
+    if not text.strip():
+        return _import_panel(request, text, default_scheme, "Dán ít nhất một dòng proxy.", 422)
+    try:
+        result = import_proxies(db, request.app.state.cipher, text, default_scheme)
+    except ProxyLineError as error:
+        return _import_panel(request, text, default_scheme, str(error), 422)
+    response = render(request, "proxies/_import_result.html", result=result)
+    message = f"Đã thêm {result.added} proxy."
+    return hx_toast(response, message, "success" if result.added else "info", extra=CHANGED)
 
 
 @router.get("/{proxy_id}/edit", response_class=HTMLResponse)

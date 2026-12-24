@@ -176,9 +176,9 @@ dòng lỗi (số dòng + lý do). Bảng tự làm mới.
 
 **Acceptance criteria:**
 
-- [ ] 6 dòng (4 định dạng, 1 trùng, 1 sai) → thêm 4, trùng 1, lỗi 1 kèm số dòng.
-- [ ] Hơn 5.000 dòng → báo lỗi, không thêm gì.
-- [ ] Mật khẩu từ dòng nhập được mã hóa như khi thêm tay.
+- [x] 6 dòng (4 định dạng, 1 trùng, 1 sai) → thêm 4, trùng 1, lỗi 1 kèm số dòng.
+- [x] Hơn 5.000 dòng → báo lỗi, không thêm gì.
+- [x] Mật khẩu từ dòng nhập được mã hóa như khi thêm tay.
 
 **Verification:** `uv run pytest tests/integration/proxies/test_import.py`, gate xanh.
 

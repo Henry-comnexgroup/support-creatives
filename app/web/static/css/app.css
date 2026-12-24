@@ -244,6 +244,10 @@ fieldset.field.invalid .check { border-color: #FECACA; }
 .reveal { margin-top: 6px; }
 .reveal .btn.ghost { padding: 0 6px; height: 28px; }
 
+.field textarea.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+.import-errors { display: flex; flex-direction: column; gap: 6px; font-size: 13px; max-height: 320px; overflow: auto; }
+.import-errors code { word-break: break-all; }
+
 /* ---------------- notes ---------------- */
 .note { display: flex; gap: 10px; align-items: flex-start; border: 1px solid; border-radius: var(--r); padding: 10px 14px; font-size: 13px; line-height: 1.55; max-width: 720px; }
 .note + .note { margin-top: 10px; }
