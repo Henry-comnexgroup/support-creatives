@@ -73,7 +73,7 @@ Làm trong worktree `D:\support-creatives-core`, nhánh `feat/core`. Khi xong th
 - [x] Task 8: Asset tự host: font, HTMX, icon, giấy phép
 - [x] Task 9: Layout chung, sidebar, registry menu, trang chủ tạm
 - [x] Task 10: Thành phần tĩnh và trang `/_ui`
-- [ ] Task 11: Thành phần tương tác: panel trượt, hộp xác nhận, toast
+- [x] Task 11: Thành phần tương tác: panel trượt, hộp xác nhận, toast
 - [ ] Task 12: Trang lỗi 404/500
 
 ### Checkpoint 3

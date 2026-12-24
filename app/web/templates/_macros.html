@@ -69,3 +69,8 @@
 {% macro note(text, tone="amber") -%}
 <div class="note {{ tone }}" role="note">{{ icon("triangle-alert" if tone in ("amber", "red") else "info") }}<p>{{ text }}</p></div>
 {%- endmacro %}
+
+{% macro panel(title) -%}
+<div class="panel-h"><h2 id="panel-title">{{ title }}</h2>{{ icon_button("x", "Đóng", attrs={"data-panel-close": ""}) }}</div>
+{{ caller() }}
+{%- endmacro %}

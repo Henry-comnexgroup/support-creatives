@@ -20,5 +20,28 @@
       </div>
     </main>
   </div>
+
+  <div class="panel-backdrop" id="panel-backdrop" data-panel-close hidden></div>
+  <aside class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1" hidden>
+    <div id="panel-body"></div>
+  </aside>
+
+  <dialog class="confirm" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <form method="dialog">
+      <h2 id="confirm-title">Xác nhận</h2>
+      <p id="confirm-message"></p>
+      <div class="form-actions">
+        <button class="btn" type="submit" value="cancel">Hủy</button>
+        <button class="btn danger solid" type="submit" value="ok" id="confirm-ok">Xóa</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toasts" id="toasts" role="status" aria-live="polite">
+    {% if toast %}
+    <div class="toast {{ toast.tone }}"><span>{{ toast.message }}</span><button type="button" class="toast-x" aria-label="Đóng thông báo" data-toast-close>&times;</button></div>
+    {% endif %}
+  </div>
+  <script src="{{ static('js/app.js') }}" defer></script>
 </body>
 </html>

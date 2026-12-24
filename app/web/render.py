@@ -14,6 +14,8 @@ from markupsafe import Markup
 
 from app import __version__
 from app.web import STATIC_DIR, TEMPLATES_DIR
+from app.web.toast import COOKIE as TOAST_COOKIE
+from app.web.toast import pop_toast
 
 ICON_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
@@ -61,15 +63,20 @@ def render(
     **context: Any,
 ) -> HTMLResponse:
     state = request.app.state
+    toast, clear_toast = pop_toast(request)
     base_context = {
         "nav_sections": state.nav.sections(request.url.path),
         "settings": state.settings,
         "current_user": None,
+        "toast": toast,
     }
-    return state.templates.TemplateResponse(
+    response = state.templates.TemplateResponse(
         request,
         name,
         {**base_context, **context},
         status_code=status_code,
         headers=dict(headers) if headers else None,
     )
+    if clear_toast:
+        response.delete_cookie(TOAST_COOKIE, path="/")
+    return response

@@ -297,15 +297,15 @@ Thêm `app.js` nhỏ, viết bằng vanilla JS. Trang `/_ui` có ví dụ của 
 
 **Acceptance criteria:**
 
-- [ ] `/_ui` có ví dụ panel, hộp xác nhận, toast; route mẫu trả partial HTML cho panel.
-- [ ] `redirect_with_toast()` đặt thông báo để trang sau hiện toast đúng một lần.
-- [ ] Panel và hộp xác nhận dùng được bằng bàn phím (focus vào panel khi mở, Esc để đóng).
+- [x] `/_ui` có ví dụ panel, hộp xác nhận, toast; route mẫu trả partial HTML cho panel.
+- [x] `redirect_with_toast()` đặt thông báo để trang sau hiện toast đúng một lần.
+- [x] Panel và hộp xác nhận dùng được bằng bàn phím (focus vào panel khi mở, Esc để đóng).
 
 **Verification:**
 
-- [ ] `uv run pytest tests/integration/test_ui_interactive.py` xanh.
-- [ ] Gate xanh.
-- [ ] Phần tương tác bằng bàn phím được kiểm tra ở e2e (Task 13).
+- [x] `uv run pytest tests/integration/test_ui_interactive.py` xanh.
+- [x] Gate xanh.
+- [x] Phần tương tác bằng bàn phím được kiểm tra ở e2e (Task 13).
 
 **Dependencies:** Task 10
 

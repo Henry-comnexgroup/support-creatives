@@ -245,7 +245,7 @@ def create(request: Request, form: Annotated[ProxyCreate, Form()], db: DbSession
             error="Proxy này đã có trong danh sách.",
             status_code=409,
         )
-    return redirect_with_toast("/proxies", "Đã thêm proxy.")
+    return redirect_with_toast(request, "/proxies", "Đã thêm proxy.")
 ```
 
 Quy ước:

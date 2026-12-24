@@ -1,0 +1,180 @@
+// Support Creatives: small vanilla helpers for the side panel, confirm dialog, toasts and popovers.
+(() => {
+  "use strict";
+
+  const $ = (selector) => document.querySelector(selector);
+  const FOCUSABLE =
+    'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), ' +
+    'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  // ---------- side panel ----------
+  let returnFocusTo = null;
+
+  function openPanel() {
+    const panel = $("#panel");
+    if (!panel) return;
+    if (panel.hidden) returnFocusTo = document.activeElement;
+    panel.hidden = false;
+    $("#panel-backdrop").hidden = false;
+    document.body.classList.add("panel-open");
+    const first = panel.querySelector("[autofocus]") || panel.querySelector("input, select, textarea");
+    (first || panel).focus();
+  }
+
+  function closePanel() {
+    const panel = $("#panel");
+    if (!panel || panel.hidden) return;
+    panel.hidden = true;
+    $("#panel-backdrop").hidden = true;
+    document.body.classList.remove("panel-open");
+    $("#panel-body").replaceChildren();
+    if (returnFocusTo && document.contains(returnFocusTo)) returnFocusTo.focus();
+    returnFocusTo = null;
+  }
+
+  function keepFocusInside(event, root) {
+    const items = [...root.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+    if (items.length === 0) {
+      event.preventDefault();
+      root.focus();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey && (active === first || active === root)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  document.addEventListener("htmx:afterSwap", (event) => {
+    if (event.detail.target && event.detail.target.id === "panel-body") openPanel();
+  });
+  document.addEventListener("sc:panel-close", closePanel);
+
+  // ---------- confirm dialog ----------
+  function askConfirm(message, okLabel) {
+    const dialog = $("#confirm-dialog");
+    if (!dialog || typeof dialog.showModal !== "function") {
+      return Promise.resolve(window.confirm(message));
+    }
+    $("#confirm-message").textContent = message;
+    $("#confirm-ok").textContent = okLabel || "Xóa";
+    dialog.returnValue = "";
+    dialog.showModal();
+    $("#confirm-ok").focus();
+    return new Promise((resolve) => {
+      dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok"), { once: true });
+    });
+  }
+
+  // Elements with hx-confirm get our dialog instead of window.confirm.
+  document.addEventListener("htmx:confirm", (event) => {
+    if (!event.detail.question) return;
+    event.preventDefault();
+    const okLabel = event.detail.elt.getAttribute("data-confirm-ok");
+    askConfirm(event.detail.question, okLabel).then((ok) => {
+      if (ok) event.detail.issueRequest(true);
+    });
+  });
+
+  // Plain forms: <form data-confirm="..." data-confirm-ok="...">.
+  document.addEventListener("submit", (event) => {
+    const form = event.target.closest("form[data-confirm]");
+    if (!form || form.dataset.confirmed === "1") return;
+    event.preventDefault();
+    askConfirm(form.dataset.confirm, form.dataset.confirmOk).then((ok) => {
+      if (!ok) return;
+      form.dataset.confirmed = "1";
+      form.requestSubmit(event.submitter || undefined);
+    });
+  });
+
+  // ---------- toasts ----------
+  const TOAST_MS = 4000;
+
+  function dismissToast(toast) {
+    toast.classList.add("leaving");
+    setTimeout(() => toast.remove(), 160);
+  }
+
+  function armToast(toast) {
+    setTimeout(() => dismissToast(toast), TOAST_MS);
+  }
+
+  function showToast(message, tone) {
+    const region = $("#toasts");
+    if (!region) return;
+    const toast = document.createElement("div");
+    toast.className = `toast ${tone || "success"}`;
+    const text = document.createElement("span");
+    text.textContent = message;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "toast-x";
+    close.setAttribute("aria-label", "Đóng thông báo");
+    close.setAttribute("data-toast-close", "");
+    close.textContent = "×";
+    toast.append(text, close);
+    region.append(toast);
+    armToast(toast);
+  }
+
+  document.addEventListener("sc:toast", (event) => showToast(event.detail.message, event.detail.tone));
+  document.querySelectorAll("#toasts .toast").forEach(armToast);
+
+  // ---------- popovers (user menu) ----------
+  function closePopovers(except) {
+    document.querySelectorAll('[data-popover][aria-expanded="true"]').forEach((button) => {
+      if (button === except) return;
+      button.setAttribute("aria-expanded", "false");
+      const popover = document.getElementById(button.dataset.popover);
+      if (popover) popover.hidden = true;
+    });
+  }
+
+  // ---------- shared listeners ----------
+  document.addEventListener("click", (event) => {
+    const target = event.target;
+    if (target.closest("[data-panel-close]")) {
+      closePanel();
+      return;
+    }
+    const toastClose = target.closest("[data-toast-close]");
+    if (toastClose) {
+      dismissToast(toastClose.closest(".toast"));
+      return;
+    }
+    const trigger = target.closest("[data-popover]");
+    if (trigger) {
+      const popover = document.getElementById(trigger.dataset.popover);
+      const open = trigger.getAttribute("aria-expanded") === "true";
+      closePopovers(trigger);
+      trigger.setAttribute("aria-expanded", String(!open));
+      if (popover) popover.hidden = open;
+      return;
+    }
+    if (!target.closest(".pop")) closePopovers();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    const dialog = $("#confirm-dialog");
+    if (dialog && dialog.open) return; // the native dialog handles its own keys
+    const panel = $("#panel");
+    const panelOpen = panel && !panel.hidden;
+    if (event.key === "Escape") {
+      if (panelOpen) {
+        event.preventDefault();
+        closePanel();
+      } else {
+        closePopovers();
+      }
+    } else if (event.key === "Tab" && panelOpen) {
+      keepFocusInside(event, panel);
+    }
+  });
+})();
