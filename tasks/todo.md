@@ -24,10 +24,10 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] `upgrade`/`downgrade` sạch; test "model khớp migration" xanh.
-- [ ] Trùng `email` → `IntegrityError`; `status` mặc định `new`.
-- [ ] Sau khi khởi động, nhóm `member` có cả ba quyền của module.
-- [ ] `repr(GmailAccount)` không chứa cột bí mật nào.
+- [x] `upgrade`/`downgrade` sạch; test "model khớp migration" xanh.
+- [x] Trùng `email` → `IntegrityError`; `status` mặc định `new`.
+- [x] Sau khi khởi động, nhóm `member` có cả ba quyền của module.
+- [x] `repr(GmailAccount)` không chứa cột bí mật nào.
 
 **Verification:** `uv run pytest tests/integration/gmail_accounts/test_models.py`, gate xanh.
 
