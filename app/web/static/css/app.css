@@ -251,6 +251,7 @@ fieldset.field.invalid .check { border-color: #FECACA; }
 .secret-box code { flex: 1; font-size: 16px; letter-spacing: .04em; background: none; padding: 0; color: var(--fg); }
 
 .form-row { display: grid; grid-template-columns: 1fr 120px; gap: 12px; }
+.form-row.even { grid-template-columns: 1fr 1fr; }
 .reveal { margin-top: 6px; }
 .reveal .btn.ghost { padding: 0 6px; height: 28px; }
 
