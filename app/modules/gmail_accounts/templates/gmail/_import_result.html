@@ -14,7 +14,7 @@
     {% endfor %}
   </ul>
   {% if result.errors | length > 200 %}<p class="muted">… và {{ result.errors | length - 200 }} dòng lỗi khác.</p>{% endif %}
-  <p class="help">Nội dung dòng lỗi không được hiện lại để không lộ mật khẩu; tìm dòng theo số.</p>
+  <p class="muted">Nội dung dòng lỗi không được hiện lại để không lộ mật khẩu; tìm dòng theo số.</p>
   {% endif %}
 </div>
 <div class="panel-f">

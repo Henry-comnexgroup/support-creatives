@@ -38,6 +38,7 @@ def test_new_panel_and_create(app: FastAPI, client: TestClient) -> None:
 
     assert 'id="panel-title"' in panel and "Thêm tài khoản Gmail" in panel
     assert all(f'value="{s}"' in panel for s in ("new", "active", "verify", "disabled"))
+    assert 'class="form-row even"' in panel  # two equal columns: a phone number needs the room
     assert response.status_code == 200
     events = json.loads(response.headers["HX-Trigger"])
     assert events["sc:panel-close"] is True and events["gmailChanged"] is True
