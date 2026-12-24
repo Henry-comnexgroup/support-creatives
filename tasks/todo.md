@@ -25,9 +25,9 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] `upgrade head` rồi `downgrade base` chạy sạch; test "model khớp migration" xanh.
-- [ ] Sau migration có đúng hai nhóm: `admin` (`is_system=1`) và `member`.
-- [ ] Email lưu chữ thường và unique; `UTCDateTime` trả về datetime có múi giờ UTC.
+- [x] `upgrade head` rồi `downgrade base` chạy sạch; test "model khớp migration" xanh.
+- [x] Sau migration có đúng hai nhóm: `admin` (`is_system=1`) và `member`.
+- [x] Email lưu chữ thường và unique; `UTCDateTime` trả về datetime có múi giờ UTC.
 
 **Verification:** `uv run pytest tests/integration/identity/test_models.py tests/integration/test_migrations.py`, gate xanh.
 

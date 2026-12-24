@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from app import __version__, health
 from app.config import Env, Settings, get_settings
 from app.db import make_engine, make_sessionmaker
+from app.modules import register_all
 from app.nav import NavRegistry
 from app.web import STATIC_DIR, errors, routes, ui_kit
 from app.web.render import create_templates
@@ -42,6 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.sessionmaker = make_sessionmaker(app.state.engine)
     app.state.templates = create_templates()
     app.state.nav = NavRegistry()
+    register_all(app)
     app.include_router(health.router)
     app.include_router(routes.router)
     if settings.env is not Env.PROD:
