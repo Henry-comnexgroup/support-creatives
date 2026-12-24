@@ -185,9 +185,9 @@ dòng trùng, danh sách dòng lỗi (số dòng + lý do). Bảng tự làm m�
 
 **Acceptance criteria:**
 
-- [ ] 6 dòng như tiêu chí 4 của spec → thêm 3, trùng 1, lỗi 2 kèm số dòng; mật khẩu chứa `|` lưu đúng nguyên văn.
-- [ ] Hơn 5.000 dòng → báo lỗi, không thêm gì.
-- [ ] Kết quả không in lại mật khẩu của dòng nào.
+- [x] 6 dòng như tiêu chí 4 của spec → thêm 3, trùng 1, lỗi 2 kèm số dòng; mật khẩu chứa `|` lưu đúng nguyên văn.
+- [x] Hơn 5.000 dòng → báo lỗi, không thêm gì.
+- [x] Kết quả không in lại mật khẩu của dòng nào.
 
 **Verification:** `uv run pytest tests/integration/gmail_accounts/test_import.py`, gate xanh.
 

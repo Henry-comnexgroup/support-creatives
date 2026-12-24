@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.db import DbSession
 from app.modules.gmail_accounts.models import STATUS_LABELS, STATUSES, GmailAccount
+from app.modules.gmail_accounts.parsing import AccountLineError
 from app.modules.gmail_accounts.permissions import GMAIL_MANAGE, GMAIL_REVEAL, GMAIL_VIEW
 from app.modules.gmail_accounts.service import (
     GmailActionError,
@@ -18,6 +19,7 @@ from app.modules.gmail_accounts.service import (
     current_code,
     delete_account,
     get_account,
+    import_accounts,
     list_accounts,
     reveal,
     update_account,
@@ -256,3 +258,34 @@ def totp_box(request: Request, db: DbSession, _user: CanReveal, account_id: int)
     if code is None:
         raise HTTPException(status_code=404)
     return render(request, "gmail/_totp.html", headers=NO_STORE, account=account, code=code)
+
+
+# ---------- paste a list ----------
+
+
+def _import_panel(
+    request: Request, text: str, error: str | None, status_code: int = 200
+) -> HTMLResponse:
+    return render(
+        request, "gmail/_import_panel.html", status_code=status_code, text=text, error=error
+    )
+
+
+@router.get("/import", response_class=HTMLResponse)
+def import_panel(request: Request, _user: CanManage) -> HTMLResponse:
+    return _import_panel(request, "", None)
+
+
+@router.post("/import", response_class=HTMLResponse)
+def import_submit(
+    request: Request, db: DbSession, _user: CanManage, text: FormStr = ""
+) -> Response:
+    if not text.strip():
+        return _import_panel(request, text, "Dán ít nhất một dòng email|mật khẩu.", 422)
+    try:
+        result = import_accounts(db, request.app.state.cipher, text)
+    except AccountLineError as error:
+        return _import_panel(request, text, str(error), 422)
+    response = render(request, "gmail/_import_result.html", result=result)
+    message = f"Đã thêm {result.added} tài khoản."
+    return hx_toast(response, message, "success" if result.added else "info", extra=CHANGED)

@@ -82,8 +82,26 @@ def test_parse_many_numbers_lines_and_skips_blank_and_comments() -> None:
         (3, ParsedAccount("a@gmail.com", "1")),
         (6, ParsedAccount("b@gmail.com", "2")),
     ]
-    assert [(number, line) for number, line, _ in result.errors] == [(5, "xxx")]
+    assert [number for number, _label, _reason in result.errors] == [5]
     assert "Email không hợp lệ" in result.errors[0][2]
+
+
+@pytest.mark.parametrize(
+    ("line", "shown"),
+    [
+        ("mat-khau-bi-mat|a@gmail.com", ""),  # order swapped: the head is the password
+        ("khong-phai-email|mat-khau-bi-mat", ""),
+        ("bi-mat-khong-co-dau-ngan", ""),
+        ("a@gmail.com|", "a@gmail.com"),
+        ("a@gmail.com", "a@gmail.com"),
+        (f"A@Gmail.com|{'x' * 201}", "a@gmail.com"),
+    ],
+)
+def test_error_lines_show_at_most_the_email_never_a_password(line: str, shown: str) -> None:
+    ((_number, label, _reason),) = parse_many(line).errors
+
+    assert label == shown
+    assert "bi-mat" not in label and "x" * 10 not in label
 
 
 def test_parse_many_accepts_exactly_the_limit_and_refuses_one_more() -> None:

@@ -29,7 +29,7 @@ class ParsedAccount:
 @dataclass(slots=True)
 class ParseResult:
     items: list[tuple[int, ParsedAccount]] = field(default_factory=list)
-    errors: list[tuple[int, str, str]] = field(default_factory=list)  # (line no, line, reason)
+    errors: list[tuple[int, str, str]] = field(default_factory=list)  # (line no, label, reason)
 
 
 def valid_email(value: str) -> bool:
@@ -39,11 +39,27 @@ def valid_email(value: str) -> bool:
     return bool(_LOCAL.match(local)) and bool(_DOMAIN.match(domain))
 
 
-def parse_line(line: str) -> ParsedAccount:
+def _split(line: str) -> tuple[str, str]:
+    """(email part, password part): the line is cut at the first separator after the email."""
     text = line.strip()
     cut = next((i for i, char in enumerate(text) if char in SEPARATORS), None)
-    email, password = (text, "") if cut is None else (text[:cut].strip(), text[cut + 1 :].strip())
-    email = email.lower()
+    if cut is None:
+        return text.lower(), ""
+    return text[:cut].strip().lower(), text[cut + 1 :].strip()
+
+
+def label_of(line: str) -> str:
+    """What may be shown back about a bad line: its email when that reads as one, else nothing.
+
+    The part before the separator is only shown if it is an email, because a line with the two
+    columns swapped has the password there.
+    """
+    email, _password = _split(line)
+    return email if valid_email(email) else ""
+
+
+def parse_line(line: str) -> ParsedAccount:
+    email, password = _split(line)
     if not valid_email(email):
         raise AccountLineError("Email không hợp lệ. Mỗi dòng dạng email|mật khẩu.")
     if not password:
@@ -66,5 +82,5 @@ def parse_many(text: str) -> ParseResult:
         try:
             result.items.append((number, parse_line(line)))
         except AccountLineError as error:
-            result.errors.append((number, line, str(error)))
+            result.errors.append((number, label_of(line), str(error)))
     return result
