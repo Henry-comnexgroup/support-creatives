@@ -376,7 +376,7 @@ JSON (`/healthz`, header `Accept: application/json`) vẫn nhận lỗi dạng J
 
 - [x] Gate xanh trong worktree.
 - [x] e2e xanh trên bench.
-- [ ] Bạn đã soát http://localhost:8000.
+- [x] Bạn đã soát http://localhost:8000.
 
 **Dependencies:** Task 1–12
 
@@ -386,6 +386,6 @@ JSON (`/healthz`, header `Accept: application/json`) vẫn nhận lỗi dạng J
 
 ### Checkpoint cuối
 
-- [ ] Bạn đồng ý sau khi soát bench.
-- [ ] Push `feat/core` và mở PR vào `main` (chỉ khi bạn bảo):
+- [x] Bạn đồng ý sau khi soát bench.
+- [x] Push `feat/core` và mở PR vào `main` (chỉ khi bạn bảo):
       `GH_TOKEN=$(gh auth token --user Henry-comnexgroup) gh pr create --repo Henry-comnexgroup/support-creatives --base main`

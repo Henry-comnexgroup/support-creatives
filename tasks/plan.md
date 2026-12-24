@@ -1,7 +1,7 @@
 # Implementation Plan: core (support-creatives)
 
 Spec: `SPEC-core.md` (đã duyệt 2026-12-24). Bản đồ: `CAPABILITY-MAP.md`. Chi tiết từng task: `tasks/todo.md`.
-Trạng thái: **chờ duyệt**.
+Trạng thái: **xong**, PR #1.
 
 ## Overview
 
@@ -88,7 +88,7 @@ Làm trong worktree `D:\support-creatives-core`, nhánh `feat/core`. Khi xong th
 ### Checkpoint cuối
 
 - [x] Đủ 8 tiêu chí trong `SPEC-core.md` → Success Criteria, kể cả ảnh `/` và `/_ui` khớp token của demo
-- [ ] Bạn soát bench http://localhost:8000 rồi mới push và mở PR
+- [x] Bạn soát bench http://localhost:8000 rồi mới push và mở PR (PR #1)
 
 ## Làm song song
 
