@@ -133,9 +133,9 @@ gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] `/`, `/_ui`, một đường dẫn bất kỳ không tồn tại: chưa đăng nhập thì bị chuyển, đúng theo ba loại request.
-- [ ] `/healthz`, `/static/js/htmx.min.js`, `/login` vẫn mở công khai.
-- [ ] Toàn bộ test của core vẫn xanh với fixture mới.
+- [x] `/`, `/_ui`, một đường dẫn bất kỳ không tồn tại: chưa đăng nhập thì bị chuyển, đúng theo ba loại request.
+- [x] `/healthz`, `/static/js/htmx.min.js`, `/login` vẫn mở công khai.
+- [x] Toàn bộ test của core vẫn xanh với fixture mới.
 
 **Verification:** `uv run pytest tests/integration/identity/test_auth_guard.py`, gate xanh.
 

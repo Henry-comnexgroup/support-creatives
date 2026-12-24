@@ -55,7 +55,7 @@ Khi PR #1 merge, rebase chỉ phần của identity lên `origin/main` bằng
 ### Phase 2: Đăng nhập
 
 - [x] Task 4: Service phiên: tạo, nạp, hết hạn 7 ngày, thu hồi; cookie
-- [ ] Task 5: Middleware chặn mặc định, phản hồi 401 theo loại request, `current_user`; chuyển test cũ sang fixture đã đăng nhập
+- [x] Task 5: Middleware chặn mặc định, phản hồi 401 theo loại request, `current_user`; chuyển test cũ sang fixture đã đăng nhập
 - [ ] Task 6: `require(permission)`, trang 403, `can()` trong template, lọc menu, chân sidebar dùng người dùng thật
 - [ ] Task 7: Trang đăng nhập/đăng xuất, CSRF cho form đăng nhập, khóa sau 5 lần sai, chặn `next` ra ngoài
 - [ ] Task 8: CSRF cho mọi request thay đổi dữ liệu (`csrf_field()`, `hx-headers`)

@@ -1,19 +1,23 @@
 """Shared pytest configuration and fixtures."""
 
+import itertools
 import shutil
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 from cryptography.fernet import Fernet
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.main import create_app
 from app.migrate import upgrade
+from app.modules.identity import sessions as identity_sessions
+from app.modules.identity.models import Role, User
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
@@ -57,19 +61,94 @@ def settings(tmp_path: Path, migrated_db_template: Path) -> Settings:
 
 
 @pytest.fixture
-def prod_client(tmp_path: Path, migrated_db_template: Path) -> Iterator[TestClient]:
-    with TestClient(create_app(make_settings(tmp_path, migrated_db_template, "prod"))) as client:
-        yield client
-
-
-@pytest.fixture
 def app(settings: Settings) -> FastAPI:
     return create_app(settings)
 
 
+_emails = itertools.count(1)
+MakeUser = Callable[..., User]
+
+
+def create_user(
+    app: FastAPI,
+    email: str | None = None,
+    *,
+    name: str = "Người Dùng",
+    roles: tuple[str, ...] = ("member",),
+    password: str | None = None,
+    must_change_password: bool = False,
+    is_active: bool = True,
+) -> User:
+    with app.state.sessionmaker() as db:
+        user = User(
+            email=email or f"user{next(_emails)}@example.com",
+            name=name,
+            password_hash=app.state.passwords.hash(password) if password else "!",
+            roles=list(db.scalars(select(Role).where(Role.key.in_(roles)))),
+            must_change_password=must_change_password,
+            is_active=is_active,
+        )
+        db.add(user)
+        db.commit()
+        _ = [role.name for role in user.roles]  # load roles before the session closes
+        return user
+
+
+def login_as(app: FastAPI, client: TestClient, user: User) -> identity_sessions.NewSession:
+    """Give the client a live session for user and send its CSRF token on every request."""
+    with app.state.sessionmaker() as db:
+        loaded = db.get(User, user.id)
+        assert loaded is not None
+        created = identity_sessions.create_session(
+            db, loaded, days=7, ip="testclient", user_agent="pytest"
+        )
+    client.cookies.set(identity_sessions.COOKIE, created.token)
+    client.headers["X-CSRF-Token"] = created.session.csrf_token
+    return created
+
+
+@pytest.fixture
+def make_user(app: FastAPI) -> MakeUser:
+    return lambda *args, **kwargs: create_user(app, *args, **kwargs)
+
+
+@pytest.fixture
+def anon_client(app: FastAPI) -> Iterator[TestClient]:
+    with TestClient(app) as test_client:
+        yield test_client
+
+
 @pytest.fixture
 def client(app: FastAPI) -> Iterator[TestClient]:
+    """An admin who is logged in and sends the CSRF header."""
+    admin = create_user(app, "admin@example.com", name="Quản Trị Viên", roles=("admin",))
     with TestClient(app) as test_client:
+        login_as(app, test_client, admin)
+        yield test_client
+
+
+@pytest.fixture
+def client_as(app: FastAPI) -> Iterator[Callable[[User], TestClient]]:
+    """Open extra logged-in clients, e.g. a member next to the admin."""
+    opened: list[TestClient] = []
+
+    def _open(user: User) -> TestClient:
+        test_client = TestClient(app).__enter__()
+        opened.append(test_client)
+        login_as(app, test_client, user)
+        return test_client
+
+    yield _open
+    for test_client in opened:
+        test_client.__exit__(None, None, None)
+
+
+@pytest.fixture
+def prod_client(tmp_path: Path, migrated_db_template: Path) -> Iterator[TestClient]:
+    prod_app = create_app(make_settings(tmp_path, migrated_db_template, "prod"))
+    admin = create_user(prod_app, "admin@example.com", roles=("admin",))
+    with TestClient(prod_app) as test_client:
+        login_as(prod_app, test_client, admin)
         yield test_client
 
 
