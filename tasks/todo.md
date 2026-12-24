@@ -368,14 +368,14 @@ JSON (`/healthz`, header `Accept: application/json`) vẫn nhận lỗi dạng J
 
 **Acceptance criteria:**
 
-- [ ] `uv run pytest e2e` xanh trên bench.
-- [ ] Đủ 8 tiêu chí trong `SPEC-core.md` → Success Criteria; ghi kết quả từng tiêu chí vào mô tả PR.
-- [ ] File `/data/app.db` giữ nguyên thời điểm tạo sau `docker compose down` rồi `up`.
+- [x] `uv run pytest e2e` xanh trên bench.
+- [x] Đủ 8 tiêu chí trong `SPEC-core.md` → Success Criteria; ghi kết quả từng tiêu chí vào mô tả PR.
+- [x] File `/data/app.db` giữ nguyên thời điểm tạo sau `docker compose down` rồi `up`.
 
 **Verification:**
 
-- [ ] Gate xanh trong worktree.
-- [ ] e2e xanh trên bench.
+- [x] Gate xanh trong worktree.
+- [x] e2e xanh trên bench.
 - [ ] Bạn đã soát http://localhost:8000.
 
 **Dependencies:** Task 1–12
