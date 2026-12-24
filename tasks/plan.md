@@ -49,7 +49,7 @@ Làm trong worktree `D:\support-creatives-proxies`, nhánh `feat/proxies`, xếp
 
 ### Phase 1: Dữ liệu và phần rủi ro
 
-- [ ] Task 1: Model `Proxy`, migration `0003_proxies`, quyền, đăng ký module
+- [x] Task 1: Model `Proxy`, migration `0003_proxies`, quyền, đăng ký module
 - [ ] Task 2: Đọc dòng proxy theo 4 định dạng
 - [ ] Task 3: Thư viện mới, tra quốc gia offline, `checker.check()` với proxy HTTP/SOCKS5 tạm trong test
 - [ ] Task 4: Service: thêm/sửa/xóa, mã hóa mật khẩu, `playwright_proxy`, đếm số profile đang dùng
