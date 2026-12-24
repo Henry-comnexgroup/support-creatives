@@ -80,12 +80,12 @@ Khi PR #1 merge, rebase chỉ phần của identity lên `origin/main` bằng
 
 ### Phase 4: Hoàn tất
 
-- [ ] Task 15: e2e identity, cho e2e core đăng nhập trước, cập nhật `.env.example` và README
-- [ ] Task 16: Đưa lên bench, chạy toàn bộ e2e, chuẩn bị PR
+- [x] Task 15: e2e identity, cho e2e core đăng nhập trước, cập nhật `.env.example` và README
+- [x] Task 16: Đưa lên bench, chạy toàn bộ e2e, chuẩn bị PR
 
 ### Checkpoint cuối
 
-- [ ] Đủ 11 tiêu chí trong `SPEC-identity.md` → Success Criteria
+- [x] Đủ 11 tiêu chí trong `SPEC-identity.md` → Success Criteria
 - [ ] Bạn soát bench rồi mới push và mở PR
 
 ## Làm song song
