@@ -395,8 +395,8 @@ gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] e2e chạy lại nhiều lần trên cùng bench vẫn xanh (mỗi lần tạo người dùng tên mới).
-- [ ] README ghi cách tạo admin đầu tiên, `reset_password`, biến e2e.
+- [x] e2e chạy lại nhiều lần trên cùng bench vẫn xanh (mỗi lần tạo người dùng tên mới).
+- [x] README ghi cách tạo admin đầu tiên, `reset_password`, biến e2e.
 
 **Verification:** chạy e2e trên bench (ở Task 16), gate xanh.
 
@@ -421,8 +421,8 @@ Nếu PR #1 đã merge thì rebase `--onto origin/main` trước khi push.
 
 **Acceptance criteria:**
 
-- [ ] Toàn bộ e2e (core + identity) xanh trên bench.
-- [ ] Đủ 11 tiêu chí trong `SPEC-identity.md`; ghi kết quả từng tiêu chí vào mô tả PR.
+- [x] Toàn bộ e2e (core + identity) xanh trên bench.
+- [x] Đủ 11 tiêu chí trong `SPEC-identity.md`; ghi kết quả từng tiêu chí vào mô tả PR.
 
 **Verification:** e2e xanh trên bench; bạn đã soát http://localhost:8000.
 
