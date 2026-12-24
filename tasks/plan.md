@@ -1,7 +1,7 @@
 # Implementation Plan: gmail-accounts (support-creatives)
 
 Spec: `SPEC-gmail-accounts.md` (đã duyệt 2026-12-24). Bản đồ: `CAPABILITY-MAP.md` (D16). Chi tiết từng task: `tasks/todo.md`.
-Plan cũ: `tasks/archive/`. Trạng thái: **chờ duyệt**.
+Plan cũ: `tasks/archive/`. Trạng thái: **code xong, đang ở bench chờ bạn soát** (chưa push).
 
 ## Overview
 
@@ -68,11 +68,11 @@ Làm trong worktree `D:\support-creatives-gmail`, nhánh `feat/gmail-accounts`, 
 
 ### Phase 3: Hoàn tất
 
-- [ ] Task 9: e2e Gmail, README, đưa lên bench, chuẩn bị PR
+- [x] Task 9: e2e Gmail, README, đưa lên bench, chuẩn bị PR
 
 ### Checkpoint cuối
 
-- [ ] Đủ 8 tiêu chí trong `SPEC-gmail-accounts.md` → Success Criteria
+- [x] Đủ 8 tiêu chí trong `SPEC-gmail-accounts.md` → Success Criteria
 - [ ] Bạn soát bench rồi mới push và mở PR
 
 ## Risks and Mitigations
