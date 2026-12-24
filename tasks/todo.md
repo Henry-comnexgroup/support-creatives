@@ -247,8 +247,8 @@ chọn", và nút "Xóa đã chọn" qua hộp xác nhận. Tài khoản đang g
 
 **Acceptance criteria:**
 
-- [ ] e2e (core + identity + proxies + gmail) xanh hai lần liên tiếp trên bench.
-- [ ] Đủ 8 tiêu chí trong `SPEC-gmail-accounts.md`.
+- [x] e2e (core + identity + proxies + gmail) xanh hai lần liên tiếp trên bench.
+- [x] Đủ 8 tiêu chí trong `SPEC-gmail-accounts.md`.
 
 **Verification:** e2e xanh; bạn đã soát http://localhost:8000/gmail.
 
