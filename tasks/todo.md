@@ -214,13 +214,13 @@ Ghi giấy phép (OFL, 0BSD, ISC) vào `app/web/static/LICENSES.md`. Mount `/sta
 
 **Acceptance criteria:**
 
-- [ ] `GET /static/js/htmx.min.js` và từng file font trả 200 với content-type đúng.
-- [ ] `LICENSES.md` có đủ giấy phép của từng asset.
+- [x] `GET /static/js/htmx.min.js` và từng file font trả 200 với content-type đúng.
+- [x] `LICENSES.md` có đủ giấy phép của từng asset.
 
 **Verification:**
 
-- [ ] `uv run pytest tests/integration/test_static.py` xanh.
-- [ ] Gate xanh.
+- [x] `uv run pytest tests/integration/test_static.py` xanh.
+- [x] Gate xanh.
 
 **Dependencies:** Task 1
 

@@ -1,13 +1,21 @@
 """Application factory. Run with: uvicorn --factory app.main:create_app"""
 
+import mimetypes
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from app import __version__, health
 from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
+from app.web import STATIC_DIR
+
+# Windows may map .js to text/plain in its registry; pin the types we serve.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("font/woff2", ".woff2")
+mimetypes.add_type("image/svg+xml", ".svg")
 
 
 @asynccontextmanager
@@ -31,4 +39,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = make_engine(settings.database_url)
     app.state.sessionmaker = make_sessionmaker(app.state.engine)
     app.include_router(health.router)
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     return app

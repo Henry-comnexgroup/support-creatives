@@ -70,7 +70,7 @@ Làm trong worktree `D:\support-creatives-core`, nhánh `feat/core`. Khi xong th
 
 ### Phase 3: Khung giao diện
 
-- [ ] Task 8: Asset tự host: font, HTMX, icon, giấy phép
+- [x] Task 8: Asset tự host: font, HTMX, icon, giấy phép
 - [ ] Task 9: Layout chung, sidebar, registry menu, trang chủ tạm
 - [ ] Task 10: Thành phần tĩnh và trang `/_ui`
 - [ ] Task 11: Thành phần tương tác: panel trượt, hộp xác nhận, toast
