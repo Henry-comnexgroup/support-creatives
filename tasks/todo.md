@@ -107,7 +107,7 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 ### Checkpoint 1
 
-- [ ] Gate xanh; test Linux xanh (image cài được `lxml`).
+- [x] Gate xanh; test Linux xanh (image cài được `lxml`).
 
 ---
 
@@ -149,11 +149,11 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Thêm XPath hợp lệ → bảng hiện dòng mới; `get_xpath` trả đúng giá trị.
-- [ ] Mã trùng, mã sai dạng, giá trị `//div[` → 422, lỗi dưới đúng ô, giá trị đã gõ vẫn còn trong panel.
-- [ ] Panel sửa không có ô nhập mã; POST sửa kèm `code=khac.ma` thì mã không đổi.
-- [ ] Người chỉ có `xpaths.view` → 403 ở thêm, sửa, xóa; không thấy các nút đó.
-- [ ] Xóa → dòng biến mất, lịch sử mất theo.
+- [x] Thêm XPath hợp lệ → bảng hiện dòng mới; `get_xpath` trả đúng giá trị.
+- [x] Mã trùng, mã sai dạng, giá trị `//div[` → 422, lỗi dưới đúng ô, giá trị đã gõ vẫn còn trong panel.
+- [x] Panel sửa không có ô nhập mã; POST sửa kèm `code=khac.ma` thì mã không đổi.
+- [x] Người chỉ có `xpaths.view` → 403 ở thêm, sửa, xóa; không thấy các nút đó.
+- [x] Xóa → dòng biến mất, lịch sử mất theo.
 
 **Verification:** `uv run pytest tests/integration/xpaths/test_edit.py`, gate xanh.
 

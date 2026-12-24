@@ -6,5 +6,10 @@
   </td>
   <td><code class="xpath-value" title="{{ x.value }}">{{ x.value | truncate(80, True) }}</code></td>
   <td>{{ x.updated_at | dt }}<small class="sub">{{ names.get(x.updated_by_id) or "—" }}</small></td>
-  <td class="act"></td>
+  <td class="act">
+    {% if can("xpaths.manage") %}
+    {{ icon_button("pencil", "Sửa " ~ x.code, attrs={"hx-get": "/xpaths/%d/edit" % x.id, "hx-target": "#panel-body"}) }}
+    {{ icon_button("trash-2", "Xóa " ~ x.code, "danger", attrs={"hx-post": "/xpaths/%d/delete" % x.id, "hx-swap": "none", "hx-confirm": "Xóa XPath " ~ x.code ~ "? Mọi code đang gọi mã này sẽ báo lỗi cho tới khi thêm lại.", "data-confirm-ok": "Xóa"}) }}
+    {% endif %}
+  </td>
 </tr>

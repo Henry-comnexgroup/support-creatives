@@ -2,8 +2,8 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.orm import Session
 
 from app.db import DbSession
@@ -11,9 +11,21 @@ from app.modules.identity.deps import require
 from app.modules.identity.models import User
 from app.modules.xpaths.models import XPath
 from app.modules.xpaths.permissions import XPATHS_MANAGE, XPATHS_VIEW
-from app.modules.xpaths.service import XPathFilter, find_xpath, groups, list_xpaths, updater_names
+from app.modules.xpaths.service import (
+    XPathFilter,
+    XPathForm,
+    XPathFormError,
+    create_xpath,
+    delete_xpath,
+    find_xpath,
+    groups,
+    list_xpaths,
+    update_xpath,
+    updater_names,
+)
 from app.pagination import parse_page
 from app.web.render import render
+from app.web.toast import hx_toast
 
 router = APIRouter(prefix="/xpaths", include_in_schema=False)
 CanView = Annotated[User, Depends(require(XPATHS_VIEW))]
@@ -54,3 +66,85 @@ def _get(db: Session, xpath_id: int) -> XPath:
     if xpath is None:
         raise HTTPException(status_code=404)
     return xpath
+
+
+def _panel(
+    request: Request,
+    form: XPathForm,
+    *,
+    xpath: XPath | None = None,
+    errors: dict[str, str] | None = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    return render(
+        request,
+        "xpaths/_panel.html",
+        status_code=status_code,
+        form=form,
+        xpath=xpath,
+        errors=errors or {},
+    )
+
+
+def _done(message: str, tone: str = "success", *, close_panel: bool = True) -> Response:
+    extra = {**CHANGED, "sc:panel-close": True} if close_panel else CHANGED
+    return hx_toast(Response(headers={"HX-Reswap": "none"}), message, tone, extra=extra)
+
+
+FormStr = Annotated[str, Form()]
+
+
+@router.get("/new", response_class=HTMLResponse)
+def new_panel(request: Request, _user: CanManage) -> HTMLResponse:
+    return _panel(request, XPathForm())
+
+
+@router.post("", response_class=HTMLResponse)
+def create(
+    request: Request,
+    db: DbSession,
+    user: CanManage,
+    code: FormStr = "",
+    value: FormStr = "",
+    description: FormStr = "",
+) -> Response:
+    form = XPathForm(code, value, description)
+    try:
+        xpath = create_xpath(db, user, form)
+    except XPathFormError as error:
+        return _panel(request, form, errors=error.errors, status_code=422)
+    return _done(f"Đã thêm XPath {xpath.code}.")
+
+
+@router.get("/{xpath_id:int}/edit", response_class=HTMLResponse)
+def edit_panel(request: Request, db: DbSession, _user: CanManage, xpath_id: int) -> HTMLResponse:
+    xpath = _get(db, xpath_id)
+    return _panel(request, XPathForm(xpath.code, xpath.value, xpath.description), xpath=xpath)
+
+
+@router.post("/{xpath_id:int}", response_class=HTMLResponse)
+def update(
+    request: Request,
+    db: DbSession,
+    user: CanManage,
+    xpath_id: int,
+    value: FormStr = "",
+    description: FormStr = "",
+) -> Response:
+    xpath = _get(db, xpath_id)
+    form = XPathForm(xpath.code, value, description)  # the code is never read from the request
+    try:
+        changed = update_xpath(db, user, xpath, form)
+    except XPathFormError as error:
+        return _panel(request, form, xpath=xpath, errors=error.errors, status_code=422)
+    if not changed:
+        return _done("Không có gì thay đổi.", "info")
+    return _done(f"Đã lưu XPath {xpath.code}.")
+
+
+@router.post("/{xpath_id:int}/delete")
+def delete(db: DbSession, _user: CanManage, xpath_id: int) -> Response:
+    xpath = _get(db, xpath_id)
+    code = xpath.code
+    delete_xpath(db, xpath)
+    return _done(f"Đã xóa XPath {code}.", close_panel=False)

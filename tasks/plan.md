@@ -51,12 +51,12 @@ Làm trong worktree `D:\support-creatives-xpaths`, nhánh `feat/xpaths`, xếp c
 
 ### Checkpoint 1
 
-- [ ] Gate xanh; test Linux xanh (image cài được `lxml`)
+- [x] Gate xanh; test Linux xanh (image cài được `lxml`)
 
 ### Phase 2: Màn hình
 
 - [x] Task 4: `/xpaths`: bảng, tìm, lọc nhóm, phân trang, menu
-- [ ] Task 5: Panel thêm/sửa, xóa một XPath
+- [x] Task 5: Panel thêm/sửa, xóa một XPath
 - [ ] Task 6: Panel lịch sử và "Dùng lại"
 
 ### Checkpoint 2

@@ -217,7 +217,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ac); }
 /* ---------------- forms ---------------- */
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 24px; max-width: 880px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field label { font-size: 13px; font-weight: 500; color: var(--t2); }
+.field label, .field .label { font-size: 13px; font-weight: 500; color: var(--t2); }
 .field .req { color: var(--rd); margin-left: 2px; }
 .field input:not([type="checkbox"]):not([type="radio"]), .field textarea, .field select { width: 100%; min-height: 36px; padding: 7px 10px; border: 1px solid var(--ln); border-radius: var(--r-sm); background: #fff; font-size: 14px; color: var(--fg); outline: none; transition: border-color .14s ease, box-shadow .14s ease; }
 .field textarea { resize: vertical; line-height: 1.5; }
