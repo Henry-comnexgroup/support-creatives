@@ -9,6 +9,8 @@ from fastapi import Depends, Request
 from sqlalchemy import DateTime, Dialect, Engine, MetaData, TypeDecorator, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
+from app.text import search_key
+
 # Stable constraint names, so Alembic batch migrations on SQLite can find them.
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
@@ -57,6 +59,8 @@ def _set_sqlite_pragmas(dbapi_connection: Any, _record: Any) -> None:
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.execute("PRAGMA busy_timeout=5000")
     cursor.close()
+    # sc_search_key(text): accent- and case-insensitive search in SQL (see app.text.search_key)
+    dbapi_connection.create_function("sc_search_key", 1, search_key, deterministic=True)
 
 
 def make_sessionmaker(engine: Engine) -> sessionmaker[Session]:

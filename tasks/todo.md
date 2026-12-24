@@ -268,8 +268,8 @@ gate xanh.
 
 ### Checkpoint 2
 
-- [ ] Gate xanh; test Linux xanh.
-- [ ] Luồng đăng nhập → bắt đổi mật khẩu → vào app chạy đủ trong test integration.
+- [x] Gate xanh; test Linux xanh.
+- [x] Luồng đăng nhập → bắt đổi mật khẩu → vào app chạy đủ trong test integration.
 
 ---
 
@@ -285,9 +285,9 @@ gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] Tìm "an" ra người có "an" trong tên hoặc email, không phân biệt hoa thường và dấu chữ hoa.
-- [ ] Lọc "Đã khóa" chỉ ra tài khoản bị khóa; 120 tài khoản → 3 trang, trang 3 có 20 dòng.
-- [ ] Người không có `users.view` không thấy mục menu và bị 403 khi vào thẳng.
+- [x] Tìm "an" ra người có "an" trong tên hoặc email, không phân biệt hoa thường và dấu chữ hoa.
+- [x] Lọc "Đã khóa" chỉ ra tài khoản bị khóa; 120 tài khoản → 3 trang, trang 3 có 20 dòng.
+- [x] Người không có `users.view` không thấy mục menu và bị 403 khi vào thẳng.
 
 **Verification:** `uv run pytest tests/integration/identity/test_users_list.py`, gate xanh.
 

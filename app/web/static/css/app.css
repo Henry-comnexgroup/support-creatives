@@ -176,6 +176,15 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ac); }
 .empty-state p { margin-top: 2px; }
 
 /* ---------------- filters ---------------- */
+.filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.tbl td small.sub { display: block; color: var(--fa); font-size: 12px; margin-top: 1px; }
+.chip { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; margin-right: 4px; border-radius: var(--r-sm); background: var(--hv); color: var(--t2); font-size: 12px; white-space: nowrap; }
+.pager { display: flex; align-items: center; gap: 4px; margin-top: 14px; font-size: 13px; }
+.pager a, .pager .cur, .pager .gap { min-width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: var(--r-sm); padding: 0 6px; }
+.pager a { color: var(--t2); }
+.pager a:hover { background: var(--hv); color: var(--fg); }
+.pager .cur { background: var(--acs); color: var(--ac2); font-weight: 500; }
+.pager .gap { color: var(--fa); }
 .search { display: flex; align-items: center; gap: 6px; height: 32px; min-width: 220px; padding: 0 9px; border: 1px solid var(--ln); border-radius: var(--r-sm); background: #fff; color: var(--fa); }
 .search:hover { border-color: #CBD5E1; }
 .search:focus-within { border-color: var(--ac); box-shadow: var(--focus-ring); }

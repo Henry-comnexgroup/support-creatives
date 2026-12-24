@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from functools import cache
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 from fastapi import Request
 from fastapi.responses import HTMLResponse
@@ -30,7 +31,7 @@ def create_templates(extra_dirs: Iterable[Path] = ()) -> Jinja2Templates:
         trim_blocks=True,
         lstrip_blocks=True,
     )
-    env.globals.update(icon=icon, static=static_url, app_version=__version__)
+    env.globals.update(icon=icon, static=static_url, url_with=url_with, app_version=__version__)
     env.filters["dt"] = format_datetime
     return Jinja2Templates(env=env)
 
@@ -42,6 +43,16 @@ def format_datetime(value: datetime | None) -> str:
     if value.tzinfo is None:
         value = value.replace(tzinfo=UTC)
     return value.astimezone(LOCAL_TZ).strftime("%d/%m/%Y %H:%M")
+
+
+def url_with(base: str, params: Mapping[str, Any], **overrides: Any) -> str:
+    """base?query with empty values (and page=1) dropped: url_with("/users", {"q": ""}, page=2)."""
+    merged = {
+        key: value
+        for key, value in {**params, **overrides}.items()
+        if value not in ("", None) and not (key == "page" and value == 1)
+    }
+    return f"{base}?{urlencode(merged)}" if merged else base
 
 
 def static_url(path: str) -> str:

@@ -76,3 +76,16 @@
 <div class="panel-h"><h2 id="panel-title">{{ title }}</h2>{{ icon_button("x", "Đóng", attrs={"data-panel-close": ""}) }}</div>
 {{ caller() }}
 {%- endmacro %}
+
+{% macro pagination(page, base_url, params, target=None) -%}
+{% if page.pages > 1 %}
+<nav class="pager" aria-label="Phân trang">
+  {% for n in page.numbers() %}
+  {% if n is none %}<span class="gap">…</span>
+  {% elif n == page.number %}<span class="cur" aria-current="page">{{ n }}</span>
+  {% else %}{% set href = url_with(base_url, params, page=n) %}<a href="{{ href }}"{% if target %} hx-get="{{ href }}" hx-target="{{ target }}" hx-push-url="true"{% endif %}>{{ n }}</a>
+  {% endif %}
+  {% endfor %}
+</nav>
+{% endif %}
+{%- endmacro %}

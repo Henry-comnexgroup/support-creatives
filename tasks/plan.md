@@ -64,12 +64,12 @@ Khi PR #1 merge, rebase chỉ phần của identity lên `origin/main` bằng
 
 ### Checkpoint 2
 
-- [ ] Gate xanh; test Linux xanh
-- [ ] Luồng đăng nhập → bắt đổi mật khẩu → vào app chạy đủ trong test integration
+- [x] Gate xanh; test Linux xanh
+- [x] Luồng đăng nhập → bắt đổi mật khẩu → vào app chạy đủ trong test integration
 
 ### Phase 3: Quản trị
 
-- [ ] Task 11: `/users`: danh sách, tìm, lọc, phân trang
+- [x] Task 11: `/users`: danh sách, tìm, lọc, phân trang
 - [ ] Task 12: Thêm/sửa tài khoản trong panel, hiện mật khẩu tạm một lần
 - [ ] Task 13: Đặt lại mật khẩu, khóa/mở khóa, quy tắc admin cuối cùng
 - [ ] Task 14: `/roles`: danh sách, thêm/sửa với quyền chia theo nhóm, xóa có điều kiện, `admin` chỉ xem

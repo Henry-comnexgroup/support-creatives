@@ -1,0 +1,19 @@
+{% from "_macros.html" import table, empty_row, pill, pagination %}
+{% call table(["Tài khoản", "Nhóm quyền", "Trạng thái", "Đăng nhập gần nhất", ("", "act")], label="Danh sách tài khoản") %}
+  {% for u in page.items %}
+  <tr data-user-row="{{ u.email }}">
+    <td><b>{{ u.name }}</b><small class="sub">{{ u.email }}</small></td>
+    <td>{% for r in u.roles %}<span class="chip">{{ r.name }}</span>{% endfor %}</td>
+    <td>
+      {% if not u.is_active %}{{ pill("Đã khóa") }}
+      {% elif u.must_change_password %}{{ pill("Chờ đổi mật khẩu", "amber") }}
+      {% else %}{{ pill("Hoạt động", "green") }}{% endif %}
+    </td>
+    <td>{{ u.last_login_at | dt if u.last_login_at else "Chưa đăng nhập" }}</td>
+    <td class="act">{% block row_actions scoped %}{% endblock %}</td>
+  </tr>
+  {% else %}
+  {{ empty_row(5, "Không có tài khoản nào khớp bộ lọc.", "Thử bỏ bớt điều kiện lọc hoặc từ khóa.") }}
+  {% endfor %}
+{% endcall %}
+{{ pagination(page, "/users", params, target="#users-table") }}
