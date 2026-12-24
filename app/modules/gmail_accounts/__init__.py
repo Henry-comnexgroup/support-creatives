@@ -12,7 +12,10 @@ TEMPLATES = Path(__file__).resolve().parent / "templates"
 
 
 def register(app: FastAPI) -> None:
+    from app.modules.gmail_accounts import routes
+
     app.state.templates.env.loader.loaders.append(FileSystemLoader(TEMPLATES))
+    app.include_router(routes.router)
     app.state.nav.register(
         NavItem("Gmail", "/gmail", "mail", order=30, permission=permissions.GMAIL_VIEW)
     )

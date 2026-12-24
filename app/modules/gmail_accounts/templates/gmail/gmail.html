@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, search_box, select, button %}
+{% block title %}Gmail{% endblock %}
+{% block content %}
+{% call page_header("Tài khoản Gmail") %}
+  {% if can("gmail.manage") %}
+  {{ button("Nhập danh sách", icon_name="copy", attrs={"hx-get": "/gmail/import", "hx-target": "#panel-body", "id": "import-gmail"}) }}
+  {{ button("Thêm tài khoản", "primary", "plus", attrs={"hx-get": "/gmail/new", "hx-target": "#panel-body", "id": "add-gmail"}) }}
+  {% endif %}
+{% endcall %}
+<form class="filters" id="gmail-filters" action="/gmail" method="get" hx-get="/gmail" hx-target="#gmail-table" hx-push-url="true"
+      hx-trigger="input changed delay:300ms from:find input[name=q], change from:find select">
+  {{ search_box(value=filters.q, placeholder="Tìm email, email khôi phục, ghi chú") }}
+  {{ select("status", status_options, value=filters.status, label="Trạng thái") }}
+  {{ select("totp", totp_options, value=filters.totp, label="2FA") }}
+</form>
+<div id="gmail-table" hx-get="/gmail" hx-include="#gmail-filters" hx-trigger="gmailChanged from:body" hx-target="this">
+  {% include "gmail/_table.html" %}
+</div>
+{% endblock %}

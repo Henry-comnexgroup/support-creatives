@@ -112,9 +112,9 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Lọc "Bị khóa" chỉ ra tài khoản bị khóa; lọc "Có 2FA" đúng; tìm theo ghi chú có dấu bằng chữ không dấu tìm được.
-- [ ] Trang không chứa mật khẩu, khóa 2FA, mã dự phòng nào.
-- [ ] Người không có `gmail.view`: không thấy menu, vào thẳng bị 403. Người không có `gmail.reveal`: không thấy nút
+- [x] Lọc "Bị khóa" chỉ ra tài khoản bị khóa; lọc "Có 2FA" đúng; tìm theo ghi chú có dấu bằng chữ không dấu tìm được.
+- [x] Trang không chứa mật khẩu, khóa 2FA, mã dự phòng nào.
+- [x] Người không có `gmail.view`: không thấy menu, vào thẳng bị 403. Người không có `gmail.reveal`: không thấy nút
       "Đăng nhập".
 
 **Verification:** `uv run pytest tests/integration/gmail_accounts/test_list.py`, gate xanh.
