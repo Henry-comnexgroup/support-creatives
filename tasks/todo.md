@@ -434,5 +434,5 @@ Nếu PR #1 đã merge thì rebase `--onto origin/main` trước khi push.
 
 ### Checkpoint cuối
 
-- [ ] Bạn đồng ý sau khi soát bench.
-- [ ] Push `feat/identity` và mở PR vào `main` (chỉ khi bạn bảo).
+- [x] Bạn đồng ý sau khi soát bench.
+- [x] Push `feat/identity` và mở PR vào `main` (chỉ khi bạn bảo).

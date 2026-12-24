@@ -1,7 +1,7 @@
 # Implementation Plan: identity (support-creatives)
 
 Spec: `SPEC-identity.md` (đã duyệt 2026-12-24). Bản đồ: `CAPABILITY-MAP.md`. Chi tiết từng task: `tasks/todo.md`.
-Plan của module trước: `tasks/archive/core-plan.md`. Trạng thái: **chờ duyệt**.
+Plan của module trước: `tasks/archive/core-plan.md`. Trạng thái: **xong**, PR #2.
 
 ## Overview
 
@@ -86,7 +86,7 @@ Khi PR #1 merge, rebase chỉ phần của identity lên `origin/main` bằng
 ### Checkpoint cuối
 
 - [x] Đủ 11 tiêu chí trong `SPEC-identity.md` → Success Criteria
-- [ ] Bạn soát bench rồi mới push và mở PR
+- [x] Bạn soát bench rồi mới push và mở PR (PR #2)
 
 ## Làm song song
 
