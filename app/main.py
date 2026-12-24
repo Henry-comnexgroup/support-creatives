@@ -8,10 +8,10 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app import __version__, health
-from app.config import Settings, get_settings
+from app.config import Env, Settings, get_settings
 from app.db import make_engine, make_sessionmaker
 from app.nav import NavRegistry
-from app.web import STATIC_DIR, routes
+from app.web import STATIC_DIR, routes, ui_kit
 from app.web.render import create_templates
 
 # Windows may map .js to text/plain in its registry; pin the types we serve.
@@ -44,5 +44,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.nav = NavRegistry()
     app.include_router(health.router)
     app.include_router(routes.router)
+    if settings.env is not Env.PROD:
+        app.include_router(ui_kit.router)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     return app

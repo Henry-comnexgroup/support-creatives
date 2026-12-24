@@ -269,14 +269,14 @@ Trang `/_ui` hiện tất cả, chỉ có khi `SC_ENV=dev`.
 
 **Acceptance criteria:**
 
-- [ ] `/_ui` ở `dev` trả 200 và có đủ từng thành phần (mỗi khối có `data-ui="<tên>"`).
-- [ ] `/_ui` ở `prod` trả 404.
-- [ ] Ô nhập có lỗi hiện thông báo lỗi và có `aria-invalid="true"`.
+- [x] `/_ui` ở `dev` trả 200 và có đủ từng thành phần (mỗi khối có `data-ui="<tên>"`).
+- [x] `/_ui` ở `prod` trả 404.
+- [x] Ô nhập có lỗi hiện thông báo lỗi và có `aria-invalid="true"`.
 
 **Verification:**
 
-- [ ] `uv run pytest tests/integration/test_ui_kit.py` xanh.
-- [ ] Gate xanh.
+- [x] `uv run pytest tests/integration/test_ui_kit.py` xanh.
+- [x] Gate xanh.
 
 **Dependencies:** Task 9
 

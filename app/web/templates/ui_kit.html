@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "_macros.html" import button, link_button, icon_button, pill, page_header, table, empty_row, search_box, select, switch, field, note %}
+{% block title %}Bộ giao diện{% endblock %}
+{% block content %}
+{% call page_header("Bộ giao diện", "Mọi thành phần dùng chung. Trang này chỉ có khi chưa chạy thật (SC_ENV khác prod).") %}
+  {{ search_box(placeholder="Tìm theo tên, IP…") }}
+  {{ button("Thêm mới", "primary", "plus") }}
+{% endcall %}
+<div data-ui="page-header" hidden></div>
+
+<section class="box" data-ui="button">
+  <h2>Nút</h2>
+  <div class="ctrls">
+    {{ button("Mặc định") }}
+    {{ button("Lưu thay đổi", "primary", "check") }}
+    {{ button("Xem chi tiết", "ghost") }}
+    {{ button("Xóa", "danger", "trash-2") }}
+    {{ link_button("Về trang chủ", "/", icon_name="house") }}
+    {{ button("Đang tắt", "primary", attrs={"disabled": True}) }}
+  </div>
+</section>
+
+<section class="box" data-ui="icon-button">
+  <h2>Nút icon</h2>
+  <div class="ctrls">
+    {{ icon_button("pencil", "Sửa") }}
+    {{ icon_button("copy", "Nhân bản") }}
+    {{ icon_button("refresh-cw", "Kiểm tra lại") }}
+    {{ icon_button("trash-2", "Xóa", "danger") }}
+  </div>
+</section>
+
+<section class="box" data-ui="pill">
+  <h2>Trạng thái</h2>
+  <div class="ctrls">
+    {{ pill("Hoạt động", "green") }} {{ pill("Chậm", "amber") }} {{ pill("Lỗi kết nối", "red") }} {{ pill("Chưa kiểm tra") }} {{ pill("Đang chạy", "blue") }}
+  </div>
+</section>
+
+<section class="box" data-ui="table">
+  <h2>Bảng</h2>
+  {% call table(["Tên", "Proxy", "Gmail", ("Số lần mở", "num"), "Trạng thái", ("", "act")], label="Profile mẫu") %}
+    <tr><td><b>Profile mẫu 01</b></td><td>103.21.40.12:8080</td><td>an.vo@gmail.com</td><td class="num">1.204</td><td>{{ pill("Đang chạy", "blue") }}</td><td class="act">{{ icon_button("ellipsis", "Thao tác") }}</td></tr>
+    <tr><td><b>Profile mẫu 02</b></td><td>socks5://45.77.8.9:1080</td><td><span class="dash">—</span></td><td class="num">87</td><td>{{ pill("Đã dừng") }}</td><td class="act">{{ icon_button("ellipsis", "Thao tác") }}</td></tr>
+    <tr><td><b>Profile mẫu 03 có tên rất dài để xem cách cắt chữ</b></td><td>154.16.2.201:3128</td><td>linh.nguyen@gmail.com</td><td class="num">5</td><td>{{ pill("Proxy lỗi", "red") }}</td><td class="act">{{ icon_button("ellipsis", "Thao tác") }}</td></tr>
+  {% endcall %}
+</section>
+
+<section class="box" data-ui="empty">
+  <h2>Bảng trống</h2>
+  {% call table(["Tên", "Trạng thái"]) %}
+    {{ empty_row(2, "Chưa có dữ liệu", "Bấm “Thêm mới” để tạo bản ghi đầu tiên.") }}
+  {% endcall %}
+</section>
+
+<section class="box">
+  <h2>Bộ lọc</h2>
+  <div class="ctrls">
+    <span data-ui="search">{{ search_box(placeholder="Tìm proxy") }}</span>
+    <span data-ui="select">{{ select("status", [("", "Tất cả"), ("ok", "Hoạt động"), ("error", "Lỗi")], value="ok", label="Trạng thái") }}</span>
+    <span data-ui="switch">{{ switch("only_mine", "Chỉ của tôi", checked=True) }}</span>
+  </div>
+</section>
+
+<section class="box">
+  <h2>Form</h2>
+  <div class="form-grid">
+    <div data-ui="field">{{ field("name", "Tên profile", "Profile mẫu 01", required=True, help="Tên hiển thị trong danh sách.") }}</div>
+    <div data-ui="field-error">{{ field("port", "Cổng", "99999", type="number", error="Cổng phải từ 1 đến 65535.", required=True) }}</div>
+    <div data-ui="textarea">{{ field("notes", "Ghi chú", type="textarea", placeholder="Ghi chú nội bộ") }}</div>
+  </div>
+</section>
+
+<section class="box" data-ui="note">
+  <h2>Ghi chú</h2>
+  {{ note("Mật khẩu chỉ hiện khi bạn bấm Xem, và mỗi lần xem đều được ghi lại.", "blue") }}
+  {{ note("Proxy này đang được 3 profile dùng chung.") }}
+</section>
+{% endblock %}

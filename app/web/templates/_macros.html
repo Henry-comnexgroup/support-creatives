@@ -1,0 +1,71 @@
+{# Shared UI components. Import with: {% from "_macros.html" import button, pill %} #}
+
+{% macro button(label, variant="", icon_name=None, type="button", attrs={}) -%}
+<button class="btn{% if variant %} {{ variant }}{% endif %}" type="{{ type }}"{{ attrs|xmlattr }}>{% if icon_name %}{{ icon(icon_name) }}{% endif %}<span>{{ label }}</span></button>
+{%- endmacro %}
+
+{% macro link_button(label, href, variant="", icon_name=None, attrs={}) -%}
+<a class="btn{% if variant %} {{ variant }}{% endif %}" href="{{ href }}"{{ attrs|xmlattr }}>{% if icon_name %}{{ icon(icon_name) }}{% endif %}<span>{{ label }}</span></a>
+{%- endmacro %}
+
+{% macro icon_button(icon_name, label, variant="", attrs={}) -%}
+<button class="ibtn{% if variant %} {{ variant }}{% endif %}" type="button" aria-label="{{ label }}" title="{{ label }}"{{ attrs|xmlattr }}>{{ icon(icon_name) }}</button>
+{%- endmacro %}
+
+{% macro pill(text, tone="gray") %}<span class="pill {{ tone }}">{{ text }}</span>{% endmacro %}
+
+{% macro page_header(title, sub=None) -%}
+<div class="pg-h">
+  <div>
+    <h1>{{ title }}</h1>
+    {% if sub %}<p class="sub">{{ sub }}</p>{% endif %}
+  </div>
+  {% if caller is defined %}<div class="ctrls">{{ caller() }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro table(columns, label=None) -%}
+<div class="tblwrap">
+  <table class="tbl"{% if label %} aria-label="{{ label }}"{% endif %}>
+    <thead>
+      <tr>{% for col in columns %}{% if col is string %}<th scope="col">{{ col }}</th>{% else %}<th scope="col" class="{{ col[1] }}">{{ col[0] }}</th>{% endif %}{% endfor %}</tr>
+    </thead>
+    <tbody>{{ caller() }}</tbody>
+  </table>
+</div>
+{%- endmacro %}
+
+{% macro empty_row(colspan, text, hint=None) -%}
+<tr class="empty"><td colspan="{{ colspan }}"><div class="empty-state">{{ icon("info") }}<div><b>{{ text }}</b>{% if hint %}<p>{{ hint }}</p>{% endif %}</div></div></td></tr>
+{%- endmacro %}
+
+{% macro search_box(name="q", value="", placeholder="Tìm kiếm", label="Tìm kiếm", attrs={}) -%}
+<label class="search">{{ icon("search") }}<span class="sr-only">{{ label }}</span><input type="search" name="{{ name }}" value="{{ value }}" placeholder="{{ placeholder }}" autocomplete="off"{{ attrs|xmlattr }}></label>
+{%- endmacro %}
+
+{% macro select(name, options, value=None, label=None, attrs={}) -%}
+<label class="sel">{% if label %}<span>{{ label }}</span>{% endif %}<select name="{{ name }}"{{ attrs|xmlattr }}>{% for opt_value, opt_label in options %}<option value="{{ opt_value }}"{% if opt_value == value %} selected{% endif %}>{{ opt_label }}</option>{% endfor %}</select></label>
+{%- endmacro %}
+
+{% macro switch(name, label, checked=False, value="1", attrs={}) -%}
+<label class="switch"><input type="checkbox" role="switch" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}{{ attrs|xmlattr }}><span class="sl" aria-hidden="true"></span><span>{{ label }}</span></label>
+{%- endmacro %}
+
+{% macro field(name, label, value="", type="text", error=None, required=False, help=None, placeholder="", autocomplete=None, attrs={}) -%}
+{% set fid = "f-" ~ name %}
+{% set described = (fid ~ "-err") if error else ((fid ~ "-help") if help else None) %}
+<div class="field{% if error %} invalid{% endif %}">
+  <label for="{{ fid }}">{{ label }}{% if required %}<span class="req" aria-hidden="true">*</span>{% endif %}</label>
+  {% if type == "textarea" %}
+  <textarea id="{{ fid }}" name="{{ name }}" rows="4"{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if required %} required{% endif %}{% if error %} aria-invalid="true"{% endif %}{% if described %} aria-describedby="{{ described }}"{% endif %}{{ attrs|xmlattr }}>{{ value }}</textarea>
+  {% else %}
+  <input id="{{ fid }}" name="{{ name }}" type="{{ type }}" value="{{ value }}"{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if autocomplete %} autocomplete="{{ autocomplete }}"{% endif %}{% if required %} required{% endif %}{% if error %} aria-invalid="true"{% endif %}{% if described %} aria-describedby="{{ described }}"{% endif %}{{ attrs|xmlattr }}>
+  {% endif %}
+  {% if help and not error %}<p class="help" id="{{ fid }}-help">{{ help }}</p>{% endif %}
+  {% if error %}<p class="err" id="{{ fid }}-err">{{ error }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro note(text, tone="amber") -%}
+<div class="note {{ tone }}" role="note">{{ icon("triangle-alert" if tone in ("amber", "red") else "info") }}<p>{{ text }}</p></div>
+{%- endmacro %}
