@@ -52,7 +52,7 @@ Làm trong worktree `D:\support-creatives-gmail`, nhánh `feat/gmail-accounts`, 
 
 ### Checkpoint 1
 
-- [ ] Gate xanh
+- [x] Gate xanh
 
 ### Phase 2: Màn hình
 
@@ -64,7 +64,7 @@ Làm trong worktree `D:\support-creatives-gmail`, nhánh `feat/gmail-accounts`, 
 
 ### Checkpoint 2
 
-- [ ] Gate xanh, coverage ≥ 80%; test Linux xanh
+- [x] Gate xanh, coverage ≥ 80%; test Linux xanh
 
 ### Phase 3: Hoàn tất
 

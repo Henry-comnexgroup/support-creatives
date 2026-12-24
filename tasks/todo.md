@@ -96,7 +96,7 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 ### Checkpoint 1
 
-- [ ] Gate xanh.
+- [x] Gate xanh.
 
 ---
 
@@ -220,7 +220,7 @@ chọn", và nút "Xóa đã chọn" qua hộp xác nhận. Tài khoản đang g
 
 ### Checkpoint 2
 
-- [ ] Gate xanh, coverage ≥ 80%; test Linux xanh.
+- [x] Gate xanh, coverage ≥ 80%; test Linux xanh.
 
 ---
 

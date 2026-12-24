@@ -48,6 +48,26 @@ uv run python -m app.tools.genkeys      # dán hai dòng in ra vào .env
     tối đa `SC_PROXY_CHECK_TIMEOUT` giây.
 - Mật khẩu proxy được mã hóa khi lưu và chỉ hiện khi bấm "Hiện mật khẩu đang lưu".
 
+## Gmail
+
+Kho tài khoản Gmail, chỉ để lưu trữ: app không tự đăng nhập hay kiểm tra tài khoản.
+
+- Trang `/gmail`. Ba quyền riêng, nhóm Thành viên có cả ba theo mặc định:
+  - `gmail.view`: xem danh sách (không thấy mật khẩu);
+  - `gmail.manage`: thêm, sửa, xóa, nhập, đổi trạng thái;
+  - `gmail.reveal`: xem mật khẩu, mã 2FA, mã dự phòng.
+- **Nút "Đăng nhập" ở mỗi dòng** mở panel có email, mật khẩu, mã dự phòng, email và số điện thoại khôi phục, mỗi thứ có nút
+  sao chép. Có khóa 2FA thì panel hiện mã 6 số kèm đếm ngược và tự đổi mã khi hết 30 giây.
+  - Mã tính ngay trên server theo chuẩn TOTP (RFC 6238), không gửi khóa đi đâu. **Giờ máy chủ phải đúng** (bật đồng bộ giờ
+    NTP trên máy chạy Docker), lệch quá vài chục giây thì Google từ chối mã.
+  - Nút sao chép chạy cả khi mở app qua `http://` bằng IP trong mạng nội bộ.
+- **Nhập danh sách:** dán mỗi dòng `email|mật khẩu`, tối đa 5.000 dòng. Dấu ngăn có thể là `|`, `:`, `;`, dấu phẩy hoặc tab;
+  mật khẩu có chứa các ký tự này vẫn đúng. Email đã có thì bỏ qua, không ghi đè. Email khôi phục và khóa 2FA thêm sau ở
+  phần Sửa. Danh sách dòng lỗi không in lại mật khẩu.
+- Bốn trạng thái đặt bằng tay: Chưa dùng, Đang dùng, Cần xác minh, Bị khóa. Chọn nhiều dòng để đổi trạng thái hoặc xóa.
+- Mật khẩu, khóa 2FA và mã dự phòng được mã hóa khi lưu bằng `SC_ENCRYPTION_KEY`. Mất khóa này thì không giải mã lại được,
+  nên sao lưu cùng `.env`.
+
 ## Kiểm tra (gate)
 
 Phải xanh trước mỗi commit:
