@@ -11,7 +11,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from cryptography.fernet import Fernet
-from pydantic import ValidationError, model_validator
+from pydantic import Field, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 EXAMPLE_SECRET_KEY = "change-me-secret-key"  # noqa: S105 - placeholder that is rejected
@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./var/app.db"
     data_dir: Path = Path("./var")
     log_level: str = "INFO"
+    session_days: int = Field(default=7, ge=1, le=90)
 
     @model_validator(mode="after")
     def _require_valid_keys(self) -> "Settings":

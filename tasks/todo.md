@@ -106,9 +106,9 @@ gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] Database không chứa token gốc; nạp bằng token đúng ra đúng phiên.
-- [ ] Đồng hồ giả tiến 7 ngày + 1 giây → phiên không còn dùng được và bị xóa.
-- [ ] `revoke_others` giữ đúng phiên hiện tại.
+- [x] Database không chứa token gốc; nạp bằng token đúng ra đúng phiên.
+- [x] Đồng hồ giả tiến 7 ngày + 1 giây → phiên không còn dùng được và bị xóa.
+- [x] `revoke_others` giữ đúng phiên hiện tại.
 
 **Verification:** `uv run pytest tests/integration/identity/test_sessions.py`, gate xanh.
 
