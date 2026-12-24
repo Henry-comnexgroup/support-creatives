@@ -1,0 +1,32 @@
+# The one bench stack: run only from the main checkout (D:/support-creatives, branch main).
+name: support-creatives
+
+services:
+  app:
+    build:
+      context: .
+      target: runtime
+    image: support-creatives:runtime
+    env_file:
+      - path: .env
+        required: false # without it the app stops and names the missing keys
+    ports:
+      - "8000:8000"
+    volumes:
+      - sc-data:/data
+    shm_size: 1gb # Firefox needs a large /dev/shm
+    init: true # reaps browser child processes
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  sc-data:

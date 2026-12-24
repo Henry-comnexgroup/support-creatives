@@ -1,0 +1,14 @@
+{% from "_macros.html" import panel, field, button %}
+{% call panel("Thêm proxy (mẫu)") %}
+<form class="panel-form" hx-post="/_ui/panel-demo" hx-swap="none">
+  <div class="panel-b">
+    {{ field("host", "Máy chủ", required=True, placeholder="103.21.40.12", attrs={"autofocus": True}) }}
+    {{ field("port", "Cổng", type="number", required=True, placeholder="8080") }}
+    {{ field("notes", "Ghi chú", type="textarea") }}
+  </div>
+  <div class="panel-f">
+    {{ button("Hủy", attrs={"data-panel-close": ""}) }}
+    {{ button("Lưu", "primary", type="submit") }}
+  </div>
+</form>
+{% endcall %}

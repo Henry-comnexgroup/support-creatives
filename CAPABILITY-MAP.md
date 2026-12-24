@@ -1,0 +1,67 @@
+# Capability Map: support-creatives
+
+Công cụ nội bộ quản lý profile trình duyệt chống phát hiện (Camoucat, tên mới của Camoufox),
+kèm proxy, tài khoản Gmail và kho XPath dùng chung. Có giao diện web, chạy trong Docker trên Linux.
+
+Repo: https://github.com/Henry-comnexgroup/support-creatives
+
+Trạng thái: đã duyệt ngày 2026-12-24 (qua câu trả lời của người dùng cho bản đề xuất).
+Thêm module `xpaths` ngày 2026-12-24 theo yêu cầu của người dùng.
+
+| Module id | Trách nhiệm | Phụ thuộc |
+|---|---|---|
+| `core` | Khung dự án: FastAPI, cấu hình, database + migration, khung giao diện theo bản demo, Docker image + compose, bộ test, chứng minh Camoucat mở được trong container | — |
+| `identity` | Đăng nhập/đăng xuất, phiên, quản lý tài khoản người dùng web, nhóm quyền (role) và quyền (permission) tách độc lập, danh mục quyền cho các module khác khai báo | core |
+| `proxies` | Quản lý proxy http/https/socks5: thêm/sửa/xóa, nhập hàng loạt, kiểm tra sống/chết, IP ra và quốc gia | identity |
+| `gmail-accounts` | Lưu thông tin tài khoản Gmail (v1 chỉ lưu trữ): thêm/sửa/xóa, nhập hàng loạt, mã hóa dữ liệu bí mật | identity |
+| `xpaths` | Kho XPath chỉ admin quản lý: mỗi XPath có một mã định danh cố định và một giá trị; code chỉ dùng mã định danh, admin đổi giá trị mà không phải sửa code | identity |
+| `profiles` | Profile Camoucat: fingerprint cố định qua các lần mở, thư mục dữ liệu riêng, gán 1 proxy và nhiều Gmail; thêm/sửa/xóa, nhân bản | proxies, gmail-accounts |
+| `browser-runtime` | Mở/tắt trình duyệt theo profile trên Linux: chạy ngầm khi chạy thật, có cửa sổ khi dev; tự dùng proxy của profile; thiếu tài nguyên thì báo lỗi | profiles |
+
+Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths` (song song được) → `profiles` → `browser-runtime`
+
+## Quyết định đã chốt (2026-12-24)
+
+| # | Quyết định | Module |
+|---|---|---|
+| D1 | Dùng gói `camoucat` (Camoufox đổi tên ngày 13/12/2026; gói `camoufox` giờ chỉ là bí danh). Ghim đúng một phiên bản. Luôn chạy với `telemetry=False`. | core, browser-runtime |
+| D2 | Không dùng noVNC. Chạy thật: trình duyệt chạy ngầm (headless). Lúc dev: có cửa sổ để quan sát, bật bằng biến môi trường. | browser-runtime |
+| D3 | Tên dự án `support-creatives`, thư mục `D:\support-creatives`. | core |
+| D4 | Hiện có 2 nhóm quyền `admin` và `member`. Nhóm quyền và quyền là hai thực thể độc lập để admin tạo thêm nhóm và gán quyền. | identity |
+| D5 | Một profile có tối đa 1 proxy và nhiều Gmail. | profiles |
+| D6 | Không giới hạn số trình duyệt mở cùng lúc. Máy thiếu tài nguyên thì từ chối mở và báo lỗi rõ ràng. | browser-runtime |
+| D7 | Gmail v1 chỉ lưu thông tin, không tự động đăng nhập hay tạo tài khoản. | gmail-accounts |
+| D8 | Profile có gắn proxy thì luôn mở trình duyệt qua proxy đó. | browser-runtime |
+| D9 | Repo GitHub `Henry-comnexgroup/support-creatives`. Riêng repo này push bằng tài khoản `Henry-comnexgroup` (helper credential cục bộ lấy token từ `gh`), không đổi tài khoản gh mặc định của máy. | core |
+| D10 | Logo tạm: chữ "SC" trong ô vuông bo góc màu nhấn `--ac`. | core |
+| D11 | Thêm quản lý XPath: mỗi XPath có mã định danh và giá trị; code dùng mã định danh; chỉ admin quản lý. | xpaths |
+
+## Giả định chờ xác nhận ở spec của module tương ứng
+
+- **identity:** danh mục quyền do code khai báo (mỗi tính năng mới đem theo quyền của nó). Admin tạo nhóm quyền mới và tick quyền cho nhóm, nhưng không tự đặt ra quyền mà code không kiểm tra. Một người dùng có thể thuộc nhiều nhóm.
+- **profiles:** một proxy có thể dùng chung cho nhiều profile (giao diện hiện số profile đang dùng). Mỗi Gmail thuộc tối đa 1 profile.
+- **xpaths:**
+  - Mã định danh viết thường, phân cấp bằng dấu chấm, ví dụ `gmail.login.email_input`. Không đổi được sau khi tạo, vì code đang dùng nó.
+  - Mỗi XPath có thêm mô tả, nhóm (trang web hoặc màn hình) và người sửa gần nhất.
+  - Lưu lịch sử mỗi lần đổi giá trị, để quay lại giá trị cũ khi trang web đổi rồi lại đổi về.
+  - Kiểm tra cú pháp XPath khi lưu.
+  - Code gọi `get_xpath("mã")`; mã không tồn tại thì báo lỗi ngay, không trả rỗng.
+- **browser-runtime:** proxy của profile không kết nối được thì từ chối mở trình duyệt, không bao giờ mở bằng kết nối thẳng (tránh lộ IP thật).
+
+## Ranh giới giữa các module
+
+- Liên kết profile ↔ Gmail nằm trong `profiles` (bảng nối, ràng buộc mỗi Gmail thuộc tối đa 1 profile), để `gmail-accounts` không phụ thuộc ngược vào `profiles`.
+- Mỗi module tự khai báo quyền và mục menu của mình vào danh mục do `identity` (quyền) và `core` (menu) cung cấp.
+- Một module chỉ đọc dữ liệu của module khác qua `service.py` của module đó, không truy vấn thẳng bảng của nhau.
+
+## Tài liệu
+
+| File | Trạng thái |
+|---|---|
+| `SPEC-core.md` | Đã duyệt 2026-12-24 |
+| `SPEC-identity.md` | Chưa viết |
+| `SPEC-proxies.md` | Chưa viết |
+| `SPEC-gmail-accounts.md` | Chưa viết |
+| `SPEC-xpaths.md` | Chưa viết |
+| `SPEC-profiles.md` | Chưa viết |
+| `SPEC-browser-runtime.md` | Chưa viết |

@@ -1,0 +1,90 @@
+"""Settings read from SC_* environment variables (and .env when present).
+
+`python -m app.config` validates them and exits non-zero with a readable message;
+the container entrypoint runs it before anything else.
+"""
+
+import secrets
+import sys
+from enum import StrEnum
+from functools import lru_cache
+from pathlib import Path
+
+from cryptography.fernet import Fernet
+from pydantic import ValidationError, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+EXAMPLE_SECRET_KEY = "change-me-secret-key"  # noqa: S105 - placeholder that is rejected
+EXAMPLE_ENCRYPTION_KEY = "change-me-encryption-key"
+MIN_SECRET_KEY_LENGTH = 32
+GENKEYS_HINT = "Tạo khóa mới bằng: python -m app.tools.genkeys"
+
+
+class Env(StrEnum):
+    DEV = "dev"
+    TEST = "test"
+    PROD = "prod"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="SC_", env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
+
+    env: Env = Env.DEV
+    secret_key: str = ""
+    encryption_key: str = ""
+    database_url: str = "sqlite:///./var/app.db"
+    data_dir: Path = Path("./var")
+    log_level: str = "INFO"
+
+    @model_validator(mode="after")
+    def _require_valid_keys(self) -> "Settings":
+        if self.env is Env.TEST:
+            self.secret_key = self.secret_key or secrets.token_urlsafe(48)
+            self.encryption_key = self.encryption_key or Fernet.generate_key().decode()
+
+        problems = [*_secret_key_problems(self.secret_key)]
+        problems += _encryption_key_problems(self.encryption_key)
+        if problems:
+            raise ValueError("; ".join(problems) + f". {GENKEYS_HINT}")
+        return self
+
+
+def _secret_key_problems(value: str) -> list[str]:
+    if not value or value == EXAMPLE_SECRET_KEY:
+        return ["SC_SECRET_KEY chưa được đặt (hoặc còn giá trị mẫu)"]
+    if len(value) < MIN_SECRET_KEY_LENGTH:
+        return [f"SC_SECRET_KEY phải dài ít nhất {MIN_SECRET_KEY_LENGTH} ký tự"]
+    return []
+
+
+def _encryption_key_problems(value: str) -> list[str]:
+    if not value or value == EXAMPLE_ENCRYPTION_KEY:
+        return ["SC_ENCRYPTION_KEY chưa được đặt (hoặc còn giá trị mẫu)"]
+    try:
+        Fernet(value.encode())
+    except ValueError:
+        return ["SC_ENCRYPTION_KEY không phải khóa Fernet hợp lệ"]
+    return []
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+def check(env_file: str | None = ".env") -> int:
+    """Validate settings; print the problems to stderr. Returns a process exit code."""
+    try:
+        Settings(_env_file=env_file)
+    except ValidationError as error:
+        for detail in error.errors():
+            message = detail["msg"].removeprefix("Value error, ")
+            print(f"Cấu hình sai: {message}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(check())

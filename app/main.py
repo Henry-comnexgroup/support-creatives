@@ -1,0 +1,51 @@
+"""Application factory. Run with: uvicorn --factory app.main:create_app"""
+
+import mimetypes
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+
+from app import __version__, health
+from app.config import Env, Settings, get_settings
+from app.db import make_engine, make_sessionmaker
+from app.nav import NavRegistry
+from app.web import STATIC_DIR, errors, routes, ui_kit
+from app.web.render import create_templates
+
+# Windows may map .js to text/plain in its registry; pin the types we serve.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("font/woff2", ".woff2")
+mimetypes.add_type("image/svg+xml", ".svg")
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    yield
+    app.state.engine.dispose()
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    # Internal tool: no public API docs.
+    app = FastAPI(
+        title="Support Creatives",
+        version=__version__,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        lifespan=_lifespan,
+    )
+    app.state.settings = settings
+    app.state.engine = make_engine(settings.database_url)
+    app.state.sessionmaker = make_sessionmaker(app.state.engine)
+    app.state.templates = create_templates()
+    app.state.nav = NavRegistry()
+    app.include_router(health.router)
+    app.include_router(routes.router)
+    if settings.env is not Env.PROD:
+        app.include_router(ui_kit.router)
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    errors.install(app)
+    return app
