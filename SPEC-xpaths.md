@@ -1,6 +1,6 @@
 # Spec: xpaths — quản lý XPath
 
-Module id: `xpaths` (xem `CAPABILITY-MAP.md`, D11). Phụ thuộc: `identity`. Trạng thái: **chờ duyệt**.
+Module id: `xpaths` (xem `CAPABILITY-MAP.md`, D11). Phụ thuộc: `identity`. Trạng thái: **đã duyệt 2026-12-25**.
 
 Quy ước chung theo `SPEC-core.md`; quyền, đăng nhập, CSRF theo `SPEC-identity.md`; cách làm màn hình giống `SPEC-proxies.md`
 và `SPEC-gmail-accounts.md` (bảng, panel). Spec này chỉ ghi phần riêng của `xpaths`.
@@ -66,8 +66,8 @@ Bảng `xpaths`:
 | `code` | Mã định danh, unique, tối đa 100 ký tự |
 | `value` | Giá trị XPath, tối đa 2.000 ký tự |
 | `description` | Tối đa 500 ký tự, mặc định rỗng |
-| `updated_by_id` | Người sửa giá trị gần nhất; khóa ngoại tới `users`, `SET NULL` |
-| `created_at`, `updated_at` | Giờ UTC; `updated_at` đổi khi giá trị hoặc mô tả đổi |
+| `updated_by_id` | Người sửa gần nhất (giá trị hoặc mô tả); khóa ngoại tới `users`, `SET NULL` |
+| `created_at`, `updated_at` | Giờ UTC; `updated_at` và `updated_by_id` cùng đổi khi giá trị hoặc mô tả đổi |
 
 Bảng `xpath_revisions`:
 
@@ -181,12 +181,5 @@ e2e/test_xpaths.py
 
 ## Open Questions
 
-Mỗi câu có sẵn đáp án mặc định; trả lời "Duyệt" là chốt theo mặc định.
-
-1. **Nhóm** lấy từ đoạn đầu của mã (`gmail.login.x` thuộc nhóm `gmail`) thay vì một ô nhập riêng. Đồng ý?
-2. **Kiểm tra cú pháp bằng `lxml`**, thêm một thư viện. Đồng ý, hay chỉ cần lưu không kiểm tra?
-3. **Lịch sử giữ mãi** và có "Dùng lại" giá trị cũ. Đồng ý?
-4. **Chưa làm nhập/xuất danh sách** giữa môi trường (ví dụ từ dev lên chạy thật). Lúc đó phải thêm tay hoặc sửa database.
-   Cần làm ngay ở v1 không?
-5. **Code chưa khai báo trước các mã nó cần.** Mã nào thiếu thì chỉ báo lỗi lúc code gọi tới (`XPathNotFound`). Khi làm
-   `browser-runtime` sẽ cân nhắc thêm khai báo trước, kèm giá trị mặc định tự tạo lúc khởi động. Để sau có được không?
+Không còn. Năm câu đã chốt ngày 2026-12-25 (D17), đều theo mặc định: nhóm lấy từ đoạn đầu của mã; kiểm tra cú pháp bằng
+`lxml`; lịch sử giữ mãi kèm "Dùng lại"; chưa làm nhập/xuất danh sách; code chưa khai báo trước các mã nó cần.
