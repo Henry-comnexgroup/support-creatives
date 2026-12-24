@@ -58,7 +58,7 @@ Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths`
 
 | File | Trạng thái |
 |---|---|
-| `SPEC-core.md` | Đã duyệt 2026-12-24 |
+| `SPEC-core.md` | Đã duyệt 2026-12-24; code xong trên nhánh `feat/core`, đã lên bench, chờ người dùng soát rồi mở PR |
 | `SPEC-identity.md` | Chưa viết |
 | `SPEC-proxies.md` | Chưa viết |
 | `SPEC-gmail-accounts.md` | Chưa viết |

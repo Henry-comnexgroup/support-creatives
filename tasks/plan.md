@@ -83,11 +83,11 @@ Làm trong worktree `D:\support-creatives-core`, nhánh `feat/core`. Khi xong th
 
 ### Phase 4: Hoàn tất
 
-- [ ] Task 13: e2e, README, đưa lên bench và chuẩn bị PR
+- [x] Task 13: e2e, README, đưa lên bench và chuẩn bị PR
 
 ### Checkpoint cuối
 
-- [ ] Đủ 8 tiêu chí trong `SPEC-core.md` → Success Criteria, kể cả ảnh `/` và `/_ui` khớp token của demo
+- [x] Đủ 8 tiêu chí trong `SPEC-core.md` → Success Criteria, kể cả ảnh `/` và `/_ui` khớp token của demo
 - [ ] Bạn soát bench http://localhost:8000 rồi mới push và mở PR
 
 ## Làm song song
