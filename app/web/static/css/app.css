@@ -166,7 +166,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ac); }
 .tbl td b { color: var(--fg); font-weight: 500; }
 .tbl th:first-child, .tbl td:first-child { padding-left: 0; }
 .tbl .num { text-align: right; }
-.tbl .sel { width: 28px; padding-right: 0; }
+.tbl .pick { width: 28px; padding-right: 0; }
+.tbl-meta { font-size: 12px; color: var(--fa); margin: 0 0 4px; }
 .tbl .act { width: 1%; text-align: right; padding-top: 4px; padding-bottom: 4px; }
 .tbl tbody tr:hover td { background: var(--bg); }
 .tbl .dash { color: #94A3B8; }

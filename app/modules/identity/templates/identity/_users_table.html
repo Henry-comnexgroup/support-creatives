@@ -1,4 +1,5 @@
 {% from "_macros.html" import table, empty_row, pill, pagination, icon_button %}
+<p class="tbl-meta" data-total="{{ page.total }}">{{ page.total }} tài khoản</p>
 {% call table(["Tài khoản", "Nhóm quyền", "Trạng thái", "Đăng nhập gần nhất", ("", "act")], label="Danh sách tài khoản") %}
   {% for u in page.items %}
   <tr data-user-row="{{ u.email }}">

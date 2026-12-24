@@ -1,7 +1,7 @@
 {% from "_macros.html" import pill, icon_button %}
 {% set status_map = {"ok": ("Hoạt động", "green"), "error": ("Lỗi", "red"), "unchecked": ("Chưa kiểm tra", "gray")} %}
 <tr data-proxy-row="{{ p.host }}" id="proxy-{{ p.id }}">
-  <td class="sel">{% if can("proxies.manage") %}<input type="checkbox" name="ids" value="{{ p.id }}" form="proxy-bulk" aria-label="Chọn {{ p.label }}">{% endif %}</td>
+  <td class="pick">{% if can("proxies.manage") %}<input type="checkbox" name="ids" value="{{ p.id }}" form="proxy-bulk" aria-label="Chọn {{ p.label }}">{% endif %}</td>
   <td><b>{{ p.label }}</b><small class="sub">{{ p.endpoint }}</small></td>
   <td>{{ p.username or "—" }}</td>
   <td><span{% if p.status == "error" and p.last_error %} title="{{ p.last_error }}"{% endif %}>{{ pill(*status_map[p.status]) }}</span></td>

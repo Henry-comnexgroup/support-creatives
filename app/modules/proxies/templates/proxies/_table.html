@@ -1,5 +1,6 @@
 {% from "_macros.html" import table, empty_row, pagination %}
-{% call table([("", "sel"), "Proxy", "Đăng nhập", "Trạng thái", "IP ra", ("Độ trễ", "num"), "Kiểm tra lúc", ("", "act")], label="Danh sách proxy") %}
+<p class="tbl-meta" data-total="{{ page.total }}">{{ page.total }} proxy</p>
+{% call table([("", "pick"), "Proxy", "Đăng nhập", "Trạng thái", "IP ra", ("Độ trễ", "num"), "Kiểm tra lúc", ("", "act")], label="Danh sách proxy") %}
   {% for p in page.items %}
   {% include "proxies/_row.html" %}
   {% else %}
