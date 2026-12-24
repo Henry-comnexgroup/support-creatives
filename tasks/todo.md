@@ -25,11 +25,11 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] `upgrade`/`downgrade` sạch; test "model khớp migration" xanh.
-- [ ] Trùng `code` → `IntegrityError`.
-- [ ] Xóa một `XPath` thì các dòng `xpath_revisions` của nó bị xóa theo (kể cả khi xóa bằng SQL, nhờ `ON DELETE CASCADE`).
-- [ ] Xóa người dùng đã sửa thì `updated_by_id` và `changed_by_id` về `NULL`, dữ liệu còn nguyên.
-- [ ] Sau khi khởi động, nhóm `member` **không** có `xpaths.*`; người dùng admin có (`ALL`).
+- [x] `upgrade`/`downgrade` sạch; test "model khớp migration" xanh.
+- [x] Trùng `code` → `IntegrityError`.
+- [x] Xóa một `XPath` thì các dòng `xpath_revisions` của nó bị xóa theo (kể cả khi xóa bằng SQL, nhờ `ON DELETE CASCADE`).
+- [x] Xóa người dùng đã sửa thì `updated_by_id` và `changed_by_id` về `NULL`, dữ liệu còn nguyên.
+- [x] Sau khi khởi động, nhóm `member` **không** có `xpaths.*`; người dùng admin có (`ALL`).
 
 **Verification:** `uv run pytest tests/integration/xpaths/test_models.py`, gate xanh.
 
