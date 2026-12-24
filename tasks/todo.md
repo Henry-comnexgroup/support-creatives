@@ -48,9 +48,9 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Hash là Argon2id; mật khẩu sai không khớp; hash giả dùng cho email không tồn tại cũng chạy được.
-- [ ] Quy tắc chặn: dưới 10 hoặc trên 128 ký tự, trùng email, trùng mật khẩu hiện tại. Thông báo lỗi tiếng Việt.
-- [ ] Mật khẩu tạm dài 16 ký tự, không chứa `0 O 1 l I`, hai lần sinh khác nhau.
+- [x] Hash là Argon2id; mật khẩu sai không khớp; hash giả dùng cho email không tồn tại cũng chạy được.
+- [x] Quy tắc chặn: dưới 10 hoặc trên 128 ký tự, trùng email, trùng mật khẩu hiện tại. Thông báo lỗi tiếng Việt.
+- [x] Mật khẩu tạm dài 16 ký tự, không chứa `0 O 1 l I`, hai lần sinh khác nhau.
 
 **Verification:** `uv run pytest tests/unit/identity/test_passwords.py`, gate xanh.
 
