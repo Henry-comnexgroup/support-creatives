@@ -5,7 +5,7 @@
 {% call page_header("Nhóm quyền", "Mỗi người có thể thuộc nhiều nhóm; quyền của họ là tổng quyền của các nhóm.") %}
   {{ button("Thêm nhóm", "primary", "plus", attrs={"hx-get": "/roles/new", "hx-target": "#panel-body", "id": "add-role"}) }}
 {% endcall %}
-<div id="roles-table" hx-get="/roles" hx-trigger="roles:changed from:body" hx-target="this">
+<div id="roles-table" hx-get="/roles" hx-trigger="rolesChanged from:body" hx-target="this">
   {% include "identity/_roles_table.html" %}
 </div>
 {% endblock %}

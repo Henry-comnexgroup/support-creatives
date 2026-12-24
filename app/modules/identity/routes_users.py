@@ -31,7 +31,8 @@ router = APIRouter(prefix="/users", include_in_schema=False)
 CanView = Annotated[User, Depends(require(USERS_VIEW))]
 CanManage = Annotated[User, Depends(require(USERS_MANAGE))]
 RoleKeys = Annotated[list[str] | None, Form()]
-CHANGED = {"users:changed": True}
+# htmx trigger names allow only [_$a-zA-Z0-9]: no ":" or "-" in event names used by hx-trigger
+CHANGED = {"usersChanged": True}
 NO_STORE = {"Cache-Control": "no-store"}
 TABLE_TARGET = "users-table"
 STATUS_OPTIONS = [("", "Tất cả"), ("active", "Hoạt động"), ("locked", "Đã khóa")]

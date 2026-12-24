@@ -53,8 +53,11 @@
 
   // afterSettle, not afterSwap: htmx focuses [autofocus] while settling, so opening (and focusing)
   // only after that leaves a single focus move and keystrokes never jump to another field.
+  // Only when the panel received content: a save answered with HX-Reswap: none still settles
+  // #panel-body, and must not reopen the panel that sc:panel-close just closed.
   document.addEventListener("htmx:afterSettle", (event) => {
-    if (event.detail.target && event.detail.target.id === "panel-body") openPanel();
+    const target = event.detail.target;
+    if (target && target.id === "panel-body" && target.childElementCount > 0) openPanel();
   });
   document.addEventListener("sc:panel-close", closePanel);
 
