@@ -79,11 +79,11 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Ba bí mật lưu dạng mã hóa (database không chứa chuỗi gốc); `reveal` trả đúng.
-- [ ] Email sai, trùng, thiếu mật khẩu khi thêm, khóa 2FA sai, ghi chú quá 1.000 ký tự → `GmailFormError` có lỗi theo từng ô.
-- [ ] Sửa để trống thì giữ bí mật; `clear_totp` bỏ khóa 2FA.
-- [ ] Có hàm đếm báo tài khoản đang được dùng → `delete_account` báo lỗi, `delete_many` giữ lại tài khoản đó.
-- [ ] Tìm không dấu theo email, email khôi phục, ghi chú; lọc theo trạng thái và có/không có 2FA.
+- [x] Ba bí mật lưu dạng mã hóa (database không chứa chuỗi gốc); `reveal` trả đúng.
+- [x] Email sai, trùng, thiếu mật khẩu khi thêm, khóa 2FA sai, ghi chú quá 1.000 ký tự → `GmailFormError` có lỗi theo từng ô.
+- [x] Sửa để trống thì giữ bí mật; `clear_totp` bỏ khóa 2FA.
+- [x] Có hàm đếm báo tài khoản đang được dùng → `delete_account` báo lỗi, `delete_many` giữ lại tài khoản đó.
+- [x] Tìm không dấu theo email, email khôi phục, ghi chú; lọc theo trạng thái và có/không có 2FA.
 
 **Verification:** `uv run pytest tests/integration/gmail_accounts/test_service.py`, gate xanh.
 
