@@ -4,6 +4,7 @@
 the container entrypoint runs it before anything else.
 """
 
+import re
 import secrets
 import sys
 from enum import StrEnum
@@ -18,6 +19,7 @@ EXAMPLE_SECRET_KEY = "change-me-secret-key"  # noqa: S105 - placeholder that is 
 EXAMPLE_ENCRYPTION_KEY = "change-me-encryption-key"
 MIN_SECRET_KEY_LENGTH = 32
 GENKEYS_HINT = "Tạo khóa mới bằng: python -m app.tools.genkeys"
+EMAIL_FORMAT = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 class Env(StrEnum):
@@ -38,6 +40,8 @@ class Settings(BaseSettings):
     data_dir: Path = Path("./var")
     log_level: str = "INFO"
     session_days: int = Field(default=7, ge=1, le=90)
+    admin_email: str = ""
+    admin_password: str = Field(default="", repr=False)
 
     @model_validator(mode="after")
     def _require_valid_keys(self) -> "Settings":
@@ -47,6 +51,7 @@ class Settings(BaseSettings):
 
         problems = [*_secret_key_problems(self.secret_key)]
         problems += _encryption_key_problems(self.encryption_key)
+        problems += _first_admin_problems(self.admin_email, self.admin_password)
         if problems:
             raise ValueError("; ".join(problems) + f". {GENKEYS_HINT}")
         return self
@@ -68,6 +73,21 @@ def _encryption_key_problems(value: str) -> list[str]:
     except ValueError:
         return ["SC_ENCRYPTION_KEY không phải khóa Fernet hợp lệ"]
     return []
+
+
+def _first_admin_problems(email: str, password: str) -> list[str]:
+    if not email and not password:
+        return []
+    if not email or not password:
+        return ["SC_ADMIN_EMAIL và SC_ADMIN_PASSWORD phải được đặt cùng nhau"]
+    problems = []
+    if not EMAIL_FORMAT.match(email.strip()):
+        problems.append("SC_ADMIN_EMAIL không phải email hợp lệ")
+    if not 10 <= len(password) <= 128:
+        problems.append("SC_ADMIN_PASSWORD phải dài từ 10 đến 128 ký tự")
+    elif password.strip().lower() == email.strip().lower():
+        problems.append("SC_ADMIN_PASSWORD không được trùng SC_ADMIN_EMAIL")
+    return problems
 
 
 @lru_cache

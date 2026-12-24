@@ -59,7 +59,7 @@ Khi PR #1 merge, rebase chỉ phần của identity lên `origin/main` bằng
 - [x] Task 6: `require(permission)`, trang 403, `can()` trong template, lọc menu, chân sidebar dùng người dùng thật
 - [x] Task 7: Trang đăng nhập/đăng xuất, CSRF cho form đăng nhập, khóa sau 5 lần sai, chặn `next` ra ngoài
 - [x] Task 8: CSRF cho mọi request thay đổi dữ liệu (`csrf_field()`, `hx-headers`)
-- [ ] Task 9: Admin đầu tiên từ biến môi trường, hướng dẫn trên `/login`, lệnh `reset_password`
+- [x] Task 9: Admin đầu tiên từ biến môi trường, hướng dẫn trên `/login`, lệnh `reset_password`
 - [ ] Task 10: Bắt đổi mật khẩu, `/account/password`, `/account` (tên, phiên đang mở, đăng xuất phiên khác)
 
 ### Checkpoint 2

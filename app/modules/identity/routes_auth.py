@@ -10,6 +10,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from app.config import Env
 from app.db import DbSession
 from app.modules.identity import sessions
+from app.modules.identity.bootstrap import has_users
 from app.modules.identity.models import UserSession
 from app.modules.identity.service_auth import LoginRejectedError, authenticate, safe_next
 from app.web.render import render
@@ -29,6 +30,11 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def _no_users_yet(request: Request) -> bool:
+    with request.app.state.sessionmaker() as db:
+        return not has_users(db)
+
+
 def _login_page(
     request: Request,
     *,
@@ -46,7 +52,7 @@ def _login_page(
         email=email,
         next_url=next_url,
         login_csrf=token,
-        bootstrap_hint=getattr(request.app.state, "needs_first_admin", False),
+        bootstrap_hint=_no_users_yet(request),
     )
     response.set_cookie(
         LOGIN_CSRF_COOKIE,

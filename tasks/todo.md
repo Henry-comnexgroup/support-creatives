@@ -229,9 +229,9 @@ gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] Khởi động với bảng trống → có đúng một admin; khởi động lần hai không tạo thêm.
-- [ ] `SC_ADMIN_PASSWORD` không đạt quy tắc → app dừng, báo đúng tên biến.
-- [ ] `reset_password` với email không tồn tại → thoát mã 1; với email đúng → in mật khẩu tạm, phiên cũ mất tác dụng.
+- [x] Khởi động với bảng trống → có đúng một admin; khởi động lần hai không tạo thêm.
+- [x] `SC_ADMIN_PASSWORD` không đạt quy tắc → app dừng, báo đúng tên biến.
+- [x] `reset_password` với email không tồn tại → thoát mã 1; với email đúng → in mật khẩu tạm, phiên cũ mất tác dụng.
 
 **Verification:** `uv run pytest tests/integration/identity/test_bootstrap.py`, gate xanh.
 
