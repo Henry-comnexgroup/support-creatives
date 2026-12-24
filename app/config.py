@@ -14,7 +14,7 @@ from cryptography.fernet import Fernet
 from pydantic import ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-EXAMPLE_SECRET_KEY = "change-me-secret-key"
+EXAMPLE_SECRET_KEY = "change-me-secret-key"  # noqa: S105 - placeholder that is rejected
 EXAMPLE_ENCRYPTION_KEY = "change-me-encryption-key"
 MIN_SECRET_KEY_LENGTH = 32
 GENKEYS_HINT = "Tạo khóa mới bằng: python -m app.tools.genkeys"

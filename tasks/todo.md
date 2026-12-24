@@ -81,14 +81,14 @@ trị mẫu của `.env.example`, thì báo lỗi nêu đúng tên biến. `SC_E
 
 **Acceptance criteria:**
 
-- [ ] Thiếu khóa hoặc khóa mẫu → lỗi có tên biến, ở mọi môi trường trừ `test`.
-- [ ] `SC_ENCRYPTION_KEY` không phải khóa Fernet hợp lệ → lỗi nêu tên biến.
-- [ ] `genkeys` in ra khóa mà `Settings` chấp nhận.
+- [x] Thiếu khóa hoặc khóa mẫu → lỗi có tên biến, ở mọi môi trường trừ `test`.
+- [x] `SC_ENCRYPTION_KEY` không phải khóa Fernet hợp lệ → lỗi nêu tên biến.
+- [x] `genkeys` in ra khóa mà `Settings` chấp nhận.
 
 **Verification:**
 
-- [ ] `uv run pytest tests/unit/test_config.py` xanh.
-- [ ] Gate xanh.
+- [x] `uv run pytest tests/unit/test_config.py` xanh.
+- [x] Gate xanh.
 
 **Dependencies:** Task 1
 

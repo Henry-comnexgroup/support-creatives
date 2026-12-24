@@ -57,7 +57,7 @@ Làm trong worktree `D:\support-creatives-core`, nhánh `feat/core`. Khi xong th
 
 ### Phase 2: Cấu hình, database, health, image chạy thật
 
-- [ ] Task 3: Cấu hình `SC_*`, chặn khóa thiếu hoặc khóa mẫu, lệnh sinh khóa
+- [x] Task 3: Cấu hình `SC_*`, chặn khóa thiếu hoặc khóa mẫu, lệnh sinh khóa
 - [ ] Task 4: Mã hóa dữ liệu bí mật (`app/crypto.py`)
 - [ ] Task 5: Lớp database và migration baseline
 - [ ] Task 6: Endpoint `/healthz`
