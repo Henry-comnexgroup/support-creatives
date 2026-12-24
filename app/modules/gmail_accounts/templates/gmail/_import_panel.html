@@ -1,0 +1,19 @@
+{% from "_macros.html" import panel, button, note %}
+{% call panel("Nhập danh sách tài khoản Gmail") %}
+<form class="panel-form" hx-post="/gmail/import" hx-target="#panel-body">
+  <div class="panel-b">
+    {% if error %}{{ note(error, "red") }}{% endif %}
+    <div class="field">
+      <label for="f-text">Danh sách tài khoản<span class="req" aria-hidden="true">*</span></label>
+      <textarea id="f-text" name="text" rows="12" class="mono" autofocus autocomplete="off" spellcheck="false" placeholder="ten.mot@gmail.com|mat-khau-1&#10;ten.hai@gmail.com:mat-khau-2&#10;ten.ba@gmail.com;mat-khau-3">{{ text }}</textarea>
+      <p class="help">Mỗi dòng một tài khoản dạng <code>email|mật khẩu</code>, tối đa 5.000 dòng. Dấu ngăn giữa email và mật khẩu có thể là
+        <code>|</code>, <code>:</code>, <code>;</code>, dấu phẩy hoặc tab; mật khẩu có chứa các ký tự này vẫn đúng. Email đã có thì bỏ qua,
+        không ghi đè. Email khôi phục và khóa 2FA thêm sau ở phần Sửa. Dòng trống và dòng bắt đầu bằng # được bỏ qua.</p>
+    </div>
+  </div>
+  <div class="panel-f">
+    {{ button("Hủy", attrs={"data-panel-close": ""}) }}
+    {{ button("Nhập", "primary", type="submit") }}
+  </div>
+</form>
+{% endcall %}

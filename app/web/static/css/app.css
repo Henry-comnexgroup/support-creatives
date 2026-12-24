@@ -316,3 +316,14 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Gmail sign-in panel: one row per thing to copy, and the self-refreshing 2FA box */
+.login-list { display: flex; flex-direction: column; gap: 16px; margin: 0; }
+.login-row dt { font-size: 12px; color: var(--fa); margin-bottom: 4px; }
+.login-row dd { margin: 0; display: flex; align-items: flex-start; gap: 8px; }
+.login-row dd.grow > * { flex: 1; }
+.login-row code, .login-row pre { flex: 1; min-width: 0; margin: 0; padding: 7px 10px; background: var(--bg); border: 1px solid var(--ln); border-radius: var(--r-sm); font-size: 13px; color: var(--fg); word-break: break-all; white-space: pre-wrap; }
+.totp-box { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px dashed #CBD5E1; border-radius: var(--r); background: var(--bg); }
+.totp-box code { flex: 1; padding: 0; border: 0; background: none; font-size: 24px; font-weight: 600; letter-spacing: .12em; }
+.totp-left { color: var(--fa); font-size: 12px; white-space: nowrap; }
+.totp-left.low b { color: var(--rd); }

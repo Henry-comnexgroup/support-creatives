@@ -1,0 +1,288 @@
+"""Gmail accounts: create, edit, delete, import, reveal secrets; usage by other modules."""
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from sqlalchemy import Select, func, or_, select
+from sqlalchemy.orm import Session
+
+from app.crypto import Cipher
+from app.modules.gmail_accounts import totp
+from app.modules.gmail_accounts.models import STATUSES, GmailAccount
+from app.modules.gmail_accounts.parsing import MAX_PASSWORD, parse_many, valid_email
+from app.pagination import Page, paginate
+from app.text import search_key
+
+UsageCounter = Callable[[Session, int], int]
+_usage_counters: list[UsageCounter] = []
+MAX_PHONE = 32
+MAX_BACKUP_CODES = 2000
+MAX_NOTES = 1000
+_PHONE = re.compile(r"^[0-9+().\s-]*$")
+
+
+class GmailFormError(Exception):
+    def __init__(self, errors: dict[str, str]) -> None:
+        super().__init__(", ".join(errors))
+        self.errors = errors
+
+
+class GmailActionError(Exception):
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+@dataclass(slots=True)
+class GmailForm:
+    email: str = ""
+    password: str = ""  # never pre-filled; blank on edit keeps the stored one
+    recovery_email: str = ""
+    recovery_phone: str = ""
+    totp_secret: str = ""  # never pre-filled; blank on edit keeps the stored one
+    backup_codes: str = ""  # never pre-filled; blank on edit keeps the stored ones
+    status: str = "new"
+    notes: str = ""
+    clear_totp: bool = False
+    clear_backup_codes: bool = False
+
+    @classmethod
+    def of(cls, account: GmailAccount) -> "GmailForm":
+        return cls(
+            email=account.email,
+            recovery_email=account.recovery_email,
+            recovery_phone=account.recovery_phone,
+            status=account.status,
+            notes=account.notes,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class GmailSecrets:
+    password: str = field(repr=False)
+    totp_secret: str = field(repr=False)
+    backup_codes: str = field(repr=False)
+
+
+@dataclass(slots=True)
+class ImportResult:
+    added: int = 0
+    duplicates: int = 0
+    errors: list[tuple[int, str, str]] = field(default_factory=list)
+
+
+# ---------- usage by other modules ----------
+
+
+def register_usage_counter(counter: UsageCounter) -> Callable[[], None]:
+    """profiles registers how many profiles hold an account; returns a function that unregisters."""
+    _usage_counters.append(counter)
+    return lambda: _usage_counters.remove(counter)
+
+
+def usage_count(db: Session, account_id: int) -> int:
+    return sum(counter(db, account_id) for counter in _usage_counters)
+
+
+# ---------- secrets ----------
+
+
+def reveal(cipher: Cipher, account: GmailAccount) -> GmailSecrets:
+    def plain(token: str) -> str:
+        return cipher.decrypt(token) if token else ""
+
+    return GmailSecrets(
+        plain(account.password_encrypted),
+        plain(account.totp_secret_encrypted),
+        plain(account.backup_codes_encrypted),
+    )
+
+
+def current_code(cipher: Cipher, account: GmailAccount) -> totp.TotpCode | None:
+    """The 2FA code valid right now, or None when the account has no 2FA key."""
+    if not account.has_totp:
+        return None
+    return totp.current(cipher.decrypt(account.totp_secret_encrypted))
+
+
+# ---------- create / edit / delete ----------
+
+
+def get_account(db: Session, account_id: int) -> GmailAccount | None:
+    return db.get(GmailAccount, account_id)
+
+
+def _taken(db: Session, email: str, exclude: int | None) -> bool:
+    stmt = select(GmailAccount.id).where(GmailAccount.email == email)
+    if exclude is not None:
+        stmt = stmt.where(GmailAccount.id != exclude)
+    return db.scalar(stmt) is not None
+
+
+def _clean(
+    db: Session, cipher: Cipher, form: GmailForm, account: GmailAccount | None
+) -> dict[str, object]:
+    errors: dict[str, str] = {}
+    values: dict[str, object] = {}
+
+    email = form.email.strip().lower()
+    if not valid_email(email):
+        errors["email"] = "Email không hợp lệ."
+    elif _taken(db, email, account.id if account else None):
+        errors["email"] = "Email này đã có trong danh sách."
+    values["email"] = email
+
+    if len(form.password) > MAX_PASSWORD:
+        errors["password"] = f"Mật khẩu tối đa {MAX_PASSWORD} ký tự."
+    elif form.password:
+        values["password_encrypted"] = cipher.encrypt(form.password)
+    elif account is None:
+        errors["password"] = "Nhập mật khẩu."  # noqa: S105 - message
+
+    recovery_email = form.recovery_email.strip().lower()
+    if recovery_email and not valid_email(recovery_email):
+        errors["recovery_email"] = "Email khôi phục không hợp lệ."
+    values["recovery_email"] = recovery_email
+
+    phone = form.recovery_phone.strip()
+    if not _PHONE.match(phone):
+        errors["recovery_phone"] = "Số điện thoại chỉ gồm số, dấu cách và + - ( ) ."
+    elif len(phone) > MAX_PHONE:
+        errors["recovery_phone"] = f"Số điện thoại tối đa {MAX_PHONE} ký tự."
+    values["recovery_phone"] = phone
+
+    typed_key = form.totp_secret.strip()
+    if typed_key:
+        try:
+            values["totp_secret_encrypted"] = cipher.encrypt(totp.normalize(typed_key))
+        except totp.TotpSecretError as error:
+            errors["totp_secret"] = str(error)
+    elif form.clear_totp:
+        values["totp_secret_encrypted"] = ""
+
+    codes = form.backup_codes.strip()
+    if len(codes) > MAX_BACKUP_CODES:
+        errors["backup_codes"] = "Mã dự phòng tối đa 2.000 ký tự."
+    elif codes:
+        values["backup_codes_encrypted"] = cipher.encrypt(codes)
+    elif form.clear_backup_codes:
+        values["backup_codes_encrypted"] = ""
+
+    if form.status not in STATUSES:
+        errors["status"] = "Trạng thái không hợp lệ."
+    values["status"] = form.status
+
+    notes = form.notes.strip()
+    if len(notes) > MAX_NOTES:
+        errors["notes"] = "Ghi chú tối đa 1.000 ký tự."
+    values["notes"] = notes
+
+    if errors:
+        raise GmailFormError(errors)
+    return values
+
+
+def create_account(db: Session, cipher: Cipher, form: GmailForm) -> GmailAccount:
+    account = GmailAccount(**_clean(db, cipher, form, None))
+    db.add(account)
+    db.commit()
+    return account
+
+
+def update_account(db: Session, cipher: Cipher, account: GmailAccount, form: GmailForm) -> None:
+    for key, value in _clean(db, cipher, form, account).items():
+        setattr(account, key, value)
+    db.commit()
+
+
+def delete_account(db: Session, account: GmailAccount) -> None:
+    used = usage_count(db, account.id)
+    if used:
+        raise GmailActionError(
+            f"Tài khoản {account.email} đang được {used} profile dùng. "
+            "Gỡ khỏi profile trước khi xóa."
+        )
+    db.delete(account)
+    db.commit()
+
+
+def delete_many(db: Session, ids: list[int]) -> tuple[int, int]:
+    """Delete the given accounts; ones held by a profile are skipped. Returns (deleted, skipped)."""
+    deleted = skipped = 0
+    for account in db.scalars(select(GmailAccount).where(GmailAccount.id.in_(ids))):
+        if usage_count(db, account.id):
+            skipped += 1
+            continue
+        db.delete(account)
+        deleted += 1
+    db.commit()
+    return deleted, skipped
+
+
+def set_status_many(db: Session, ids: list[int], status: str) -> int:
+    if status not in STATUSES:
+        raise GmailActionError("Trạng thái không hợp lệ.")
+    accounts = list(db.scalars(select(GmailAccount).where(GmailAccount.id.in_(ids))))
+    for account in accounts:
+        account.status = status
+    db.commit()
+    return len(accounts)
+
+
+def import_accounts(db: Session, cipher: Cipher, text: str) -> ImportResult:
+    """Add every readable line; emails already stored or repeated in the paste are only counted."""
+    parsed = parse_many(text)  # raises AccountLineError over the line limit
+    result = ImportResult(errors=parsed.errors)
+    wanted = {item.email for _number, item in parsed.items}
+    seen = set(db.scalars(select(GmailAccount.email).where(GmailAccount.email.in_(wanted))))
+    for _number, item in parsed.items:
+        if item.email in seen:
+            result.duplicates += 1
+            continue
+        seen.add(item.email)
+        db.add(GmailAccount(email=item.email, password_encrypted=cipher.encrypt(item.password)))
+        result.added += 1
+    db.commit()
+    return result
+
+
+# ---------- listing ----------
+
+
+@dataclass(frozen=True, slots=True)
+class GmailFilter:
+    q: str = ""
+    status: str = ""
+    totp: str = ""  # "yes" has a 2FA key, "no" has none
+
+    def params(self) -> dict[str, str]:
+        return {"q": self.q, "status": self.status, "totp": self.totp}
+
+
+def _filtered(filters: GmailFilter) -> Select[tuple[GmailAccount]]:
+    stmt = select(GmailAccount)
+    if key := search_key(filters.q.strip()):
+        stmt = stmt.where(
+            or_(
+                func.sc_search_key(GmailAccount.email).contains(key, autoescape=True),
+                func.sc_search_key(GmailAccount.recovery_email).contains(key, autoescape=True),
+                func.sc_search_key(GmailAccount.notes).contains(key, autoescape=True),
+            )
+        )
+    if filters.status in STATUSES:
+        stmt = stmt.where(GmailAccount.status == filters.status)
+    if filters.totp == "yes":
+        stmt = stmt.where(GmailAccount.totp_secret_encrypted != "")
+    elif filters.totp == "no":
+        stmt = stmt.where(GmailAccount.totp_secret_encrypted == "")
+    return stmt
+
+
+def list_accounts(db: Session, filters: GmailFilter, page: int = 1) -> Page:
+    return paginate(db, _filtered(filters).order_by(GmailAccount.id.desc()), page)
+
+
+def filtered_ids(db: Session, filters: GmailFilter) -> list[int]:
+    stmt = _filtered(filters).with_only_columns(GmailAccount.id).order_by(GmailAccount.id)
+    return list(db.scalars(stmt))

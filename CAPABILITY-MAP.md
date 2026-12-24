@@ -39,6 +39,7 @@ Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths`
 | D13 | Khi tạo tài khoản hoặc đặt lại mật khẩu, hệ thống sinh mật khẩu tạm, hiện một lần; người dùng phải đổi ở lần đăng nhập đầu. | identity |
 | D14 | Nhật ký hoạt động và 2FA khi đăng nhập app để sau, không nằm trong identity v1. | identity |
 | D15 | Proxy: nhập hàng loạt bằng dán văn bản (4 định dạng dòng); IP ra lấy qua api.ipify.org, quốc gia tra offline bằng GeoIP của Camoucat; member mặc định có quyền xem và quản lý proxy; một proxy dùng chung được cho nhiều profile. | proxies |
+| D16 | Gmail: nhận mọi địa chỉ email (cả Google Workspace); dán danh sách dạng `email\|mật khẩu` (dấu ngăn tự nhận), email trùng thì bỏ qua; member mặc định có quyền xem, quản lý và xem bí mật (mật khẩu, mã 2FA); bốn trạng thái Chưa dùng, Đang dùng, Cần xác minh, Bị khóa. | gmail-accounts |
 
 ## Giả định chờ xác nhận ở spec của module tương ứng
 
@@ -69,8 +70,8 @@ Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths`
 |---|---|
 | `SPEC-core.md` | Đã duyệt 2026-12-24; code xong, PR #1 (`feat/core` → `main`) |
 | `SPEC-identity.md` | Đã duyệt 2026-12-24; code xong, PR #2 (`feat/identity` → `feat/core`, chuyển sang `main` khi PR #1 merge) |
-| `SPEC-proxies.md` | Đã duyệt 2026-12-24; code xong trên `feat/proxies` (xếp chồng lên `feat/identity`), đã lên bench, chờ người dùng soát rồi mở PR |
-| `SPEC-gmail-accounts.md` | Chưa viết |
+| `SPEC-proxies.md` | Đã duyệt 2026-12-24; code xong, PR #3 (`feat/proxies` → `feat/identity`) |
+| `SPEC-gmail-accounts.md` | Đã duyệt 2026-12-24; đang làm (nhánh `feat/gmail-accounts`, xếp chồng lên `feat/proxies` để migration nối tiếp `0003`) |
 | `SPEC-xpaths.md` | Chưa viết |
 | `SPEC-profiles.md` | Chưa viết |
 | `SPEC-browser-runtime.md` | Chưa viết |
