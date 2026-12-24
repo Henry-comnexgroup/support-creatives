@@ -15,9 +15,11 @@ from app.modules.gmail_accounts.service import (
     GmailForm,
     GmailFormError,
     create_account,
+    current_code,
     delete_account,
     get_account,
     list_accounts,
+    reveal,
     update_account,
 )
 from app.modules.identity.deps import require
@@ -226,3 +228,31 @@ def delete(db: DbSession, _user: CanManage, account_id: int) -> Response:
     except GmailActionError as error:
         return _refused(error.message)
     return _done(f"Đã xóa tài khoản {email}.", close_panel=False)
+
+
+NO_STORE = {"Cache-Control": "no-store"}
+
+
+@router.get("/{account_id:int}/login", response_class=HTMLResponse)
+def login_panel(request: Request, db: DbSession, _user: CanReveal, account_id: int) -> HTMLResponse:
+    """Everything needed to sign in: shown only to people with gmail.reveal, never cached."""
+    account = _get(db, account_id)
+    cipher = request.app.state.cipher
+    return render(
+        request,
+        "gmail/_login.html",
+        headers=NO_STORE,
+        account=account,
+        secrets=reveal(cipher, account),
+        code=current_code(cipher, account),
+    )
+
+
+@router.get("/{account_id:int}/totp", response_class=HTMLResponse)
+def totp_box(request: Request, db: DbSession, _user: CanReveal, account_id: int) -> HTMLResponse:
+    """The current 2FA code; the box asks again when the 30-second period ends."""
+    account = _get(db, account_id)
+    code = current_code(request.app.state.cipher, account)
+    if code is None:
+        raise HTTPException(status_code=404)
+    return render(request, "gmail/_totp.html", headers=NO_STORE, account=account, code=code)

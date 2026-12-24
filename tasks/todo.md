@@ -163,9 +163,9 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Đặt giờ ở thời điểm 59 với khóa mẫu → ô mã 2FA có `287082` và 1 giây còn lại; `hx-trigger` hẹn gọi lại sau 1 giây.
-- [ ] Người có `gmail.view` + `gmail.manage` nhưng không có `gmail.reveal` → 403 ở cả hai đường dẫn.
-- [ ] Cả hai phản hồi có `Cache-Control: no-store`; tài khoản không có khóa 2FA thì panel không có ô mã và
+- [x] Đặt giờ ở thời điểm 59 với khóa mẫu → ô mã 2FA có `287082` và 1 giây còn lại; `hx-trigger` hẹn gọi lại sau 1 giây.
+- [x] Người có `gmail.view` + `gmail.manage` nhưng không có `gmail.reveal` → 403 ở cả hai đường dẫn.
+- [x] Cả hai phản hồi có `Cache-Control: no-store`; tài khoản không có khóa 2FA thì panel không có ô mã và
       `/totp` trả 404.
 
 **Verification:** `uv run pytest tests/integration/gmail_accounts/test_reveal.py`, gate xanh; xem bằng mắt trên bench ở Task 9.

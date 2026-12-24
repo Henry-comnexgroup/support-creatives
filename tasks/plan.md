@@ -58,7 +58,7 @@ Làm trong worktree `D:\support-creatives-gmail`, nhánh `feat/gmail-accounts`, 
 
 - [x] Task 4: `/gmail`: bảng, tìm, lọc, phân trang, menu
 - [x] Task 5: Panel thêm/sửa, xóa một tài khoản
-- [ ] Task 6: Panel thông tin đăng nhập, ô mã 2FA tự đổi, sao chép có đường dự phòng
+- [x] Task 6: Panel thông tin đăng nhập, ô mã 2FA tự đổi, sao chép có đường dự phòng
 - [ ] Task 7: Panel dán danh sách
 - [ ] Task 8: Chọn nhiều dòng: đổi trạng thái, xóa
 
