@@ -70,7 +70,7 @@ Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths`
 | `SPEC-core.md` | Đã duyệt 2026-12-24; code xong, PR #1 (`feat/core` → `main`) |
 | `SPEC-identity.md` | Đã duyệt 2026-12-24; code xong, PR #2 (`feat/identity` → `feat/core`, chuyển sang `main` khi PR #1 merge) |
 | `SPEC-proxies.md` | Đã duyệt 2026-12-24; code xong, PR #3 (`feat/proxies` → `feat/identity`) |
-| `SPEC-gmail-accounts.md` | Chưa viết |
+| `SPEC-gmail-accounts.md` | Chờ duyệt (nhánh `feat/gmail-accounts`, xếp chồng lên `feat/proxies` để migration nối tiếp `0003`) |
 | `SPEC-xpaths.md` | Chưa viết |
 | `SPEC-profiles.md` | Chưa viết |
 | `SPEC-browser-runtime.md` | Chưa viết |
