@@ -208,9 +208,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ac); }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label { font-size: 13px; font-weight: 500; color: var(--t2); }
 .field .req { color: var(--rd); margin-left: 2px; }
-.field input, .field textarea, .field select { width: 100%; min-height: 36px; padding: 7px 10px; border: 1px solid var(--ln); border-radius: var(--r-sm); background: #fff; font-size: 14px; color: var(--fg); outline: none; transition: border-color .14s ease, box-shadow .14s ease; }
+.field input:not([type="checkbox"]):not([type="radio"]), .field textarea, .field select { width: 100%; min-height: 36px; padding: 7px 10px; border: 1px solid var(--ln); border-radius: var(--r-sm); background: #fff; font-size: 14px; color: var(--fg); outline: none; transition: border-color .14s ease, box-shadow .14s ease; }
 .field textarea { resize: vertical; line-height: 1.5; }
-.field input:hover, .field textarea:hover { border-color: #CBD5E1; }
+.field input:not([type="checkbox"]):hover, .field textarea:hover { border-color: #CBD5E1; }
 .field input:focus, .field textarea:focus { border-color: var(--ac); box-shadow: var(--focus-ring); }
 .field input::placeholder, .field textarea::placeholder { color: #94A3B8; }
 .field .help { font-size: 12px; color: var(--fa); }
@@ -232,7 +232,7 @@ fieldset.field legend { font-size: 13px; font-weight: 500; color: var(--t2); pad
 .check { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--ln); border-radius: var(--r-sm); cursor: pointer; }
 .check + .check { margin-top: 6px; }
 .check:hover { background: var(--bg); }
-.check input { margin-top: 3px; }
+.check input { margin-top: 3px; width: 16px; height: 16px; flex-shrink: 0; }
 .check b { display: block; font-weight: 500; font-size: 13px; }
 .check small { display: block; color: var(--fa); font-size: 12px; }
 fieldset.field.invalid .check { border-color: #FECACA; }

@@ -26,6 +26,25 @@ if ENV_FILE.exists():
 
 BASE_URL = os.environ.get("SC_BASE_URL", "http://localhost:8000").rstrip("/")
 VIEWPORT = {"width": 1440, "height": 900}
+FAILURES = Path(__file__).resolve().parents[1] / "var" / "e2e-failures"
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]):  # type: ignore[no-untyped-def]
+    report = yield
+    setattr(item, f"rep_{report.when}", report)
+    return report
+
+
+def _screenshot_if_failed(request: pytest.FixtureRequest, page: Page, label: str) -> None:
+    failed = any(
+        getattr(request.node, f"rep_{when}", None) is not None
+        and getattr(request.node, f"rep_{when}").failed
+        for when in ("setup", "call")
+    )
+    if failed:
+        FAILURES.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(FAILURES / f"{request.node.name}-{label}.png"), full_page=True)
 
 
 def ui_login(page: Page, base_url: str, email: str, password: str) -> None:
@@ -80,11 +99,14 @@ def admin_state(browser: Browser, base_url: str) -> dict[str, Any]:
 
 
 @pytest.fixture
-def page(browser: Browser, admin_state: dict[str, Any]) -> Iterator[Page]:
+def page(
+    browser: Browser, admin_state: dict[str, Any], request: pytest.FixtureRequest
+) -> Iterator[Page]:
     """A page logged in as the bench admin (shared session: do not log it out)."""
     context = new_context(browser, storage_state=admin_state)
     page = context.new_page()
     yield page
+    _screenshot_if_failed(request, page, "admin")
     context.close()
 
 

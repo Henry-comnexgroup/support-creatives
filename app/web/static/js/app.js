@@ -51,7 +51,9 @@
     }
   }
 
-  document.addEventListener("htmx:afterSwap", (event) => {
+  // afterSettle, not afterSwap: htmx focuses [autofocus] while settling, so opening (and focusing)
+  // only after that leaves a single focus move and keystrokes never jump to another field.
+  document.addEventListener("htmx:afterSettle", (event) => {
     if (event.detail.target && event.detail.target.id === "panel-body") openPanel();
   });
   document.addEventListener("sc:panel-close", closePanel);

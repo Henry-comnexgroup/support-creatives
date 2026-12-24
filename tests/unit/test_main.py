@@ -27,3 +27,15 @@ def test_version_matches_pyproject() -> None:
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
     assert app_package.__version__ == pyproject["project"]["version"]
+
+
+def test_log_level_setting_applies_to_app_loggers(settings: Settings) -> None:
+    import logging
+
+    from app.main import create_app
+
+    create_app(settings.model_copy(update={"log_level": "DEBUG"}))
+    assert logging.getLogger("app.modules.identity").getEffectiveLevel() == logging.DEBUG
+
+    create_app(settings.model_copy(update={"log_level": "warning"}))
+    assert logging.getLogger("app").level == logging.WARNING
