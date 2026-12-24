@@ -51,9 +51,9 @@ Dòng sai báo `ProxyLineError` kèm lý do tiếng Việt. Thêm `parse_many(te
 
 **Acceptance criteria:**
 
-- [ ] Đủ 4 định dạng, với IPv4 và tên miền; mật khẩu có ký tự `:` ở định dạng có `@` vẫn đọc đúng.
-- [ ] Cổng ngoài 1–65535, loại không hỗ trợ (`socks4`), thiếu phần → lỗi rõ ràng.
-- [ ] Dòng trống và dòng bắt đầu bằng `#` bị bỏ qua; quá 5.000 dòng → lỗi.
+- [x] Đủ 4 định dạng, với IPv4 và tên miền; mật khẩu có ký tự `:` ở định dạng có `@` vẫn đọc đúng.
+- [x] Cổng ngoài 1–65535, loại không hỗ trợ (`socks4`), thiếu phần → lỗi rõ ràng.
+- [x] Dòng trống và dòng bắt đầu bằng `#` bị bỏ qua; quá 5.000 dòng → lỗi.
 
 **Verification:** `uv run pytest tests/unit/proxies/test_parsing.py`, gate xanh.
 
