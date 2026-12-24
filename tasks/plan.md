@@ -57,7 +57,7 @@ Làm trong worktree `D:\support-creatives-xpaths`, nhánh `feat/xpaths`, xếp c
 
 - [x] Task 4: `/xpaths`: bảng, tìm, lọc nhóm, phân trang, menu
 - [x] Task 5: Panel thêm/sửa, xóa một XPath
-- [ ] Task 6: Panel lịch sử và "Dùng lại"
+- [x] Task 6: Panel lịch sử và "Dùng lại"
 
 ### Checkpoint 2
 

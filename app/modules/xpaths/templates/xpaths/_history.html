@@ -1,0 +1,28 @@
+{% from "_macros.html" import panel, button, icon_button, pill %}
+{% call panel("Lịch sử " ~ xpath.code) %}
+<div class="panel-b">
+  <p class="muted">Mỗi lần đổi giá trị được giữ lại, mới nhất ở trên (tối đa 50 lần gần nhất).</p>
+  <ol class="history">
+    {% for r in rows %}
+    <li data-revision="{{ r.id }}"{% if r.current %} class="current"{% endif %}>
+      <div class="history-h">
+        <span><b>{{ r.changed_at | dt }}</b> · {{ r.changed_by }}</span>
+        {% if r.current %}{{ pill("Đang dùng", "green") }}{% endif %}
+      </div>
+      <div class="history-v">
+        <code id="revision-value-{{ r.id }}">{{ r.value }}</code>
+        {{ icon_button("copy", "Sao chép giá trị này", attrs={"data-copy": "#revision-value-%d" % r.id}) }}
+      </div>
+      {% if can("xpaths.manage") and not r.current %}
+      <div class="history-act">
+        {{ button("Dùng lại", icon_name="refresh-cw", attrs={"hx-post": "/xpaths/%d/revert/%d" % (xpath.id, r.id), "hx-target": "#panel-body", "hx-confirm": "Dùng lại giá trị này cho " ~ xpath.code ~ "? Code đang gọi mã này sẽ chạy với giá trị mới ngay.", "data-confirm-ok": "Dùng lại"}) }}
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</div>
+<div class="panel-f">
+  {{ button("Đóng", attrs={"data-panel-close": ""}) }}
+</div>
+{% endcall %}

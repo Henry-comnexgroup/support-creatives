@@ -12,6 +12,7 @@ from app.modules.identity.models import User
 from app.modules.xpaths.models import XPath
 from app.modules.xpaths.permissions import XPATHS_MANAGE, XPATHS_VIEW
 from app.modules.xpaths.service import (
+    RevisionNotFound,
     XPathFilter,
     XPathForm,
     XPathFormError,
@@ -19,7 +20,9 @@ from app.modules.xpaths.service import (
     delete_xpath,
     find_xpath,
     groups,
+    list_revisions,
     list_xpaths,
+    revert_xpath,
     update_xpath,
     updater_names,
 )
@@ -148,3 +151,32 @@ def delete(db: DbSession, _user: CanManage, xpath_id: int) -> Response:
     code = xpath.code
     delete_xpath(db, xpath)
     return _done(f"Đã xóa XPath {code}.", close_panel=False)
+
+
+# ---------- history ----------
+
+
+def _history(request: Request, db: Session, xpath: XPath) -> HTMLResponse:
+    return render(request, "xpaths/_history.html", xpath=xpath, rows=list_revisions(db, xpath))
+
+
+@router.get("/{xpath_id:int}/history", response_class=HTMLResponse)
+def history_panel(request: Request, db: DbSession, _user: CanView, xpath_id: int) -> HTMLResponse:
+    return _history(request, db, _get(db, xpath_id))
+
+
+@router.post("/{xpath_id:int}/revert/{revision_id:int}", response_class=HTMLResponse)
+def revert(
+    request: Request, db: DbSession, user: CanManage, xpath_id: int, revision_id: int
+) -> Response:
+    xpath = _get(db, xpath_id)
+    try:
+        changed = revert_xpath(db, user, xpath, revision_id)
+    except RevisionNotFound:
+        raise HTTPException(status_code=404) from None
+    except XPathFormError as error:  # an old value that the checks of today refuse
+        return hx_toast(Response(status_code=409), next(iter(error.errors.values())), "error")
+    response = _history(request, db, xpath)
+    if not changed:
+        return hx_toast(response, "Giá trị này đang được dùng, không có gì thay đổi.", "info")
+    return hx_toast(response, f"Đã dùng lại giá trị cũ của {xpath.code}.", extra=CHANGED)

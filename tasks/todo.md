@@ -176,10 +176,10 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Sau 3 lần đổi giá trị: panel có 3 dòng đúng thứ tự, đúng người; dòng đầu là "Đang dùng".
-- [ ] "Dùng lại" dòng cũ → giá trị hiện tại đổi, panel có 4 dòng, bảng làm mới.
-- [ ] `revision_id` của XPath khác → 404; người chỉ có `xpaths.view` thấy lịch sử nhưng không có nút "Dùng lại" và POST bị 403.
-- [ ] Giá trị cũ không còn hợp lệ theo `lxml` (ví dụ dữ liệu cũ) → báo lỗi, không đổi gì.
+- [x] Sau 3 lần đổi giá trị: panel có 3 dòng đúng thứ tự, đúng người; dòng đầu là "Đang dùng".
+- [x] "Dùng lại" dòng cũ → giá trị hiện tại đổi, panel có 4 dòng, bảng làm mới.
+- [x] `revision_id` của XPath khác → 404; người chỉ có `xpaths.view` thấy lịch sử nhưng không có nút "Dùng lại" và POST bị 403.
+- [x] Giá trị cũ không còn hợp lệ theo `lxml` (ví dụ dữ liệu cũ) → báo lỗi, không đổi gì.
 
 **Verification:** `uv run pytest tests/integration/xpaths/test_history.py tests/unit/test_icons.py`, gate xanh.
 

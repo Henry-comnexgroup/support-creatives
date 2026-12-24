@@ -332,3 +332,12 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 /* XPath list: the code with its copy button, and the value as a single clipped line */
 .code-line { display: inline-flex; align-items: center; gap: 4px; }
 .xpath-value { background: none; padding: 0; color: var(--t2); }
+
+/* XPath history panel */
+.history { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.history li { padding: 10px 12px; border: 1px solid var(--ln); border-radius: var(--r); background: #fff; display: grid; gap: 8px; }
+.history li.current { border-color: var(--gr); background: var(--grs); }
+.history-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--t2); }
+.history-v { display: flex; align-items: flex-start; gap: 6px; }
+.history-v code { flex: 1; min-width: 0; margin: 0; padding: 7px 10px; background: var(--bg); border: 1px solid var(--ln); border-radius: var(--r-sm); font-size: 13px; color: var(--fg); word-break: break-all; white-space: pre-wrap; }
+.history-act { display: flex; justify-content: flex-end; }
