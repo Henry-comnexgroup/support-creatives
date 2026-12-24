@@ -94,3 +94,10 @@ def test_select_marks_the_current_value(app: FastAPI) -> None:
 
     assert '<option value="socks5" selected>SOCKS5</option>' in html
     assert '<option value="http">HTTP</option>' in html
+
+
+def test_ui_kit_and_its_panel_have_no_duplicate_ids(client: TestClient) -> None:
+    ids = re.findall(r'\sid="([^"]+)"', client.get("/_ui").text)
+    ids += re.findall(r'\sid="([^"]+)"', client.get("/_ui/panel-demo").text)
+
+    assert sorted(i for i in set(ids) if ids.count(i) > 1) == []

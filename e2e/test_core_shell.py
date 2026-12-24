@@ -48,7 +48,7 @@ def test_panel_opens_focuses_the_form_and_closes_with_escape(page: Page, base_ur
     page.click("#open-panel-demo")
     expect(page.locator("#panel")).to_be_visible()
     expect(page.locator("#panel-title")).to_have_text("Thêm proxy (mẫu)")
-    expect(page.locator("#f-host")).to_be_focused()
+    expect(page.locator("#panel #f-host")).to_be_focused()
 
     page.keyboard.press("Escape")
     expect(page.locator("#panel")).to_be_hidden()
@@ -58,7 +58,7 @@ def test_panel_opens_focuses_the_form_and_closes_with_escape(page: Page, base_ur
 def test_focus_stays_inside_the_open_panel(page: Page, base_url: str) -> None:
     page.goto(f"{base_url}/_ui")
     page.click("#open-panel-demo")
-    expect(page.locator("#f-host")).to_be_focused()
+    expect(page.locator("#panel #f-host")).to_be_focused()
 
     for _ in range(10):
         page.keyboard.press("Tab")
@@ -69,8 +69,8 @@ def test_saving_the_panel_closes_it_and_shows_a_toast(page: Page, base_url: str)
     page.goto(f"{base_url}/_ui")
     page.click("#open-panel-demo")
 
-    page.fill("#f-host", "103.21.40.12")
-    page.fill("#f-port", "8080")
+    page.fill("#panel #f-host", "103.21.40.12")
+    page.fill("#panel #f-port", "8080")
     page.locator("#panel").get_by_role("button", name="Lưu").click()
 
     expect(page.locator("#toasts .toast")).to_contain_text("Đã lưu proxy (mẫu).")
