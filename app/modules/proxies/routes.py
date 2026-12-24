@@ -5,10 +5,12 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.db import DbSession
 from app.modules.identity.deps import require
 from app.modules.identity.models import User
+from app.modules.proxies.checker import check
 from app.modules.proxies.models import SCHEMES, Proxy
 from app.modules.proxies.parsing import ProxyLineError
 from app.modules.proxies.permissions import PROXIES_MANAGE, PROXIES_VIEW
@@ -17,6 +19,7 @@ from app.modules.proxies.service import (
     ProxyFilter,
     ProxyForm,
     ProxyFormError,
+    apply_check_result,
     country_codes,
     create_proxy,
     delete_many,
@@ -24,6 +27,7 @@ from app.modules.proxies.service import (
     get_proxy,
     import_proxies,
     list_proxies,
+    proxy_url,
     reveal_password,
     update_proxy,
 )
@@ -249,3 +253,35 @@ def bulk_delete(db: DbSession, _user: CanManage, ids: IdList = None) -> Response
     if skipped:
         message += f" Bỏ qua {skipped} proxy đang được profile dùng."
     return _done(message, close_panel=False)
+
+
+@router.post("/{proxy_id:int}/check", response_class=HTMLResponse)
+async def check_one(request: Request, _user: CanManage, proxy_id: int) -> Response:
+    """Check now (up to SC_PROXY_CHECK_TIMEOUT seconds) and answer with the refreshed row."""
+    state = request.app.state
+
+    def load() -> str | None:
+        with state.sessionmaker() as db:
+            proxy = get_proxy(db, proxy_id)
+            return proxy_url(proxy, state.cipher) if proxy else None
+
+    url = await run_in_threadpool(load)
+    if url is None:
+        raise HTTPException(status_code=404)
+    settings = state.settings
+    result = await check(
+        url, url=settings.proxy_check_url, timeout=settings.proxy_check_timeout, geoip=state.geoip
+    )
+
+    def save() -> Proxy:
+        with state.sessionmaker() as db:
+            proxy = _get(db, proxy_id)
+            apply_check_result(db, proxy, result)
+            return proxy
+
+    proxy = await run_in_threadpool(save)
+    response = render(request, "proxies/_row.html", p=proxy)
+    if result.ok:
+        message = f"{proxy.label} hoạt động: IP {result.exit_ip}, {result.latency_ms} ms."
+        return hx_toast(response, message)
+    return hx_toast(response, f"{proxy.label} lỗi: {result.error}", "error")

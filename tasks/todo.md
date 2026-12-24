@@ -212,7 +212,7 @@ dòng lỗi (số dòng + lý do). Bảng tự làm mới.
 
 ### Checkpoint 2
 
-- [ ] Gate xanh, coverage ≥ 80%.
+- [x] Gate xanh, coverage ≥ 80%.
 
 ---
 
@@ -225,9 +225,9 @@ dòng lỗi (số dòng + lý do). Bảng tự làm mới.
 
 **Acceptance criteria:**
 
-- [ ] Qua proxy HTTP tạm → dòng hiện "Hoạt động", IP ra, độ trễ.
-- [ ] Proxy hỏng → dòng hiện "Lỗi", rê chuột thấy lý do.
-- [ ] Người chỉ có `proxies.view` → 403.
+- [x] Qua proxy HTTP tạm → dòng hiện "Hoạt động", IP ra, độ trễ.
+- [x] Proxy hỏng → dòng hiện "Lỗi", rê chuột thấy lý do.
+- [x] Người chỉ có `proxies.view` → 403.
 
 **Verification:** `uv run pytest tests/integration/proxies/test_check_one.py`, gate xanh.
 

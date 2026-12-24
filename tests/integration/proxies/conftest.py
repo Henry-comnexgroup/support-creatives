@@ -37,3 +37,21 @@ def socks_port() -> Iterator[int]:
 def socks_auth_port() -> Iterator[int]:
     with servers.socks5_proxy(CREDENTIALS) as port:
         yield port
+
+
+@pytest.fixture
+def checking(app, ip_url: str):  # type: ignore[no-untyped-def]
+    """Point the app's proxy checks at the local IP echo server instead of the internet."""
+    app.state.settings = app.state.settings.model_copy(
+        update={"proxy_check_url": f"{ip_url}/ip", "proxy_check_timeout": 5}
+    )
+    return app
+
+
+def add_proxy(app, host: str, port: int, scheme: str = "http", **login: str) -> int:  # type: ignore[no-untyped-def]
+    from app.modules.proxies import service
+    from app.modules.proxies.service import ProxyForm
+
+    with app.state.sessionmaker() as db:
+        form = ProxyForm(scheme=scheme, host=host, port=str(port), **login)
+        return service.create_proxy(db, app.state.cipher, form).id
