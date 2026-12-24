@@ -292,8 +292,8 @@ dòng lỗi (số dòng + lý do). Bảng tự làm mới.
 
 **Acceptance criteria:**
 
-- [ ] e2e (core + identity + proxies) xanh hai lần liên tiếp trên bench.
-- [ ] Đủ 8 tiêu chí trong `SPEC-proxies.md`.
+- [x] e2e (core + identity + proxies) xanh hai lần liên tiếp trên bench.
+- [x] Đủ 8 tiêu chí trong `SPEC-proxies.md`.
 
 **Verification:** e2e xanh; bạn đã soát http://localhost:8000/proxies.
 
