@@ -20,7 +20,9 @@ class Member:
 
 
 def admin_creates_user(admin: Page, base_url: str, email: str, name: str) -> str:
-    admin.goto(f"{base_url}/users")
+    # filter on the new email first: the refreshed table follows the filter, and the bench may
+    # already hold more than one page of e2e users
+    admin.goto(f"{base_url}/users?q={email}")
     admin.click("#add-user")
     admin.fill("#panel #f-name", name)
     admin.fill("#panel #f-email", email)
