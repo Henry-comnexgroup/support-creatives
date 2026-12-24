@@ -339,9 +339,9 @@ JSON (`/healthz`, header `Accept: application/json`) vẫn nhận lỗi dạng J
 
 ### Checkpoint 3
 
-- [ ] Gate xanh, coverage ≥ 80%.
-- [ ] Lệnh "Test Linux" xanh.
-- [ ] Chưa soát giao diện bằng mắt ở bước này: theo rule một bench, không chạy server phụ. Việc so với demo làm
+- [x] Gate xanh, coverage ≥ 80%.
+- [x] Lệnh "Test Linux" xanh.
+- [x] Chưa soát giao diện bằng mắt ở bước này: theo rule một bench, không chạy server phụ. Việc so với demo làm
       trên bench ở Task 13.
 
 ---

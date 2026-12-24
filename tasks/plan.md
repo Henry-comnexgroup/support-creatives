@@ -78,8 +78,8 @@ Làm trong worktree `D:\support-creatives-core`, nhánh `feat/core`. Khi xong th
 
 ### Checkpoint 3
 
-- [ ] Gate xanh
-- [ ] Test của các thành phần giao diện xanh (soát bằng mắt để dành cho bench ở Task 13)
+- [x] Gate xanh
+- [x] Test của các thành phần giao diện xanh (soát bằng mắt để dành cho bench ở Task 13)
 
 ### Phase 4: Hoàn tất
 
