@@ -1,19 +1,26 @@
 """Pure ASGI middleware: load the session, then deny anything non-public to anonymous users."""
 
-from urllib.parse import quote
+import hmac
+from urllib.parse import parse_qs, quote
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.datastructures import Headers
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.modules.identity import sessions
 from app.modules.identity.models import User, UserSession
 from app.modules.identity.service_roles import effective_permissions
 from app.web.errors import wants_json
+from app.web.render import render
+from app.web.toast import hx_toast
 
 PUBLIC_PATHS = frozenset({"/login", "/healthz"})
 PUBLIC_PREFIXES = ("/static/",)
+UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+MAX_FORM_BYTES = 1_000_000
+CSRF_REFUSED = "Yêu cầu bị từ chối vì thiếu mã bảo vệ (CSRF). Hãy tải lại trang rồi thử lại."
 
 
 def is_public(path: str) -> bool:
@@ -40,6 +47,61 @@ def unauthenticated(request: Request) -> Response:
     return RedirectResponse(f"/login?next={quote(target, safe='/')}", status_code=303)
 
 
+def csrf_refused(request: Request) -> Response:
+    if request.headers.get("hx-request") == "true":
+        return hx_toast(Response(status_code=403), CSRF_REFUSED, "error")
+    if wants_json(request):
+        return JSONResponse({"detail": CSRF_REFUSED}, status_code=403)
+    return render(request, "errors/403.html", status_code=403, message=CSRF_REFUSED)
+
+
+async def _read_body(receive: Receive, limit: int) -> bytes | None:
+    """The whole request body, or None once it grows past `limit` bytes."""
+    chunks: list[bytes] = []
+    size = 0
+    while True:
+        message = await receive()
+        if message["type"] != "http.request":
+            break
+        chunk = message.get("body", b"")
+        size += len(chunk)
+        if size > limit:
+            return None
+        chunks.append(chunk)
+        if not message.get("more_body", False):
+            break
+    return b"".join(chunks)
+
+
+def _replay(body: bytes, receive: Receive) -> Receive:
+    """Hand the already-read body to the route, then fall back to the real channel."""
+    sent = False
+
+    async def replay() -> Message:
+        nonlocal sent
+        if not sent:
+            sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
+        return await receive()
+
+    return replay
+
+
+async def check_csrf(scope: Scope, receive: Receive, expected: str) -> tuple[bool, Receive]:
+    """Token from the X-CSRF-Token header, or from an urlencoded form's csrf_token field."""
+    headers = Headers(scope=scope)
+    header = headers.get("x-csrf-token")
+    if header is not None:
+        return hmac.compare_digest(header, expected), receive
+    if not headers.get("content-type", "").startswith("application/x-www-form-urlencoded"):
+        return False, receive  # multipart and JSON must send the header
+    body = await _read_body(receive, MAX_FORM_BYTES)
+    if body is None:
+        return False, receive
+    token = parse_qs(body.decode("ascii", "replace")).get("csrf_token", [""])[0]
+    return hmac.compare_digest(token, expected), _replay(body, receive)
+
+
 class AuthMiddleware:
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -56,7 +118,13 @@ class AuthMiddleware:
         state = scope.setdefault("state", {})
         state.update(user=user, session=session, permissions=permissions)
 
-        if user is None and not is_public(scope["path"]):
+        public = is_public(scope["path"])
+        if user is None and not public:
             await unauthenticated(request)(scope, receive, send)
             return
+        if session is not None and not public and scope["method"] in UNSAFE_METHODS:
+            ok, receive = await check_csrf(scope, receive, session.csrf_token)
+            if not ok:
+                await csrf_refused(request)(scope, receive, send)
+                return
         await self.app(scope, receive, send)

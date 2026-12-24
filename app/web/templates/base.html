@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="{{ static('css/app.css') }}">
   <script src="{{ static('js/htmx.min.js') }}" defer></script>
 </head>
-<body>
+<body hx-headers='{{ {"X-CSRF-Token": csrf_token} | tojson }}'>
   <div class="app">
     {% include "_sidebar.html" %}
     <main class="main" id="main">

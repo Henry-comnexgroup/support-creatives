@@ -206,9 +206,9 @@ gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] Thiếu hoặc sai token → 403; token đúng qua header hay qua trường form đều qua.
-- [ ] Route vẫn đọc được đủ các trường form có dấu tiếng Việt sau khi middleware đã đọc body.
-- [ ] Multipart không có header → 403; có header → qua.
+- [x] Thiếu hoặc sai token → 403; token đúng qua header hay qua trường form đều qua.
+- [x] Route vẫn đọc được đủ các trường form có dấu tiếng Việt sau khi middleware đã đọc body.
+- [x] Multipart không có header → 403; có header → qua.
 
 **Verification:** `uv run pytest tests/integration/identity/test_csrf.py`, gate xanh.
 

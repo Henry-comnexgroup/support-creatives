@@ -1,5 +1,7 @@
 {# Shared UI components. Import with: {% from "_macros.html" import button, pill %} #}
 
+{% macro csrf_field(token) %}<input type="hidden" name="csrf_token" value="{{ token }}">{% endmacro %}
+
 {% macro button(label, variant="", icon_name=None, type="button", attrs={}) -%}
 <button class="btn{% if variant %} {{ variant }}{% endif %}" type="{{ type }}"{{ attrs|xmlattr }}>{% if icon_name %}{{ icon(icon_name) }}{% endif %}<span>{{ label }}</span></button>
 {%- endmacro %}
