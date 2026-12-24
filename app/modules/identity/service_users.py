@@ -1,6 +1,6 @@
 """Managing users: create, edit, lock, reset passwords."""
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
 from sqlalchemy import func, or_, select
@@ -24,6 +24,17 @@ def reset_password(db: Session, passwords: Passwords, user: User) -> str:
     db.commit()
     sessions.revoke_all(db, user.id)
     return temporary
+
+
+def display_names(db: Session, ids: Iterable[int]) -> dict[int, str]:
+    """Name of each user id, for showing who did something; unknown ids are left out."""
+    wanted = set(ids)
+    if not wanted:
+        return {}
+    return {
+        user_id: name
+        for user_id, name in db.execute(select(User.id, User.name).where(User.id.in_(wanted)))
+    }
 
 
 def validate_name(name: str) -> str:

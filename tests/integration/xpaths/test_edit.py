@@ -1,0 +1,196 @@
+import json
+import re
+from collections.abc import Callable
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from markupsafe import escape
+from sqlalchemy import select
+
+from app.modules.identity.models import User
+from app.modules.xpaths import service
+from app.modules.xpaths.models import XPath, XPathRevision
+from tests.integration.xpaths.conftest import EMAIL_INPUT, add_xpath
+
+HX = {"HX-Request": "true", "HX-Target": "panel-body"}
+CODE = "gmail.login.email_input"
+FORM = {"code": CODE, "value": EMAIL_INPUT, "description": "Ô email ở bước 1"}
+
+
+def stored(app: FastAPI, code: str = CODE) -> XPath | None:
+    with app.state.sessionmaker() as db:
+        return db.scalar(select(XPath).where(XPath.code == code))
+
+
+def revision_count(app: FastAPI) -> int:
+    with app.state.sessionmaker() as db:
+        return len(db.scalars(select(XPathRevision.id)).all())
+
+
+def test_the_page_has_an_add_button_for_managers(client: TestClient) -> None:
+    html = client.get("/xpaths").text
+
+    assert 'id="add-xpath"' in html and 'hx-get="/xpaths/new"' in html
+
+
+def test_new_panel_and_create(app: FastAPI, client: TestClient) -> None:
+    panel = client.get("/xpaths/new", headers=HX).text
+    response = client.post("/xpaths", data=FORM, headers=HX)
+
+    assert 'id="panel-title"' in panel and "Thêm XPath" in panel
+    assert 'name="code"' in panel and "Không đổi được sau khi tạo" in panel
+    assert response.status_code == 200
+    events = json.loads(response.headers["HX-Trigger"])
+    assert events["sc:panel-close"] is True and events["xpathsChanged"] is True
+    xpath = stored(app)
+    assert (
+        xpath is not None and xpath.value == EMAIL_INPUT and xpath.description == "Ô email ở bước 1"
+    )
+    with app.state.sessionmaker() as db:
+        assert service.get_xpath(db, CODE) == EMAIL_INPUT
+    assert revision_count(app) == 1
+
+
+def test_errors_come_back_in_the_panel_with_what_was_typed(
+    app: FastAPI, client: TestClient
+) -> None:
+    bad = {"code": "Sai Ma", "value": "//div[", "description": "mô tả đã gõ"}
+
+    response = client.post("/xpaths", data=bad, headers=HX)
+
+    assert response.status_code == 422
+    assert "Mã định danh gồm chữ thường" in response.text
+    assert "Cú pháp XPath không đúng" in response.text
+    assert 'value="Sai Ma"' in response.text and "//div[" in response.text
+    assert 'value="mô tả đã gõ"' in response.text
+    assert stored(app, "Sai Ma") is None and revision_count(app) == 0
+
+
+def test_a_function_from_xpath_2_is_refused_in_the_panel(client: TestClient) -> None:
+    response = client.post("/xpaths", data=FORM | {"value": "//a[lower-case(.)='x']"}, headers=HX)
+
+    assert response.status_code == 422 and "Hàm lower-case()" in response.text
+
+
+def test_a_code_in_use_is_refused(app: FastAPI, client: TestClient, admin: User) -> None:
+    add_xpath(app, admin)
+
+    response = client.post("/xpaths", data=FORM | {"value": "//other"}, headers=HX)
+
+    assert response.status_code == 422 and "Mã định danh này đã có." in response.text
+    assert stored(app).value == EMAIL_INPUT  # type: ignore[union-attr]
+
+
+def test_the_edit_panel_shows_the_code_but_cannot_change_it(
+    app: FastAPI, client: TestClient, admin: User
+) -> None:
+    xpath_id = add_xpath(app, admin, description="Ô email ở bước 1")
+
+    panel = client.get(f"/xpaths/{xpath_id}/edit", headers=HX).text
+
+    assert f"<code>{CODE}</code>" in panel and 'name="code"' not in panel
+    assert str(escape(EMAIL_INPUT)) in panel and "Ô email ở bước 1" in panel
+    assert "có hiệu lực ngay" in panel
+
+
+def test_edit_saves_value_and_description_and_notes_the_history(
+    app: FastAPI, client: TestClient, admin: User
+) -> None:
+    xpath_id = add_xpath(app, admin)
+
+    response = client.post(
+        f"/xpaths/{xpath_id}",
+        data={"value": "//input[@name='identifier']", "description": "Mô tả mới"},
+        headers=HX,
+    )
+
+    assert response.status_code == 200
+    events = json.loads(response.headers["HX-Trigger"])
+    assert events["sc:panel-close"] is True and events["xpathsChanged"] is True
+    xpath = stored(app)
+    assert (xpath.value, xpath.description) == ("//input[@name='identifier']", "Mô tả mới")  # type: ignore[union-attr]
+    assert revision_count(app) == 2
+
+
+def test_a_code_sent_with_an_edit_is_ignored(app: FastAPI, client: TestClient, admin: User) -> None:
+    xpath_id = add_xpath(app, admin)
+
+    client.post(
+        f"/xpaths/{xpath_id}",
+        data={"code": "khac.ma", "value": "//button", "description": ""},
+        headers=HX,
+    )
+
+    assert stored(app, "khac.ma") is None
+    assert stored(app).value == "//button"  # type: ignore[union-attr]
+
+
+def test_saving_without_a_change_says_so(app: FastAPI, client: TestClient, admin: User) -> None:
+    xpath_id = add_xpath(app, admin)
+
+    response = client.post(
+        f"/xpaths/{xpath_id}", data={"value": EMAIL_INPUT, "description": ""}, headers=HX
+    )
+
+    toast = json.loads(response.headers["HX-Trigger"])["sc:toast"]
+    assert response.status_code == 200 and toast["tone"] == "info"
+    assert "Không có gì thay đổi" in toast["message"] and revision_count(app) == 1
+
+
+def test_a_bad_value_on_edit_keeps_the_panel_and_changes_nothing(
+    app: FastAPI, client: TestClient, admin: User
+) -> None:
+    xpath_id = add_xpath(app, admin)
+
+    response = client.post(
+        f"/xpaths/{xpath_id}", data={"value": "//div[", "description": "x"}, headers=HX
+    )
+
+    assert response.status_code == 422 and "Cú pháp XPath không đúng" in response.text
+    assert f"<code>{CODE}</code>" in response.text and 'name="code"' not in response.text
+    assert stored(app).value == EMAIL_INPUT and revision_count(app) == 1  # type: ignore[union-attr]
+
+
+def test_delete_removes_the_xpath_and_its_history(
+    app: FastAPI, client: TestClient, admin: User
+) -> None:
+    xpath_id = add_xpath(app, admin)
+
+    response = client.post(f"/xpaths/{xpath_id}/delete", headers={"HX-Request": "true"})
+
+    assert response.status_code == 200 and stored(app) is None and revision_count(app) == 0
+    assert json.loads(response.headers["HX-Trigger"])["xpathsChanged"] is True
+
+
+def test_the_delete_confirmation_warns_that_code_will_fail(
+    app: FastAPI, client: TestClient, admin: User
+) -> None:
+    add_xpath(app, admin)
+
+    html = client.get("/xpaths").text
+
+    assert re.search(r'hx-confirm="[^"]*code đang gọi mã này sẽ báo lỗi', html)
+
+
+def test_only_xpaths_manage_may_change_things(
+    app: FastAPI, admin: User, client_with: Callable[..., TestClient]
+) -> None:
+    xpath_id = add_xpath(app, admin)
+    reader = client_with("xpaths.view")
+
+    for response in (
+        reader.get("/xpaths/new", headers=HX),
+        reader.post("/xpaths", data=FORM | {"code": "gmail.new.one"}, headers=HX),
+        reader.get(f"/xpaths/{xpath_id}/edit", headers=HX),
+        reader.post(f"/xpaths/{xpath_id}", data={"value": "//b", "description": ""}, headers=HX),
+        reader.post(f"/xpaths/{xpath_id}/delete"),
+    ):
+        assert response.status_code == 403
+
+    assert stored(app, "gmail.new.one") is None and stored(app).value == EMAIL_INPUT  # type: ignore[union-attr]
+
+
+def test_unknown_xpath_is_404(client: TestClient) -> None:
+    assert client.get("/xpaths/999/edit", headers=HX).status_code == 404
+    assert client.post("/xpaths/999", data={"value": "//a"}, headers=HX).status_code == 404
+    assert client.post("/xpaths/999/delete").status_code == 404

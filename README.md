@@ -68,6 +68,34 @@ Kho tài khoản Gmail, chỉ để lưu trữ: app không tự đăng nhập ha
 - Mật khẩu, khóa 2FA và mã dự phòng được mã hóa khi lưu bằng `SC_ENCRYPTION_KEY`. Mất khóa này thì không giải mã lại được,
   nên sao lưu cùng `.env`.
 
+## XPath
+
+Kho XPath cho code tự động hóa trình duyệt: mỗi XPath có một **mã định danh cố định** và một **giá trị**. Code chỉ nhắc tới
+mã định danh, nên khi trang web đổi giao diện thì sửa giá trị ở màn hình, không sửa code và không deploy lại.
+
+- Trang `/xpaths` (menu Quản trị). Hai quyền `xpaths.view` và `xpaths.manage`, **chỉ nhóm Quản trị viên có** theo mặc định;
+  gán thêm cho nhóm khác ở trang Nhóm quyền.
+- **Mã định danh** gồm chữ thường không dấu, số và dấu gạch dưới, các đoạn cách nhau bằng dấu chấm, ví dụ
+  `gmail.login.email_input`. Đoạn đầu là nhóm, dùng để lọc. Mã tối đa 100 ký tự và **không đổi được sau khi tạo**, vì code
+  đang gọi nó. Muốn đổi tên thì tạo mã mới, sửa code, rồi xóa mã cũ.
+- **Giá trị** là XPath 1.0, tối đa 2.000 ký tự. Lưu được khi biểu thức đọc được theo cú pháp (kiểm bằng `lxml`) và không dùng
+  biến (`$…`), tiền tố chưa khai báo (`ns:`) hay hàm của XPath 2.0 như `lower-case()` mà trình duyệt không chạy được.
+  Việc kiểm **không** biết trang thật có phần tử đó hay không; chỉ khi chạy trên trình duyệt mới biết.
+- Đổi giá trị có hiệu lực ngay, không có bộ nhớ đệm.
+- **Lịch sử:** mỗi lần đổi giá trị được giữ lại cùng giờ và người đổi. Nút lịch sử ở mỗi dòng (ai xem được trang cũng thấy)
+  liệt kê 50 lần gần nhất; "Dùng lại" đưa một giá trị cũ về làm giá trị hiện tại bằng cách thêm một dòng mới, không xóa dòng nào.
+  Xóa một XPath là xóa cả lịch sử của nó, và code đang gọi mã đó sẽ báo lỗi cho tới khi mã được thêm lại.
+
+Code lấy giá trị bằng hai hàm trong `app.modules.xpaths.service`. Mã không có thì báo `XPathNotFound`, không bao giờ trả chuỗi
+rỗng:
+
+```python
+from app.modules.xpaths.service import get_xpath, get_xpaths
+
+email_input = get_xpath(db, "gmail.login.email_input")
+steps = get_xpaths(db, ["gmail.login.email_input", "gmail.login.next"])  # {mã: giá trị}
+```
+
 ## Kiểm tra (gate)
 
 Phải xanh trước mỗi commit:

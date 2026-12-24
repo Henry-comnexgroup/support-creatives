@@ -3,3 +3,4 @@
 from app.modules.gmail_accounts import models as gmail_accounts_models  # noqa: F401
 from app.modules.identity import models as identity_models  # noqa: F401
 from app.modules.proxies import models as proxies_models  # noqa: F401
+from app.modules.xpaths import models as xpaths_models  # noqa: F401
