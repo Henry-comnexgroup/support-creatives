@@ -150,3 +150,13 @@ def test_the_profile_table_has_a_sniff_column(client: TestClient, ready: FastAPI
 )
 def test_filesize(value: int | None, text: str) -> None:
     assert filesize(value) == text
+
+
+def test_start_and_stop_also_refresh_the_browser_close_button(
+    client: TestClient, ready: FastAPI
+) -> None:
+    pid = open_running(client, ready)
+    started = client.post(f"/sniff/{pid}/start", headers=HX).text
+    assert f'id="browser-actions-{pid}"' in started and "hx-confirm" in started
+    stopped = client.post(f"/sniff/{pid}/stop", headers=HX).text
+    assert f'id="browser-actions-{pid}"' in stopped and "hx-confirm" not in stopped
