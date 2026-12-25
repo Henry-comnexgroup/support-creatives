@@ -125,6 +125,41 @@ email_input = get_xpath(db, "gmail.login.email_input")
 steps = get_xpaths(db, ["gmail.login.email_input", "gmail.login.next"])  # {mã: giá trị}
 ```
 
+## Trình duyệt
+
+Cột "Trình duyệt" và các nút trên `/profiles` do module `browser-runtime` gắn vào. Quyền `browser.run` cho phép mở, tắt và
+xem màn hình; không có quyền này vẫn thấy cột trạng thái nhưng không có nút nào.
+
+- **Mở / tắt:** nút "Mở trình duyệt" ở cuối dòng. Ô trạng thái chạy qua "Đang mở…" → "Đang chạy", và tự cập nhật mỗi 2 giây
+  khi còn đang chuyển. "Tắt trình duyệt" đóng trình duyệt của riêng profile đó. Dòng trên đầu bảng cho biết có bao nhiêu
+  trình duyệt đang chạy.
+- **Mở nhiều:** chọn các dòng rồi "Mở đã chọn" / "Tắt đã chọn". Việc mở xếp hàng và chạy tối đa
+  `SC_BROWSER_LAUNCH_CONCURRENCY` (mặc định 3) trình duyệt cùng lúc; mỗi lần mở chờ tối đa `SC_BROWSER_LAUNCH_TIMEOUT` giây.
+- **Xem màn hình:** nút con mắt hiện ảnh chụp, địa chỉ và tiêu đề của trình duyệt đang chạy; "Chụp lại" lấy ảnh mới. Ảnh chụp
+  lúc bấm và không bao giờ ghi xuống đĩa.
+- **Proxy:** profile có proxy thì app kiểm tra proxy trước khi mở. Proxy lỗi thì **không mở**: ô ghi "Không mở được", lý do
+  nằm trong tooltip khi rê chuột. Profile **không gán proxy** vẫn mở, chạy bằng IP của chính máy chủ, và ô ghi
+  "Đang chạy · IP máy".
+- **Tài nguyên:** trước mỗi lần mở app kiểm tra ổ đĩa chứa `SC_DATA_DIR` còn trống ít nhất `SC_BROWSER_MIN_FREE_DISK_MB`
+  (mặc định 1024 MB) và `/dev/shm` còn trống ít nhất `SC_BROWSER_MIN_FREE_SHM_MB` (mặc định 256 MB); thiếu thì không mở và
+  nói rõ thiếu gì. `/dev/shm` của container là 1 GB (`shm_size` trong `compose.yaml`).
+  - **Không có ngưỡng RAM.** Thiếu RAM thì lần mở báo lỗi (hoặc trình duyệt bị hệ điều hành tắt và ô ghi lý do) thay vì bị
+    chặn trước.
+  - Số đo ở Task 5, một trình duyệt Camoucat mở trang bình thường: RSS 1,1–1,4 GB, PSS 0,8–1,1 GB. Tính khoảng 1 GB RAM cho
+    mỗi trình duyệt khi quyết định mở bao nhiêu cái cùng lúc.
+- **Có cửa sổ trên Windows (WSLg):** mặc định trình duyệt chạy ngầm. Muốn thấy cửa sổ, cần WSLg chạy (`wsl --status`), rồi
+  đặt trong `.env`:
+
+  ```
+  SC_BROWSER_HEADED=1
+  SC_X11_SOCKET_DIR=/run/desktop/mnt/host/wslg/.X11-unix
+  DISPLAY=:0
+  ```
+
+  và dựng lại bằng `docker compose up -d`. Từ Git Bash, lệnh nào có đường dẫn `/run/...` cần thêm `MSYS_NO_PATHCONV=1`
+  phía trước. Trở về chạy ngầm: bỏ ba dòng trên (hoặc `SC_BROWSER_HEADED=0`) rồi `docker compose up -d` lại.
+- **H.264:** image có `libavcodec59` nên trình duyệt phát được video H.264.
+
 ## Kiểm tra (gate)
 
 Phải xanh trước mỗi commit:
