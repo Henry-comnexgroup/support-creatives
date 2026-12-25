@@ -268,11 +268,11 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Migration sạch, một head; `(owner_id, title_key)` unique ở database; `external_id` unique trong một hội thoại.
-- [ ] Ba lần tạo → "Hội thoại 1/2/3"; đổi một hội thoại thành "Hội thoại 4" rồi tạo → "Hội thoại 5".
-- [ ] Đổi tên trùng (khác hoa thường, thừa khoảng trắng) → `DuplicateTitleError`; lưu lại tên cũ hoặc chỉ đổi hoa thường → được;
+- [x] Migration sạch, một head; `(owner_id, title_key)` unique ở database; `external_id` unique trong một hội thoại.
+- [x] Ba lần tạo → "Hội thoại 1/2/3"; đổi một hội thoại thành "Hội thoại 4" rồi tạo → "Hội thoại 5".
+- [x] Đổi tên trùng (khác hoa thường, thừa khoảng trắng) → `DuplicateTitleError`; lưu lại tên cũ hoặc chỉ đổi hoa thường → được;
       hai người cùng có "Hội thoại 1" được.
-- [ ] `owned_conversation` với hội thoại của người khác → `NotFoundError`.
+- [x] `owned_conversation` với hội thoại của người khác → `NotFoundError`.
 
 **Verification:** `uv run pytest tests/unit/chat/test_naming.py tests/integration/chat/test_models.py
 tests/integration/chat/test_conversations.py`, gate xanh.
