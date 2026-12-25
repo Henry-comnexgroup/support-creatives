@@ -84,10 +84,10 @@ Không có nhóm `member` thì không làm gì.
 
 **Acceptance criteria:**
 
-- [ ] Database ở `0009` có `member` mang 11 quyền cũ cộng `xpaths.view` tick tay, một nhóm tự tạo mang `proxies.view` → `upgrade`
+- [x] Database ở `0009` có `member` mang 11 quyền cũ cộng `xpaths.view` tick tay, một nhóm tự tạo mang `proxies.view` → `upgrade`
   → `member` có đúng `chat.use`, `media.view`, `media.upload`; nhóm tự tạo giữ `proxies.view`.
-- [ ] `member` thiếu `media.upload` trước `upgrade` → có sau `upgrade`.
-- [ ] `downgrade` về `0009` → `member` có lại 8 quyền cũ; `upgrade` lần nữa chạy sạch. Database rỗng: `upgrade` không lỗi.
+- [x] `member` thiếu `media.upload` trước `upgrade` → có sau `upgrade`.
+- [x] `downgrade` về `0009` → `member` có lại 8 quyền cũ; `upgrade` lần nữa chạy sạch. Database rỗng: `upgrade` không lỗi.
 
 **Verification:** `uv run pytest tests/integration/test_migrations.py -q` (theo mẫu `test_0007_...` có sẵn: `upgrade(url, "0009")`,
 chèn dữ liệu bằng SQL, `upgrade(url)`); `test_models_match_migrations` vẫn xanh; gate xanh.

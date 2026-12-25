@@ -68,3 +68,74 @@ def test_0007_copies_the_codes_in_use_and_downgrades_and_upgrades_again(tmp_path
     assert codes == ["gmail.login.email_input", "gmail.login.next"]
     assert "xpath_codes" not in tables and "xpaths" in tables
     assert again == 2
+
+
+FORMER_MEMBER = (
+    "proxies.view",
+    "proxies.manage",
+    "gmail.view",
+    "gmail.manage",
+    "gmail.reveal",
+    "profiles.view",
+    "profiles.manage",
+    "browser.run",
+)
+
+
+def _role_keys(conn: sa.Connection, role: str) -> set[str]:
+    rows = conn.execute(
+        text(
+            "SELECT rp.permission_key FROM role_permissions rp "
+            "JOIN roles r ON r.id = rp.role_id WHERE r.key = :role"
+        ),
+        {"role": role},
+    )
+    return set(rows.scalars())
+
+
+def test_0010_leaves_member_with_chat_and_media_only_and_downgrades(tmp_path: Path) -> None:
+    url = sqlite_url(tmp_path / "m.db")
+    engine = make_engine(url)
+    upgrade(url, "0009")
+    keys = (*FORMER_MEMBER, "chat.use", "media.view", "media.upload", "xpaths.view")
+    with engine.begin() as conn:
+        for key in keys:
+            conn.execute(
+                text(
+                    "INSERT INTO permissions (key, label, group_label, description, created_at) "
+                    "VALUES (:key, :key, 'g', '', '2026-12-01')"
+                ),
+                {"key": key},
+            )
+        conn.execute(
+            text(
+                "INSERT INTO roles (key, name, description, is_system, created_at, updated_at) "
+                "VALUES ('helpers', 'Hỗ trợ', '', 0, '2026-12-01', '2026-12-01')"
+            )
+        )
+        grants = [("member", key) for key in keys if key != "media.upload"]
+        grants.append(("helpers", "proxies.view"))
+        for role, key in grants:  # member: every old default but media.upload, plus a hand tick
+            conn.execute(
+                text(
+                    "INSERT INTO role_permissions (role_id, permission_key) "
+                    "SELECT id, :key FROM roles WHERE key = :role"
+                ),
+                {"role": role, "key": key},
+            )
+
+    upgrade(url)
+    with engine.connect() as conn:
+        member, helpers = _role_keys(conn, "member"), _role_keys(conn, "helpers")
+    downgrade(url, "0009")
+    with engine.connect() as conn:
+        restored = _role_keys(conn, "member")
+    upgrade(url)
+    with engine.connect() as conn:
+        again = _role_keys(conn, "member")
+    engine.dispose()
+
+    assert member == {"chat.use", "media.view", "media.upload"}
+    assert helpers == {"proxies.view"}  # other roles are never touched
+    assert restored == {"chat.use", "media.view", "media.upload", *FORMER_MEMBER}
+    assert again == member

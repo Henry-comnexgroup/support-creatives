@@ -120,7 +120,7 @@ ngẫu nhiên ở `127.0.0.1`, không Docker, không cổng công khai; Chromium
 
 ### Phase 2: D27 — nhóm Thành viên chỉ có Chat và Kho media
 
-- [ ] Task 3: Migration dữ liệu `0010_member_chat_media`
+- [x] Task 3: Migration dữ liệu `0010_member_chat_media`
 - [ ] Task 4: Bỏ `default_roles` của 8 quyền; Thành viên chỉ thấy Chat, Kho media; sửa test cũ dựa vào quyền mặc định
 
 ### Checkpoint 2: D27
