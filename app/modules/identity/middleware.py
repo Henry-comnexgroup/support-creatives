@@ -1,6 +1,8 @@
 """Pure ASGI middleware: load the session, then deny anything non-public to anonymous users."""
 
 import hmac
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from urllib.parse import parse_qs, quote
 
 from fastapi import FastAPI, Request
@@ -25,8 +27,81 @@ MUST_CHANGE = "Bạn phải đổi mật khẩu trước khi tiếp tục."
 CSRF_REFUSED = "Yêu cầu bị từ chối vì thiếu mã bảo vệ (CSRF). Hãy tải lại trang rồi thử lại."
 
 
-def is_public(path: str) -> bool:
-    return path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES)
+BEARER_REFUSED = "Token không hợp lệ hoặc đã hết hạn."
+BEARER_FORBIDDEN = "Bạn không có quyền dùng tính năng này."
+
+BearerVerifier = Callable[[FastAPI, str], tuple[User, frozenset[str]] | None]
+"""(app, token) -> the token's user and their permissions, or None for a bad token."""
+
+
+@dataclass(frozen=True, slots=True)
+class BearerPath:
+    verifier: BearerVerifier
+    permission: str | None
+
+
+def register_bearer_path(
+    app: FastAPI, path: str, verifier: BearerVerifier, *, permission: str | None = None
+) -> None:
+    """Serve `path` (exactly) with `Authorization: Bearer <token>` instead of the session cookie.
+
+    The cookie is ignored there and no CSRF token is asked (a browser cannot add the header by
+    itself); a token never opens any other path. `permission`, when given, is required too.
+    """
+    _bearer_paths(app)[path] = BearerPath(verifier, permission)
+
+
+def register_public_prefix(app: FastAPI, prefix: str) -> None:
+    """Paths under `prefix` need no login (the route checks its own credential, e.g. a ticket)."""
+    _public_prefixes(app).append(prefix)
+
+
+def _bearer_paths(app: FastAPI) -> dict[str, BearerPath]:
+    if not hasattr(app.state, "bearer_paths"):
+        app.state.bearer_paths = {}
+    return app.state.bearer_paths
+
+
+def _public_prefixes(app: FastAPI) -> list[str]:
+    if not hasattr(app.state, "public_prefixes"):
+        app.state.public_prefixes = []
+    return app.state.public_prefixes
+
+
+def is_public(path: str, extra_prefixes: Sequence[str] = ()) -> bool:
+    return (
+        path in PUBLIC_PATHS
+        or path.startswith(PUBLIC_PREFIXES)
+        or path.startswith(tuple(extra_prefixes))
+    )
+
+
+def _bearer_refused() -> Response:
+    return JSONResponse(
+        {"detail": BEARER_REFUSED}, status_code=401, headers={"WWW-Authenticate": "Bearer"}
+    )
+
+
+async def _serve_bearer(
+    app: ASGIApp, bearer: BearerPath, scope: Scope, receive: Receive, send: Send
+) -> None:
+    scheme, _, token = Headers(scope=scope).get("authorization", "").partition(" ")
+    token = token.strip()
+    result = None
+    if scheme.lower() == "bearer" and token:
+        result = await run_in_threadpool(bearer.verifier, scope["app"], token)
+    if result is None:
+        await _bearer_refused()(scope, receive, send)
+        return
+    user, permissions = result
+    if user.must_change_password:
+        await JSONResponse({"detail": MUST_CHANGE}, status_code=403)(scope, receive, send)
+        return
+    if bearer.permission is not None and bearer.permission not in permissions:
+        await JSONResponse({"detail": BEARER_FORBIDDEN}, status_code=403)(scope, receive, send)
+        return
+    scope.setdefault("state", {}).update(user=user, session=None, permissions=permissions)
+    await app(scope, receive, send)
 
 
 def _load(app: FastAPI, token: str) -> tuple[User | None, UserSession | None, frozenset[str]]:
@@ -120,6 +195,10 @@ class AuthMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        bearer = _bearer_paths(scope["app"]).get(scope["path"])
+        if bearer is not None:
+            await _serve_bearer(self.app, bearer, scope, receive, send)
+            return
         request = Request(scope)
         user, session, permissions = None, None, frozenset[str]()
         token = request.cookies.get(sessions.COOKIE)
@@ -128,7 +207,7 @@ class AuthMiddleware:
         state = scope.setdefault("state", {})
         state.update(user=user, session=session, permissions=permissions)
 
-        public = is_public(scope["path"])
+        public = is_public(scope["path"], _public_prefixes(scope["app"]))
         if user is None and not public:
             await unauthenticated(request)(scope, receive, send)
             return
