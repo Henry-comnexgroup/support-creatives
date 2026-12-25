@@ -105,7 +105,7 @@ Một session làm tuần tự, không cần worker.
 
 ### Phase D: Ghép và bench
 
-- [ ] Task 17: Ghép vào `feat/browser-runtime` qua `admin-4d`, thêm ba dòng WSLg vào `.env` của bench, kiểm tay cửa sổ, bạn
+- [x] Task 17: Ghép vào `feat/browser-runtime` qua `admin-4d`, thêm ba dòng WSLg vào `.env` của bench, kiểm tay cửa sổ, bạn
   soát
 
 ## Risks and Mitigations

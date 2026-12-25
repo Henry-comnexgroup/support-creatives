@@ -130,10 +130,11 @@ steps = get_xpaths(db, ["gmail.login.email_input", "gmail.login.next"])  # {mã:
 Cột "Trình duyệt" và các nút trên `/profiles` do module `browser-runtime` gắn vào. Quyền `browser.run` cho phép mở, tắt và
 xem màn hình; không có quyền này vẫn thấy cột trạng thái nhưng không có nút nào.
 
-- **Mở / tắt:** nút "Mở trình duyệt" ở cuối dòng. Ô trạng thái chạy qua "Đang mở…" → "Đang chạy", và tự cập nhật mỗi 2 giây
+- **Nút chỉ có icon** (D20): rê chuột để thấy chữ ("Mở trình duyệt <tên>", "Tắt trình duyệt <tên>", "Xem màn hình <tên>").
+- **Mở / tắt:** nút ▶ "Mở trình duyệt" ở cuối dòng. Ô trạng thái chạy qua "Đang mở…" → "Đang chạy", và tự cập nhật mỗi 2 giây
   khi còn đang chuyển. "Tắt trình duyệt" đóng trình duyệt của riêng profile đó. Dòng trên đầu bảng cho biết có bao nhiêu
   trình duyệt đang chạy.
-- **Mở nhiều:** chọn các dòng rồi "Mở đã chọn" / "Tắt đã chọn". Việc mở xếp hàng và chạy tối đa
+- **Mở nhiều:** chọn các dòng rồi bấm ▶ / ■ trên thanh chọn nhiều ("Mở/Tắt trình duyệt các profile đã chọn"). Việc mở xếp hàng và chạy tối đa
   `SC_BROWSER_LAUNCH_CONCURRENCY` (mặc định 3) trình duyệt cùng lúc; mỗi lần mở chờ tối đa `SC_BROWSER_LAUNCH_TIMEOUT` giây.
 - **Xem màn hình:** nút con mắt hiện ảnh chụp, địa chỉ và tiêu đề của trình duyệt đang chạy; "Chụp lại" lấy ảnh mới. Ảnh chụp
   lúc bấm và không bao giờ ghi xuống đĩa.
@@ -147,8 +148,8 @@ xem màn hình; không có quyền này vẫn thấy cột trạng thái nhưng 
     chặn trước.
   - Số đo ở Task 5, một trình duyệt Camoucat mở trang bình thường: RSS 1,1–1,4 GB, PSS 0,8–1,1 GB. Tính khoảng 1 GB RAM cho
     mỗi trình duyệt khi quyết định mở bao nhiêu cái cùng lúc.
-- **Có cửa sổ trên Windows (WSLg):** mặc định trình duyệt chạy ngầm. Muốn thấy cửa sổ, cần WSLg chạy (`wsl --status`), rồi
-  đặt trong `.env`:
+- **Có cửa sổ là mặc định** (D20, `SC_BROWSER_HEADED=1`): cửa sổ Camoucat hiện trên màn hình máy chạy Docker, qua WSLg
+  của Docker Desktop. Cần WSLg chạy (`wsl --status`) và ba dòng này trong `.env` (có sẵn trong `.env.example`):
 
   ```
   SC_BROWSER_HEADED=1
@@ -157,7 +158,11 @@ xem màn hình; không có quyền này vẫn thấy cột trạng thái nhưng 
   ```
 
   và dựng lại bằng `docker compose up -d`. Từ Git Bash, lệnh nào có đường dẫn `/run/...` cần thêm `MSYS_NO_PATHCONV=1`
-  phía trước. Trở về chạy ngầm: bỏ ba dòng trên (hoặc `SC_BROWSER_HEADED=0`) rồi `docker compose up -d` lại.
+  phía trước.
+  - Thiếu màn hình (`DISPLAY` trống, hoặc thiếu socket X trong `/tmp/.X11-unix`): lần mở báo "Chưa có màn hình cho chế độ có
+    cửa sổ…", và log có một cảnh báo lúc app khởi động. App không tự chuyển sang chạy ngầm.
+  - Chạy ngầm (máy chủ không có màn hình): đặt `SC_BROWSER_HEADED=0` rồi `docker compose up -d` lại; xem trình duyệt bằng
+    "Xem màn hình".
 - **H.264:** image có `libavcodec59` nên trình duyệt phát được video H.264.
 
 ## Kiểm tra (gate)
@@ -218,20 +223,7 @@ docs/                hướng dẫn cho dev: browser-modules.md (viết module d
 
 Asset bên thứ ba và giấy phép: [`app/web/static/LICENSES.md`](app/web/static/LICENSES.md).
 
-## Trình duyệt có cửa sổ, và module dùng trình duyệt (D20)
+## Module dùng trình duyệt
 
-- **Mặc định có cửa sổ** (`SC_BROWSER_HEADED=1`): bấm "Mở" ở `/profiles` thì cửa sổ Camoucat hiện trên màn hình của máy chạy
-  Docker, qua WSLg của Docker Desktop. `.env` cần ba dòng (có sẵn trong `.env.example`), đổi xong thì dựng lại container:
-
-  ```
-  SC_BROWSER_HEADED=1
-  SC_X11_SOCKET_DIR=/run/desktop/mnt/host/wslg/.X11-unix
-  DISPLAY=:0
-  ```
-
-- **Thiếu màn hình** (`DISPLAY` trống, hoặc thiếu socket X trong `/tmp/.X11-unix`): lần mở báo "Chưa có màn hình cho chế độ
-  có cửa sổ…", và log có một cảnh báo lúc app khởi động. App không tự chuyển sang chạy ngầm.
-- **Máy không có màn hình** (máy chủ): đặt `SC_BROWSER_HEADED=0` để chạy ngầm; xem trình duyệt bằng "Xem màn hình".
-- Nút Mở, Tắt (ở mỗi dòng và ở thanh chọn nhiều) chỉ có icon; rê chuột để thấy chữ.
-- **Viết module chạy việc trên trình duyệt** của một profile (`submit_on`, `wait_running`, trình duyệt giả cho test, module
-  mẫu): xem [`docs/browser-modules.md`](docs/browser-modules.md).
+Module chạy việc trên trình duyệt đang mở của một profile qua `runtime.submit_on` và `wait_running` (D20). Cách viết, trình
+duyệt giả cho test và một module mẫu có test: [`docs/browser-modules.md`](docs/browser-modules.md).

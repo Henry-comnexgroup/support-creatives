@@ -114,7 +114,10 @@ def cell(page: Page, name: str):  # type: ignore[no-untyped-def]
 def close_if_running(page: Page, base_url: str, t: str) -> None:
     """Turn off any browser the test left on, so deleting the profile is not skipped."""
     open_profiles(page, base_url, f"e2e-{t}")
-    for button in page.get_by_role("button", name="Tắt trình duyệt").all():
+    # Row buttons only: the bulk bar's "Tắt trình duyệt các profile…" matches the name too (D20).
+    for button in (
+        page.locator(".browser-actions").get_by_role("button", name="Tắt trình duyệt").all()
+    ):
         button.click()
     expect(
         page.locator('[data-browser-state="running"], [data-browser-state="stopping"]')
@@ -205,6 +208,12 @@ def test_open_and_close_several_profiles_at_once(page: Page, base_url: str) -> N
             add_profile(page, base_url, name)
         open_profiles(page, base_url, f"e2e-{t}")
         page.locator('[data-select-all="profile-bulk"]').check()
+        for bulk_id, words in (
+            ("#bulk-browser-open", "Mở trình duyệt các profile đã chọn"),
+            ("#bulk-browser-close", "Tắt trình duyệt các profile đã chọn"),
+        ):  # D20: icon only, the words show on hover
+            expect(page.locator(bulk_id)).to_have_attribute("title", words)
+            expect(page.locator(bulk_id)).to_have_text("")
         page.click("#bulk-browser-open")
         for name in names:
             expect(cell(page, name)).to_contain_text("Đang chạy", timeout=OPEN_SECONDS * 2)

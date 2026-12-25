@@ -234,8 +234,8 @@ và đọc `title()`. Tắt profile.
 
 **Acceptance criteria:**
 
-- [ ] Success Criteria 9 và 15 của spec đạt trên bench.
-- [ ] Bạn đồng ý sau khi soát bench.
+- [x] Success Criteria 9 và 15 của spec đạt trên bench.
+- [x] Bạn đồng ý sau khi soát bench.
 
 **Verification:** kiểm tay như trên; e2e xanh hai lần liên tiếp.
 
