@@ -82,6 +82,71 @@ Nhánh riêng: `identity` → `media` → `chat` (không phụ thuộc `profiles
 - Mỗi module tự khai báo quyền và mục menu của mình vào danh mục do `identity` (quyền) và `core` (menu) cung cấp.
 - Một module chỉ đọc dữ liệu của module khác qua `service.py` của module đó, không truy vấn thẳng bảng của nhau.
 
+## Đề xuất chờ duyệt (2026-12-25): tạo video Muse từ chat qua tool-muse
+
+Thay hai bản đề xuất trước trong ngày (5 module). Người dùng chốt lưu đồ ngày 2026-12-25:
+
+1. Tài khoản, proxy, profile, Gmail quản lý như hiện tại.
+2. Mỗi Gmail có 1 proxy (qua profile của nó); thiếu proxy thì dùng chung.
+3. Gmail chưa có cookie sống thì gọi `_start_login` để đăng nhập, xuất cookie và lưu lại.
+4. Ở màn hình chat: gửi chữ và ảnh tham chiếu sang TOOL-MUSE kèm cookie vừa lấy. Cookie hết hạn, hết lượt tuần, hết lượt theo
+   thời gian thì báo lỗi để người dùng chuyển sang Gmail khác. Các lỗi khác để sau.
+
+Câu trả lời của người dùng cùng ngày cho các câu hỏi mở:
+
+- sửa TOOL-MUSE và bỏ những gì không cần, để tích hợp cho phù hợp nhất;
+- `_start_login` đã đăng nhập được muse.ai bằng mật khẩu;
+- Gmail "Chưa dùng" cũng chọn được;
+- video 10 giây như quy trình;
+- giai đoạn này chỉ chạy trên bench (Windows); máy chủ Linux để sau.
+
+### Kết quả nghiên cứu TOOL-MUSE (đọc code trong `MUSE-VIDEO-JELLY (2)/TOOL-MUSE`, chưa chạy)
+
+- Bộ chạy `mcp/runner.py` có API HTTP: thêm/sửa nick kèm cookie và dòng proxy, gửi việc (prompt, ảnh dạng data URL,
+  `account_id`), xem việc, tải video, xem trạng thái nick (DIE, mốc hết lượt và loại).
+- Cookie: `parse_cookies` của TOOL-MUSE đọc thẳng danh sách cookie Playwright xuất ra (`context.cookies()`), nên xuất từ Camoucat
+  rồi gửi sang được, không cần đổi định dạng. **Chưa biết** phiên còn sống khi chuyển từ Firefox (Camoucat) sang Chrome: kiểm ở
+  spike.
+- Proxy dùng chung: TOOL-MUSE cho phép, chỉ cảnh báo "chung IP".
+- Bản gốc tự đưa việc sang nick khác khi hết lượt hoặc hết phiên, trái bước 4. Bản gốc cũng chỉ nhận Host `127.0.0.1`/`localhost`
+  và gồm nhiều phần hệ thống không dùng: engine Dola (3.484 dòng), MCP, dashboard, tạo ảnh, ghép video, kéo video từ Library.
+  Vì vậy đưa vào repo **một bản rút gọn** (`tool-muse`), bỏ hẳn việc chuyển nick và thêm token.
+- TOOL-MUSE chỉ nhận ảnh tham chiếu (JPG/PNG/WEBP, tối đa 9), không nhận video; prompt không được trống; tự bọc prompt bằng mẫu
+  "Generate a video… AUTONOMY…".
+- Không cần đưa AI vào hệ thống: TOOL-MUSE không gọi mô hình AI nào; Muse là AI tạo video; phần đọc câu trả lời của Muse là regex
+  nằm sẵn trong engine.
+
+### Module
+
+| Module id | Trách nhiệm | Phụ thuộc |
+|---|---|---|
+| `muse-login` | Tiếp quản `app/modules/login` và `_start_login`: đăng nhập muse.ai bằng Gmail của profile, kiểm phiên bằng `/api/session`, xuất cookie, lưu mã hóa; đăng xuất và reset agent Muse khi người dùng yêu cầu (Gmail đang đăng nhập); trạng thái Muse của từng Gmail (chưa có cookie, sống, hết hạn, đăng nhập lỗi) và mốc hết lượt | gmail-accounts, profiles, proxies, browser-runtime, xpaths |
+| `tool-muse` | Bản rút gọn của TOOL-MUSE trong `tools/tool-muse/`, chạy trên Windows cạnh Docker: nhận nick (cookie, proxy) và việc qua HTTP có token, tạo video trên muse.ai bằng Chrome, trả video hoặc lỗi đã phân loại; việc không bao giờ chạy trên nick khác | — (chương trình riêng) |
+| `muse-bridge` | Chọn Gmail cho hội thoại; gắn vào chat; gửi chữ và ảnh tham chiếu sang `tool-muse` kèm cookie và proxy của Gmail; theo dõi việc; video về thành tin nhận; báo ba lỗi của bước 4 | muse-login, chat, media, tool-muse (HTTP) |
+
+Thứ tự làm: `muse-login`, `tool-muse` (song song) → spike trên bench (1 Gmail thật) → `muse-bridge`.
+
+Để sau: `muse-scenes`, `muse-jobs`, `muse-results` (của bản đề xuất trước); các lỗi khác (từ chối nội dung, lỗi máy chủ Muse
+quá số vòng, quá giờ, 2FA/OTP khi đăng nhập); chạy trên máy chủ Linux.
+
+### D32 (số D26–D31 đã dùng trên `origin/main`; phần `muse-login` đã duyệt 2026-12-25, `tool-muse` và `muse-bridge` chờ duyệt)
+
+Tạo video Muse từ chat qua `tool-muse`.
+
+- **Đăng nhập:** hệ thống đăng nhập muse.ai trên profile Camoucat của Gmail (qua proxy của profile), xuất cookie và lưu mã hóa.
+  Đăng nhập muse.ai tự động là ngoại lệ của D7; D7 vẫn đúng cho Gmail nói chung. Người dùng mở profile bằng tay thì hệ thống
+  cũng đăng nhập (nếu cần) và làm mới cookie (`_start_login`).
+- **Đăng xuất, reset agent:** hai hàm, chỉ chạy khi Gmail đang đăng nhập, theo các bước người dùng đưa ngày 2026-12-25
+  (`SPEC-muse-login.md`, giả định 8 và 9). Không quyền, không nút: sau này luồng tự động gọi khi bắt được trạng thái lỗi.
+- **Gmail dùng cho Muse:** trạng thái "Chưa dùng" hoặc "Đang dùng"; thuộc một profile chỉ có Gmail đó; profile có proxy (dùng
+  chung proxy được, D15).
+- **Gửi:** tin chat (chữ và tối đa 9 ảnh) sang `tool-muse` qua HTTP có token, kèm cookie và proxy đó. Video 10 giây, khung mặc
+  định 9:16. Video về thành tin nhận.
+- **Lỗi:** cookie hết hạn, hết lượt tuần, hết lượt theo thời gian thì báo dưới tin gửi; người dùng tự chọn Gmail khác. Hệ thống
+  không tự chuyển Gmail.
+- **`tool-muse`:** bản rút gọn của TOOL-MUSE, giữ trong repo, chạy trên Windows (bench), cổng `127.0.0.1:8766` và thư mục dữ liệu
+  riêng, tách khỏi TOOL-MUSE gốc của nhân viên.
+
 ## Tài liệu
 
 | File | Trạng thái |
@@ -97,3 +162,6 @@ Nhánh riêng: `identity` → `media` → `chat` (không phụ thuộc `profiles
 | `SPEC-media.md` | Đã duyệt 2026-12-25 (D24); code xong (Task 1–8, nhánh `feat/media`), chờ soát trên bench cùng chat; plan `tasks/media-chat-plan.md` |
 | `SPEC-chat.md` | Đã duyệt 2026-12-25 (D22); code xong (Task 9–16, nhánh `feat/chat` xếp chồng lên `feat/media`), chờ soát trên bench |
 | `SPEC-amend-d26-d31.md` | Sửa đổi D26–D31 (bỏ mô tả dưới tiêu đề, quyền Thành viên, xóa hội thoại, modal thêm ảnh/video, phân loại và đổi tên tệp trong kho): đã duyệt 2026-12-25; code xong (Task 1–14), chờ soát trên bench; plan `tasks/d26-d31-plan.md` (nhánh `vu-diep/remove-description-fix-user`, migration `0010`, `0011`) |
+| `SPEC-muse-login.md` | Đã duyệt 2026-12-25 (D32): đăng nhập, `_start_login`, đăng xuất, reset agent; plan `tasks/muse-login-plan.md` |
+| `SPEC-tool-muse.md` | Chờ duyệt (2026-12-25), D32 |
+| `SPEC-muse-bridge.md` | Chờ duyệt (2026-12-25), D32; thêm ngày 2026-12-25: chọn Gmail chưa có cookie sống thì đăng nhập ngay |
