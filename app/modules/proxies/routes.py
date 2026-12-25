@@ -1,6 +1,7 @@
 """/proxies: the list (proxies.view); create, edit, import, check, delete (proxies.manage)."""
 
 import asyncio
+from dataclasses import replace
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -11,11 +12,28 @@ from starlette.concurrency import run_in_threadpool
 from app.db import DbSession
 from app.modules.identity.deps import require
 from app.modules.identity.models import User
-from app.modules.proxies.checker import CheckResult, CheckRun, check, run_checks
+from app.modules.proxies.checker import (
+    AUTO,
+    DETECT_ORDER,
+    NOT_DETECTED,
+    UNREACHABLE,
+    CheckResult,
+    CheckRun,
+    check,
+    detect_scheme,
+    run_checks,
+)
 from app.modules.proxies.models import SCHEMES, Proxy
-from app.modules.proxies.parsing import ProxyLineError
+from app.modules.proxies.parsing import (
+    ParsedProxy,
+    ParseResult,
+    ProxyLineError,
+    parse_many,
+    valid_host,
+)
 from app.modules.proxies.permissions import PROXIES_MANAGE, PROXIES_VIEW
 from app.modules.proxies.service import (
+    ImportResult,
     ProxyActionError,
     ProxyFilter,
     ProxyForm,
@@ -27,7 +45,7 @@ from app.modules.proxies.service import (
     delete_proxy,
     filtered_ids,
     get_proxy,
-    import_proxies,
+    import_parsed,
     list_proxies,
     proxy_url,
     reveal_password,
@@ -105,7 +123,7 @@ def _panel(
         form=form,
         proxy=proxy,
         errors=errors or {},
-        schemes=SCHEMES,
+        schemes=SCHEMES if proxy else (AUTO, *SCHEMES),  # "auto" only when adding
     )
 
 
@@ -129,29 +147,66 @@ def _form(
 
 @router.get("/new", response_class=HTMLResponse)
 def new_panel(request: Request, _user: CanManage) -> HTMLResponse:
-    return _panel(request, ProxyForm())
+    return _panel(request, ProxyForm(scheme=AUTO))
 
 
 @router.post("", response_class=HTMLResponse)
-def create(
+async def create(
     request: Request,
-    db: DbSession,
     _user: CanManage,
     name: FormStr = "",
-    scheme: FormStr = "http",
+    scheme: FormStr = AUTO,
     host: FormStr = "",
     port: FormStr = "",
     username: FormStr = "",
     password: FormStr = "",
     notes: FormStr = "",
 ) -> Response:
+    state = request.app.state
     form = _form(name, scheme, host, port, username, password, notes)
+    wanted_auto = form.scheme == AUTO
+    found: CheckResult | None = None
+    if wanted_auto:
+        form.scheme = "http"  # placeholder: unusable host/port are reported by the form below
+        host_value = form.host.strip().lower()
+        port_value = int(form.port) if form.port.strip().isdigit() else 0
+        if (
+            valid_host(host_value)
+            and 1 <= port_value <= 65535
+            and bool(form.username.strip()) == bool(form.password)
+        ):
+            settings = state.settings
+            detected, found = await detect_scheme(
+                host_value,
+                port_value,
+                form.username.strip(),
+                form.password,
+                url=settings.proxy_check_url,
+                timeout=settings.proxy_check_timeout,
+                geoip=state.geoip,
+            )
+            if detected is None:
+                form.scheme, form.password = AUTO, ""
+                errors = {"scheme": found.error or NOT_DETECTED}
+                return _panel(request, form, errors=errors, status_code=422)
+            form.scheme = detected
+
+    def save() -> str:
+        with state.sessionmaker() as db:
+            proxy = create_proxy(db, state.cipher, form)
+            if found is not None:
+                apply_check_result(db, proxy, found)
+            return proxy.label
+
     try:
-        proxy = create_proxy(db, request.app.state.cipher, form)
+        label = await run_in_threadpool(save)
     except ProxyFormError as error:
         form.password = ""  # never echo a typed password back
+        if wanted_auto:
+            form.scheme = AUTO
         return _panel(request, form, errors=error.errors, status_code=422)
-    return _done(f"Đã thêm proxy {proxy.label}.")
+    suffix = f" (loại {form.scheme})" if wanted_auto else ""
+    return _done(f"Đã thêm proxy {label}{suffix}.")
 
 
 def _import_panel(
@@ -164,31 +219,76 @@ def _import_panel(
         text=text,
         default_scheme=default_scheme,
         error=error,
-        schemes=SCHEMES,
+        schemes=(AUTO, *SCHEMES),
     )
 
 
 @router.get("/import", response_class=HTMLResponse)
 def import_panel(request: Request, _user: CanManage) -> HTMLResponse:
-    return _import_panel(request, "", "http", None)
+    return _import_panel(request, "", AUTO, None)
+
+
+async def _resolve_auto(state: Any, parsed: ParseResult) -> None:
+    """Replace every "auto" type by the one that works; lines where none does become errors."""
+    pending = {
+        (item.host, item.port, item.username, item.password)
+        for _number, item in parsed.items
+        if item.scheme == AUTO
+    }
+    if not pending:
+        return
+    settings = state.settings
+    gate = asyncio.Semaphore(settings.proxy_check_concurrency)
+    found: dict[tuple[str, int, str, str], tuple[str | None, str]] = {}
+
+    async def one(key: tuple[str, int, str, str]) -> None:
+        async with gate:
+            scheme, result = await detect_scheme(
+                *key,
+                url=settings.proxy_check_url,
+                timeout=settings.proxy_check_timeout,
+                geoip=state.geoip,
+            )
+        found[key] = (scheme, result.error or NOT_DETECTED)
+
+    await asyncio.gather(*(one(key) for key in pending))
+    kept: list[tuple[int, ParsedProxy]] = []
+    for number, item in parsed.items:
+        if item.scheme != AUTO:
+            kept.append((number, item))
+            continue
+        scheme, reason = found[(item.host, item.port, item.username, item.password)]
+        if scheme is None:
+            parsed.errors.append((number, f"{item.host}:{item.port}", reason))
+        else:
+            kept.append((number, replace(item, scheme=scheme)))
+    parsed.items = kept
+    parsed.errors.sort()
 
 
 @router.post("/import", response_class=HTMLResponse)
-def import_submit(
+async def import_submit(
     request: Request,
-    db: DbSession,
     _user: CanManage,
     text: FormStr = "",
-    default_scheme: FormStr = "http",
+    default_scheme: FormStr = AUTO,
 ) -> Response:
-    if default_scheme not in SCHEMES:
-        default_scheme = "http"
+    state = request.app.state
+    if default_scheme not in (AUTO, *SCHEMES):
+        default_scheme = AUTO
     if not text.strip():
         return _import_panel(request, text, default_scheme, "Dán ít nhất một dòng proxy.", 422)
     try:
-        result = import_proxies(db, request.app.state.cipher, text, default_scheme)
+        parsed = parse_many(text, default_scheme)
     except ProxyLineError as error:
         return _import_panel(request, text, default_scheme, str(error), 422)
+    await _resolve_auto(state, parsed)
+
+    def save() -> ImportResult:
+        with state.sessionmaker() as db:
+            return import_parsed(db, state.cipher, parsed)
+
+    result = await run_in_threadpool(save)
     response = render(request, "proxies/_import_result.html", result=result)
     message = f"Đã thêm {result.added} proxy."
     return hx_toast(response, message, "success" if result.added else "info", extra=CHANGED)
@@ -265,18 +365,44 @@ async def check_one(request: Request, _user: CanManage, proxy_id: int) -> Respon
     """Check now (up to SC_PROXY_CHECK_TIMEOUT seconds) and answer with the refreshed row."""
     state = request.app.state
 
-    def load() -> str | None:
+    def load() -> tuple[str, str, str, int, str, str] | None:
         with state.sessionmaker() as db:
             proxy = get_proxy(db, proxy_id)
-            return proxy_url(proxy, state.cipher) if proxy else None
+            if proxy is None:
+                return None
+            return (
+                proxy_url(proxy, state.cipher),
+                proxy.scheme,
+                proxy.host,
+                proxy.port,
+                proxy.username,
+                reveal_password(state.cipher, proxy),
+            )
 
-    url = await run_in_threadpool(load)
-    if url is None:
+    loaded = await run_in_threadpool(load)
+    if loaded is None:
         raise HTTPException(status_code=404)
+    url, scheme, host, port, username, password = loaded
     settings = state.settings
     result = await check(
         url, url=settings.proxy_check_url, timeout=settings.proxy_check_timeout, geoip=state.geoip
     )
+    hint = ""
+    if not result.ok and result.error == UNREACHABLE:
+        # Most "cannot connect" cases are a wrong type: say which one works.
+        others = tuple(s for s in DETECT_ORDER if s != scheme)
+        better, _ = await detect_scheme(
+            host,
+            port,
+            username,
+            password,
+            url=settings.proxy_check_url,
+            timeout=settings.proxy_check_timeout,
+            geoip=state.geoip,
+            schemes=others,
+        )
+        if better is not None:
+            hint = f" Proxy này chạy được với loại {better}: hãy sửa Loại {scheme} thành {better}."
 
     def save() -> Proxy:
         with state.sessionmaker() as db:
@@ -289,7 +415,7 @@ async def check_one(request: Request, _user: CanManage, proxy_id: int) -> Respon
     if result.ok:
         message = f"{proxy.label} hoạt động: IP {result.exit_ip}, {result.latency_ms} ms."
         return hx_toast(response, message)
-    return hx_toast(response, f"{proxy.label} lỗi: {result.error}", "error")
+    return hx_toast(response, f"{proxy.label} lỗi: {result.error}{hint}", "error")
 
 
 # ---------- check many, in the background ----------

@@ -63,3 +63,14 @@ def test_parse_many_refuses_more_than_the_limit() -> None:
 
     with pytest.raises(ProxyLineError, match=r"5\.000"):
         parse_many(text, "http")
+
+
+def test_auto_is_a_default_only_a_line_cannot_name_it() -> None:
+    from app.modules.proxies.parsing import ProxyLineError, parse_line
+
+    assert parse_line("1.2.3.4:8080", "auto").scheme == "auto"
+    assert parse_line("socks5://1.2.3.4:8080", "auto").scheme == "socks5"
+    import pytest
+
+    with pytest.raises(ProxyLineError):
+        parse_line("auto://1.2.3.4:8080", "http")
