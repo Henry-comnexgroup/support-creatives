@@ -15,7 +15,13 @@ from app.modules.profiles.models import Profile, ProfileGmailAccount
 from app.modules.proxies import checker
 from app.modules.proxies.checker import CheckResult
 from app.modules.proxies.models import Proxy
-from tests.integration.profiles.conftest import FakeGenerator, add_profile, add_proxy
+from tests.integration.profiles.conftest import (
+    FakeGenerator,
+    add_gmail,
+    add_profile,
+    add_proxy,
+    link,
+)
 from tests.support import proxies as servers
 
 PASSES = CheckResult(ok=True, exit_ip="203.0.113.5", country_code="US", latency_ms=5)
@@ -110,7 +116,7 @@ def test_auto_picks_the_least_used_live_proxy(
 ) -> None:
     busy = add_proxy(db, "10.0.0.1", status="ok")
     idle = add_proxy(db, "10.0.0.2", status="ok")
-    add_profile(db, "Máy khác", proxy_id=busy.id)
+    link(db, add_profile(db, "Máy khác", proxy_id=busy.id), add_gmail(db, "khac@gmail.com"))  # D35
 
     response = client.post("/gmail", data=new())
 
