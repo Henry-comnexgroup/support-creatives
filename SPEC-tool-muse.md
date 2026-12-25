@@ -136,9 +136,8 @@ phải mang thêm Chrome.
     build:
       context: tools/tool-muse
     image: support-creatives-tool-muse:runtime
-    env_file:
-      - path: .env
-        required: false
+    environment:
+      SC_TOOL_MUSE_TOKEN: ${SC_TOOL_MUSE_TOKEN:-}  # chỉ nhận token, không nhận các khóa khác của app trong .env
     volumes:
       - tool-muse-data:/data
     shm_size: 1gb      # Chrome cần /dev/shm lớn
@@ -195,7 +194,7 @@ ruff riêng, line-length 150 như code gốc, để bản rút gọn còn so đ�
 ```
 tools/tool-muse/
   pyproject.toml, uv.lock, README.md, Dockerfile, .dockerignore
-  src/tool_muse/
+  tool_muse/           → để phẳng, không có src/ (project uv package = false, như repo gốc)
     __main__.py        → serve, selfcheck
     config.py          → biến môi trường ở trên
     server.py          → API HTTP (ThreadingHTTPServer như bản gốc), token, Host, Origin

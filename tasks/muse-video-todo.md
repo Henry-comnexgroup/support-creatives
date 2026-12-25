@@ -9,7 +9,7 @@ Gate (trước mỗi commit):
 
 ## Phần 1: tool-muse (nhánh `vu-diep/tool-muse`, worktree riêng cắt từ `origin/main`)
 
-- [ ] **M1: Project `tools/tool-muse` và nhập nguyên văn code gốc** (S)
+- [x] **M1: Project `tools/tool-muse` và nhập nguyên văn code gốc** (S) — nhánh `vu-diep/tool-muse`, commit 9cdcf55, 27894a5
   - Acceptance:
     - `tools/tool-muse/pyproject.toml` (Python 3.12, `playwright==1.66.*`, `httpx2[socks]`; dev: `pytest`, `ruff` line-length
       150), `uv.lock`, `src/tool_muse/__init__.py`, README ngắn;
@@ -21,7 +21,7 @@ Gate (trước mỗi commit):
   - Files: `tools/tool-muse/{pyproject.toml,uv.lock,README.md}`, `tools/tool-muse/src/tool_muse/**` (chép), `pyproject.toml`
   - Dependencies: không
 
-- [ ] **M2: Rút gọn engine, bỏ Dola và phần riêng Windows** (M)
+- [x] **M2: Rút gọn engine, bỏ Dola và phần riêng Windows** (M) — nhánh `vu-diep/tool-muse`, commit 592fec6, 6ed351e
   - Acceptance:
     - `muse.py` không còn tạo ảnh, kéo Library, đăng nhập tay, Mở trình duyệt, đăng xuất, Xem trực tiếp, khung đầu–cuối, nối
       dài, gửi tiếp thread; không import `dola`, `state`, `refsets`;
@@ -35,7 +35,7 @@ Gate (trước mỗi commit):
     `tests/{test_engine_pure,test_proc}.py`
   - Dependencies: M1
 
-- [ ] **M3: Nhận hết lượt trước lỗi máy chủ, và log sạch** (S)
+- [x] **M3: Nhận hết lượt trước lỗi máy chủ, và log sạch** (S) — nhánh `vu-diep/tool-muse`, commit c200d77
   - Acceptance:
     - mẫu hết lượt mạnh thắng mẫu lỗi máy chủ, kiểm ở mọi lần đọc trang. Đúng câu Muse trả lời ở S3 ra `quota`, và
       `limit_until` ra "limit tuần";
@@ -45,7 +45,7 @@ Gate (trước mỗi commit):
   - Files: `src/tool_muse/engine/muse.py`, `src/tool_muse/redact.py`, `tests/{test_quota,test_redact}.py`
   - Dependencies: M2
 
-- [ ] **M4: Runner: nick do hệ thống đặt mã, việc gắn đúng nick, lỗi phân loại** (M)
+- [x] **M4: Runner: nick do hệ thống đặt mã, việc gắn đúng nick, lỗi phân loại** (M) — nhánh `vu-diep/tool-muse`, commit a2983ea
   - Acceptance:
     - `config.py` đọc biến môi trường của spec; thiếu `SC_TOOL_MUSE_TOKEN` thì không chạy và ghi rõ lý do;
     - upsert nick (`changed` rỗng khi không đổi; cookie mới gỡ "hết phiên"; proxy mới kiểm rồi mới đổi; thiếu `hatch_sess` là
@@ -60,10 +60,10 @@ Gate (trước mỗi commit):
 
 ### Checkpoint 1: sau M1–M4
 
-- [ ] Gate của `tool-muse` xanh; gate của app không đổi
-- [ ] Câu hết lượt của S3 ra `quota` loại tuần ngay ở lần đọc đầu
+- [x] Gate của `tool-muse` xanh; gate của app không đổi
+- [x] Câu hết lượt của S3 ra `quota` loại tuần ngay ở lần đọc đầu
 
-- [ ] **M5: API HTTP có token** (S)
+- [x] **M5: API HTTP có token** (S) — nhánh `vu-diep/tool-muse`, commit 8cfcdb5
   - Acceptance:
     - đủ các request ở bảng API của spec, đúng mã trả (200, 400, 401, 403, 404, 409) và dạng JSON;
     - thiếu hoặc sai token → 401; Host khác `tool-muse`/`localhost`/`127.0.0.1` → 403; có `Origin` → 403;
@@ -72,7 +72,7 @@ Gate (trước mỗi commit):
   - Files: `src/tool_muse/server.py`, `src/tool_muse/__main__.py`, `tests/test_server.py`
   - Dependencies: M3, M4
 
-- [ ] **M6: Image, service trong compose, token** (M)
+- [x] **M6: Image, service trong compose, token** (M) — nhánh `vu-diep/tool-muse`, commit 085fecd
   - Acceptance:
     - `tools/tool-muse/Dockerfile`: `python:3.12-slim-bookworm`, `xvfb`, `xauth`, `libatomic1`, `fonts-liberation`, uv,
       `playwright install --with-deps chrome`, user `app`, lệnh `xvfb-run -a … python -m tool_muse serve`; có `.dockerignore`;
@@ -90,7 +90,7 @@ Gate (trước mỗi commit):
 
 ### Checkpoint 2: sau M5–M6
 
-- [ ] Gate xanh cả hai; image dựng được; `selfcheck` chạy trong container
+- [x] Gate xanh cả hai; image dựng được; `selfcheck` chạy trong container (2026-12-25: Chrome 159, user app, Xvfb)
 - [ ] Mở PR hoặc merge `vu-diep/tool-muse` vào nhánh ticket trước B6 (hỏi bạn chọn cách)
 
 ## Phần 2: muse-bridge (nhánh `vu-diep/select-gmail-per-chat`, sau checkpoint 1 của `muse-login`)
