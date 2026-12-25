@@ -7,7 +7,7 @@ come in headers. Errors are JSON `{"error": "<Vietnamese message>"}` for the pag
 from typing import Annotated
 from urllib.parse import unquote
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -15,15 +15,17 @@ from starlette.concurrency import run_in_threadpool
 from app.db import DbSession
 from app.modules.identity.deps import require
 from app.modules.identity.models import User
-from app.modules.media import service
+from app.modules.media import naming, service
 from app.modules.media.models import MediaItem
-from app.modules.media.permissions import MEDIA_UPLOAD, MEDIA_VIEW
+from app.modules.media.permissions import MEDIA_MANAGE, MEDIA_UPLOAD, MEDIA_VIEW
 from app.pagination import parse_page
 from app.web.render import render
 
 router = APIRouter(prefix="/media", include_in_schema=False)
 CanView = Annotated[User, Depends(require(MEDIA_VIEW))]
 CanUpload = Annotated[User, Depends(require(MEDIA_UPLOAD))]
+CanManage = Annotated[User, Depends(require(MEDIA_MANAGE))]
+FormStr = Annotated[str, Form()]
 
 UPLOAD_SOURCES = ("upload", "paste")
 GRID_TARGET = "media-grid"
@@ -133,7 +135,7 @@ def original(media_id: int, request: Request, user: CanView, db: DbSession) -> F
         path,
         media_type=item.mime,
         headers=ORIGINAL_HEADERS,
-        filename=item.original_name,
+        filename=item.name,
         content_disposition_type="inline",
     )
 
@@ -144,9 +146,18 @@ def download(media_id: int, request: Request, user: CanView, db: DbSession) -> F
     path = service.original_file(request.app.state.settings, item)
     if path is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy tệp")
-    return FileResponse(
-        path, media_type=item.mime, headers=ORIGINAL_HEADERS, filename=item.original_name
-    )
+    return FileResponse(path, media_type=item.mime, headers=ORIGINAL_HEADERS, filename=item.name)
+
+
+@router.post("/{media_id}/name")
+def rename(media_id: int, db: DbSession, _user: CanManage, name: FormStr = "") -> JSONResponse:
+    """Rename a file (D31): `name` is the part before the extension, which stays."""
+    item = _item_or_404(db, media_id)
+    try:
+        item = service.rename_item(db, item, name)
+    except naming.MediaNameError as exc:
+        return _error(422, str(exc))
+    return JSONResponse(service.viewer_entry(item))
 
 
 @router.get("", response_class=HTMLResponse)

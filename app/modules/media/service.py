@@ -23,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.config import Settings
 from app.modules.identity import clock
-from app.modules.media import storage
+from app.modules.media import naming, storage
 from app.modules.media.models import SOURCES, MediaItem
 from app.modules.media.sniff import HEAD_BYTES, Detected, detect, previewable
 from app.pagination import Page, paginate
@@ -138,6 +138,7 @@ def _commit(
         format=detected.format,
         mime=detected.mime,
         original_name=name,
+        name=name,
         name_key=search_key(name),
         size_bytes=receiver.size,
         source=source,
@@ -250,12 +251,16 @@ def format_duration(ms: int | None) -> str:
 
 def viewer_entry(item: MediaItem) -> dict[str, Any]:
     """What the thumbnail tile and the viewer need to know about one file."""
+    base_name, extension = naming.split_name(item.name, item.format)
     return {
         "id": item.id,
         "kind": item.kind,
         "format": item.format,
         "previewable": previewable(item.format),
-        "name": item.original_name,
+        "name": item.name,
+        "base_name": base_name,
+        "extension": extension,
+        "original_name": item.original_name,
         "size_bytes": item.size_bytes,
         "size_label": format_size(item.size_bytes),
         "width": item.width,
@@ -269,6 +274,14 @@ def viewer_entry(item: MediaItem) -> dict[str, Any]:
         "created_at": item.created_at.isoformat(),
         "created_label": format_datetime(item.created_at),
     }
+
+
+def rename_item(db: Session, item: MediaItem, raw_base: str) -> MediaItem:
+    """Give a file a new name (D31), keeping its extension; `naming.MediaNameError` says why not."""
+    name = naming.renamed(item.name, item.format, raw_base)
+    item.name, item.name_key = name, search_key(name)
+    db.commit()
+    return item
 
 
 MAX_THUMB_BYTES = 1024 * 1024

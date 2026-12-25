@@ -216,11 +216,11 @@ form xóa, `<a>` vẫn mang `data-conversation-id`); gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] Database ở `0010` có 2 tệp → `upgrade` → `name` = `original_name`, `type_id` trống; `downgrade 0010` rồi `upgrade` sạch;
+- [x] Database ở `0010` có 2 tệp → `upgrade` → `name` = `original_name`, `type_id` trống; `downgrade 0010` rồi `upgrade` sạch;
   `test_models_match_migrations` xanh.
-- [ ] Đổi tên "IMG_1234" (tệp `IMG_1234.jpg`) thành " Áo beige mặt trước " → `name` = "Áo beige mặt trước.jpg", `original_name`
+- [x] Đổi tên "IMG_1234" (tệp `IMG_1234.jpg`) thành " Áo beige mặt trước " → `name` = "Áo beige mặt trước.jpg", `original_name`
   không đổi; tìm "ao beige" ra tệp; `download` có `filename*` theo tên mới; tải lên lại tệp trùng không đổi `name`.
-- [ ] Tên rỗng → 422 "Tên tệp không được trống"; quá 200 ký tự → 422; `/` và ký tự điều khiển bị bỏ; không có `media.manage` → 403;
+- [x] Tên rỗng → 422 "Tên tệp không được trống"; quá 200 ký tự → 422; `/` và ký tự điều khiển bị bỏ; không có `media.manage` → 403;
   thiếu CSRF → 403. Database mới: `member` có thêm `media.manage` (sửa `test_member_defaults.py` của Task 4 thành 4 quyền).
 
 **Verification:** `uv run pytest tests/unit/media/test_naming.py tests/integration/media/test_rename.py tests/integration/test_migrations.py -q`;

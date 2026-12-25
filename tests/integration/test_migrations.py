@@ -139,3 +139,36 @@ def test_0010_leaves_member_with_chat_and_media_only_and_downgrades(tmp_path: Pa
     assert helpers == {"proxies.view"}  # other roles are never touched
     assert restored == {"chat.use", "media.view", "media.upload", *FORMER_MEMBER}
     assert again == member
+
+
+def test_0011_copies_the_names_and_starts_untyped_and_downgrades(tmp_path: Path) -> None:
+    url = sqlite_url(tmp_path / "m.db")
+    engine = make_engine(url)
+    upgrade(url, "0010")
+    with engine.begin() as conn:
+        for n, name in enumerate(("IMG_1.jpg", "Áo beige.png")):
+            conn.execute(
+                text(
+                    "INSERT INTO media_items (sha256, kind, format, mime, original_name, name_key, "
+                    "size_bytes, thumb_status, source, created_at) VALUES (:sha, 'image', 'jpeg', "
+                    "'image/jpeg', :name, :name, 10, 'pending', 'upload', '2026-12-01')"
+                ),
+                {"sha": f"{n:064x}", "name": name},
+            )
+
+    upgrade(url)
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text("SELECT name, original_name, type_id FROM media_items ORDER BY id")
+        ).all()
+    downgrade(url, "0010")
+    tables = sa.inspect(engine).get_table_names()
+    columns = {c["name"] for c in sa.inspect(engine).get_columns("media_items")}
+    upgrade(url)
+    engine.dispose()
+
+    assert [tuple(row) for row in rows] == [
+        ("IMG_1.jpg", "IMG_1.jpg", None),
+        ("Áo beige.png", "Áo beige.png", None),
+    ]
+    assert "media_types" not in tables and not {"name", "type_id"} & columns
