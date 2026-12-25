@@ -101,7 +101,8 @@ chứa nguyên văn cookie, token, `Authorization` và body của các request (
 - Trang `/proxies` (quyền `proxies.view`; thêm, sửa, nhập, kiểm tra cần `proxies.manage`). Từ D27 nhóm Thành viên không
   có theo mặc định.
 - **Nhập danh sách:** dán mỗi dòng một proxy, tối đa 5.000 dòng. Nhận các dạng `host:port`, `host:port:user:pass`,
-  `user:pass@host:port` và `scheme://user:pass@host:port`.
+  `user:pass@host:port` và `scheme://user:pass@host:port`. Dòng để "Tự nhận" loại mà dò ra loại thì proxy vào kho với trạng
+  thái "Hoạt động" luôn (D35).
 - **Kiểm tra:** gửi một request qua proxy tới `SC_PROXY_CHECK_URL` (mặc định `https://api.ipify.org?format=json`) để lấy
   IP ra.
   - Quốc gia tra offline bằng database GeoIP có sẵn trong image Camoucat (`SC_GEOIP_DB` để chỉ file khác).
@@ -122,14 +123,20 @@ Kho tài khoản Gmail, chỉ để lưu trữ: app không tự đăng nhập ha
   - Mã tính ngay trên server theo chuẩn TOTP (RFC 6238), không gửi khóa đi đâu. **Giờ máy chủ phải đúng** (bật đồng bộ giờ
     NTP trên máy chạy Docker), lệch quá vài chục giây thì Google từ chối mã.
   - Nút sao chép chạy cả khi mở app qua `http://` bằng IP trong mạng nội bộ.
-- **Nhập danh sách:** dán mỗi dòng `email|mật khẩu`, tối đa 5.000 dòng. Dấu ngăn có thể là `|`, `:`, `;`, dấu phẩy hoặc tab;
-  mật khẩu có chứa các ký tự này vẫn đúng. Email đã có thì bỏ qua, không ghi đè. Email khôi phục và khóa 2FA thêm sau ở
-  phần Sửa. Danh sách dòng lỗi không in lại mật khẩu.
+- **Nhập danh sách:** dán mỗi dòng `email|mật khẩu`, tối đa 5.000 dòng. Dấu ngăn có thể là `|`, `:`, `;`, dấu phẩy, tab hoặc
+  dấu cách (D35, ví dụ `ten@example.org  mat-khau`); mật khẩu có chứa các ký tự này vẫn đúng. Email đã có thì bỏ qua, không ghi
+  đè. Email khôi phục và khóa 2FA thêm sau ở phần Sửa. Danh sách dòng lỗi không in lại mật khẩu.
+  - Tài khoản mới mang trạng thái chọn ở ô "Trạng thái của tài khoản mới", mặc định **Đang dùng** (D35).
+  - **Dán proxy cùng lúc (D35)**, cho người có thêm `profiles.manage` và `proxies.manage`: ô "Danh sách proxy" nằm cạnh ô Gmail,
+    mỗi dòng một proxy (4 dạng của trang Proxy, không ghi loại thì tự nhận). Mọi proxy dán vào được kiểm tra ngay (proxy đã có
+    thì kiểm lại, chờ tối đa `SC_PROXY_CHECK_TIMEOUT` giây cho mỗi đợt `SC_PROXY_CHECK_CONCURRENCY` proxy), rồi các proxy
+    "Hoạt động" được chia cho Gmail mới: proxy chưa có Gmail nào trước, hết thì dùng chung proxy đang ít Gmail nhất. Bảng kết
+    quả ghi proxy của từng Gmail.
 - Bốn trạng thái đặt bằng tay: Chưa dùng, Đang dùng, Cần xác minh, Bị khóa. Chọn nhiều dòng để đổi trạng thái hoặc xóa.
 - Mật khẩu, khóa 2FA và mã dự phòng được mã hóa khi lưu bằng `SC_ENCRYPTION_KEY`. Mất khóa này thì không giải mã lại được,
   nên sao lưu cùng `.env`.
 - **Thêm Gmail là xong (D34)**, cho người có thêm `profiles.manage`: chỉ gõ email + mật khẩu rồi "Thêm tài khoản" là có một
-  profile riêng (tên = email, Windows, chỉ giữ Gmail đó) gắn proxy "Sống" đang ít profile dùng nhất, dùng được ngay trong
+  profile riêng (tên = email, Windows, chỉ giữ Gmail đó) gắn proxy "Sống" đang ít Gmail dùng nhất (D35), dùng được ngay trong
   chat. Phần "Profile và proxy" của form cho chọn: tự chọn (mặc định, kiểm sống 3 proxy đầu, bỏ proxy Việt Nam), chọn trong
   kho, dán proxy mới (cần `proxies.manage`, proxy mới vào kho), hoặc không gắn. Các ô khác nằm trong "Thông tin khác".
   - Không có proxy sống thì profile chưa có proxy, thông báo nói cách sửa; bấm "Gắn proxy" ở cột Profile khi đã có proxy sống.

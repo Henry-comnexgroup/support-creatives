@@ -48,6 +48,9 @@ Một kho tài khoản Gmail dùng chung, để biết mỗi tài khoản đang 
    cả ba quyền của module.
 6. Dán danh sách: mỗi dòng **`email` + dấu ngăn + `mật khẩu`**.
    - Dấu ngăn tự nhận, không phải chọn: email kết thúc ở ký tự đầu tiên thuộc `|` `:` `;` `,` hoặc tab.
+     **Sửa bởi D35** (`SPEC-amend-d35.md`): dấu cách cũng là dấu ngăn (người bán dán `email  mật khẩu`). Dấu ngăn là một trong
+     `|` `:` `;` `,` (khoảng trắng quanh nó bỏ đi) hoặc một hay nhiều dấu cách/tab; email không chứa dấu cách nên mọi dòng cũ đọc
+     như trước.
    - Phần còn lại của dòng (bỏ khoảng trắng hai đầu) là mật khẩu, nên mật khẩu chứa các ký tự trên vẫn đúng.
    - Các thông tin khác (email khôi phục, khóa 2FA, mã dự phòng...) nhập sau ở panel sửa.
    - Email đã có, hoặc lặp lại trong cùng lần dán, thì **bỏ qua**, không ghi đè.
@@ -113,6 +116,12 @@ Menu "Gmail" ở nhóm chính, cần quyền `gmail.view`.
   - kết quả: số dòng thêm, số dòng trùng (bỏ qua), các dòng lỗi kèm số dòng và lý do (email sai, thiếu mật khẩu)
   - tối đa 5.000 dòng mỗi lần
   - (D34) ô "Tạo profile và tự gắn proxy cho mỗi tài khoản mới" của `profiles`; mỗi lần nhập tự tạo tối đa 100 profile
+  - (D35) ô "Trạng thái của tài khoản mới", mặc định **Đang dùng** (form thêm một Gmail vẫn mặc định "Chưa dùng"); trạng thái lạ
+    thì không thêm gì
+  - (D35) ô "Danh sách proxy" của `profiles` (cần thêm `profiles.manage` và `proxies.manage`) cạnh ô Gmail: proxy được lưu và
+    kiểm tra **trước** khi Gmail được lưu, proxy sống được chia cho các Gmail mới; một trong hai ô được để trống; bảng kết quả có
+    phần Proxy và "Proxy của từng Gmail". Chỗ gắn: `import_input_template`, `import_input_fields`, `prepare_import`,
+    `import_result_template`, `ExtContext.prepared` (chi tiết `SPEC-amend-d35.md`)
 
 ## Hợp đồng cho module khác
 

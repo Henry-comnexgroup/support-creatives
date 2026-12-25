@@ -428,7 +428,7 @@ kiểm bằng `git diff origin/main main -- README.md`), `CAPABILITY-MAP.md` (d�
 
 **Acceptance criteria:**
 
-- [ ] Merge không xung đột (hoặc người dùng đã quyết cách gộp); app healthy; e2e xanh.
+- [x] Merge không xung đột (hoặc người dùng đã quyết cách gộp); app healthy; e2e xanh. (2026-12-26: merge `b4d4594` không xung đột, app healthy, e2e 42 passed / 1 skipped)
 - [ ] Người dùng xác nhận Success Criteria 7 bằng Gmail thật.
 
 **Verification:** e2e xanh trên `http://localhost:8000`; người dùng xác nhận.

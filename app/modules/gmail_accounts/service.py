@@ -75,6 +75,8 @@ class ImportResult:
     errors: list[tuple[int, str, str]] = field(default_factory=list)
     added_ids: list[int] = field(default_factory=list)  # the new accounts, in line order
     notes: list[str] = field(default_factory=list)  # what extensions did with them (D34)
+    # (template, its extension's prepared value): extensions' parts of the result panel (D35)
+    sections: list[tuple[str, Any]] = field(default_factory=list)
 
 
 # ---------- usage by other modules ----------
@@ -136,6 +138,7 @@ class ExtContext:
     state: Any
     actor: User
     permissions: frozenset[str]
+    prepared: Any = None  # D35: what this extension's prepare_import returned, for after_import
 
 
 class ExtFormError(Exception):
@@ -164,6 +167,7 @@ FormValues = Mapping[str, Any]
 Prepare = Callable[[ExtContext, FormValues], Awaitable[Any]]
 AfterCreate = Callable[[ExtContext, CreatedAccount, Any], Awaitable[list[ExtNote]]]
 AfterImport = Callable[[ExtContext, list[int], FormValues], list[str]]
+PrepareImport = Callable[[ExtContext, FormValues], Awaitable[Any]]
 BeforeDelete = Callable[[ExtContext, Session, GmailAccount], DeletePlan]
 
 
@@ -194,6 +198,15 @@ class AccountExtension:
     # new accounts' ids; it returns lines for the result panel (runs in the threadpool)
     import_template: str = ""
     after_import: AfterImport | None = None
+    # D35, a box of its own beside the Gmail box (template gets `ext_values`, `ext_errors`), named
+    # by `import_input_fields` so a paste with every box empty is refused before anything runs.
+    # `prepare_import` reads it before any account is saved (ExtFormError refuses the paste with
+    # nothing saved). A value it returns, even for an empty box, reaches `after_import` as
+    # `ctx.prepared` and `import_result_template` as `info`; None shows no part.
+    import_input_template: str = ""
+    import_input_fields: tuple[str, ...] = ()
+    prepare_import: PrepareImport | None = None
+    import_result_template: str = ""
     # deleting (holders of its manage permission): its plan for each account, and a sentence
     # added to the bulk delete confirmation
     before_delete: BeforeDelete | None = None
@@ -375,9 +388,20 @@ def set_status_many(db: Session, ids: list[int], status: str) -> int:
     return len(accounts)
 
 
-def import_accounts(db: Session, cipher: Cipher, text: str) -> ImportResult:
-    """Add every readable line; emails already stored or repeated in the paste are only counted."""
-    parsed = parse_many(text)  # raises AccountLineError over the line limit
+IMPORT_STATUS = "active"  # D35: a pasted list is meant to be used, so "Đang dùng" by default
+
+
+def import_accounts(
+    db: Session, cipher: Cipher, text: str, status: str = IMPORT_STATUS
+) -> ImportResult:
+    """Add every readable line with `status`; emails already stored or repeated are only counted.
+
+    Raises AccountLineError over the line limit, GmailActionError for an unknown status (before
+    anything is added).
+    """
+    if status not in STATUSES:
+        raise GmailActionError("Trạng thái không hợp lệ.")
+    parsed = parse_many(text)
     result = ImportResult(errors=parsed.errors)
     wanted = {item.email for _number, item in parsed.items}
     seen = set(db.scalars(select(GmailAccount.email).where(GmailAccount.email.in_(wanted))))
@@ -387,7 +411,9 @@ def import_accounts(db: Session, cipher: Cipher, text: str) -> ImportResult:
             result.duplicates += 1
             continue
         seen.add(item.email)
-        account = GmailAccount(email=item.email, password_encrypted=cipher.encrypt(item.password))
+        account = GmailAccount(
+            email=item.email, password_encrypted=cipher.encrypt(item.password), status=status
+        )
         db.add(account)
         added.append(account)
         result.added += 1

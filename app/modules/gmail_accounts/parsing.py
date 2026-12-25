@@ -1,7 +1,9 @@
 """Read pasted account lines: `email`, a separator, then the password.
 
-The separator is whichever of | : ; , or a tab comes first after the email, so a password may
-contain any of them. Nothing else is read from a line; recovery data is added in the edit panel.
+The separator is the first one after the email: one of | : ; , with any spaces around it, or a
+run of spaces or tabs (D35: sellers paste `email  password`). The password is the rest of the
+line, so it may contain any of them. Nothing else is read from a line; recovery data is added in
+the edit panel.
 """
 
 import re
@@ -10,7 +12,7 @@ from dataclasses import dataclass, field
 MAX_LINES = 5000
 MAX_PASSWORD = 200
 MAX_EMAIL = 254
-SEPARATORS = "|:;,\t"
+_SEPARATOR = re.compile(r"\s*[|:;,]\s*|\s+")
 _LOCAL = re.compile(r"^[A-Za-z0-9._%+'-]{1,64}$")
 _LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
 _DOMAIN = re.compile(rf"^{_LABEL}(?:\.{_LABEL})+$")
@@ -40,12 +42,16 @@ def valid_email(value: str) -> bool:
 
 
 def _split(line: str) -> tuple[str, str]:
-    """(email part, password part): the line is cut at the first separator after the email."""
+    """(email part, password part): the line is cut at the first separator after the email.
+
+    `a@x.org  p#1`, `a@x.org | p#1` and `a@x.org:p#1` read the same. An email holds no space or
+    separator character, so the first match always ends the email.
+    """
     text = line.strip()
-    cut = next((i for i, char in enumerate(text) if char in SEPARATORS), None)
-    if cut is None:
+    match = _SEPARATOR.search(text)
+    if match is None:
         return text.lower(), ""
-    return text[:cut].strip().lower(), text[cut + 1 :].strip()
+    return text[: match.start()].lower(), text[match.end() :].strip()
 
 
 def label_of(line: str) -> str:

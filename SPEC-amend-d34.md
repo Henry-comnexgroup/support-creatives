@@ -56,7 +56,8 @@ Người dùng: quản trị viên, hoặc nhóm quyền có `gmail.manage` và 
 3. **"Proxy đang hoạt động"** là proxy có trạng thái "Sống" (`ok`) ở lần kiểm gần nhất. Proxy "Lỗi" hay "Chưa kiểm tra" không
    bao giờ được tự gắn.
 4. **Thứ tự tự chọn proxy:** proxy chưa profile nào dùng trước, rồi proxy ít profile dùng nhất, rồi độ trễ thấp hơn, rồi `id`
-   nhỏ hơn. Nhập nhiều Gmail một lần thì tính cả các proxy vừa gắn trong lượt đó, để chia đều. Hết proxy chưa ai dùng thì dùng
+   nhỏ hơn. **Sửa bởi D35** (`SPEC-amend-d35.md`, 2026-12-26): đếm số **Gmail** trong các profile dùng proxy thay vì số profile
+   (profile không giữ Gmail nào không làm proxy "bận"), áp cho mọi chỗ tự chọn. Nhập nhiều Gmail một lần thì tính cả các proxy vừa gắn trong lượt đó, để chia đều. Hết proxy chưa ai dùng thì dùng
    chung (D15 cho phép, câu hỏi 2). Bỏ qua proxy ở Việt Nam (câu hỏi 5).
 5. **Không có proxy nào đủ điều kiện:** vẫn thêm Gmail và tạo profile **không proxy**, rồi báo rõ: "Chưa có proxy sống nên profile
    “a@gmail.com” chưa có proxy. Kiểm tra lại proxy ở trang Proxy rồi bấm Gắn proxy." Gmail đó chưa hiện trong chat cho tới khi

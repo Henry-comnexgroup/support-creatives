@@ -1,0 +1,187 @@
+# Implementation Plan: sửa đổi D35 — dán nhiều proxy và nhiều Gmail một lần (support-creatives)
+
+Spec: `SPEC-amend-d35.md` (đã duyệt 2026-12-25, cả năm câu theo đề xuất). Bản đồ: `CAPABILITY-MAP.md` (D35). Chi tiết từng task:
+`tasks/d35-todo.md`. Trạng thái: **đã duyệt** ngày 2026-12-25 (người dùng: "Duyệt làm tất cả các task"; chờ D34 thì theo dõi nhánh D34 rồi làm tiếp,
+không dừng). Spec đổi thì sửa plan trước khi làm.
+
+Plan nằm ở file riêng (không dùng `tasks/plan.md`), như các nhánh trước.
+
+## Overview
+
+Worktree `import-munty-email`, nhánh `vu-diep/import-munty-email`, **xếp chồng lên nhánh D34** `vu-diep/xu-ly-gmail-voi-profile-proxy`
+(câu hỏi 1 của spec). Lúc viết plan, nhánh D34 mới có commit tài liệu (`7fcd42c`); D34 Task 1 đang làm, chưa commit, ở worktree
+`xu-ly-gmail-voi-profile-proxy` của session khác. Không migration, không thư viện mới.
+
+Bốn phần, mỗi phần để lại hệ thống chạy được:
+
+- **Phase 1** (Task 1–2): làm được ngay, không cần code D34. Dòng Gmail nhận dấu cách; `/proxies` nhập "Tự nhận" lưu kết quả dò
+  loại thành "Hoạt động".
+- **Phase 2** (Task 3–4): cần D34 Task 1 và Task 9 đã commit. Nhập proxy có kiểm tra để dùng chung; tự chọn proxy đếm theo Gmail.
+- **Phase 3** (Task 5–8): cần D34 Task 11–12 đã commit. Panel nhập có ô trạng thái, ô Proxy, bảng email → proxy.
+- **Phase 4** (Task 9–11): giao diện hai ô, tài liệu, e2e, soát trên bench.
+
+## Architecture Decisions
+
+### Xếp chồng lên D34, theo nhịp của D34
+
+- Nhánh này rebase lên đầu nhánh D34 mỗi khi D34 có commit mới mà task kế cần (nhánh chưa push nên rebase được). Không sửa file của
+  D34 khi D34 chưa commit chúng; không chạm worktree của D34.
+- Task nào cần code D34 thì ghi rõ "Phụ thuộc D34 Task N". Tới task đó mà D34 chưa có commit tương ứng thì **dừng và báo**, không
+  tự viết trước phần của D34.
+- Trước Task 3, 4, 5, 6, đọc lại code D34 thật (`AccountExtension`, `after_import`, `load_candidates`, `find_existing`); tên trong
+  plan này lấy từ `tasks/d34-plan.md` và có thể khác một chút.
+- PR: sau PR của D34. Khi PR D34 đã mở thì PR D35 nhắm vào nhánh D34, D34 merge xong thì đổi sang `main` (như PR #2–#6). Push chỉ khi
+  người dùng đồng ý.
+
+### Đọc dòng Gmail (Task 1)
+
+- `_split` dùng regex `\s*[|:;,]\s*|\s+` (đã thử: `a@x.org  p`, `a@x.org | p`, `a@x.org||p` → `|p`, `a@x.org ||x` → `|x`, tab, `:`
+  có dấu cách). Hằng `SEPARATORS` được thay bằng regex (không chỗ nào khác dùng, đã grep).
+- Câu lỗi "Mỗi dòng dạng email|mật khẩu." giữ nguyên; chữ hướng dẫn của panel sửa ở Task 5 (cùng file template với D34 Task 11).
+
+### Nhập proxy có kiểm tra nằm ở `proxies.service` (Task 2–3)
+
+- `_resolve_auto` chuyển từ `proxies/routes.py` sang `proxies/service.py` thành
+  `async def import_and_check(state, parsed, *, check_known_schemes=False) -> ImportResult` (`state` là `app.state`, như
+  `_resolve_auto` cũ; chốt ở Task 2). `profiles` gọi được mà không import `proxies.routes`.
+- `check_known_schemes=False` (trang `/proxies`): như cũ, chỉ dò dòng "Tự nhận"; khác cũ ở chỗ `CheckResult` của loại dò ra được
+  lưu bằng `apply_check_result` vào proxy vừa thêm. Dòng có ghi loại vẫn "Chưa kiểm tra".
+- `check_known_schemes=True` (ô Proxy ở panel Gmail, Task 3):
+  - mỗi dòng trước tiên tìm proxy có sẵn bằng `find_existing(db, host, port, username, scheme | None)` của D34 Task 9 (dòng "Tự
+    nhận" thì `scheme=None`);
+  - có sẵn → kiểm lại bằng loại đã lưu, đếm "trùng";
+  - chưa có, "Tự nhận" → dò loại; không ra thì là dòng lỗi, không lưu;
+  - chưa có, có ghi loại → lưu rồi kiểm.
+  Mọi lần dò/kiểm chạy chung một `asyncio.Semaphore(settings.proxy_check_concurrency)`. Phần database chạy trong threadpool với
+  `sessionmaker()`, như `proxies.routes.import_submit`.
+- Không tạo kiểu kết quả thứ hai (chốt ở Task 2): `ImportResult` có sẵn thêm `ids` (mọi proxy ô dán nhắc tới, theo thứ tự dòng,
+  không lặp), `new_ids`, `alive`, `dead`; template `/proxies` không đổi. `errors` vẫn là (số dòng, dòng, lý do) như trang `/proxies`;
+  ô Proxy ở panel Gmail (Task 7) đổi cột dòng thành `host:port` hoặc rỗng trước khi hiện, để không lộ mật khẩu.
+
+### Tự chọn proxy đếm theo Gmail (Task 4)
+
+- Chỉ sửa chỗ D34 đếm "số profile dùng proxy" (`load_candidates` hoặc tên D34 dùng thật): đếm
+  `ProfileGmailAccount` join `Profile` theo `Profile.proxy_id`. `pick_proxies` không đổi (vẫn nhận `users`), nên form thêm, "Gắn
+  proxy", "Tạo profile", lượt nhập của D34 cùng đổi theo một chỗ.
+- Test của D34 có ca nào dựa vào cách đếm cũ thì sửa ca đó cho đúng luật mới, ghi trong commit; không xóa test.
+
+### Panel nhập: chỗ gắn mới của `gmail-accounts` (Task 5–6)
+
+- Ô "Trạng thái của tài khoản mới" là của `gmail-accounts`: `import_accounts(db, cipher, text, status="active")`; giá trị lạ → 422
+  ở panel (không âm thầm đổi).
+- Thay đổi trong `AccountExtension` (D34), chốt ở Task 6 sau khi đọc code D34 thật, **không đổi chữ ký** `after_import` của D34:
+  - thêm `prepare_import(ctx, values) -> Awaitable[Any | None]`, chạy **trước** khi lưu Gmail; trả `None` khi phần của nó trống;
+    ném `ExtFormError` (422, chưa lưu gì) hoặc lỗi 403;
+  - thêm `import_input_template` (ô của phần gắn, nhận `ext_values`, `ext_errors`);
+  - thêm `import_result_template`, render với `info` là giá trị `prepare_import` trả về (`ImportResult.sections`);
+  - `ExtContext.prepared`: route đưa giá trị `prepare_import` của phần gắn đó vào `ctx` khi gọi `after_import`; `after_import` được
+    thêm vào chính đối tượng đó những gì phần kết quả cần (bảng email → proxy ở Task 8).
+- Thứ tự trong route `POST /gmail/import` (thành `async def`):
+  1. đọc trạng thái;
+  2. `parse_many` ô Gmail (quá 5.000 dòng → 422);
+  3. `prepare_import` của từng phần gắn mà người gọi có `manage_permission`;
+  4. ô Gmail trống và mọi `prepare_import` trả `None` → 422 "Dán ít nhất một dòng proxy hoặc Gmail." (không có phần gắn thì giữ câu
+     cũ);
+  5. lưu Gmail (threadpool);
+  6. `after_import` khi ô "Tạo profile" bật (như D34).
+
+### Ô Proxy và bảng chia proxy ở `profiles` (Task 7–8)
+
+- `prepare_import` của `profiles`:
+  - ô `proxy_text` trống → `None`;
+  - có chữ mà thiếu `proxies.manage` → 403;
+  - `proxies.parsing.parse_many(text, AUTO)` (quá 5.000 dòng → `ExtFormError`);
+  - `import_and_check(check_known_schemes=True)` → `ImportResult`.
+  Proxy được lưu và kiểm ở bước này, trước khi có Gmail nào được lưu (thứ tự của spec).
+- `after_import` gọi `create_for_gmails` của D34 (proxy đã nằm trong database với trạng thái mới), lấy thêm danh sách
+  `(gmail_id, proxy_id | None)` theo thứ tự dòng. Task 8 cho `create_for_gmails` trả danh sách này nếu D34 chưa trả.
+- Template `_gmail_import_result.html` (mới):
+  - khối Proxy: thêm, trùng, lỗi, sống, chết;
+  - khối Profile: ghi chú của D34;
+  - bảng email → proxy: tối đa 100 dòng (giới hạn 100 profile mỗi lần nhập của D34), nhãn "mới" khi `proxy_id in new_ids`,
+    "Chưa có proxy"; hiện cả khi ô Proxy trống.
+  `Made` của D34 đã có email; nhãn proxy lấy bằng `get_proxies`, một truy vấn.
+- Chốt ở Task 8: phần gắn khai báo tên ô của nó (`import_input_fields`), route từ chối "cả hai ô trống" **trước** khi gọi
+  `prepare_import`; nhờ vậy `prepare_import` của `profiles` trả giá trị cả khi ô Proxy trống, để bảng vẫn hiện.
+- Ô Proxy là một template riêng (`import_input_template`) để panel đặt nó cạnh ô Gmail (Task 9); ô "Tạo profile" của D34 vẫn ở
+  `import_template`.
+
+### Giao diện hai ô (Task 9)
+
+- Lưới hai cột trong `_import_panel.html` (Proxy trái, Gmail phải). Chốt ở Task 9: lưới `auto-fit` cột tối thiểu 300 px nên tự xếp
+  dọc khi hẹp (không cần mốc 720 px), panel rộng 880 px chỉ khi có đủ hai ô (`.panel:has(...)`). App tắt CSS chỉ báo mặc định của
+  htmx, nên form có `hx-disabled-elt` cho nút "Nhập" và một dòng chữ "Đang nhập, proxy dán vào đang được kiểm tra…" hiện theo lớp
+  `htmx-request`.
+
+## Task List
+
+### Phase 1: không cần code D34
+
+- [x] Task 1: Dòng Gmail nhận dấu cách làm dấu ngăn
+- [x] Task 2: `/proxies` nhập "Tự nhận" lưu kết quả dò loại; `import_and_check` ở `proxies.service`
+
+### Checkpoint 1: sau Task 1–2
+
+- [ ] Gate xanh; dòng `a@x.org  p#1` đọc đúng; nhập `host:port:user:pass` sống ở `/proxies` ra "Hoạt động" (test integration)
+
+### Phase 2: cần D34 Task 1 và Task 9
+
+- [x] Task 3: `import_and_check(check_known_schemes=True)`: kiểm dòng có loại, kiểm lại proxy đã có, trả id (phụ thuộc D34 Task 9)
+- [x] Task 4: Tự chọn proxy đếm theo số Gmail (phụ thuộc D34 Task 1)
+
+### Checkpoint 2: sau Task 3–4
+
+- [x] Gate xanh; Success Criteria 3 của spec có test; test của D34 vẫn xanh với cách đếm mới
+
+### Phase 3: panel nhập (cần D34 Task 11–12)
+
+- [x] Task 5: Ô "Trạng thái của tài khoản mới" (mặc định Đang dùng) và chữ hướng dẫn dấu cách
+- [x] Task 6: Chỗ gắn `prepare_import`, `after_import(prepared)`, `import_result_template`; route nhập thành async
+- [x] Task 7: `profiles`: ô Proxy trong panel nhập, kết quả phần Proxy
+- [x] Task 8: `profiles`: bảng email → proxy; luồng đủ của Success Criteria 2
+
+### Checkpoint 3: sau Task 5–8
+
+- [x] Gate xanh; Success Criteria 1–6 của spec có test integration tương ứng. Image Linux bỏ qua vì ổ D còn 2,4 GB (như D34)
+
+### Phase 4: giao diện, tài liệu, bench
+
+- [x] Task 9: Hai ô cạnh nhau, xếp dọc khi hẹp; nút "Nhập" đang chạy; test trình duyệt
+- [x] Task 10: Tài liệu và e2e
+- [ ] Task 11: Soát trên bench
+
+### Checkpoint cuối
+
+- [ ] Success Criteria 1–7 của spec đạt; người dùng soát trên bench; chờ người dùng đồng ý rồi mới push và mở PR
+
+## Thứ tự và việc làm song song
+
+```
+Task 1 ─────────────────────────────── Task 5 ── Task 6 ── Task 7 ── Task 8 ── Task 9 ── Task 10 ── Task 11
+Task 2 ── Task 3 (D34 T9) ────────────────────────────────┘          │
+          Task 4 (D34 T1) ───────────────────────────────────────────┘
+                                       (Task 5, 6 cần D34 T11–T12)
+```
+
+Task 1 và Task 2 làm song song được (khác file). Mọi task còn lại làm tuần tự trong worktree này; không chia agent vì các task
+chạm chung `gmail_extension.py` và `routes.py`.
+
+## Risks and Mitigations
+
+| Rủi ro | Mức | Cách giảm |
+|---|---|---|
+| D34 (session khác) đổi hợp đồng so với `tasks/d34-plan.md` | Cao | Đọc code D34 thật trước Task 3–8; chỉ bắt đầu Phase 3 khi D34 Task 12 đã commit; dừng và báo nếu hợp đồng khác nhiều |
+| Xung đột khi rebase ở `proxies/service.py` (D34 Task 1 thêm `alive_proxies`, Task 9 thêm `find_existing`) | Vừa | Hàm mới của D35 đặt ở đoạn riêng (`# ---------- import ----------`); rebase sau mỗi commit D34 liên quan |
+| Đổi dấu ngăn đọc khác dòng cũ | Vừa | Task 1 giữ nguyên mọi ca test cũ của D16, thêm ca dấu cách; không có dòng email hợp lệ nào chứa dấu cách |
+| Lượt nhập chờ lâu khi nhiều proxy chết | Vừa | Spec chấp nhận (khoảng 50 giây cho 100 proxy chết); kiểm song song theo `SC_PROXY_CHECK_CONCURRENCY`; nút "Nhập" hiện đang chạy; test dùng cổng đóng (lỗi ngay) |
+| Lộ mật khẩu proxy ở dòng lỗi (trang `/proxies` hiện cả dòng khi sai định dạng) | Vừa | ô Proxy chỉ hiện `host:port` ở dòng lỗi (Task 7); test kiểm chuỗi mật khẩu không có trong phản hồi; trang `/proxies` giữ như cũ (ngoài phạm vi) |
+| Đổi cách đếm làm test D34 đỏ | Thấp | Task 4 sửa các ca đó theo luật mới, ghi trong commit |
+| Bench `main` chưa có D34 lúc soát D35 | Vừa | Merge nhánh D35 vào bench mang theo commit D34; lấy khóa bench và báo session D34 qua người dùng nếu D34 đang soát |
+
+## Open Questions
+
+**Đã chốt** ngày 2026-12-25: người dùng trả lời "Duyệt làm tất cả các task", nên chờ D34 thì **theo dõi nhánh D34 và làm tiếp**
+mỗi khi D34 có commit cần, không dừng. Câu hỏi cũ giữ lại để tra:
+
+1. Phase 1 (Task 1–2) bắt đầu ngay khi bạn duyệt plan. Sau đó, nếu D34 chưa commit Task 1 và Task 9, tôi dừng và báo. Đề xuất: **dừng và
+   báo**, không tự theo dõi nhánh D34 rồi chạy tiếp. Cách khác: tôi theo dõi nhánh D34 và làm tiếp mỗi khi D34 có commit cần.

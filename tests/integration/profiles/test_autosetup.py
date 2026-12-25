@@ -24,14 +24,49 @@ def test_alive_proxies_are_the_ones_that_passed_their_last_check(db: Session) ->
     assert [p.id for p in proxy_service.alive_proxies(db)] == [ok.id]
 
 
-def test_candidates_count_the_profiles_using_each_proxy(db: Session) -> None:
+def test_candidates_count_the_gmail_accounts_reaching_each_proxy(db: Session) -> None:
+    # D35: "no Gmail on it yet" is what makes a proxy free, so accounts are counted, not profiles
     busy = add_proxy(db, "10.0.0.1", status="ok", latency_ms=80, country_code="US")
     idle = add_proxy(db, "10.0.0.2", status="ok")
-    add_profile(db, "A", proxy_id=busy.id)
-    add_profile(db, "B", proxy_id=busy.id)
+    shared = add_profile(db, "A", proxy_id=busy.id)
+    link(db, shared, add_gmail(db, "a1@gmail.com"))
+    link(db, shared, add_gmail(db, "a2@gmail.com"))
+    link(db, add_profile(db, "B", proxy_id=busy.id), add_gmail(db, "b@gmail.com"))
+    add_profile(db, "Không Gmail", proxy_id=idle.id)
     found = {c.proxy_id: c for c in autosetup.load_candidates(db)}
-    assert found[busy.id] == autosetup.Candidate(busy.id, 2, 80, "US")
+    assert found[busy.id] == autosetup.Candidate(busy.id, 3, 80, "US")
     assert found[idle.id].users == 0
+
+
+def test_a_proxy_whose_profile_holds_no_gmail_is_picked_first(
+    app: FastAPI, db: Session, admin: User, generator: FakeGenerator
+) -> None:
+    with_one = add_proxy(db, "10.0.0.1", status="ok", latency_ms=10)
+    without = add_proxy(db, "10.0.0.2", status="ok", latency_ms=90)
+    link(db, add_profile(db, "Có Gmail", proxy_id=with_one.id), add_gmail(db, "x@gmail.com"))
+    add_profile(db, "Trống", proxy_id=without.id)
+    account = add_gmail(db, "a@gmail.com")
+
+    result = autosetup.create_for_gmails(db, app.state.settings, admin, [account.id], generator)
+
+    assert [m.proxy_id for m in result.made] == [without.id]
+
+
+def test_three_accounts_on_one_profile_weigh_more_than_two_profiles_of_one(
+    db: Session,
+) -> None:
+    crowded = add_proxy(db, "10.0.0.1", status="ok")
+    spread = add_proxy(db, "10.0.0.2", status="ok")
+    one = add_profile(db, "Ba Gmail", proxy_id=crowded.id)
+    for n in range(3):
+        link(db, one, add_gmail(db, f"c{n}@gmail.com"))
+    for n in range(2):
+        link(db, add_profile(db, f"P{n}", proxy_id=spread.id), add_gmail(db, f"s{n}@gmail.com"))
+
+    assert [c.proxy_id for c in autosetup.rank(autosetup.load_candidates(db))] == [
+        spread.id,
+        crowded.id,
+    ]
 
 
 def test_the_profile_is_named_after_the_email(db: Session) -> None:

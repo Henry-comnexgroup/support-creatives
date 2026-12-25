@@ -113,7 +113,7 @@ def test_viewers_see_the_column_but_no_buttons(
 def test_make_a_profile_for_one_account(client: TestClient, db: Session) -> None:
     busy = add_proxy(db, "10.0.0.1", status="ok", country_code="US", exit_ip="203.0.113.1")
     idle = add_proxy(db, "10.0.0.2", status="ok", country_code="US", exit_ip="203.0.113.5")
-    add_profile(db, "Máy khác", proxy_id=busy.id)
+    link(db, add_profile(db, "Máy khác", proxy_id=busy.id), add_gmail(db, "khac@gmail.com"))  # D35
     account = add_gmail(db, "a@gmail.com")
 
     response = client.post("/profiles/from-gmail", data={"ids": [account.id]})
@@ -197,7 +197,7 @@ def test_making_profiles_needs_the_csrf_token(client: TestClient, db: Session) -
 def test_attach_a_live_proxy_to_a_profile_without_one(client: TestClient, db: Session) -> None:
     busy = add_proxy(db, "10.0.0.1", status="ok", country_code="US", exit_ip="203.0.113.1")
     idle = add_proxy(db, "10.0.0.2", status="ok", country_code="US", exit_ip="203.0.113.5")
-    add_profile(db, "Máy khác", proxy_id=busy.id)
+    link(db, add_profile(db, "Máy khác", proxy_id=busy.id), add_gmail(db, "khac@gmail.com"))  # D35
     profile = add_profile(db, "a@gmail.com", notes="giữ nguyên")
     account = add_gmail(db, "a@gmail.com")
     link(db, profile, account)
