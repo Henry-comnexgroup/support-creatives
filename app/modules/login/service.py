@@ -66,13 +66,14 @@ def main(app: FastAPI, profile_id: int, url: str = LOGIN_URL) -> tuple[bool, str
 
         # Gắn password
         xpath_use_password = page.locator("xpath=" + use_password)
-        await xpath_use_password.wait_for(timeout=5000)   # chờ tối đa 5 giây, trả về ngay khi phần tử hiện
+        # chờ tối đa 5 giây, trả về ngay khi phần tử hiện
+        await xpath_use_password.wait_for(timeout=5000)
         await xpath_use_password.click()
 
-        
         await page.locator("xpath=" + input_password).fill(password)
         xpath_password_confirm = page.locator("xpath=" + password_confirm)
-        await xpath_password_confirm.wait_for(timeout=5000)  # chờ tối đa 5 giây, trả về ngay khi phần tử hiện
+        # chờ tối đa 5 giây, trả về ngay khi phần tử hiện
+        await xpath_password_confirm.wait_for(timeout=5000)
         await xpath_password_confirm.click()
 
         # Kiểm tra đăng nhập: chờ thông báo lỗi một lúc, không thấy thì coi là thành công

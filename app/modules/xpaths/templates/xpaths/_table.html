@@ -4,7 +4,7 @@
   {% for x in page.items %}
   {% include "xpaths/_row.html" %}
   {% else %}
-  {{ empty_row(4, "Chưa có XPath nào khớp bộ lọc.", "Thêm XPath để code gọi theo mã định danh.") }}
+  {{ empty_row(4, "Chưa có XPath nào khớp bộ lọc.") }}
   {% endfor %}
 {% endcall %}
 {{ pagination(page, "/xpaths", params, target="#xpaths-table") }}

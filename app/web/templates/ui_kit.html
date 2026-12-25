@@ -3,7 +3,7 @@
 {% block title %}Bộ giao diện{% endblock %}
 {% block content %}
 <div data-ui="page-header">
-{% call page_header("Bộ giao diện", "Mọi thành phần dùng chung. Trang này chỉ có khi chưa chạy thật (SC_ENV khác prod).") %}
+{% call page_header("Bộ giao diện") %}
   {{ search_box(placeholder="Tìm theo tên, IP…") }}
   {{ button("Thêm mới", "primary", "plus", attrs={"hx-get": "/_ui/panel-demo", "hx-target": "#panel-body"}) }}
 {% endcall %}
@@ -50,7 +50,7 @@
 <section class="box" data-ui="empty">
   <h2>Bảng trống</h2>
   {% call table(["Tên", "Trạng thái"]) %}
-    {{ empty_row(2, "Chưa có dữ liệu", "Bấm “Thêm mới” để tạo bản ghi đầu tiên.") }}
+    {{ empty_row(2, "Chưa có dữ liệu") }}
   {% endcall %}
 </section>
 

@@ -94,7 +94,8 @@ Module này quản lý thông tin profile. Việc mở/tắt trình duyệt do `
     - qua hộp xác nhận nói rõ cookie và phiên đăng nhập trong thư mục dữ liệu mất luôn, không lấy lại được;
     - xóa được một dòng hoặc nhiều dòng đã chọn;
     - profile đang mở trình duyệt thì bị chặn (khi có `browser-runtime`).
-12. **Quyền:** `profiles.view` và `profiles.manage`; nhóm `member` mặc định có cả hai, như proxy và Gmail.
+12. **Quyền:** `profiles.view` và `profiles.manage`; nhóm `member` mặc định có cả hai, như proxy và Gmail. **Sửa bởi D27**
+    (`SPEC-amend-d26-d31.md`): từ 2026-12-25 không cấp mặc định cho ai; trang chủ chỉ chuyển sang `/profiles` cho người có quyền.
 13. **Ghi chú:** không bắt buộc, tối đa 500 ký tự.
 14. **Trang chủ `/`:** hiện vẫn ghi "Chưa có module nào", không còn đúng. Người có `profiles.view` vào `/` thì được chuyển
     sang `/profiles`; người không có quyền đó vẫn thấy trang chủ, đổi nội dung thành "Chọn một mục ở menu bên trái".
@@ -103,8 +104,8 @@ Module này quản lý thông tin profile. Việc mở/tắt trình duyệt do `
 
 | Mã | Ý nghĩa | Mặc định |
 |---|---|---|
-| `profiles.view` | Xem danh sách profile, tóm tắt fingerprint | `member` (và `admin`) |
-| `profiles.manage` | Thêm, sửa, xóa, nhân bản, gán proxy và Gmail, tạo lại fingerprint | `member` (và `admin`) |
+| `profiles.view` | Xem danh sách profile, tóm tắt fingerprint | không ai (D27, trước đó `member`) (và `admin`) |
+| `profiles.manage` | Thêm, sửa, xóa, nhân bản, gán proxy và Gmail, tạo lại fingerprint | không ai (D27, trước đó `member`) (và `admin`) |
 
 ## Dữ liệu (migration `0006_profiles`)
 

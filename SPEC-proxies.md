@@ -35,14 +35,14 @@ Có một kho proxy để gán cho profile trình duyệt, và biết proxy nào
    Không gửi IP đi đâu để tra.
 5. IP ra lấy bằng một request qua proxy tới dịch vụ trả IP công khai, mặc định `https://api.ipify.org?format=json`,
    đổi được bằng `SC_PROXY_CHECK_URL`. Request này không mang dữ liệu nào của app.
-6. Nhóm `member` mặc định có cả hai quyền của module này.
+6. Nhóm `member` mặc định có cả hai quyền của module này. **Sửa bởi D27** (`SPEC-amend-d26-d31.md`): từ 2026-12-25 không cấp mặc định cho ai, Thành viên chỉ còn Chat và Kho media.
 
 ## Quyền
 
 | Mã | Ý nghĩa | Mặc định |
 |---|---|---|
-| `proxies.view` | Xem danh sách proxy | `member` (và `admin`) |
-| `proxies.manage` | Thêm, sửa, xóa, nhập hàng loạt, kiểm tra, xem mật khẩu proxy | `member` (và `admin`) |
+| `proxies.view` | Xem danh sách proxy | không ai (D27, trước đó `member`) (và `admin`) |
+| `proxies.manage` | Thêm, sửa, xóa, nhập hàng loạt, kiểm tra, xem mật khẩu proxy | không ai (D27, trước đó `member`) (và `admin`) |
 
 ## Dữ liệu (migration `0003_proxies`)
 
@@ -199,4 +199,4 @@ Không còn. Duyệt ngày 2026-12-24 không kèm câu trả lời, nên chốt 
 2. Bốn định dạng dòng ở trên là đủ.
 3. Lấy IP ra qua `https://api.ipify.org?format=json`.
 4. Chưa có proxy thật: e2e kiểm tra trường hợp lỗi; trường hợp thành công kiểm tra bằng proxy tạm trong test integration.
-5. Nhóm `member` mặc định có cả `proxies.view` và `proxies.manage`.
+5. Nhóm `member` mặc định có cả `proxies.view` và `proxies.manage` (đến D27; từ D27 không còn).

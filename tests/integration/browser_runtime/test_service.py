@@ -240,7 +240,7 @@ def test_shutdown_removes_the_guard_so_apps_do_not_pile_them_up(runtime_app: Fas
 # ----- permission -----
 
 
-def test_the_member_group_has_browser_run(app: FastAPI) -> None:
+def test_the_member_group_no_longer_has_browser_run(app: FastAPI) -> None:
     with app.state.sessionmaker() as db:
         member = db.scalars(select(Role).where(Role.key == "member")).one()
-        assert "browser.run" in {p.key for p in member.permissions}
+        assert "browser.run" not in {p.key for p in member.permissions}  # D27

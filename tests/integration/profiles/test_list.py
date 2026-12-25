@@ -140,12 +140,12 @@ def test_people_without_profiles_view_see_no_menu_and_get_403(
     assert 'href="/profiles"' not in nobody.get("/").text
 
 
-def test_a_member_gets_the_page_by_default(
+def test_a_member_no_longer_gets_the_page_by_default(
     make_user: MakeUser, client_as: Callable[[User], TestClient]
 ) -> None:
     member = client_as(make_user(roles=("member",)))
 
-    assert member.get("/profiles").status_code == 200
+    assert member.get("/profiles").status_code == 403  # D27
 
 
 # ---------- home page ----------

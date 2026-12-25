@@ -4,9 +4,16 @@
 </div>
 <nav class="chat-list">
   {% for c, when in conversations %}
-  <a class="chat-item{% if conversation and c.id == conversation.id %} on{% endif %}" href="/chat/{{ c.id }}"{% if conversation and c.id == conversation.id %} aria-current="page"{% endif %} data-conversation-id="{{ c.id }}">
-    <span class="chat-item-top"><b>{{ c.title }}</b><time>{{ when }}</time></span>
-    <span class="chat-item-prev">{{ c.last_preview or "Chưa có tin nhắn" }}</span>
-  </a>
+  {% set open = conversation and c.id == conversation.id %}
+  <div class="chat-item{% if open %} on{% endif %}" data-conversation-id="{{ c.id }}">
+    <a href="/chat/{{ c.id }}"{% if open %} aria-current="page"{% endif %}>
+      <span class="chat-item-top"><b>{{ c.title }}</b><time>{{ when }}</time></span>
+      <span class="chat-item-prev">{{ c.last_preview or "Chưa có tin nhắn" }}</span>
+    </a>
+    <form class="chat-item-del" method="post" action="/chat/{{ c.id }}/delete" data-confirm="Xóa hội thoại “{{ c.title }}”? Mọi tin nhắn trong hội thoại sẽ mất hẳn, không khôi phục được. Ảnh, video vẫn còn trong Kho media." data-confirm-ok="Xóa">
+      {{ csrf_field(csrf_token) }}{% if conversation %}<input type="hidden" name="current" value="{{ conversation.id }}">{% endif %}
+      <button type="submit" class="ibtn" aria-label="Xóa {{ c.title }}" title="Xóa hội thoại">{{ icon("trash-2") }}</button>
+    </form>
+  </div>
   {% endfor %}
 </nav>

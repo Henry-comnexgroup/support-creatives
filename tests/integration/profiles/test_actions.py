@@ -74,6 +74,7 @@ def test_the_edit_panel_offers_regenerate_with_a_choice_of_system(
     assert 'id="regen-os"' in html and 'value="macos"' in html
     assert 'id="fp-box"' in html
     assert "cookie" in html.lower()  # the confirmation says what is kept and what changes
+    assert "Fingerprint được sinh một lần" not in html  # D26: no line under the block's title
 
 
 def test_regenerate_gives_a_new_fingerprint_and_keeps_the_folder_and_the_rest(

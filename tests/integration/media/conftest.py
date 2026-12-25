@@ -20,6 +20,7 @@ def add_item(db: Session, name: str = "áo beige.jpg", **values: object) -> Medi
                 "format": "jpeg",
                 "mime": "image/jpeg",
                 "original_name": name,
+                "name": name,
                 "name_key": search_key(name),
                 "size_bytes": 1000 + n,
                 "source": "upload",

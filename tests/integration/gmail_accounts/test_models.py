@@ -51,7 +51,8 @@ def test_repr_hides_every_secret(db: Session) -> None:
     assert "ban.hang@gmail.com" in text
 
 
-def test_member_gets_all_three_gmail_permissions_by_default(db: Session) -> None:
+def test_member_no_longer_gets_the_gmail_permissions_by_default(db: Session) -> None:
     member = db.scalars(select(Role).where(Role.key == "member")).one()
 
-    assert {"gmail.view", "gmail.manage", "gmail.reveal"} <= {p.key for p in member.permissions}
+    gmail = {"gmail.view", "gmail.manage", "gmail.reveal"}
+    assert not gmail & {p.key for p in member.permissions}  # D27

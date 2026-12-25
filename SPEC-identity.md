@@ -49,7 +49,7 @@ tài khoản và nhóm quyền ngay trên giao diện, không phải sửa code.
 | Nhóm | Mã | Đặc điểm |
 |---|---|---|
 | Quản trị viên | `admin` | Nhóm hệ thống. **Luôn có mọi quyền**, kể cả quyền do module mới thêm sau này. Không sửa quyền, không đổi tên, không xóa được. |
-| Thành viên | `member` | Nhóm mặc định cho tài khoản mới. Admin sửa được quyền; không xóa được. |
+| Thành viên | `member` | Nhóm mặc định cho tài khoản mới. Admin sửa được quyền; không xóa được. Từ D27 (`SPEC-amend-d26-d31.md`, migration `0010`) chỉ có `chat.use`, `media.view`, `media.upload`, `media.manage`. |
 
 - Admin tạo thêm nhóm (tên, mô tả, danh sách quyền). Nhóm tự tạo xóa được khi không còn ai thuộc nhóm đó.
 - **Luôn còn ít nhất một admin đang hoạt động.** Hệ thống chặn việc khóa admin cuối cùng, và chặn bỏ nhóm `admin` khỏi người đó.

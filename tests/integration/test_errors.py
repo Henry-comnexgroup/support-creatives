@@ -14,12 +14,13 @@ def test_unknown_page_renders_the_404_page_inside_the_shell(client: TestClient) 
     assert 'href="/"' in response.text
 
 
-def test_404_page_escapes_the_requested_path(client: TestClient) -> None:
+def test_404_page_does_not_echo_the_requested_path(client: TestClient) -> None:
     response = client.get("/a%3Cscript%3Ealert(1)%3C/script%3E")
 
     assert response.status_code == 404
     assert "<script>alert(1)" not in response.text
-    assert "&lt;script&gt;" in response.text
+    assert "alert(1)" not in response.text  # D26: no line under the title, so no path either
+    assert "không tồn tại hoặc đã được chuyển đi" not in response.text
 
 
 def test_json_clients_get_json_errors(client: TestClient) -> None:
@@ -55,6 +56,7 @@ def test_server_error_renders_the_500_page_without_details(app: FastAPI) -> None
     assert 'class="sb-logo"' in response.text
     assert "RuntimeError" not in response.text
     assert "chi tiết nội bộ" not in response.text
+    assert "đã ghi lại lỗi này" not in response.text  # D26: no line under the title
 
 
 def test_server_error_for_json_clients_is_json(app: FastAPI) -> None:

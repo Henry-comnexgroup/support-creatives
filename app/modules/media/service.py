@@ -23,8 +23,8 @@ from starlette.concurrency import run_in_threadpool
 
 from app.config import Settings
 from app.modules.identity import clock
-from app.modules.media import storage
-from app.modules.media.models import SOURCES, MediaItem
+from app.modules.media import naming, storage
+from app.modules.media.models import SOURCES, MediaItem, MediaType
 from app.modules.media.sniff import HEAD_BYTES, Detected, detect, previewable
 from app.pagination import Page, paginate
 from app.text import search_key
@@ -32,6 +32,7 @@ from app.web.render import format_datetime
 
 CHUNK = 1024 * 1024
 NOT_MEDIA = "Chỉ nhận ảnh và video"
+SOURCE_LABELS = {"upload": "Tải lên", "paste": "Dán", "incoming": "Nhận về", "demo": "Mẫu"}
 
 
 class NotMediaError(ValueError):
@@ -138,6 +139,7 @@ def _commit(
         format=detected.format,
         mime=detected.mime,
         original_name=name,
+        name=name,
         name_key=search_key(name),
         size_bytes=receiver.size,
         source=source,
@@ -187,8 +189,12 @@ async def store_upload(
     original_name: str | None,
     source: str,
     created_by_id: int | None = None,
+    type_id: int | None = None,
 ) -> StoreResult:
-    """`store_file` for a request body: disk writes run in the thread pool, in 1 MB blocks."""
+    """`store_file` for a request body: disk writes run in the thread pool, in 1 MB blocks.
+
+    `type_id` (D30) goes to a new file, or to a file already there that has no type yet.
+    """
     _check_source(source)
     receiver = _Receiver(settings.data_dir, original_name)
     buffer = bytearray()
@@ -202,11 +208,20 @@ async def store_upload(
                 await run_in_threadpool(receiver.write, data)
         if buffer:
             await run_in_threadpool(receiver.write, bytes(buffer))
-        return await run_in_threadpool(
+        result = await run_in_threadpool(
             _commit, db, settings, receiver, original_name, source, created_by_id
         )
     finally:
         receiver.discard()
+    if type_id is not None and result.item.type_id is None:
+        await run_in_threadpool(_give_type, db, result.item, type_id)
+    return result
+
+
+def _give_type(db: Session, item: MediaItem, type_id: int) -> None:
+    if db.get(MediaType, type_id) is not None:
+        item.type_id = type_id
+        db.commit()
 
 
 def get_items(db: Session, ids: list[int]) -> dict[int, MediaItem]:
@@ -250,12 +265,20 @@ def format_duration(ms: int | None) -> str:
 
 def viewer_entry(item: MediaItem) -> dict[str, Any]:
     """What the thumbnail tile and the viewer need to know about one file."""
+    base_name, extension = naming.split_name(item.name, item.format)
     return {
         "id": item.id,
         "kind": item.kind,
         "format": item.format,
         "previewable": previewable(item.format),
-        "name": item.original_name,
+        "name": item.name,
+        "base_name": base_name,
+        "extension": extension,
+        "original_name": item.original_name,
+        "type_id": item.type_id,
+        "type_name": item.type.name if item.type is not None else None,
+        "source": item.source,
+        "source_label": SOURCE_LABELS.get(item.source, item.source),
         "size_bytes": item.size_bytes,
         "size_label": format_size(item.size_bytes),
         "width": item.width,
@@ -269,6 +292,94 @@ def viewer_entry(item: MediaItem) -> dict[str, Any]:
         "created_at": item.created_at.isoformat(),
         "created_label": format_datetime(item.created_at),
     }
+
+
+def rename_item(db: Session, item: MediaItem, raw_base: str) -> MediaItem:
+    """Give a file a new name (D31), keeping its extension; `naming.MediaNameError` says why not."""
+    name = naming.renamed(item.name, item.format, raw_base)
+    item.name, item.name_key = name, search_key(name)
+    db.commit()
+    return item
+
+
+# ---------- types users give files (D30) ----------
+
+
+class MediaTypeNotFoundError(LookupError):
+    def __init__(self) -> None:
+        super().__init__("Không tìm thấy loại")
+
+
+class DuplicateTypeError(ValueError):
+    def __init__(self) -> None:
+        super().__init__("Đã có loại tên này")
+
+
+def _type_by_key(db: Session, key: str) -> MediaType | None:
+    return db.scalars(select(MediaType).where(MediaType.name_key == key)).first()
+
+
+def get_type(db: Session, type_id: int) -> MediaType:
+    media_type = db.get(MediaType, type_id)
+    if media_type is None:
+        raise MediaTypeNotFoundError
+    return media_type
+
+
+def list_types(db: Session) -> list[tuple[MediaType, int]]:
+    """Every type, A to Z, with how many files carry it."""
+    counts = dict(
+        db.execute(
+            select(MediaItem.type_id, func.count())
+            .where(MediaItem.type_id.is_not(None))
+            .group_by(MediaItem.type_id)
+        ).all()
+    )
+    types = db.scalars(select(MediaType).order_by(MediaType.name_key, MediaType.id))
+    return [(media_type, counts.get(media_type.id, 0)) for media_type in types]
+
+
+def _save_type(db: Session, media_type: MediaType, raw: str) -> MediaType:
+    name = naming.normalize_type_name(raw)
+    key = naming.type_key(name)
+    other = _type_by_key(db, key)
+    if other is not None and other.id != media_type.id:
+        raise DuplicateTypeError
+    media_type.name, media_type.name_key = name, key
+    db.add(media_type)
+    try:
+        db.commit()
+    except IntegrityError:  # the same name committed by a request running alongside
+        db.rollback()
+        raise DuplicateTypeError from None
+    return media_type
+
+
+def create_type(db: Session, raw: str, created_by_id: int | None) -> MediaType:
+    """A new type; `naming.TypeNameError` or `DuplicateTypeError` says why not."""
+    return _save_type(db, MediaType(created_by_id=created_by_id), raw)
+
+
+def rename_type(db: Session, type_id: int, raw: str) -> MediaType:
+    return _save_type(db, get_type(db, type_id), raw)
+
+
+def delete_type(db: Session, type_id: int) -> tuple[str, int]:
+    """Delete a type; its files become untyped (ON DELETE SET NULL). Returns its name and count."""
+    media_type = get_type(db, type_id)
+    name = media_type.name
+    count = db.scalar(select(func.count()).where(MediaItem.type_id == type_id)) or 0
+    db.delete(media_type)
+    db.commit()
+    db.expire_all()  # files loaded before still hold the old type_id
+    return name, count
+
+
+def set_item_type(db: Session, item: MediaItem, type_id: int | None) -> MediaItem:
+    """Give a file a type, or none; an unknown type is `MediaTypeNotFoundError`."""
+    item.type = None if type_id is None else get_type(db, type_id)
+    db.commit()
+    return item
 
 
 MAX_THUMB_BYTES = 1024 * 1024
@@ -360,17 +471,26 @@ KIND_FILTERS = ("", "image", "video")
 class MediaFilter:
     kind: str = ""
     q: str = ""
+    type: str = ""  # "", "none" (no type) or a type id (D30)
+    source: str = ""  # "" or one of SOURCES (D30)
 
     @classmethod
-    def parse(cls, kind: str = "", q: str = "") -> "MediaFilter":
-        return cls(kind if kind in KIND_FILTERS else "", q.strip()[:200])
+    def parse(cls, kind: str = "", q: str = "", type: str = "", source: str = "") -> "MediaFilter":
+        type_ok = type == "none" or (type.isdigit() and len(type) < 10)
+        return cls(
+            kind if kind in KIND_FILTERS else "",
+            q.strip()[:200],
+            type if type_ok else "",
+            source if source in SOURCES else "",
+        )
 
     def params(self) -> dict[str, str]:
-        return {key: value for key, value in (("kind", self.kind), ("q", self.q)) if value}
+        pairs = (("kind", self.kind), ("type", self.type), ("source", self.source), ("q", self.q))
+        return {key: value for key, value in pairs if value}
 
     @property
     def active(self) -> bool:
-        return bool(self.kind or self.q)
+        return bool(self.kind or self.q or self.type or self.source)
 
 
 def _filtered(filters: MediaFilter) -> Select[tuple[MediaItem]]:
@@ -379,12 +499,28 @@ def _filtered(filters: MediaFilter) -> Select[tuple[MediaItem]]:
         stmt = stmt.where(MediaItem.kind == filters.kind)
     if filters.q:
         stmt = stmt.where(MediaItem.name_key.contains(search_key(filters.q), autoescape=True))
+    if filters.type == "none":
+        stmt = stmt.where(MediaItem.type_id.is_(None))
+    elif filters.type:
+        stmt = stmt.where(MediaItem.type_id == int(filters.type))
+    if filters.source:
+        stmt = stmt.where(MediaItem.source == filters.source)
     return stmt.order_by(MediaItem.created_at.desc(), MediaItem.id.desc())
 
 
 def list_media(db: Session, filters: MediaFilter, page: int) -> Page:
     """One page of the store, newest first (60 tiles)."""
     return paginate(db, _filtered(filters), page, per_page=PER_PAGE)
+
+
+def picker_page(db: Session, filters: MediaFilter, page: int) -> tuple[list[MediaItem], bool]:
+    """One page of 60 for the add-media modal (D29) and whether more follow.
+
+    Unlike `list_media`, a page past the end is empty: the modal loads pages as it scrolls.
+    """
+    stmt = _filtered(filters).limit(PER_PAGE + 1).offset((max(1, page) - 1) * PER_PAGE)
+    items = list(db.scalars(stmt))
+    return items[:PER_PAGE], len(items) > PER_PAGE
 
 
 def filtered_entries(db: Session, filters: MediaFilter) -> list[dict[str, Any]]:

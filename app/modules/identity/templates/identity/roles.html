@@ -2,7 +2,7 @@
 {% from "_macros.html" import page_header, button %}
 {% block title %}Nhóm quyền{% endblock %}
 {% block content %}
-{% call page_header("Nhóm quyền", "Mỗi người có thể thuộc nhiều nhóm; quyền của họ là tổng quyền của các nhóm.") %}
+{% call page_header("Nhóm quyền") %}
   {{ button("Thêm nhóm", "primary", "plus", attrs={"hx-get": "/roles/new", "hx-target": "#panel-body", "id": "add-role"}) }}
 {% endcall %}
 <div id="roles-table" hx-get="/roles" hx-trigger="rolesChanged from:body" hx-target="this">

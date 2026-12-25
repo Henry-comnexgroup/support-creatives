@@ -27,11 +27,11 @@
     </div>
     {% include "chat/_composer.html" %}
     {% include "media/_viewer.html" %}
+    {% if can("media.upload") %}{% include "media/_picker.html" %}{% endif %}
     {% else %}
     <div class="chat-start">
       {{ icon("message-circle") }}
       <b>Chưa có hội thoại nào</b>
-      <p>Tạo một hội thoại để bắt đầu nhắn tin, gửi ảnh và video.</p>
       <form method="post" action="/chat">{{ csrf_field(csrf_token) }}<button class="btn primary" type="submit">{{ icon("plus") }}<span>Bắt đầu hội thoại</span></button></form>
     </div>
     {% endif %}

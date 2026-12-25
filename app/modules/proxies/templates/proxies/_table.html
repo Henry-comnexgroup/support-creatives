@@ -4,7 +4,7 @@
   {% for p in page.items %}
   {% include "proxies/_row.html" %}
   {% else %}
-  {{ empty_row(8, "Chưa có proxy nào khớp bộ lọc.", "Thêm proxy hoặc dán danh sách của nhà cung cấp.") }}
+  {{ empty_row(8, "Chưa có proxy nào khớp bộ lọc.") }}
   {% endfor %}
 {% endcall %}
 {{ pagination(page, "/proxies", params, target="#proxies-table") }}
