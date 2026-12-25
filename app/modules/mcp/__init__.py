@@ -11,7 +11,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from jinja2 import FileSystemLoader
 
-from app.modules.identity.middleware import register_bearer_path
+from app.modules.identity.middleware import register_bearer_path, register_public_prefix
 from app.modules.identity.models import User
 from app.modules.mcp import permissions  # noqa: F401 - declares mcp.use
 from app.modules.mcp.permissions import MCP_USE
@@ -30,12 +30,16 @@ def verify_token(app: FastAPI, token: str) -> tuple[User, frozenset[str]] | None
 def register(app: FastAPI) -> None:
     from app.modules.identity import sessions
     from app.modules.identity.routes_account import AccountSection, register_account_section
-    from app.modules.mcp import routes, server, tokens
+    from app.modules.mcp import links, routes, server, tickets, tokens
     from app.modules.mcp.registry import TOOLS
-    from app.modules.mcp.tools import me  # noqa: F401 - declares the tools of each group
+    from app.modules.mcp.tools import me, media  # noqa: F401
 
     app.state.templates.env.loader.loaders.append(FileSystemLoader(TEMPLATES))
     app.include_router(routes.router)
+    app.include_router(links.router)
+    register_public_prefix(app, links.UPLOAD_PREFIX)
+    register_public_prefix(app, links.DOWNLOAD_PREFIX)
+    app.state.mcp_upload_counter = tickets.UploadCounter()
     register_account_section(
         app, AccountSection("mcp/_account_tokens.html", routes.section_context, MCP_USE)
     )
