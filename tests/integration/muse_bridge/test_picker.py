@@ -236,16 +236,17 @@ def test_with_no_usable_gmail_the_picker_says_what_muse_needs(
     client = client_as(owner)
     needs = (
         'Chưa có Gmail nào dùng được cho Muse: cần Gmail "Chưa dùng" hoặc "Đang dùng", '
-        "nằm một mình trong một profile có proxy"
+        "một mình trong một profile có proxy.</p>"
     )
+    see_why = "Chưa có Gmail nào dùng được cho Muse; lý do ghi trong ô chọn.</p>"
 
     empty = unescape(_picker(client, conversation.id))
     shared = add_muse_gmail(muse_on, "a@gmail.com")
     _second_gmail_in_the_profile_of(muse_on, shared, "b@gmail.com")
     held = unescape(_picker(client, conversation.id))
 
-    assert f"{needs}.</p>" in empty and "optgroup" not in empty
-    assert f"{needs}; lý do của từng Gmail ghi trong ô chọn.</p>" in held
+    assert needs in empty and "optgroup" not in empty
+    assert see_why in held and needs not in held  # the reasons are in the list: keep it short
 
 
 def test_a_saved_gmail_that_became_unusable_stays_selected_with_the_reason(

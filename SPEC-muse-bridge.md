@@ -50,8 +50,9 @@ module là xong:** trên bench, một tin chat ra được video thật (cần G
    - **Gmail thuộc một profile mà thiếu điều kiện của `muse-login`** (trạng thái, profile có 2 Gmail, chưa có proxy) hiện mờ,
      không chọn được, trong nhóm "Không dùng được cho Muse", kèm lý do, ví dụ "a@gmail.com — Profile test có 2 Gmail; Muse cần
      mỗi profile 1 Gmail" (sửa sau khi soát trên bench 2026-12-25: trước đó các Gmail này bị ẩn hẳn, ô chọn trống mà không báo
-     vì sao). Gmail chưa thuộc profile nào thì không liệt kê. Không có Gmail nào dùng được thì dưới bộ chọn ghi Muse cần gì.
-     Gmail đã lưu cho hội thoại mà nay không dùng được vẫn hiện là đang chọn (mờ), kèm cảnh báo lý do;
+     vì sao). Gmail chưa thuộc profile nào thì không liệt kê. Không có Gmail nào dùng được thì dưới bộ chọn ghi một dòng ngắn:
+     "lý do ghi trong ô chọn", hoặc Muse cần gì nếu ô chọn không có Gmail nào. Gmail đã lưu cho hội thoại mà nay không dùng được
+     vẫn hiện là đang chọn (mờ), kèm cảnh báo lý do;
    - **chọn Gmail chưa có cookie sống thì đăng nhập ngay** (người dùng duyệt 2026-12-25): bridge gọi `start_login` của
      `muse-login` (chạy nền); bộ chọn hiện "đang đăng nhập…" (`login_running`), hỏi lại mỗi 2 giây cho tới khi xong rồi hiện
      "sẵn sàng" hoặc "đăng nhập lỗi: …". Lúc gửi vẫn gọi `ensure_cookies` (bước 4.3), hàm này trả ngay khi cookie đã sống;
