@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block title %}{{ conversation.title if conversation else "Chat" }}{% endblock %}
+{% block main %}
+<div class="chat" id="chat"{% if conversation %} data-conversation-id="{{ conversation.id }}"{% endif %}>
+  <aside class="chat-side" id="chat-side" aria-label="Hội thoại"
+         hx-get="/chat/_sidebar{% if conversation %}?current={{ conversation.id }}{% endif %}" hx-trigger="chatConversationsChanged from:body" hx-target="this">
+    {% include "chat/_sidebar.html" %}
+  </aside>
+  <section class="chat-main">
+    {% if conversation %}
+    <header class="chat-head">
+      <button type="button" class="ibtn chat-toggle" data-chat-toggle aria-label="Hội thoại" title="Hội thoại">{{ icon("message-circle") }}</button>
+      <div class="chat-head-title" id="chat-head">
+        {% include "chat/_header.html" %}
+      </div>
+    </header>
+    <div class="chat-scroll" id="chat-scroll">
+      <div class="chat-col" id="chat-messages">
+        <p class="chat-none">Chưa có tin nhắn. Gõ tin hoặc dán ảnh để bắt đầu.</p>
+      </div>
+    </div>
+    {% else %}
+    <div class="chat-start">
+      {{ icon("message-circle") }}
+      <b>Chưa có hội thoại nào</b>
+      <p>Tạo một hội thoại để bắt đầu nhắn tin, gửi ảnh và video.</p>
+      <form method="post" action="/chat">{{ csrf_field(csrf_token) }}<button class="btn primary" type="submit">{{ icon("plus") }}<span>Bắt đầu hội thoại</span></button></form>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ static('js/chat.js') }}" defer></script>{% endblock %}

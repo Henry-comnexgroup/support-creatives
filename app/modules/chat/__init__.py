@@ -5,7 +5,8 @@ from pathlib import Path
 from fastapi import FastAPI
 from jinja2 import FileSystemLoader
 
-from app.modules.chat import permissions  # noqa: F401 - declares chat.use
+from app.modules.chat import permissions
+from app.nav import NavItem
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 
@@ -15,3 +16,6 @@ def register(app: FastAPI) -> None:
 
     app.state.templates.env.loader.loaders.append(FileSystemLoader(TEMPLATES))
     app.include_router(routes.router)
+    app.state.nav.register(
+        NavItem("Chat", "/chat", "message-circle", order=40, permission=permissions.CHAT_USE)
+    )

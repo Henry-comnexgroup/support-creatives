@@ -247,8 +247,8 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 ### Checkpoint 2: media xong
 
-- [ ] Gate (gồm test trình duyệt) xanh; image test Linux xanh.
-- [ ] `git switch -c feat/chat` (từ `feat/media`).
+- [x] Gate (gồm test trình duyệt) xanh; image test Linux xanh.
+- [x] `git switch -c feat/chat` (từ `feat/media`).
 
 ---
 
@@ -298,10 +298,10 @@ tests/integration/chat/test_conversations.py`, gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] `test_layout` có sẵn vẫn xanh (trang khác không đổi); trang chat không có lớp `.pg`.
-- [ ] Tạo, chuyển hội thoại, đổi tên (cả trùng tên) đúng như spec; hội thoại của người khác → 404; không có `chat.use` → không
+- [x] `test_layout` có sẵn vẫn xanh (trang khác không đổi); trang chat không có lớp `.pg`.
+- [x] Tạo, chuyển hội thoại, đổi tên (cả trùng tên) đúng như spec; hội thoại của người khác → 404; không có `chat.use` → không
       menu, 403.
-- [ ] (Test trình duyệt) bấm tên, gõ tên trùng, Enter → thấy câu báo dưới ô, chữ còn nguyên; Esc trả tên cũ.
+- [x] (Test trình duyệt) bấm tên, gõ tên trùng, Enter → thấy câu báo dưới ô, chữ còn nguyên; Esc trả tên cũ.
 
 **Verification:** `uv run pytest tests/integration/chat/test_page.py tests/browser/test_chat_rename.py`, gate xanh.
 
