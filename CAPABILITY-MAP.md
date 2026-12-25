@@ -7,6 +7,7 @@ Repo: https://github.com/Henry-comnexgroup/support-creatives
 
 Trạng thái: đã duyệt ngày 2026-12-24 (qua câu trả lời của người dùng cho bản đề xuất).
 Thêm module `xpaths` ngày 2026-12-24 theo yêu cầu của người dùng.
+Thêm module `media` và `chat` ngày 2026-12-25 theo yêu cầu của người dùng (màn hình chat có ảnh/video, kho media); người dùng duyệt bản đề xuất cùng ngày.
 
 | Module id | Trách nhiệm | Phụ thuộc |
 |---|---|---|
@@ -17,8 +18,12 @@ Thêm module `xpaths` ngày 2026-12-24 theo yêu cầu của người dùng.
 | `xpaths` | Kho XPath chỉ admin quản lý: mỗi XPath có một mã định danh cố định và một giá trị; code chỉ dùng mã định danh, admin đổi giá trị mà không phải sửa code | identity |
 | `profiles` | Profile Camoucat: fingerprint cố định qua các lần mở, thư mục dữ liệu riêng, gán 1 proxy và nhiều Gmail; thêm/sửa/xóa, nhân bản | proxies, gmail-accounts |
 | `browser-runtime` | Mở/tắt trình duyệt theo profile trên Linux: chạy ngầm khi chạy thật, có cửa sổ khi dev; tự dùng proxy của profile; thiếu tài nguyên thì báo lỗi | profiles |
+| `media` | Kho media: nhận ảnh/video (chọn từ máy, dán, kéo thả), giữ nguyên tệp gốc trên volume, thông tin trong bảng `media_items`, trùng nội dung chỉ giữ một bản; ảnh đại diện, trình chiếu, tải về; trang `/media` | identity |
+| `chat` | Màn hình chat: hội thoại riêng từng người, tin gửi/nhận dạng bong bóng, chữ kèm tối đa 10 ảnh/video từ kho media, lưu tin nhắn; v1 "Gửi" chỉ lưu tin, có hợp đồng để module gửi/nhận gắn sau | media |
 
 Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths` (song song được) → `profiles` → `browser-runtime`
+
+Nhánh riêng: `identity` → `media` → `chat` (không phụ thuộc `profiles` hay `browser-runtime`).
 
 ## Quyết định đã chốt (2026-12-24)
 
@@ -42,6 +47,8 @@ Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths`
 | D16 | Gmail: nhận mọi địa chỉ email (cả Google Workspace); dán danh sách dạng `email\|mật khẩu` (dấu ngăn tự nhận), email trùng thì bỏ qua; member mặc định có quyền xem, quản lý và xem bí mật (mật khẩu, mã 2FA); bốn trạng thái Chưa dùng, Đang dùng, Cần xác minh, Bị khóa. | gmail-accounts |
 | D17 | XPath: chỉ admin dùng được (hai quyền `xpaths.view`/`xpaths.manage` không cấp mặc định); mã định danh chữ thường, phân cấp bằng dấu chấm, không đổi sau khi tạo; nhóm là đoạn đầu của mã; giá trị là XPath 1.0, kiểm tra bằng `lxml` khi lưu; lịch sử đổi giá trị giữ mãi và có "Dùng lại"; v1 chưa nhập/xuất danh sách, code chưa khai báo trước các mã cần (cân nhắc ở browser-runtime). | xpaths |
 | D18 | Profile: kho dùng chung (ai có `profiles.view` thấy mọi profile); `member` mặc định có `profiles.view`/`profiles.manage`; fingerprint sinh một lần lúc tạo, lưu nén trong database, chỉ sinh lại khi bấm "Tạo lại fingerprint"; thư mục dữ liệu riêng theo `data_key` ngẫu nhiên; màn hình giả tối đa 1920×1080; mỗi Gmail thuộc tối đa 1 profile; nhân bản chép hệ điều hành, proxy, ghi chú (fingerprint mới, thư mục trống, không Gmail); v1 chưa có thẻ và chưa tạo hàng loạt. | profiles |
+| D21 | Kho media (2026-12-25): kho dùng chung (ai có `media.view` thấy mọi tệp); tệp giữ nguyên bản gốc, không giới hạn dung lượng; chỉ nhận ảnh và video, nhận biết theo nội dung tệp; trùng nội dung (SHA-256) chỉ giữ một bản; v1 không xóa; trang `/media` dạng lưới: lọc ảnh/video, tìm theo tên, trình chiếu, tải về; không zip. D19, D20 đã có ở nhánh `feat/browser-runtime`. | media |
+| D22 | Chat (2026-12-25): nhiều hội thoại, riêng từng người; mỗi tin tối đa 10 ảnh/video; khung chat chỉ hiện ảnh đại diện, bấm vào mở trình chiếu các tệp của hội thoại; tải về ở ô ảnh đại diện và trong trình chiếu; v1 "Gửi" chỉ lưu tin, tin nhận để soát giao diện đến từ lệnh demo; để sau: thẻ tệp tài liệu, nút gợi ý trả lời, thả cảm xúc, micro. | chat |
 
 ## Giả định chờ xác nhận ở spec của module tương ứng
 
@@ -49,11 +56,13 @@ Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths`
 - **profiles:** đã chốt ở D18 và `SPEC-profiles.md` (mỗi Gmail thuộc tối đa 1 profile; proxy dùng chung nhiều profile ở D15).
 - **xpaths:** đã chốt ở D17 và `SPEC-xpaths.md`.
 - **browser-runtime:** proxy của profile không kết nối được thì từ chối mở trình duyệt, không bao giờ mở bằng kết nối thẳng (tránh lộ IP thật).
+- **media, chat:** chờ duyệt `SPEC-media.md` và `SPEC-chat.md` (D21, D22 ghi những gì đã chốt ngày 2026-12-25).
 
 ## Để sau (chưa thuộc module nào trong thứ tự làm)
 
 - **Nhật ký hoạt động** (`/audit`): ghi ai làm gì, lúc nào, từ IP nào (đăng nhập, sửa tài khoản, xem mật khẩu Gmail...). Khi làm sẽ thành một module riêng, phụ thuộc `identity`.
 - **2FA khi đăng nhập app** (ví dụ mã TOTP): lớp bảo vệ thêm vì app lưu mật khẩu Gmail.
+- **Gửi/nhận tin cho `chat`:** người dùng tự gắn sau, qua hợp đồng trong `SPEC-chat.md` (`register_outgoing_handler`, `add_incoming`, `set_delivery`). Liên kết hội thoại với kênh bên ngoài là bảng riêng của module đó.
 
 ## Ranh giới giữa các module
 
@@ -72,3 +81,5 @@ Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths`
 | `SPEC-xpaths.md` | Đã duyệt 2026-12-25; code xong, PR #5 (`feat/xpaths` → `feat/gmail-accounts`, xếp chồng để migration nối tiếp `0004`) |
 | `SPEC-profiles.md` | Đã duyệt 2026-12-25; code xong, đã soát trên bench, PR #6 mở (nhánh `feat/profiles`, xếp chồng lên `feat/xpaths`, migration `0006`) |
 | `SPEC-browser-runtime.md` | Chưa viết |
+| `SPEC-media.md` | Bản nháp 2026-12-25, chờ duyệt (nhánh `feat/media`, worktree `D:\support-creatives-media`) |
+| `SPEC-chat.md` | Bản nháp 2026-12-25, chờ duyệt (cùng nhánh với `SPEC-media.md`) |
