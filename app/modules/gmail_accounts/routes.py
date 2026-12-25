@@ -1,6 +1,7 @@
 """/gmail: the list (gmail.view); add, edit, import, delete (gmail.manage); secrets (reveal)."""
 
 import logging
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import replace
 from typing import Annotated, Any
@@ -17,6 +18,7 @@ from app.modules.gmail_accounts.permissions import GMAIL_MANAGE, GMAIL_REVEAL, G
 from app.modules.gmail_accounts.service import (
     AccountExtension,
     CreatedAccount,
+    DeletePlan,
     ExtContext,
     ExtFormError,
     ExtNote,
@@ -28,7 +30,6 @@ from app.modules.gmail_accounts.service import (
     create_account,
     current_code,
     delete_account,
-    delete_many,
     extensions,
     get_account,
     import_accounts,
@@ -124,6 +125,17 @@ def list_context(
             for ext in extensions()
             if ext.bulk_template and ext.manage_permission in permissions
         ],
+        "bulk_delete_confirm": " ".join(
+            [
+                "Xóa các tài khoản đã chọn?",
+                *(
+                    ext.bulk_delete_note
+                    for ext in extensions()
+                    if ext.bulk_delete_note and ext.manage_permission in permissions
+                ),
+                "Tài khoản đang gán cho profile sẽ được giữ lại.",
+            ]
+        ),
     }
 
 
@@ -375,15 +387,45 @@ def update(
     return _done(f"Đã lưu tài khoản {account.email}.")
 
 
+def _delete_plans(
+    request: Request, db: Session, user: User, account: GmailAccount
+) -> list[DeletePlan]:
+    """Each extension's say (holders of its manage permission only)."""
+    ctx = ExtContext(state=request.app.state, actor=user, permissions=_permissions(request))
+    return [
+        ext.before_delete(ctx, db, account)
+        for ext in extensions()
+        if ext.before_delete is not None and ext.manage_permission in ctx.permissions
+    ]
+
+
+def _delete_one(
+    request: Request, db: Session, user: User, account: GmailAccount
+) -> list[DeletePlan]:
+    """Delete the account and what the extensions also remove; the plans that ran.
+
+    Raises GmailActionError when an extension refuses or the account is still in use.
+    """
+    plans = _delete_plans(request, db, user, account)
+    if refused := next((plan for plan in plans if plan.kind == "refuse"), None):
+        raise GmailActionError(refused.reason)
+    also = [plan for plan in plans if plan.kind == "also" and plan.run is not None]
+    for plan in also:
+        plan.run(db)  # type: ignore[misc]
+    delete_account(db, account)
+    return also
+
+
 @router.post("/{account_id:int}/delete")
-def delete(db: DbSession, _user: CanManage, account_id: int) -> Response:
+def delete(request: Request, db: DbSession, user: CanManage, account_id: int) -> Response:
     account = _get(db, account_id)
     email = account.email
     try:
-        delete_account(db, account)
+        also = _delete_one(request, db, user, account)
     except GmailActionError as error:
         return _refused(error.message)
-    return _done(f"Đã xóa tài khoản {email}.", close_panel=False)
+    extra = "".join(f" và {plan.label}" for plan in also)
+    return _done(f"Đã xóa tài khoản {email}{extra}.", close_panel=False)
 
 
 NO_STORE = {"Cache-Control": "no-store"}
@@ -499,11 +541,27 @@ def bulk_status(
 
 
 @router.post("/bulk-delete")
-def bulk_delete(db: DbSession, _user: CanManage, ids: IdList = None) -> Response:
+def bulk_delete(request: Request, db: DbSession, user: CanManage, ids: IdList = None) -> Response:
     if not ids:
         return hx_toast(Response(status_code=422), "Chưa chọn tài khoản nào.", "error")
-    deleted, skipped = delete_many(db, ids)
-    message = f"Đã xóa {deleted} tài khoản."
+    deleted = skipped = 0
+    extras: Counter[str] = Counter()
+    for account_id in dict.fromkeys(ids):
+        account = get_account(db, account_id)
+        if account is None:
+            continue
+        try:
+            also = _delete_one(request, db, user, account)
+        except GmailActionError:
+            db.rollback()
+            skipped += 1
+            continue
+        deleted += 1
+        extras.update(plan.noun for plan in also)
+    message = f"Đã xóa {deleted} tài khoản"
+    if extras:
+        message += ", kèm " + ", ".join(f"{count} {noun}" for noun, count in extras.items())
+    message += "."
     if skipped:
         message += f" Giữ lại {skipped} tài khoản đang gán cho profile."
     return _done(message, close_panel=False)

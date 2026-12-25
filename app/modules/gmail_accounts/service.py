@@ -98,6 +98,35 @@ class RowInfo:
     """What an extension shows for one account: `data` goes to its cell template as `info`."""
 
     data: Any = None
+    # what the row's delete confirmation says instead of the default (needs manage permission)
+    delete_confirm: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DeletePlan:
+    """An extension's say before an account is deleted.
+
+    allow: nothing of its own goes; refuse: keep the account (`reason` is shown); also: `run`
+    removes what it keeps for the account (e.g. its own profile) just before the account goes.
+    """
+
+    kind: str  # "allow" | "refuse" | "also"
+    reason: str = ""
+    label: str = ""  # what also goes, for one account: 'profile “a@gmail.com”'
+    noun: str = ""  # what also goes, counted in a bulk delete: "profile riêng"
+    run: Callable[[Session], Any] | None = None
+
+    @classmethod
+    def allow(cls) -> "DeletePlan":
+        return cls("allow")
+
+    @classmethod
+    def refuse(cls, reason: str) -> "DeletePlan":
+        return cls("refuse", reason=reason)
+
+    @classmethod
+    def also(cls, label: str, noun: str, run: Callable[[Session], Any]) -> "DeletePlan":
+        return cls("also", label=label, noun=noun, run=run)
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +164,7 @@ FormValues = Mapping[str, Any]
 Prepare = Callable[[ExtContext, FormValues], Awaitable[Any]]
 AfterCreate = Callable[[ExtContext, CreatedAccount, Any], Awaitable[list[ExtNote]]]
 AfterImport = Callable[[ExtContext, list[int], FormValues], list[str]]
+BeforeDelete = Callable[[ExtContext, Session, GmailAccount], DeletePlan]
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,6 +194,10 @@ class AccountExtension:
     # new accounts' ids; it returns lines for the result panel (runs in the threadpool)
     import_template: str = ""
     after_import: AfterImport | None = None
+    # deleting (holders of its manage permission): its plan for each account, and a sentence
+    # added to the bulk delete confirmation
+    before_delete: BeforeDelete | None = None
+    bulk_delete_note: str = ""
 
 
 _extensions: list[AccountExtension] = []

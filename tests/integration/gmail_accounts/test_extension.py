@@ -19,6 +19,7 @@ from app.modules.gmail_accounts import service
 from app.modules.gmail_accounts.service import (
     AccountExtension,
     CreatedAccount,
+    DeletePlan,
     ExtContext,
     ExtFormError,
     ExtNote,
@@ -424,3 +425,152 @@ def test_without_the_permission_the_import_skips_the_extension(
     response = manager.post("/gmail/import", data={"text": "a@gmail.com|mk", "fake_import": "1"})
     assert response.status_code == 200
     assert fake_import.calls == []
+
+
+# ---------- deleting ----------
+
+
+class FakeDelete:
+    """Holds some accounts: frees "own" ones when asked, refuses "shared" ones."""
+
+    def __init__(self, in_use: set[int]) -> None:
+        self.in_use = in_use
+        self.own: set[int] = set()
+        self.shared: set[int] = set()
+        self.ran: list[int] = []
+        self.asked: list[int] = []
+
+    def before_delete(self, _ctx: ExtContext, _db: Session, account: Any) -> DeletePlan:
+        self.asked.append(account.id)
+        if account.id in self.shared:
+            return DeletePlan.refuse(f"{account.email} đang dùng chung.")
+        if account.id in self.own:
+
+            def run(_db: Session) -> None:
+                self.ran.append(account.id)
+                self.in_use.discard(account.id)
+
+            return DeletePlan.also(f"máy giả của {account.email}", "máy giả", run)
+        return DeletePlan.allow()
+
+    def rows(self, _db: Session, ids: list[int]) -> dict[int, RowInfo]:
+        return {
+            i: RowInfo("của riêng", delete_confirm=f"Xóa {i} và máy giả?")
+            for i in ids
+            if i in self.own
+        }
+
+
+@pytest.fixture
+def fake_delete(app: FastAPI, tmp_path: Path, in_use: set[int]) -> Iterator[FakeDelete]:
+    folder = tmp_path / "fake_delete"
+    (folder / "fake_delete").mkdir(parents=True)
+    (folder / "fake_delete" / "_cell.html").write_text(
+        "<td>{{ info.data if info }}</td>", encoding="utf-8"
+    )
+    app.state.templates.env.loader.loaders.append(FileSystemLoader(folder))
+    found = FakeDelete(in_use)
+    unregister = service.register_extension(
+        AccountExtension(
+            view_permission="gmail.reveal",
+            manage_permission="gmail.reveal",
+            header="Máy",
+            cell_template="fake_delete/_cell.html",
+            rows=found.rows,
+            before_delete=found.before_delete,
+            bulk_delete_note="Máy giả riêng cũng bị xóa.",
+        )
+    )
+    yield found
+    unregister()
+
+
+def _exists(app: FastAPI, account_id: int) -> bool:
+    with app.state.sessionmaker() as db:
+        return service.get_account(db, account_id) is not None
+
+
+def test_delete_also_runs_the_extension_first(
+    app: FastAPI, client: TestClient, fake_delete: FakeDelete
+) -> None:
+    account_id = add_account(app, "a@gmail.com")
+    fake_delete.in_use.add(account_id)
+    fake_delete.own.add(account_id)
+
+    response = client.post(f"/gmail/{account_id}/delete")
+
+    assert response.status_code == 200
+    assert fake_delete.ran == [account_id]
+    assert not _exists(app, account_id)
+    assert _toast(response)["message"] == "Đã xóa tài khoản a@gmail.com và máy giả của a@gmail.com."
+
+
+def test_a_refusing_extension_keeps_the_account(
+    app: FastAPI, client: TestClient, fake_delete: FakeDelete
+) -> None:
+    account_id = add_account(app, "a@gmail.com")
+    fake_delete.in_use.add(account_id)
+    fake_delete.shared.add(account_id)
+
+    response = client.post(f"/gmail/{account_id}/delete")
+
+    assert response.status_code == 409
+    assert _toast(response)["message"] == "a@gmail.com đang dùng chung."
+    assert _exists(app, account_id)
+    assert fake_delete.ran == []
+
+
+def test_allow_keeps_the_old_rules(
+    app: FastAPI, client: TestClient, fake_delete: FakeDelete
+) -> None:
+    free = add_account(app, "a@gmail.com")
+    held = add_account(app, "b@gmail.com")
+    fake_delete.in_use.add(held)
+    assert client.post(f"/gmail/{free}/delete").status_code == 200
+    assert client.post(f"/gmail/{held}/delete").status_code == 409
+    assert not _exists(app, free)
+    assert _exists(app, held)
+
+
+def test_bulk_delete_counts_each_kind(
+    app: FastAPI, client: TestClient, fake_delete: FakeDelete
+) -> None:
+    free = add_account(app, "a@gmail.com")
+    own = add_account(app, "b@gmail.com")
+    shared = add_account(app, "c@gmail.com")
+    fake_delete.in_use.update({own, shared})
+    fake_delete.own.add(own)
+    fake_delete.shared.add(shared)
+
+    response = client.post("/gmail/bulk-delete", data={"ids": [free, own, shared]})
+
+    assert _toast(response)["message"] == (
+        "Đã xóa 2 tài khoản, kèm 1 máy giả. Giữ lại 1 tài khoản đang gán cho profile."
+    )
+    assert [_exists(app, i) for i in (free, own, shared)] == [False, False, True]
+
+
+def test_the_row_and_bulk_confirmations_say_what_else_goes(
+    app: FastAPI, client: TestClient, fake_delete: FakeDelete
+) -> None:
+    own = add_account(app, "b@gmail.com")
+    add_account(app, "a@gmail.com")
+    fake_delete.own.add(own)
+    page = client.get("/gmail").text
+    assert f'hx-confirm="Xóa {own} và máy giả?"' in page
+    assert 'hx-confirm="Xóa tài khoản a@gmail.com?"' in page
+    assert "Máy giả riêng cũng bị xóa." in page
+
+
+def test_without_the_permission_deleting_skips_the_extension(
+    app: FastAPI, client_with: Callable[..., TestClient], fake_delete: FakeDelete
+) -> None:
+    account_id = add_account(app, "a@gmail.com")
+    fake_delete.in_use.add(account_id)
+    fake_delete.own.add(account_id)
+    manager = client_with("gmail.view", "gmail.manage")
+
+    assert f'hx-confirm="Xóa {account_id} và máy giả?"' not in manager.get("/gmail").text
+    assert manager.post(f"/gmail/{account_id}/delete").status_code == 409
+    assert fake_delete.asked == []
+    assert _exists(app, account_id)

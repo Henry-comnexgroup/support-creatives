@@ -112,7 +112,7 @@ Một PR từ nhánh này vào `origin/main` khi xong (push chỉ khi người d
 
 - [x] Task 11: `gmail-accounts`: chỗ gắn của nhập danh sách (`added_ids`, ô tùy chọn, ghi chú kết quả)
 - [x] Task 12: `profiles`: tự tạo profile khi nhập; đo thời gian 200 dòng
-- [ ] Task 13: `gmail-accounts`: chỗ gắn của xóa (`DeletePlan`), từng dòng và nhiều dòng
+- [x] Task 13: `gmail-accounts`: chỗ gắn của xóa (`DeletePlan`), từng dòng và nhiều dòng
 - [ ] Task 14: `profiles`: xóa Gmail kèm profile riêng
 
 ### Checkpoint 3: sau Task 11–14

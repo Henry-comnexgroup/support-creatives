@@ -349,9 +349,9 @@ dòng: gọi `before_delete` của các phần gắn (người gọi có `manage
 
 **Acceptance criteria:**
 
-- [ ] Phần gắn giả: `also` → `run` được gọi trước, Gmail bị xóa; `refuse` → 409, Gmail còn; `allow` → như cũ.
-- [ ] Xóa nhiều kết hợp ba kiểu → toast đếm đúng.
-- [ ] Không có phần gắn hoặc không có `manage_permission` → hành vi cũ (từ chối Gmail đang thuộc profile); test cũ xanh.
+- [x] Phần gắn giả: `also` → `run` được gọi trước, Gmail bị xóa; `refuse` → 409, Gmail còn; `allow` → như cũ.
+- [x] Xóa nhiều kết hợp ba kiểu → toast đếm đúng.
+- [x] Không có phần gắn hoặc không có `manage_permission` → hành vi cũ (từ chối Gmail đang thuộc profile); test cũ xanh.
 
 **Verification:** `uv run pytest tests/integration/gmail_accounts -q`; gate xanh.
 
