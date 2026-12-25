@@ -73,11 +73,13 @@ def test_socks5_password_is_never_shown_until_revealed(page: Page, base_url: str
 def test_import_reports_each_line(page: Page, base_url: str) -> None:
     t = tag()
     lines = [
-        f"e2e-{t}-a.example.com:8080",
-        f"e2e-{t}-b.example.com:8080:user:pass",
-        f"user:pass@e2e-{t}-c.example.com:3128",
+        # a line without a scheme makes the server probe the host to detect the type, and these
+        # hosts do not exist, so every line here names its scheme
+        f"http://e2e-{t}-a.example.com:8080",
+        f"https://user:pass@e2e-{t}-b.example.com:8080",
+        f"http://user:pass@e2e-{t}-c.example.com:3128",
         f"socks5://u:p@e2e-{t}-d.example.com:1080",
-        f"e2e-{t}-a.example.com:8080",
+        f"http://e2e-{t}-a.example.com:8080",
         "khong-hop-le",
     ]
     open_proxies(page, base_url)
