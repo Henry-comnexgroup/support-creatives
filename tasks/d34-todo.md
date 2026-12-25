@@ -89,9 +89,9 @@ có profile thì nút "Tạo profile". Route mới `POST /profiles/from-gmail` (
 
 **Acceptance criteria:**
 
-- [ ] `/gmail` có cột Profile hiện đúng tên profile, proxy, "(chung 2 Gmail)"; người không có `profiles.view` không thấy cột.
-- [ ] "Tạo profile" cho Gmail chưa có → profile + proxy sống; "Tạo profile đã chọn" với 3 Gmail (1 đã có) → tạo 2, toast "bỏ qua 1".
-- [ ] Không có `profiles.manage` → 403 ở `/profiles/from-gmail`, không có nút; thiếu CSRF → 403; không có proxy sống → profile
+- [x] `/gmail` có cột Profile hiện đúng tên profile, proxy, "(chung 2 Gmail)"; người không có `profiles.view` không thấy cột.
+- [x] "Tạo profile" cho Gmail chưa có → profile + proxy sống; "Tạo profile đã chọn" với 3 Gmail (1 đã có) → tạo 2, toast "bỏ qua 1".
+- [x] Không có `profiles.manage` → 403 ở `/profiles/from-gmail`, không có nút; thiếu CSRF → 403; không có proxy sống → profile
       không proxy, toast có câu cảnh báo của giả định 5.
 
 **Verification:** `uv run pytest tests/integration/profiles/test_from_gmail.py -q`; gate xanh.

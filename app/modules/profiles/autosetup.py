@@ -28,6 +28,7 @@ from app.modules.profiles.service import (
     taken_gmail_ids,
 )
 from app.modules.proxies import service as proxy_service
+from app.modules.proxies.models import Proxy
 
 logger = logging.getLogger(__name__)
 
@@ -152,6 +153,43 @@ class SetupResult:
     @property
     def without_proxy(self) -> int:
         return sum(1 for made in self.made if made.proxy_id is None)
+
+
+def proxy_text(proxy: Proxy) -> str:
+    """'proxy US 203.0.113.5': its country and exit IP, or its name before the first check."""
+    parts = [proxy.country_code or "", proxy.exit_ip or proxy.label]
+    return "proxy " + " ".join(part for part in parts if part)
+
+
+def summary(db: Session, result: SetupResult) -> tuple[str, str]:
+    """The toast for a run: (message, tone)."""
+    made, failed = result.made, result.failed
+    if len(made) == 1 and not failed and not result.skipped:
+        one = made[0]
+        if one.proxy_id is None:
+            warning = NO_LIVE_PROXY.format(name=one.profile_name)
+            return f"Đã tạo profile “{one.profile_name}”. {warning}", "info"
+        proxy = proxy_service.get_proxy(db, one.proxy_id)
+        text = f" · {proxy_text(proxy)}" if proxy is not None else ""
+        return f"Đã tạo profile “{one.profile_name}”{text}.", "success"
+    if not made and not failed:
+        return "Gmail đã chọn đều đã có profile.", "info"
+    parts: list[str] = []
+    if made:
+        parts.append(f"Đã tạo {len(made)} profile.")
+    if result.skipped:
+        parts.append(f"Bỏ qua {result.skipped} Gmail đã có profile.")
+    if result.without_proxy:
+        parts.append(
+            f"{result.without_proxy} profile chưa có proxy vì hết proxy sống: "
+            "kiểm tra lại proxy ở trang Proxy rồi bấm Gắn proxy."
+        )
+    if failed:
+        shown = "; ".join(f"{email}: {reason}" for _gmail_id, email, reason in failed[:5])
+        more = f" và {len(failed) - 5} Gmail khác" if len(failed) > 5 else ""
+        parts.append(f"Không tạo được profile cho {shown}{more}.")
+    tone = "success" if not failed and not result.without_proxy else "info"
+    return " ".join(parts), tone if made else "error"
 
 
 def create_for_gmails(
