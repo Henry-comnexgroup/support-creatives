@@ -246,10 +246,10 @@ lưu và kiểm. `after_create`: lưu proxy mới (`create_proxy` + `apply_check
 
 **Acceptance criteria:**
 
-- [ ] Dán `127.0.0.1:<cổng proxy thử>` (không loại) → dò ra `http`, kho thêm 1 dòng, profile dùng nó; dán lại → không thêm dòng.
-- [ ] Dán `socks5://u:p@127.0.0.1:<cổng đóng>` → kho thêm proxy "Lỗi", profile vẫn dùng nó, toast có câu cảnh báo.
-- [ ] Dán dòng sai định dạng, hoặc dòng không loại mà dò không ra → 422, lý do dưới ô, không có Gmail, không có proxy mới.
-- [ ] Không có `proxies.manage` → không có lựa chọn; gửi lên → 403.
+- [x] Dán `127.0.0.1:<cổng proxy thử>` (không loại) → dò ra `http`, kho thêm 1 dòng, profile dùng nó; dán lại → không thêm dòng.
+- [x] Dán `socks5://u:p@127.0.0.1:<cổng đóng>` → kho thêm proxy "Lỗi", profile vẫn dùng nó, toast có câu cảnh báo.
+- [x] Dán dòng sai định dạng, hoặc dòng không loại mà dò không ra → 422, lý do dưới ô, không có Gmail, không có proxy mới.
+- [x] Không có `proxies.manage` → không có lựa chọn; gửi lên → 403.
 
 **Verification:** `uv run pytest tests/integration/profiles/test_gmail_setup.py -q`; gate xanh.
 

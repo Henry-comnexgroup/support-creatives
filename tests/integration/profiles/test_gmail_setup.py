@@ -14,7 +14,9 @@ from app.modules.gmail_accounts.models import GmailAccount
 from app.modules.profiles.models import Profile, ProfileGmailAccount
 from app.modules.proxies import checker
 from app.modules.proxies.checker import CheckResult
+from app.modules.proxies.models import Proxy
 from tests.integration.profiles.conftest import FakeGenerator, add_profile, add_proxy
+from tests.support import proxies as servers
 
 PASSES = CheckResult(ok=True, exit_ip="203.0.113.5", country_code="US", latency_ms=5)
 
@@ -244,3 +246,119 @@ def test_a_failed_profile_keeps_the_account(app: FastAPI, client: TestClient, db
     page = client.get("/gmail").text
     cell = page.split('data-gmail-profile="a@gmail.com"')[1].split("</td>")[0]
     assert "Tạo profile" in cell
+
+
+# ---------- paste a new proxy ----------
+
+
+def stored_proxies(db: Session) -> list[Proxy]:
+    db.expire_all()
+    return list(db.scalars(select(Proxy).order_by(Proxy.id)))
+
+
+def test_the_paste_choice_is_offered_to_proxies_managers(
+    client: TestClient, client_with: Callable[..., TestClient]
+) -> None:
+    assert 'name="proxy_mode" value="paste"' in client.get("/gmail/new").text
+    assert 'name="proxy_line"' in client.get("/gmail/new").text
+    other = client_with("gmail.view", "gmail.manage", "profiles.manage")
+    page = other.get("/gmail/new").text
+    assert 'name="proxy_mode" value="paste"' not in page
+    assert 'name="proxy_line"' not in page
+
+
+def test_pasting_needs_proxies_manage(db: Session, client_with: Callable[..., TestClient]) -> None:
+    other = client_with("gmail.view", "gmail.manage", "profiles.manage")
+    response = other.post("/gmail", data=new(proxy_mode="paste", proxy_line="10.0.0.9:8080"))
+    assert response.status_code == 403
+    assert accounts(db) == []
+    assert stored_proxies(db) == []
+
+
+def test_paste_a_line_without_a_type(
+    checking: FastAPI, client: TestClient, db: Session, http_proxy_port: int
+) -> None:
+    line = f"127.0.0.1:{http_proxy_port}"
+
+    response = client.post("/gmail", data=new(proxy_mode="paste", proxy_line=line))
+
+    assert response.status_code == 200
+    [proxy] = stored_proxies(db)
+    assert (proxy.scheme, proxy.host, proxy.port, proxy.status) == (
+        "http",
+        "127.0.0.1",
+        http_proxy_port,
+        "ok",
+    )
+    assert account_profile(db).proxy_id == proxy.id  # type: ignore[union-attr]
+    toast = toast_of(response)
+    assert toast["tone"] == "success"
+    assert toast["message"].startswith(
+        "Đã thêm tài khoản a@gmail.com · profile “a@gmail.com” · proxy"
+    )
+    assert line not in response.text  # never sent back
+
+    again = client.post(
+        "/gmail", data=new(email="b@gmail.com", proxy_mode="paste", proxy_line=line)
+    )
+    assert again.status_code == 200
+    assert len(stored_proxies(db)) == 1
+    assert account_profile(db, "b@gmail.com").proxy_id == proxy.id  # type: ignore[union-attr]
+
+
+def test_a_pasted_proxy_that_fails_is_still_used(
+    checking: FastAPI, client: TestClient, db: Session
+) -> None:
+    port = servers.closed_port()
+
+    response = client.post(
+        "/gmail", data=new(proxy_mode="paste", proxy_line=f"socks5://u:p@127.0.0.1:{port}")
+    )
+
+    assert response.status_code == 200
+    [proxy] = stored_proxies(db)
+    assert (proxy.scheme, proxy.username, proxy.status) == ("socks5", "u", "error")
+    assert account_profile(db).proxy_id == proxy.id  # type: ignore[union-attr]
+    toast = toast_of(response)
+    assert toast["tone"] == "info"
+    assert f"Proxy 127.0.0.1:{port} đang lỗi: " in toast["message"]
+
+
+def test_a_pasted_line_already_stored_is_reused_without_a_check(
+    client: TestClient, db: Session, checks: dict[str, CheckResult]
+) -> None:
+    stored = add_proxy(db, "10.0.0.7", port=3128, status="ok", username="u", password_encrypted="")
+    checks["10.0.0.7"] = CheckResult(ok=False, error="không được gọi")
+
+    response = client.post("/gmail", data=new(proxy_mode="paste", proxy_line="10.0.0.7:3128:u:p"))
+
+    assert response.status_code == 200
+    assert [p.id for p in stored_proxies(db)] == [stored.id]
+    assert account_profile(db).proxy_id == stored.id  # type: ignore[union-attr]
+    assert stored_proxies(db)[0].status == "ok"
+
+
+def test_a_badly_written_line_saves_nothing(client: TestClient, db: Session) -> None:
+    for line, message in (
+        ("", "Dán một dòng proxy."),
+        ("abc", "Sai định dạng."),
+        ("ftp://1.2.3.4:21", "Loại proxy không hỗ trợ: ftp"),
+    ):
+        response = client.post("/gmail", data=new(proxy_mode="paste", proxy_line=line))
+        assert response.status_code == 422, line
+        assert message in response.text
+    assert accounts(db) == []
+    assert stored_proxies(db) == []
+
+
+def test_a_line_whose_type_cannot_be_found_saves_nothing(
+    checking: FastAPI, client: TestClient, db: Session
+) -> None:
+    response = client.post(
+        "/gmail",
+        data=new(proxy_mode="paste", proxy_line=f"127.0.0.1:{servers.closed_port()}"),
+    )
+    assert response.status_code == 422
+    assert "Không nhận diện được loại proxy" in response.text
+    assert accounts(db) == []
+    assert stored_proxies(db) == []

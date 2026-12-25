@@ -5,11 +5,12 @@ from dataclasses import dataclass, field
 from urllib.parse import quote
 
 from sqlalchemy import Select, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.crypto import Cipher
 from app.modules.identity import clock
-from app.modules.proxies.checker import CheckResult
+from app.modules.proxies.checker import CheckResult, endpoint_url
 from app.modules.proxies.models import SCHEMES, STATUSES, Proxy
 from app.modules.proxies.parsing import ParsedProxy, ParseResult, parse_many, valid_host
 from app.pagination import Page, paginate
@@ -289,3 +290,36 @@ def country_codes(db: Session) -> list[str]:
 def alive_proxies(db: Session) -> list[Proxy]:
     """The proxies that passed their last check, oldest first (profiles picks among them, D34)."""
     return list(db.scalars(select(Proxy).where(Proxy.status == "ok").order_by(Proxy.id)))
+
+
+def find_existing(
+    db: Session, host: str, port: int, username: str, scheme: str | None = None
+) -> Proxy | None:
+    """The stored proxy with this endpoint and login (any type when `scheme` is None)."""
+    stmt = select(Proxy).where(Proxy.host == host, Proxy.port == port, Proxy.username == username)
+    if scheme is not None:
+        stmt = stmt.where(Proxy.scheme == scheme)
+    return db.scalars(stmt.order_by(Proxy.id)).first()
+
+
+def add_parsed(db: Session, cipher: Cipher, item: ParsedProxy) -> Proxy:
+    """Store one pasted proxy (a real type, not "auto"); the same one stored meanwhile is reused."""
+    found = find_existing(db, item.host, item.port, item.username, item.scheme)
+    if found is not None:
+        return found
+    proxy = _from_parsed(item, cipher)
+    db.add(proxy)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        found = find_existing(db, item.host, item.port, item.username, item.scheme)
+        if found is None:
+            raise
+        return found
+    return proxy
+
+
+def endpoint_url_of(item: ParsedProxy) -> str:
+    """The checker URL of a pasted proxy not stored yet (credentials percent-encoded)."""
+    return endpoint_url(item.scheme, item.host, item.port, item.username, item.password)

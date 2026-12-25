@@ -5,9 +5,10 @@ read the database they are given and hold no state, like the usage counters).
 """
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Any
 
+from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -26,7 +27,11 @@ from app.modules.profiles import autosetup
 from app.modules.profiles.models import Profile, ProfileGmailAccount
 from app.modules.profiles.permissions import PROFILES_MANAGE, PROFILES_VIEW
 from app.modules.profiles.service import taken_gmail_ids
+from app.modules.proxies import checker
 from app.modules.proxies import service as proxy_service
+from app.modules.proxies.checker import AUTO, CheckResult
+from app.modules.proxies.parsing import ParsedProxy, ProxyLineError, parse_line
+from app.modules.proxies.permissions import PROXIES_MANAGE
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +95,9 @@ class SetupChoice:
     """What the form part asked for, checked before the account is saved."""
 
     mode: str  # one of MODES
-    proxy_id: int | None = None  # "pick" (and "paste" once the line is resolved)
+    proxy_id: int | None = None  # "pick", or "paste" of a proxy already stored
+    new_proxy: ParsedProxy | None = field(default=None, repr=False)  # "paste" of a new one
+    check: CheckResult | None = None  # its check, done before the account is saved
 
 
 def _int(value: Any) -> int | None:
@@ -103,8 +110,10 @@ async def prepare(ctx: ExtContext, values: FormValues) -> SetupChoice | None:
     if not values.get("auto_profile"):
         return None
     mode = str(values.get("proxy_mode", "auto"))
-    if mode not in MODES or mode == "paste":
+    if mode not in MODES:
         raise ExtFormError({"proxy_mode": "Chọn một cách gắn proxy."})
+    if mode == "paste":
+        return await _prepare_paste(ctx, str(values.get("proxy_line", "")))
     if mode != "pick":
         return SetupChoice(mode)
     proxy_id = _int(values.get("proxy_id"))
@@ -118,6 +127,48 @@ async def prepare(ctx: ExtContext, values: FormValues) -> SetupChoice | None:
     return SetupChoice("pick", proxy_id)
 
 
+async def _prepare_paste(ctx: ExtContext, line: str) -> SetupChoice:
+    """A stored proxy is reused as is; a new one gets its type found (or checked) right now."""
+    if PROXIES_MANAGE not in ctx.permissions:
+        raise HTTPException(status_code=403)  # the choice is not offered without it
+    if not line.strip():
+        raise ExtFormError({"proxy_line": "Dán một dòng proxy."})
+    try:
+        item = parse_line(line, AUTO)
+    except ProxyLineError as error:
+        raise ExtFormError({"proxy_line": str(error)}) from None
+
+    def stored() -> int | None:
+        scheme = None if item.scheme == AUTO else item.scheme
+        with ctx.state.sessionmaker() as db:
+            found = proxy_service.find_existing(db, item.host, item.port, item.username, scheme)
+            return found.id if found is not None else None
+
+    if (found := await run_in_threadpool(stored)) is not None:
+        return SetupChoice("paste", proxy_id=found)
+    settings, geoip = ctx.state.settings, getattr(ctx.state, "geoip", None)
+    if item.scheme == AUTO:
+        scheme, result = await checker.detect_scheme(
+            item.host,
+            item.port,
+            item.username,
+            item.password,
+            url=settings.proxy_check_url,
+            timeout=settings.proxy_check_timeout,
+            geoip=geoip,
+        )
+        if scheme is None:
+            raise ExtFormError({"proxy_line": result.error or checker.NOT_DETECTED})
+        return SetupChoice("paste", new_proxy=replace(item, scheme=scheme), check=result)
+    result = await checker.check(
+        proxy_service.endpoint_url_of(item),
+        url=settings.proxy_check_url,
+        timeout=settings.proxy_check_timeout,
+        geoip=geoip,
+    )
+    return SetupChoice("paste", new_proxy=item, check=result)
+
+
 async def after_create(
     ctx: ExtContext, account: CreatedAccount, choice: SetupChoice | None
 ) -> list[ExtNote]:
@@ -128,10 +179,16 @@ async def after_create(
     generator = getattr(ctx.state, "fingerprint_generator", None)
 
     def make() -> list[ExtNote]:
+        nonlocal proxy_id
         with ctx.state.sessionmaker() as db:
             gmail = gmail_service.get_account(db, account.id)
             if gmail is None:  # deleted meanwhile
                 return []
+            if choice.new_proxy is not None:
+                pasted = proxy_service.add_parsed(db, ctx.state.cipher, choice.new_proxy)
+                if choice.check is not None:
+                    proxy_service.apply_check_result(db, pasted, choice.check)
+                proxy_id = pasted.id
             try:
                 profile = autosetup.create_for_gmail(
                     db, ctx.state.settings, ctx.actor, gmail, proxy_id, generator
@@ -145,7 +202,10 @@ async def after_create(
             proxy = proxy_service.get_proxy(db, proxy_id) if proxy_id is not None else None
             if proxy is not None:
                 notes.append(ExtNote(autosetup.proxy_text(proxy)))
-                if proxy.status == "error":
+                if choice.check is not None and not choice.check.ok:
+                    text = FAILED_PASTED.format(label=proxy.label, reason=choice.check.error)
+                    notes.append(ExtNote(text, warning=True))
+                elif proxy.status == "error":
                     notes.append(ExtNote(FAILED_PROXY.format(label=proxy.label), warning=True))
             elif choice.mode == "auto":
                 notes.append(
@@ -157,6 +217,7 @@ async def after_create(
 
 
 RETRY = "Bấm Tạo profile ở dòng của Gmail để thử lại."
+FAILED_PASTED = "Proxy {label} đang lỗi: {reason}. Profile vẫn dùng proxy này."
 FAILED_PROXY = (
     "Proxy {label} đang lỗi ở lần kiểm tra gần nhất, trình duyệt sẽ không mở được qua nó "
     "cho tới khi proxy chạy lại."
