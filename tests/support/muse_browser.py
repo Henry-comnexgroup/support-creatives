@@ -20,9 +20,10 @@ LOGIN_CODES = (
     "login.password_confirm",
     "login.error_login",
 )
-LOGOUT_CODES = ("settings.settings", "logout.logout")
+LOGOUT_CODES = ("settings.settings", "settings.menu_settings", "logout.logout")
 RESET_CODES = (
     "settings.settings",
+    "settings.menu_settings",
     "settings.data_controls",
     "settings.reset_muse",
     "settings.input_agent_name",

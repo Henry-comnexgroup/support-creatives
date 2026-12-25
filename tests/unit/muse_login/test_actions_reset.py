@@ -19,6 +19,7 @@ PLAN = actions.ActionPlan(
 def muse_settings(text: str = "Reset Muse", disabled_checks: int = 0) -> MuseSite:
     site = MuseSite(status=200).show(
         "settings.settings",
+        "settings.menu_settings",
         "settings.data_controls",
         "settings.input_agent_name",
         **{
@@ -44,6 +45,7 @@ def test_reset_follows_the_users_steps_and_returns_the_agents_name() -> None:
     assert run(site) == "Muse"
     assert site.actions == [
         ("click", "settings.settings", "first"),
+        ("click", "settings.menu_settings", "first"),
         ("click", "settings.data_controls", "first"),
         ("click", "settings.reset_muse", "first"),
         ("fill", "settings.input_agent_name", "Muse"),
