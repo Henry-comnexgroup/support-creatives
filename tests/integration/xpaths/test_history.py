@@ -20,7 +20,7 @@ def change(app: FastAPI, actor: User, xpath_id: int, value: str) -> None:
     with app.state.sessionmaker() as db:
         xpath = service.find_xpath(db, xpath_id)
         assert xpath is not None
-        service.update_xpath(db, actor, xpath, XPathForm(xpath.code, value, xpath.description))
+        service.update_xpath(db, actor, xpath, XPathForm(xpath.group, value, xpath.description))
 
 
 def revision_ids(app: FastAPI, xpath_id: int) -> list[int]:

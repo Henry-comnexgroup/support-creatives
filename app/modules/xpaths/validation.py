@@ -10,11 +10,16 @@ the right number of arguments.
 """
 
 import re
+import unicodedata
 
 from lxml import etree
 
 MAX_CODE = 100
 MAX_VALUE = 2000
+MAX_GROUP = 30
+MAX_SLUG = 40
+EMPTY_SLUG = "xpath"
+_GROUP = re.compile(r"^[a-z][a-z0-9_]*$")
 _CODE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$")
 _LITERAL = re.compile(r"'[^']*'|\"[^\"]*\"")
 _CALL = re.compile(r"(?<![\w.:$@-])([A-Za-z_][\w.-]*)\s*\(")
@@ -55,6 +60,34 @@ def validate_code(code: str) -> str:
             "Ví dụ: gmail.login.email_input."
         )
     return code
+
+
+def validate_group(group: str) -> str:
+    group = group.strip()
+    if not group:
+        raise XPathCodeError("Nhập nhóm, ví dụ gmail.")
+    if len(group) > MAX_GROUP:
+        raise XPathCodeError(f"Nhóm tối đa {MAX_GROUP} ký tự.")
+    if not _GROUP.match(group):
+        raise XPathCodeError(
+            "Nhóm gồm chữ thường không dấu, số và dấu gạch dưới, bắt đầu bằng chữ cái. "
+            "Ví dụ: gmail, google_ads."
+        )
+    return group
+
+
+def slugify_description(text: str) -> str:
+    """The part of a code that comes after the group, read from the description."""
+    plain = "".join(
+        char
+        for char in unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
+        if not unicodedata.combining(char)
+    )
+    slug = re.sub(r"[^a-z0-9]+", "_", plain).strip("_")
+    if len(slug) > MAX_SLUG:
+        cut = slug.rfind("_", 0, MAX_SLUG + 1)  # a word that ends exactly at the limit stays
+        slug = slug[: cut if cut > 0 else MAX_SLUG]
+    return slug or EMPTY_SLUG
 
 
 def validate_value(value: str) -> str:

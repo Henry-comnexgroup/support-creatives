@@ -104,9 +104,19 @@ mã định danh, nên khi trang web đổi giao diện thì sửa giá trị �
 
 - Trang `/xpaths` (menu Quản trị). Hai quyền `xpaths.view` và `xpaths.manage`, **chỉ nhóm Quản trị viên có** theo mặc định;
   gán thêm cho nhóm khác ở trang Nhóm quyền.
-- **Mã định danh** gồm chữ thường không dấu, số và dấu gạch dưới, các đoạn cách nhau bằng dấu chấm, ví dụ
-  `gmail.login.email_input`. Đoạn đầu là nhóm, dùng để lọc. Mã tối đa 100 ký tự và **không đổi được sau khi tạo**, vì code
-  đang gọi nó. Muốn đổi tên thì tạo mã mới, sửa code, rồi xóa mã cũ.
+- **Thêm mới:** nút "Thêm XPath" mở panel ba ô: **Nhóm** (bắt buộc; gợi ý các nhóm đang có, gõ được nhóm mới), **Mô tả**
+  (bắt buộc) và **Giá trị**. Không gõ mã tay: mã hiện sẵn dưới ba ô, tự cập nhật khi gõ, và chỉ được chốt khi lưu; thông báo
+  sau khi lưu nêu mã vừa cấp.
+- **Mã định danh** có dạng `nhóm.phần_từ_mô_tả`, ví dụ nhóm `gmail` và mô tả "Ô nhập email ở trang đăng nhập" cho
+  `gmail.o_nhap_email_o_trang_dang_nhap`.
+  - Nhóm: chữ thường không dấu, số và `_`, bắt đầu bằng chữ cái, tối đa 30 ký tự. Dùng để lọc.
+  - Phần sau nhóm: mô tả bỏ dấu tiếng Việt, chữ thường, ký tự lạ thành `_`, tối đa 40 ký tự (rỗng thì là `xpath`).
+  - Trùng thì thêm số: `…_2`, `…_3`.
+  - **Mã đã cấp không bao giờ cấp lại**, kể cả khi XPath đã bị xóa (bảng `xpath_codes` ghi mọi mã từng cấp). Xóa
+    `gmail.o_nhap_email_2` rồi thêm lại cùng mô tả thì được `_3`; code đang gọi mã cũ vẫn báo không tìm thấy thay vì lấy nhầm
+    một XPath khác.
+  - Mã tối đa 100 ký tự và **không đổi được sau khi tạo**, vì code đang gọi nó; sửa mô tả không đổi mã. Muốn đổi tên thì
+    thêm mã mới, sửa code, rồi xóa mã cũ.
 - **Giá trị** là XPath 1.0, tối đa 2.000 ký tự. Lưu được khi biểu thức đọc được theo cú pháp (kiểm bằng `lxml`) và không dùng
   biến (`$…`), tiền tố chưa khai báo (`ns:`) hay hàm của XPath 2.0 như `lower-case()` mà trình duyệt không chạy được.
   Việc kiểm **không** biết trang thật có phần tử đó hay không; chỉ khi chạy trên trình duyệt mới biết.
