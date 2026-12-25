@@ -63,7 +63,7 @@ Claude chỉ thấy tool mà bạn có quyền.
 | `get_download_link` | `media.view` | Link tải về (15 phút) và lệnh `curl -o` mẫu |
 | `list_conversations`, `create_conversation`, `get_messages` | `chat.use` | Hội thoại của chính bạn |
 | `send_message` | `chat.use` (+ `media.upload` khi có tệp) | Như bấm Gửi trên `/chat` |
-| `wait_for_messages` | `chat.use` | Chờ tin mới hoặc kết quả của tin đang gửi, tối đa 300 giây |
+| `wait_for_messages` | `chat.use` | Chờ tin mới hoặc kết quả của tin đang gửi, tối đa 50 giây mỗi lần (Claude Code ngắt lời gọi tool sau khoảng 60 giây), rồi Claude gọi lại |
 | `list_profiles` | `profiles.view` | Profile, proxy, email Gmail, trạng thái trình duyệt; không có fingerprint |
 | `list_proxies` | `proxies.view` | Proxy; không có tên đăng nhập, mật khẩu |
 | `list_gmail_accounts` | `gmail.view` | Email, trạng thái, profile, có 2FA không; không có bí mật nào |

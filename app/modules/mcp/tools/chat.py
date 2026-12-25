@@ -18,8 +18,10 @@ from app.modules.media.permissions import MEDIA_UPLOAD
 
 PAGE = 50
 POLL_SECONDS = 2.0
-DEFAULT_WAIT_SECONDS = 120
-MAX_WAIT_SECONDS = 300
+# Claude Code drops a tool call after about 60 s (measured on the bench, 2026-12-26): stay under it
+# and let Claude call again.
+DEFAULT_WAIT_SECONDS = 45
+MAX_WAIT_SECONDS = 50
 NOT_FOUND = "Không tìm thấy hội thoại"
 
 
@@ -113,7 +115,7 @@ async def wait_for_messages(
     env: ToolEnv, conversation_id: int, after_id: int, timeout_sec: int = DEFAULT_WAIT_SECONDS
 ) -> dict[str, Any]:
     """Chờ tới khi hội thoại có tin mới sau after_id (ví dụ video Muse về) hoặc một tin đang gửi
-    đổi trạng thái (sent, failed), tối đa timeout_sec giây (tối đa 300). Nếu after_id là tin bạn
+    đổi trạng thái (sent, failed), tối đa timeout_sec giây (tối đa 50). Nếu after_id là tin bạn
     gửi và tin đó đã xong (sent, failed, saved) thì trả ngay.
 
     Trả messages (tin mới), updated (tin gửi vừa có kết quả), pending (tin còn đang gửi, kèm
@@ -121,32 +123,32 @@ async def wait_for_messages(
     timeout = min(max(timeout_sec, 0), MAX_WAIT_SECONDS)
     deadline = time.monotonic() + timeout
 
-    def look() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    def look(watched: list[int]) -> tuple[list[dict[str, Any]], ...]:
+        """New messages, watched messages that finished, messages still sending. The watched ones
+        are read before the pending ones, so a message that finishes in between is never in both."""
         with env.sessions() as db:
             _owned(db, env, conversation_id)
-            new = chat_service.messages_after(db, env.user.id, conversation_id, after_id)
-            pending = _pending(db, conversation_id, after_id)
-            return [shapes.message(m) for m in new], [shapes.message(m) for m in pending]
-
-    def statuses(ids: list[int]) -> list[dict[str, Any]]:
-        with env.sessions() as db:
             rows = db.scalars(
                 select(Message)
-                .where(Message.id.in_(ids), Message.conversation_id == conversation_id)
+                .where(Message.id.in_(watched), Message.conversation_id == conversation_id)
                 .order_by(Message.id)
             )
-            return [shapes.message(m) for m in rows if m.direction == "out"]
+            done = [
+                shapes.message(m) for m in rows if m.direction == "out" and m.status != "sending"
+            ]
+            new = chat_service.messages_after(db, env.user.id, conversation_id, after_id)
+            pending = _pending(db, conversation_id, after_id)
+            finished = {m["id"] for m in done}
+            return (
+                [shapes.message(m) for m in new],
+                done,
+                [shapes.message(m) for m in pending if m.id not in finished],
+            )
 
-    _, waiting = await anyio.to_thread.run_sync(look)
-    watched = [m["id"] for m in waiting]
-    # The message Claude waits on may have finished before this call: say so at once.
-    anchor = await anyio.to_thread.run_sync(statuses, [after_id])
-    finished = [m for m in anchor if m["status"] != "sending"]
+    # The message Claude waits on may have finished before this call: then say so at once.
+    new, updated, pending = await anyio.to_thread.run_sync(look, [after_id])
+    watched = [after_id, *(m["id"] for m in pending)]
     while True:
-        new, pending = await anyio.to_thread.run_sync(look)
-        updated = finished or [
-            m for m in await anyio.to_thread.run_sync(statuses, watched) if m["status"] != "sending"
-        ]
         timed_out = time.monotonic() >= deadline
         if new or updated or timed_out:
             return {
@@ -157,3 +159,4 @@ async def wait_for_messages(
                 "last_id": max((m["id"] for m in new), default=after_id),
             }
         await anyio.sleep(POLL_SECONDS)
+        new, updated, pending = await anyio.to_thread.run_sync(look, watched)

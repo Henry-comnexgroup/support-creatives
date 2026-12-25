@@ -104,7 +104,7 @@ T5 vé + shapes (logic thuần) ────────────────
 |---|---|---|
 | `ctx.request_context.request` không mang `state` do middleware đặt, hoặc chữ ký tool dựng lại không qua được SDK | Cao | Làm ở T3, ngay sau nền. Dự phòng: đọc `ctx.headers`, rồi kiểm lại token trong lớp bọc |
 | Claude Code thật không nối được ở chế độ stateless + JSON | Trung bình | Test bằng client của SDK. Câu hỏi mở 1: thử sớm trên bench. Dự phòng: `json_response=False` (SSE) |
-| Claude Code ngắt tool chạy lâu trước 120 giây | Trung bình | Đo ở T14. Tool đã trả ngay khi có gì mới; nếu cần thì hạ mặc định xuống 60 giây |
+| Claude Code ngắt tool chạy lâu trước 120 giây | Trung bình | Đã đo ở T14 (2026-12-26): Claude Code ngắt sau khoảng 60 giây. `wait_for_messages` chờ mặc định 45, tối đa 50 giây |
 | Nhánh muse có thêm migration, hoặc D34 (worktree `xu-ly-gmail-voi-profile-proxy`) cũng thêm `0012`/`0014` | Trung bình | Trước mỗi commit có migration, chạy `uv run alembic heads` (phải ra một head). Lúc ghép lên bench, ai vào sau thì đổi `down_revision` |
 | Nhánh `vu-diep/select-gmail-per-chat` còn được sửa ở `porgy` | Trung bình | Trước T14, `git merge vu-diep/select-gmail-per-chat` vào `vu-diep/mcp`, rồi chạy lại gate |
 | Lộ bí mật qua một dict viết vội | Cao (dữ liệu tới Anthropic) | `shapes.py` theo danh sách trắng; test chống lộ quét mọi tool đọc |

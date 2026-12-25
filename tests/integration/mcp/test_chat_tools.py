@@ -207,4 +207,5 @@ def test_wait_caps_the_timeout_and_checks_the_conversation(
             "wait_for_messages", {"conversation_id": theirs.id, "after_id": 0, "timeout_sec": 0}
         )
     assert foreign.is_error and "Không tìm thấy hội thoại" in error_text(foreign)
-    assert chat_tools.MAX_WAIT_SECONDS == 300
+    assert chat_tools.MAX_WAIT_SECONDS == 50
+    assert chat_tools.DEFAULT_WAIT_SECONDS == 45
