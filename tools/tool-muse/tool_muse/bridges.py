@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import re
 import socket
+import urllib.parse
 import threading
 
 PORT_FIRST, PORT_LAST = 1082, 1199
@@ -31,6 +32,8 @@ def parse_line(s: str) -> dict:
     if "@" in s:
         cred, s = s.rsplit("@", 1)
         user, _, pw = cred.partition(":")
+        # tool-muse: dạng URL (app gửi proxies.service.proxy_url) mã hóa ký tự đặc biệt bằng %xx → giải mã
+        user, pw = urllib.parse.unquote(user), urllib.parse.unquote(pw)
     parts = s.split(":", 3)
     if len(parts) < 2 or not re.fullmatch(r"[\w.\-]+", parts[0]) or not parts[1].isdigit():
         raise ValueError("Proxy ghi dạng host:port:user:pass (dán nguyên dòng nhà cung cấp gửi) hoặc host:port.")
