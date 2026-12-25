@@ -1,7 +1,7 @@
 {# Inside the profiles bulk form (#profile-bulk): the running count and open/close of the selection. #}
-{% from "_macros.html" import button %}
+{% from "_macros.html" import icon_button %}
 {% include "runtime/_count.html" %}
 {% if can("browser.run") %}
-{{ button("Mở đã chọn", "", "play", attrs={"hx-post": "/browser/open-many", "hx-swap": "none", "id": "bulk-browser-open"}) }}
-{{ button("Tắt đã chọn", "", "square", attrs={"hx-post": "/browser/close-many", "hx-swap": "none", "id": "bulk-browser-close"}) }}
+{{ icon_button("play", "Mở trình duyệt các profile đã chọn", attrs={"hx-post": "/browser/open-many", "hx-swap": "none", "id": "bulk-browser-open"}) }}
+{{ icon_button("square", "Tắt trình duyệt các profile đã chọn", attrs={"hx-post": "/browser/close-many", "hx-swap": "none", "id": "bulk-browser-close"}) }}
 {% endif %}

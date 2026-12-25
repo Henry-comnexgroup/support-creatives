@@ -76,7 +76,7 @@ Một session làm tuần tự, không cần worker.
 ### Phase A: Thứ bạn nhìn thấy
 
 - [x] Task 11: Mặc định có cửa sổ, kiểm tra màn hình (DISPLAY + socket), cảnh báo lúc khởi động, `.env.example`
-- [ ] Task 12: Nút Mở/Tắt ở thanh chọn nhiều chỉ có icon; test `title`/`aria-label` cho cả dòng lẫn thanh chọn nhiều
+- [x] Task 12: Nút Mở/Tắt ở thanh chọn nhiều chỉ có icon; test `title`/`aria-label` cho cả dòng lẫn thanh chọn nhiều
 
 ### Checkpoint A
 

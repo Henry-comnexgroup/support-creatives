@@ -69,9 +69,9 @@ một dòng.
 
 **Acceptance criteria:**
 
-- [ ] Hai nút ở thanh chọn nhiều không có chữ hiện trên nút; `title` = `aria-label` = đúng câu ở spec; `id` không đổi.
-- [ ] Nút ở dòng: chỉ có icon, `title` đúng câu kèm tên profile.
-- [ ] Mở nhiều, tắt nhiều vẫn chạy như Task 6 (test cũ xanh).
+- [x] Hai nút ở thanh chọn nhiều không có chữ hiện trên nút; `title` = `aria-label` = đúng câu ở spec; `id` không đổi.
+- [x] Nút ở dòng: chỉ có icon, `title` đúng câu kèm tên profile.
+- [x] Mở nhiều, tắt nhiều vẫn chạy như Task 6 (test cũ xanh).
 
 **Verification:** `uv run pytest tests/integration/browser_runtime/test_routes.py`, gate xanh.
 

@@ -195,7 +195,7 @@ def test_with_browser_run_the_row_has_buttons_and_the_bulk_bar_has_the_count(
     pid = profile(ready)
     page = web.get("/profiles").text
     assert f"/browser/{pid}/open" in page
-    assert "Mở đã chọn" in page and "Tắt đã chọn" in page
+    assert 'id="bulk-browser-open"' in page and 'id="bulk-browser-close"' in page
     assert "0 trình duyệt đang chạy" in page
 
 
