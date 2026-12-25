@@ -121,7 +121,20 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
 ### Checkpoint 2: sau T6–T9
 - [x] Gate và test Linux xanh; success criteria 1–10 có test; mọi thay đổi đã commit (gate 1590 passed, 97,7%; Linux 14 passed)
 
-- [ ] **T10: Soát trên bench** (theo luật một bench của người dùng)
+- [x] **T10: Soát trên bench** (theo luật một bench của người dùng)
+  - **Kết quả 2026-12-25**, Gmail #1 (profile "test"), người dùng duyệt soát đủ ba việc:
+    - bench lấy `8aad6ca` (không lấy đầu nhánh, vì nhánh đã có B1–B3 của muse-bridge), rồi bản sửa `vu-diep/muse-login-t10`;
+      hai thay đổi tay trên bench (bỏ comment `_start_login`, xóa `login/__init__.py`) lưu ở
+      `D:\support-creatives\var\bench-manual-start-login-2026-12-25.patch` rồi trả về bản đã commit (người dùng duyệt);
+    - bấm Mở trên `/profiles`: tự đăng nhập, `live`, có `hatch_sess`;
+    - lần soát đầu thấy `settings.settings` (nút ≡ ở dock) chỉ mở menu; thêm bước `settings.menu_settings`
+      (`//*[@role="menuitem"][@data-pel-click="settings_nav_click"]`, tạo trên `/xpaths`), commit `458a1db`, người dùng duyệt;
+    - `settings.button_reset` trong hộp thật chỉ khớp một nút; vẫn thu hẹp thành
+      `//*[@role="dialog"]//button[.//*[starts-with(normalize-space(text()), "Reset")]]` (lịch sử giữ bản cũ);
+    - reset: agent "a1" được đặt lại. Lần chạy đầu báo "Không thấy settings.settings sau 10 giây" (chưa bấm gì), chạy lại thì
+      được; không lặp lại ở các lần sau;
+    - đăng xuất: `none`, reset ngay sau đó bị từ chối "chưa đăng nhập"; đăng nhập lại bằng mật khẩu: `live`, 16 cookie;
+    - e2e 40/40 xanh trên bench.
   - Trước khi làm: hỏi bạn dùng Gmail thật nào (reset xóa agent của Gmail đó, đăng xuất làm mất phiên của nó).
   - Các bước:
     - lấy khóa `~/.claude/bench-locks/support-creatives`;
