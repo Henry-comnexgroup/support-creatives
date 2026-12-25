@@ -139,5 +139,6 @@ def test_a_registered_tool_shows_in_the_conversation_header(
     finally:
         unregister()
 
-    assert f'<div class="chat-tools"><span id="tool-{conversation.id}">công cụ</span></div>' in html
-    assert service.conversation_tools() == []
+    assert f'<span id="tool-{conversation.id}">công cụ</span>' in html
+    assert '<div class="chat-tools">' in html
+    assert "test/_tool.html" not in service.conversation_tools()

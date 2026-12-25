@@ -1,0 +1,2 @@
+{#- Shown in the chat header (chat C5): loads the Gmail picker for this conversation. -#}
+{% if can("muse.use") %}<div class="muse-tool" id="muse-tool" hx-get="/muse/conversations/{{ conversation.id }}/picker" hx-trigger="load" hx-swap="innerHTML"></div>{% endif %}
