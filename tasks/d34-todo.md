@@ -34,9 +34,9 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit.
 
 **Acceptance criteria:**
 
-- [ ] `pick_proxies` đúng các ca ở Testing Strategy của spec (chỉ `ok`, bỏ VN, thứ tự, 5 Gmail / 2 proxy → 3/2, kho rỗng → `None`).
-- [ ] `free_name`: bằng email; trùng → ` (2)`, ` (3)`; email 120 ký tự → tên ≤ 100 ký tự kể cả hậu tố.
-- [ ] `create_for_gmails` với 3 Gmail (1 đã có profile), 2 proxy sống, 1 proxy lỗi, 1 proxy VN → 2 profile, mỗi profile 1 Gmail,
+- [x] `pick_proxies` đúng các ca ở Testing Strategy của spec (chỉ `ok`, bỏ VN, thứ tự, 5 Gmail / 2 proxy → 3/2, kho rỗng → `None`).
+- [x] `free_name`: bằng email; trùng → ` (2)`, ` (3)`; email 120 ký tự → tên ≤ 100 ký tự kể cả hậu tố.
+- [x] `create_for_gmails` với 3 Gmail (1 đã có profile), 2 proxy sống, 1 proxy lỗi, 1 proxy VN → 2 profile, mỗi profile 1 Gmail,
       proxy khác nhau, không dùng proxy lỗi hay VN; thư mục dữ liệu được tạo.
 
 **Verification:** `uv run pytest tests/unit/profiles/test_autosetup.py tests/integration/profiles/test_autosetup.py -q`; gate xanh.

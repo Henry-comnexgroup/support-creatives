@@ -284,3 +284,8 @@ def filtered_ids(db: Session, filters: ProxyFilter) -> list[int]:
 def country_codes(db: Session) -> list[str]:
     stmt = select(Proxy.country_code).where(Proxy.country_code.is_not(None)).distinct()
     return sorted(code for code in db.scalars(stmt) if code)
+
+
+def alive_proxies(db: Session) -> list[Proxy]:
+    """The proxies that passed their last check, oldest first (profiles picks among them, D34)."""
+    return list(db.scalars(select(Proxy).where(Proxy.status == "ok").order_by(Proxy.id)))

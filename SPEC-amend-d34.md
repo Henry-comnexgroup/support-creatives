@@ -140,30 +140,37 @@ profile.
 class AccountExtension:
     """What another module adds to adding, importing, listing and deleting accounts."""
 
-    view_permission: str            # sees the column and the filter ("profiles.view")
-    manage_permission: str          # gets the form part, the import option, the delete plan ("profiles.manage")
-    header: str                     # the column's title
-    cell_template: str              # one cell per row (gets `a` and `info`)
-    bulk_template: str              # buttons added to the bulk bar
-    form_template: str              # rendered inside the add panel (gets `ext_values`, `ext_errors`)
-    import_template: str            # one option in the import panel
-    rows: Callable[[Session, list[int]], dict[int, RowInfo]]                 # one query per page, not per row
-    held_ids: Callable[[Session], frozenset[int]]                            # the "Profile: Có / Chưa có" filter
-    prepare: Callable[[ExtContext, FormData], Awaitable[Any]]                # checks the form part before the account is saved;
-                                                                             # raises ExtFormError(errors) to show them in the panel
-    after_create: Callable[[ExtContext, GmailAccount, Any], Awaitable[list[str]]]   # -> notes for the toast
+    # who sees the column and the filter ("profiles.view")
+    view_permission: str
+    # who gets the form part, the import option and the delete plan ("profiles.manage")
+    manage_permission: str
+    header: str  # the column's title
+    cell_template: str  # one cell per row (gets `a` and `info`)
+    bulk_template: str  # buttons added to the bulk bar
+    form_template: str  # inside the add panel (gets `ext_values`, `ext_errors`)
+    import_template: str  # one option in the import panel
+    # one query per page, not per row
+    rows: Callable[[Session, list[int]], dict[int, RowInfo]]
+    # the "Profile: Có / Chưa có" filter
+    held_ids: Callable[[Session], frozenset[int]]
+    # checks the form part before the account is saved; raises ExtFormError(errors)
+    prepare: Callable[[ExtContext, FormData], Awaitable[Any]]
+    # -> notes for the toast
+    after_create: Callable[[ExtContext, GmailAccount, Any], Awaitable[list[str]]]
     after_import: Callable[[ExtContext, list[int], FormData], list[str]]
-    before_delete: Callable[[ExtContext, GmailAccount], DeletePlan]           # allow, refuse(reason) or also(label, run)
+    # allow, refuse(reason) or also(label, run)
+    before_delete: Callable[[ExtContext, GmailAccount], DeletePlan]
+
 
 def register_extension(extension: AccountExtension) -> Callable[[], None]: ...
 ```
 
-`profiles` đăng ký nó ở `profiles.setup()` (cạnh `register_usage_counters`). Phần tự chọn proxy là hàm thuần để test riêng:
+`profiles` đăng ký nó ở `profiles.register()` (cạnh `register_usage_counters`). Phần tự chọn proxy là hàm thuần để test riêng:
 
 ```python
 # app/modules/profiles/autosetup.py
-def pick_proxies(candidates: list[ProxyStats], count: int) -> list[ProxyStats | None]:
-    """`count` proxies for new profiles: unused first, then fewest users, latency, id; spread over the batch."""
+def pick_proxies(candidates: Iterable[Candidate], count: int) -> list[int | None]:
+    """A proxy for each of `count` new profiles, spread so the least used fills up first."""
 ```
 
 Tên hàm, chữ ký cụ thể chốt ở plan; spec chỉ chốt hướng phụ thuộc (`profiles` → `gmail-accounts`, không ngược lại).

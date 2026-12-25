@@ -1,7 +1,7 @@
 # Implementation Plan: sửa đổi D34 — thêm Gmail là xong (support-creatives)
 
 Spec: `SPEC-amend-d34.md` (đã duyệt 2026-12-25, cả bảy câu theo đề xuất). Bản đồ: `CAPABILITY-MAP.md` (D34). Chi tiết từng task:
-`tasks/d34-todo.md`. Trạng thái: **chờ duyệt**. Spec đổi thì sửa plan trước khi làm.
+`tasks/d34-todo.md`. Trạng thái: **đã duyệt** ngày 2026-12-25 (người dùng: "duyệt chạy tất cả các task"). Spec đổi thì sửa plan trước khi làm.
 
 Plan nằm ở file riêng (không dùng `tasks/plan.md`), như các nhánh trước, để không đụng file của nhánh khác khi gộp vào `main` của
 bench.
@@ -86,7 +86,7 @@ Một PR từ nhánh này vào `origin/main` khi xong (push chỉ khi người d
 
 ### Phase 1: Gmail đã có → profile + proxy bằng một nút
 
-- [ ] Task 1: `autosetup`: chọn proxy, tên profile, tạo profile cho nhiều Gmail
+- [x] Task 1: `autosetup`: chọn proxy, tên profile, tạo profile cho nhiều Gmail
 - [ ] Task 2: `gmail-accounts`: chỗ gắn cột và thanh chọn nhiều; test ranh giới
 - [ ] Task 3: `profiles`: cột Profile, "Tạo profile", "Tạo profile đã chọn"
 - [ ] Task 4: `profiles`: "Gắn proxy" cho profile chưa có proxy
