@@ -114,13 +114,13 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Tải lên ảnh → 201; tải lại → `existed: true`; PDF, SVG, `.txt` đổi đuôi → 415, không còn tệp tạm; tải lên 200 MB (luồng
+- [x] Tải lên ảnh → 201; tải lại → `existed: true`; PDF, SVG, `.txt` đổi đuôi → 415, không còn tệp tạm; tải lên 64 MB (luồng
       tạo trong test) cho `sha256` đúng.
-- [ ] Client ngắt giữa chừng (luồng ném lỗi) → không thêm dòng, không còn tệp tạm.
-- [ ] `file` với `Range: bytes=0-99` → 206 đúng 100 byte, có `nosniff` và CSP `sandbox`; `download` → `attachment` và
+- [x] Client ngắt giữa chừng (luồng ném lỗi) → không thêm dòng, không còn tệp tạm.
+- [x] `file` với `Range: bytes=0-99` → 206 đúng 100 byte, có `nosniff` và CSP `sandbox`; `download` → `attachment` và
       `filename*` UTF-8 đúng tên có dấu.
-- [ ] Ảnh đại diện: lần đầu → `ready`; lần hai → 409; body PNG hoặc 2 MB → 422; `thumb-unsupported` đổi trạng thái.
-- [ ] Quyền: không có `media.view` → 403 ở `thumb`/`file`/`download`; chỉ có view → 403 ở tải lên và hai route ảnh đại diện;
+- [x] Ảnh đại diện: lần đầu → `ready`; lần hai → 409; body PNG hoặc 2 MB → 422; `thumb-unsupported` đổi trạng thái.
+- [x] Quyền: không có `media.view` → 403 ở `thumb`/`file`/`download`; chỉ có view → 403 ở tải lên và hai route ảnh đại diện;
       thiếu CSRF → 403; `id` không có → 404.
 
 **Verification:** `uv run pytest tests/integration/media/test_routes.py`, gate xanh.

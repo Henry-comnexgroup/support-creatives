@@ -268,3 +268,84 @@ def viewer_entry(item: MediaItem) -> dict[str, Any]:
         "created_at": item.created_at.isoformat(),
         "created_label": format_datetime(item.created_at),
     }
+
+
+MAX_THUMB_BYTES = 1024 * 1024
+MAX_SIDE = 100_000
+MAX_DURATION_MS = 7 * 24 * 3600 * 1000
+THUMB_FORMATS = {"webp": "webp", "jpeg": "jpeg"}
+
+
+class ThumbError(ValueError):
+    """A thumbnail or its sizes that cannot be right (422)."""
+
+
+class ThumbConflictError(ValueError):
+    """The file already has a thumbnail, or was marked as not decodable (409)."""
+
+
+def _check_pending(item: MediaItem) -> None:
+    if item.thumb_status != "pending":
+        raise ThumbConflictError("Tệp này đã có ảnh đại diện.")
+
+
+def _check_size(value: int | None, label: str, *, low: int, high: int, required: bool) -> None:
+    if value is None:
+        if required:
+            raise ThumbError(f"Thiếu {label}.")
+        return
+    if not low <= value <= high:
+        raise ThumbError(f"{label.capitalize()} không hợp lệ.")
+
+
+def store_thumb(
+    db: Session,
+    settings: Settings,
+    item: MediaItem,
+    content: bytes,
+    width: int | None,
+    height: int | None,
+    duration_ms: int | None,
+) -> MediaItem:
+    """Keep the thumbnail a browser made, with the sizes it read (for display only)."""
+    _check_pending(item)
+    if len(content) > MAX_THUMB_BYTES:
+        raise ThumbError("Ảnh đại diện lớn hơn 1 MB.")
+    detected = detect(content[:HEAD_BYTES])
+    if detected is None or detected.format not in THUMB_FORMATS:
+        raise ThumbError("Ảnh đại diện phải là WebP hoặc JPEG.")
+    _check_size(width, "chiều rộng", low=1, high=MAX_SIDE, required=True)
+    _check_size(height, "chiều cao", low=1, high=MAX_SIDE, required=True)
+    _check_size(duration_ms, "thời lượng", low=0, high=MAX_DURATION_MS, required=False)
+    thumb_format = THUMB_FORMATS[detected.format]
+    target = storage.thumb_path(settings.data_dir, item.sha256, thumb_format)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    partial = storage.new_tmp_path(settings.data_dir)
+    partial.write_bytes(content)
+    os.replace(partial, target)
+    item.thumb_status = "ready"
+    item.thumb_format = thumb_format
+    item.width, item.height = width, height
+    item.duration_ms = duration_ms if item.kind == "video" else None
+    db.commit()
+    return item
+
+
+def mark_thumb_unsupported(db: Session, item: MediaItem) -> MediaItem:
+    """The browser could not decode the file: show an icon instead of trying again forever."""
+    _check_pending(item)
+    item.thumb_status = "unsupported"
+    db.commit()
+    return item
+
+
+def thumb_file(settings: Settings, item: MediaItem) -> Path | None:
+    if item.thumb_status != "ready" or item.thumb_format is None:
+        return None
+    path = storage.thumb_path(settings.data_dir, item.sha256, item.thumb_format)
+    return path if path.is_file() else None
+
+
+def original_file(settings: Settings, item: MediaItem) -> Path | None:
+    path = storage.original_path(settings.data_dir, item.sha256)
+    return path if path.is_file() else None

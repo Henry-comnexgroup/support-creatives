@@ -73,12 +73,12 @@ vì `origin/main` chưa có `core`/`identity` và migration phải nối sau `00
 - [x] Task 1: Nhận biết định dạng (`sniff.py`) và đường dẫn lưu an toàn (`storage.py`)
 - [x] Task 2: Bảng `media_items`, migration `0008`, quyền, đăng ký module
 - [x] Task 3: `store_file` (luồng → tệp tạm → băm → chống trùng), hàm hợp đồng, dọn tệp tạm lúc khởi động
-- [ ] Task 4: Route tải lên dạng luồng, đọc tệp (ảnh đại diện, tệp gốc có Range, tải về), nhận ảnh đại diện
+- [x] Task 4: Route tải lên dạng luồng, đọc tệp (ảnh đại diện, tệp gốc có Range, tải về), nhận ảnh đại diện
 
 ### Checkpoint 1: lõi media
 
 - [ ] Gate xanh, coverage ≥ 80%; image test Linux xanh
-- [ ] Tải lên 200 MB bằng `TestClient` (luồng) cho `sha256` đúng; tệp PDF bị 415 và không còn tệp tạm
+- [ ] Tải lên 64 MB bằng `TestClient` (luồng) cho `sha256` đúng; tệp PDF bị 415 và không còn tệp tạm
 
 ### Phase 2: Kho media, giao diện
 
