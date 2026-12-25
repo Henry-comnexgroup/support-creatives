@@ -178,7 +178,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
     `app/web/static/js/chat.js`, `app/web/static/css/app.css`, `e2e/test_chat.py`
   - Dependencies: không
 
-- [ ] **T10: MCP theo loại** (S)
+- [x] **T10: MCP theo loại** (S)
   - Acceptance:
     - `set_conversation_muse(conversation_id, gmail_id, ratio="9:16", kind=None)`: `kind` là `"video"`/`"image"`, bỏ trống thì
       giữ loại đang lưu. Kết quả và `list`/`get` cài đặt Muse trả `kind`;

@@ -31,10 +31,12 @@ def _configured(env: ToolEnv) -> None:
         raise McpToolError(NOT_CONFIGURED)
 
 
-def _save(env: ToolEnv, conversation_id: int, gmail_id: int, ratio: str) -> Any:
+def _save(
+    env: ToolEnv, conversation_id: int, gmail_id: int, ratio: str, kind: str | None = None
+) -> Any:
     try:
         return bridge_service.save_settings(
-            env.app, env.session, env.user.id, conversation_id, gmail_id, ratio
+            env.app, env.session, env.user.id, conversation_id, gmail_id, ratio, kind
         )
     except chat_service.ChatNotFoundError:
         raise McpToolError(NOT_FOUND) from None
@@ -48,6 +50,7 @@ def _settings(env: ToolEnv, row: Any) -> dict[str, Any]:
         "conversation_id": row.conversation_id,
         "gmail": shapes.muse_gmail(choice) if choice is not None else None,
         "ratio": row.ratio,
+        "kind": row.kind or "video",
         "warning": warning or None,
     }
 
@@ -75,13 +78,18 @@ def list_muse_gmails(env: ToolEnv) -> dict[str, Any]:
 
 @mcp_tool(MUSE_USE)
 def set_conversation_muse(
-    env: ToolEnv, conversation_id: int, gmail_id: int, ratio: str = "9:16"
+    env: ToolEnv,
+    conversation_id: int,
+    gmail_id: int,
+    ratio: str = "9:16",
+    kind: str | None = None,
 ) -> dict[str, Any]:
-    """Chọn Gmail Muse và khung (9:16, 16:9, 1:1) cho một hội thoại của bạn, như bộ chọn ở đầu
-    khung chat. Từ đó mọi tin gửi vào hội thoại này đi Muse. Gmail chưa có cookie sống thì app bắt
+    """Chọn Gmail Muse, khung (9:16, 16:9, 1:1) và loại (kind: "video" hoặc "image"; bỏ trống thì
+    giữ loại đang chọn) cho một hội thoại của bạn, như bộ chọn ở đầu khung chat. Từ đó mọi tin gửi
+    vào hội thoại này đi Muse và ra video hoặc ảnh theo loại. Gmail chưa có cookie sống thì app bắt
     đầu đăng nhập ở nền."""
     _configured(env)
-    return _settings(env, _save(env, conversation_id, gmail_id, ratio))
+    return _settings(env, _save(env, conversation_id, gmail_id, ratio, kind))
 
 
 def _title(prompt: str) -> str:
@@ -115,7 +123,7 @@ def generate_video(
         except chat_service.DuplicateTitleError:
             conversation = chat_service.create_conversation(db, env.user.id)
         conversation_id = conversation.id
-    row = _save(env, conversation_id, gmail_id, ratio)
+    row = _save(env, conversation_id, gmail_id, ratio, kind="video")  # a video, whatever was picked
     try:
         message = chat_service.send_message(
             db, env.user.id, conversation_id, prompt, image_media_ids or []
