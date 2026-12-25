@@ -308,10 +308,10 @@ test integration, `tests/integration/test_migrations.py`, `tests/integration/ide
 
 **Acceptance criteria:**
 
-- [ ] Ở `/media`: đổi tên trong trình chiếu → thanh trên và ô dưới lưới đổi theo; tải về có tên mới; rỗng báo "Tên tệp không được
+- [x] Ở `/media`: đổi tên trong trình chiếu → thanh trên và ô dưới lưới đổi theo; tải về có tên mới; rỗng báo "Tên tệp không được
   trống"; Esc hủy; dòng thông tin có "Tên lúc tải lên: …".
-- [ ] Ở `/media` và trong trình chiếu của chat: gắn loại bằng ô chọn; "+ Loại mới…" tạo và gắn luôn; ô trên trang có chip mới.
-- [ ] Người không có `media.manage`: không có nút bút, không có ô chọn; test trình chiếu chat có sẵn (`test_chat_viewer.py`,
+- [x] Ở `/media` và trong trình chiếu của chat: gắn loại bằng ô chọn; "+ Loại mới…" tạo và gắn luôn; ô trên trang có chip mới.
+- [x] Người không có `media.manage`: không có nút bút, không có ô chọn; test trình chiếu chat có sẵn (`test_chat_viewer.py`,
   `test_viewer.py`) vẫn xanh.
 
 **Verification:** `uv run pytest tests/browser/test_viewer_manage.py tests/browser/test_chat_viewer.py tests/browser/test_viewer.py -m browser`;
@@ -326,8 +326,8 @@ quyền), `app/web/static/css/app.css`, `tests/browser/test_viewer_manage.py`.
 
 ### Checkpoint 4: D30–D31
 
-- [ ] Gate xanh, kể cả `tests/browser`
-- [ ] Trên bản sao database dev có tệp: `upgrade head` → `downgrade 0010` → `upgrade head` chạy sạch
+- [x] Gate xanh, kể cả `tests/browser`
+- [x] Trên bản sao database dev có tệp: `upgrade head` → `downgrade 0010` → `upgrade head` chạy sạch
 
 ---
 

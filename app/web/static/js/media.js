@@ -281,6 +281,7 @@
     dialog.addEventListener("click", (event) => {
       if (event.target === dialog || event.target.classList.contains("mv-stage")) dialog.close();
     });
+    setUpManage(dialog);
     dialog.addEventListener("close", () => {
       stopMedia();
       document.body.classList.remove("mv-open");
@@ -328,6 +329,9 @@
     if (entry.kind === "video" && entry.duration_label) parts.push(entry.duration_label);
     if (entry.width && entry.height) parts.push(`${entry.width}×${entry.height}`);
     if (entry.created_label) parts.push(entry.created_label);
+    if (entry.original_name && entry.original_name !== entry.name) {
+      parts.push(`Tên lúc tải lên: ${entry.original_name}`);
+    }
     return parts.filter(Boolean).join(" · ");
   }
 
@@ -414,6 +418,7 @@
     const download = dialog.querySelector(".mv-dl");
     download.href = entry.download_url;
     download.setAttribute("aria-label", `Tải về ${entry.name}`);
+    renderManage(entry);
     dialog.querySelector(".mv-prev").disabled = index === 0;
     dialog.querySelector(".mv-next").disabled = index === viewer.entries.length - 1;
     dialog.querySelectorAll(".mv-thumb").forEach((thumb, n) => {
@@ -426,6 +431,229 @@
     });
     renderStage(entry);
     preloadAround(index);
+  }
+
+  // ---------- the file's name and type in the viewer (D30, D31; media.manage) ----------
+  const NEW_TYPE = "__new__";
+  const manage = { types: null, noteTimer: null, justCancelled: false };
+
+  async function postForm(url, data) {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "X-CSRF-Token": csrfToken(), "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(data),
+      credentials: "same-origin",
+    });
+    let body = {};
+    try {
+      body = await response.json();
+    } catch {
+      body = {};
+    }
+    return { ok: response.ok, body };
+  }
+
+  async function loadTypes(force = false) {
+    if (manage.types && !force) return manage.types;
+    const response = await fetch("/media/types", { credentials: "same-origin" });
+    manage.types = response.ok ? await response.json() : [];
+    return manage.types;
+  }
+
+  function viewerNote(text) {
+    const note = viewer.dialog.querySelector(".mv-note");
+    note.textContent = text;
+    clearTimeout(manage.noteTimer);
+    manage.noteTimer = setTimeout(() => {
+      note.textContent = "";
+    }, 4000);
+  }
+
+  function fillTypes(select, entry) {
+    const options = [["", "Chưa phân loại"], ...manage.types.map((t) => [String(t.id), t.name])];
+    options.push([NEW_TYPE, "+ Loại mới…"]);
+    select.replaceChildren(
+      ...options.map(([value, label]) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        return option;
+      }),
+    );
+    select.value = entry.type_id ? String(entry.type_id) : "";
+  }
+
+  // Bring every tile of this file on the page up to date: name under it, chip, labels.
+  function refreshNamed(entry) {
+    document.querySelectorAll(`.mt[data-media-id="${entry.id}"]`).forEach((tile) => {
+      const caption = tile.querySelector(".mt-cap");
+      if (caption) {
+        caption.title = `${entry.name} · ${entry.size_label || ""}`;
+        caption.firstElementChild.textContent = entry.name;
+        let chip = tile.querySelector(".mt-type");
+        if (entry.type_name) {
+          if (!chip) {
+            chip = document.createElement("span");
+            chip.className = "mt-type";
+            tile.querySelector(".mt-open").after(chip);
+          }
+          chip.textContent = entry.type_name;
+        } else if (chip) {
+          chip.remove();
+        }
+      }
+      const open = tile.querySelector(".mt-open");
+      if (open) open.setAttribute("aria-label", `Xem ${entry.name}`);
+      const download = tile.querySelector(".mt-dl");
+      if (download) download.setAttribute("aria-label", `Tải về ${entry.name}`);
+    });
+  }
+
+  function editing() {
+    const dialog = viewer.dialog;
+    const rename = dialog && dialog.querySelector(".mv-rename");
+    const fresh = dialog && dialog.querySelector(".mv-newtype");
+    return Boolean((rename && !rename.hidden) || (fresh && !fresh.hidden));
+  }
+
+  function closeEditors() {
+    const dialog = viewer.dialog;
+    const rename = dialog.querySelector(".mv-rename");
+    if (rename) {
+      rename.hidden = true;
+      dialog.querySelector(".mv-title").hidden = false;
+    }
+    const fresh = dialog.querySelector(".mv-newtype");
+    if (fresh) {
+      fresh.hidden = true;
+      dialog.querySelector("[data-mv-type]").hidden = false;
+    }
+  }
+
+  function renderManage(entry) {
+    const dialog = viewer.dialog;
+    closeEditors();
+    const text = dialog.querySelector(".mv-type-text");
+    if (text) text.textContent = entry.type_name || "Chưa phân loại";
+    const select = dialog.querySelector("[data-mv-type]");
+    if (select) loadTypes().then(() => fillTypes(select, viewer.entries[viewer.index]));
+  }
+
+  function replaceEntry(updated) {
+    const entry = { ...viewer.entries[viewer.index], ...updated };
+    viewer.entries[viewer.index] = entry;
+    viewer.dialog.querySelector(".mv-name").textContent = entry.name;
+    viewer.dialog.querySelector(".mv-meta").textContent = metaLine(entry);
+    viewer.dialog.querySelector(".mv-dl").setAttribute("aria-label", `Tải về ${entry.name}`);
+    refreshNamed(entry);
+    renderManage(entry);
+    return entry;
+  }
+
+  function startRename() {
+    const dialog = viewer.dialog;
+    const entry = viewer.entries[viewer.index];
+    const form = dialog.querySelector(".mv-rename");
+    const field = form.querySelector("input");
+    dialog.querySelector(".mv-title").hidden = true;
+    form.hidden = false;
+    form.querySelector(".mv-ext").textContent = entry.extension || "";
+    form.querySelector(".mv-rename-err").hidden = true;
+    field.removeAttribute("aria-invalid");
+    field.value = entry.base_name || entry.name;
+    field.focus();
+    field.select();
+  }
+
+  async function submitRename() {
+    const form = viewer.dialog.querySelector(".mv-rename");
+    const field = form.querySelector("input");
+    const error = form.querySelector(".mv-rename-err");
+    const entry = viewer.entries[viewer.index];
+    const { ok, body } = await postForm(`/media/${entry.id}/name`, { name: field.value });
+    if (!ok) {
+      error.textContent = body.error || "Chưa đổi được tên, hãy thử lại.";
+      error.hidden = false;
+      field.setAttribute("aria-invalid", "true");
+      field.focus();
+      return;
+    }
+    replaceEntry(body);
+    viewerNote("Đã đổi tên tệp");
+    viewer.dialog.querySelector(".mv-edit").focus();
+  }
+
+  async function giveType(typeId) {
+    const entry = viewer.entries[viewer.index];
+    const { ok, body } = await postForm(`/media/${entry.id}/type`, { type_id: typeId });
+    if (!ok) {
+      viewerNote(body.error || "Chưa gắn được loại, hãy thử lại.");
+      renderManage(entry);
+      return;
+    }
+    const updated = replaceEntry(body);
+    viewerNote(updated.type_name ? `Đã gắn loại “${updated.type_name}”` : "Đã bỏ loại");
+  }
+
+  function startNewType() {
+    const dialog = viewer.dialog;
+    const fresh = dialog.querySelector(".mv-newtype");
+    dialog.querySelector("[data-mv-type]").hidden = true;
+    fresh.hidden = false;
+    const field = fresh.querySelector("input");
+    field.value = "";
+    field.focus();
+  }
+
+  async function submitNewType() {
+    const field = viewer.dialog.querySelector(".mv-newtype input");
+    const { ok, body } = await postForm("/media/types", { name: field.value });
+    if (!ok) {
+      viewerNote(body.error || "Chưa thêm được loại, hãy thử lại.");
+      field.focus();
+      return;
+    }
+    await loadTypes(true);
+    await giveType(String(body.id));
+  }
+
+  function setUpManage(dialog) {
+    const select = dialog.querySelector("[data-mv-type]");
+    if (!select) return; // no media.manage: name and type are shown as text
+    dialog.addEventListener("click", (event) => {
+      if (event.target.closest("[data-mv-rename]")) startRename();
+    });
+    const form = dialog.querySelector(".mv-rename");
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      submitRename();
+    });
+    select.addEventListener("change", () => {
+      if (select.value === NEW_TYPE) startNewType();
+      else giveType(select.value);
+    });
+    const fresh = dialog.querySelector(".mv-newtype input");
+    fresh.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        submitNewType();
+      }
+    });
+    // Esc in a field cancels the edit; the viewer stays open
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && editing()) {
+        event.preventDefault();
+        event.stopPropagation();
+        manage.justCancelled = true; // the dialog's own cancel comes right after this key
+        setTimeout(() => {
+          manage.justCancelled = false;
+        }, 0);
+        renderManage(viewer.entries[viewer.index]);
+      }
+    });
+    dialog.addEventListener("cancel", (event) => {
+      if (editing() || manage.justCancelled) event.preventDefault();
+    });
   }
 
   async function openViewer({ entries, startId, startKey, actions = [] }) {
