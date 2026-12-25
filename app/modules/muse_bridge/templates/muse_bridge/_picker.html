@@ -10,6 +10,11 @@
       {% for c in choices %}
       <option value="{{ c.account.gmail_id }}"{% if c.account.gmail_id == selected %} selected{% endif %}>{{ c.account.email }} · {{ c.label }}</option>
       {% endfor %}
+      {% if unusable %}
+      <optgroup label="Không dùng được cho Muse">
+        {% for u in unusable %}<option value="{{ u.gmail_id }}" disabled{% if u.gmail_id == selected %} selected{% endif %}>{{ u.label }}</option>{% endfor %}
+      </optgroup>
+      {% endif %}
     </select>
   </label>
   <label class="muse-field">
@@ -20,6 +25,8 @@
   </label>
 </form>
 {% if warning %}<p class="muse-warn" role="alert">{{ warning }}</p>
-{% elif current and current.resting %}<p class="muse-warn">{{ current.account.email }} đang {{ current.label }}: gửi sẽ báo lỗi ngay.</p>{% endif %}
+{% elif current and current.resting %}<p class="muse-warn">{{ current.account.email }} đang {{ current.label }}: gửi sẽ báo lỗi ngay.</p>
+{% elif not choices and unusable %}<p class="muse-warn">Chưa có Gmail nào dùng được cho Muse; lý do ghi trong ô chọn.</p>
+{% elif not choices %}<p class="muse-warn">Chưa có Gmail nào dùng được cho Muse: cần Gmail "Chưa dùng" hoặc "Đang dùng", một mình trong một profile có proxy.</p>{% endif %}
 {% if polling %}<div hidden hx-get="/muse/conversations/{{ conversation.id }}/picker" hx-trigger="every 2s" hx-target="#muse-tool"></div>{% endif %}
 {% endif %}

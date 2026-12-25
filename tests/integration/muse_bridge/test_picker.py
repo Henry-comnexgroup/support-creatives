@@ -2,15 +2,19 @@
 
 from collections.abc import Callable
 from datetime import timedelta
+from html import unescape
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.chat.service import create_conversation
+from app.modules.gmail_accounts.models import GmailAccount
 from app.modules.identity import clock
 from app.modules.identity.models import User
 from app.modules.muse_bridge.models import MuseConversation
+from app.modules.profiles.models import ProfileGmailAccount
 from tests.integration.chat.conftest import member
 from tests.integration.muse_bridge.conftest import add_muse_gmail
 
@@ -173,4 +177,92 @@ def test_permissions_and_ownership(muse_on: FastAPI, client_as, make_user, db: S
     assert (
         no_muse.post(f"/muse/conversations/{conversation.id}", data={"ratio": "9:16"}).status_code
         == 403
+    )
+
+
+def _second_gmail_in_the_profile_of(app: FastAPI, gmail_id: int, email: str) -> str:
+    """Put another Gmail in the profile holding `gmail_id`; return that profile's name."""
+    with app.state.sessionmaker() as db:
+        link = db.scalars(
+            select(ProfileGmailAccount).where(ProfileGmailAccount.gmail_account_id == gmail_id)
+        ).one()
+        other = GmailAccount(email=email, password_encrypted="x", status="active")
+        db.add(other)
+        db.flush()
+        db.add(ProfileGmailAccount(profile_id=link.profile_id, gmail_account_id=other.id))
+        db.commit()
+        return link.profile.name
+
+
+def test_gmails_that_cannot_be_used_are_shown_greyed_out_with_the_reason(
+    muse_on: FastAPI, client_as, db: Session
+) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    add_muse_gmail(muse_on, "ok@gmail.com")
+    shared = add_muse_gmail(muse_on, "a@gmail.com")
+    profile = _second_gmail_in_the_profile_of(muse_on, shared, "b@gmail.com")
+    locked = add_muse_gmail(muse_on, "c@gmail.com")
+    with muse_on.state.sessionmaker() as s:
+        s.get(GmailAccount, locked).status = "disabled"
+        s.add(GmailAccount(email="loose@gmail.com", password_encrypted="x", status="active"))
+        s.commit()
+    client = client_as(owner)
+
+    html = unescape(_picker(client, conversation.id))
+
+    assert "ok@gmail.com · sẵn sàng" in html
+    assert '<optgroup label="Không dùng được cho Muse">' in html
+    reason = f"Profile {profile} có 2 Gmail; Muse cần mỗi profile 1 Gmail"
+    assert f'<option value="{shared}" disabled>a@gmail.com — {reason}</option>' in html
+    assert f"b@gmail.com — {reason}" in html
+    assert f'<option value="{locked}" disabled>c@gmail.com — đang ở trạng thái "Bị khóa";' in html
+    assert "loose@gmail.com" not in html  # outside every profile: never usable, not listed
+    assert "Chưa có Gmail nào dùng được" not in html
+
+    picked = client.post(
+        f"/muse/conversations/{conversation.id}",
+        data={"gmail_account_id": str(shared), "ratio": "9:16"},
+    )
+    assert picked.status_code == 422
+    assert f"Gmail này không dùng được cho Muse: {reason}" in unescape(picked.text)
+
+
+def test_with_no_usable_gmail_the_picker_says_what_muse_needs(
+    muse_on: FastAPI, client_as, db: Session
+) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    client = client_as(owner)
+    needs = (
+        'Chưa có Gmail nào dùng được cho Muse: cần Gmail "Chưa dùng" hoặc "Đang dùng", '
+        "một mình trong một profile có proxy.</p>"
+    )
+    see_why = "Chưa có Gmail nào dùng được cho Muse; lý do ghi trong ô chọn.</p>"
+
+    empty = unescape(_picker(client, conversation.id))
+    shared = add_muse_gmail(muse_on, "a@gmail.com")
+    _second_gmail_in_the_profile_of(muse_on, shared, "b@gmail.com")
+    held = unescape(_picker(client, conversation.id))
+
+    assert needs in empty and "optgroup" not in empty
+    assert see_why in held and needs not in held  # the reasons are in the list: keep it short
+
+
+def test_a_saved_gmail_that_became_unusable_stays_selected_with_the_reason(
+    muse_on: FastAPI, client_as, db: Session
+) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    gid = add_muse_gmail(muse_on, "a@gmail.com")
+    db.add(MuseConversation(conversation_id=conversation.id, gmail_account_id=gid))
+    db.commit()
+    profile = _second_gmail_in_the_profile_of(muse_on, gid, "b@gmail.com")
+
+    html = unescape(_picker(client_as(owner), conversation.id))
+
+    assert f'<option value="{gid}" disabled selected>a@gmail.com — Profile {profile} có 2' in html
+    assert (
+        f"Gmail đã chọn không còn dùng được cho Muse: Profile {profile} có 2 Gmail; "
+        "Muse cần mỗi profile 1 Gmail" in html
     )

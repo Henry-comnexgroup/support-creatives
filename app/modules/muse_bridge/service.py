@@ -87,9 +87,29 @@ def choice(account: muse_login.MuseAccount, now: datetime) -> Choice:
     return Choice(account, label, resting is not None)
 
 
-def choices(db: Session, cipher: Cipher) -> list[Choice]:
+@dataclass(frozen=True, slots=True)
+class Unusable:
+    """A Gmail the picker shows greyed out, so the user sees why it cannot be picked."""
+
+    gmail_id: int
+    label: str  # "<email> — <reason>"
+
+
+def unusable_label(item: muse_login.Unusable) -> str:
+    prefix = f"Gmail {item.email} "  # some reasons start with the email the label already shows
+    reason = item.reason.removeprefix(prefix)
+    return f"{item.email} — {reason}"
+
+
+def options(db: Session, cipher: Cipher) -> tuple[list[Choice], list[Unusable]]:
+    """The picker's Gmails: those usable for Muse with their state, then those held by a profile
+    that miss a condition, with the reason (SPEC-muse-login 1: say which condition is missing)."""
     now = clock.now()
-    return [choice(account, now) for account in muse_login.eligible_accounts(db, cipher)]
+    usable, unusable = muse_login.accounts_by_use(db, cipher)
+    return (
+        [choice(account, now) for account in usable],
+        [Unusable(item.gmail_id, unusable_label(item)) for item in unusable],
+    )
 
 
 def save_settings(

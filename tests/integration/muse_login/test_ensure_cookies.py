@@ -14,7 +14,7 @@ from app.modules.gmail_accounts.models import GmailAccount
 from app.modules.identity import clock
 from app.modules.muse_login import service
 from app.modules.muse_login.models import MuseAccountRow
-from app.modules.profiles.models import ProfileGmailAccount
+from app.modules.profiles.models import Profile, ProfileGmailAccount
 from app.modules.xpaths.models import XPath
 from app.modules.xpaths.service import XPathNotFound
 from tests.integration.muse_login.conftest import PASSWORD, Muse, wait_until
@@ -252,6 +252,29 @@ def test_eligible_accounts_and_quota_blocks(
     assert "proxy_url" not in repr(found[0])
     assert blocked.blocked and blocked.block_kind == "week" and blocked.block_message == "Hết lượt"
     assert not over.blocked
+
+
+def test_accounts_by_use_gives_the_reason_for_each_held_gmail_that_cannot_be_used(
+    muse_app: FastAPI, make_muse: Callable[..., Muse]
+) -> None:
+    make_muse("b@gmail.com")
+    bare = make_muse("c@gmail.com", proxy=False)
+    make_muse("a@gmail.com", status="disabled")
+    with muse_app.state.sessionmaker() as db:
+        db.add(GmailAccount(email="loose@gmail.com", password_encrypted="x", status="active"))
+        db.commit()
+        bare_name = db.get(Profile, bare.profile_id).name
+        usable, unusable = service.accounts_by_use(db, muse_app.state.cipher)
+
+    assert [m.email for m in usable] == ["b@gmail.com"]
+    assert [(u.email, u.reason) for u in unusable] == [
+        (
+            "a@gmail.com",
+            'Gmail a@gmail.com đang ở trạng thái "Bị khóa"; '
+            'Muse chỉ dùng Gmail "Chưa dùng" hoặc "Đang dùng"',
+        ),
+        ("c@gmail.com", f"Profile {bare_name} chưa có proxy: Muse chặn IP Việt Nam"),
+    ]  # a Gmail outside every profile ("loose") is left out
 
 
 def test_the_wait_for_a_closing_browser_ends(

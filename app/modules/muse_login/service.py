@@ -133,14 +133,32 @@ def muse_account(db: Session, cipher: Cipher, gmail_id: int) -> MuseAccount:
     return _view(db, cipher, account, profiles.gmail_profiles(db, [gmail_id]).get(gmail_id))
 
 
+@dataclass(frozen=True)
+class Unusable:
+    """A Gmail held by a profile that misses a Muse condition, with the reason (assumption 1)."""
+
+    gmail_id: int
+    email: str
+    reason: str
+
+
+def accounts_by_use(db: Session, cipher: Cipher) -> tuple[list[MuseAccount], list[Unusable]]:
+    """Every Gmail held by a profile, split into usable for Muse and not (with the reason), each
+    by email. Gmails outside any profile are left out: there can be many, and none can be used."""
+    held = profiles.gmail_profiles(db)
+    usable: list[MuseAccount] = []
+    unusable: list[Unusable] = []
+    for gmail_id, account in gmail_service.get_accounts(db, held).items():
+        try:
+            usable.append(_view(db, cipher, account, held[gmail_id]))
+        except NotEligible as error:
+            unusable.append(Unusable(account.id, account.email, str(error)))
+    return sorted(usable, key=lambda item: item.email), sorted(unusable, key=lambda u: u.email)
+
+
 def eligible_accounts(db: Session, cipher: Cipher) -> list[MuseAccount]:
     """Every Gmail that can be used for Muse, by email."""
-    held = profiles.gmail_profiles(db)
-    found: list[MuseAccount] = []
-    for gmail_id, account in gmail_service.get_accounts(db, held).items():
-        with contextlib.suppress(NotEligible):
-            found.append(_view(db, cipher, account, held[gmail_id]))
-    return sorted(found, key=lambda item: item.email)
+    return accounts_by_use(db, cipher)[0]
 
 
 def read_cookies(db: Session, cipher: Cipher, gmail_id: int) -> list[cookie_rules.Cookie]:

@@ -44,7 +44,8 @@ def new_conversation(page: Page, base_url: str, title: str) -> int:
 def delete_open_conversation(page: Page) -> None:
     """D28: the header's trash button, the app's confirm dialog, then the conversation is gone."""
     gone = page.url.rstrip("/").split("/")[-1]
-    page.get_by_role("button", name="Xóa hội thoại").click()
+    # exact: a sidebar item titled "Hội thoại 9" has the button "Xóa Hội thoại 9"
+    page.get_by_role("button", name="Xóa hội thoại", exact=True).click()
     page.locator("#confirm-dialog").get_by_role("button", name="Xóa").click()
     expect(page.locator(f'.chat-item[data-conversation-id="{gone}"]')).to_have_count(0)
     expect(page.locator("#toasts .toast").last).to_contain_text("Đã xóa hội thoại")
