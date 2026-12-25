@@ -1,7 +1,8 @@
 """mcp: let Claude Code use the app through MCP at /mcp (SPEC-mcp.md, D33).
 
 Declares mcp.use and serves /mcp with personal Bearer tokens (never the session cookie). Claude
-works with exactly the permissions of the token's owner.
+works with exactly the permissions of the token's owner: tools/list shows only the tools they may
+call, and each tool calls the `service.py` of the module it belongs to.
 """
 
 from fastapi import FastAPI
@@ -22,4 +23,9 @@ def verify_token(app: FastAPI, token: str) -> tuple[User, frozenset[str]] | None
 
 
 def register(app: FastAPI) -> None:
+    from app.modules.mcp import server
+    from app.modules.mcp.registry import TOOLS
+    from app.modules.mcp.tools import me  # noqa: F401 - declares the tools of each group
+
     register_bearer_path(app, PATH, verify_token, permission=MCP_USE)
+    server.install(app, server.build_server(app, TOOLS))
