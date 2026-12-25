@@ -9,7 +9,7 @@
     <select name="gmail_account_id" aria-label="Gmail Muse">
       <option value="">Không gửi Muse</option>
       {% for c in choices %}
-      <option value="{{ c.account.gmail_id }}"{% if c.account.gmail_id == selected %} selected{% endif %}>{{ c.account.email }} · {{ c.label }}</option>
+      <option value="{{ c.account.gmail_id }}"{% if c.account.gmail_id == selected %} selected{% endif %}{% if c.short %} title="{{ c.account.email }} · {{ c.label }}"{% endif %}>{{ c.account.email }} · {{ c.text }}</option>
       {% endfor %}
       {% if unusable %}
       <optgroup label="Không dùng được cho Muse">
@@ -32,6 +32,7 @@
   </label>
 </form>
 {% if warning %}<p class="muse-warn" role="alert">{{ warning }}</p>
+{% elif current and current.resting and kind == "image" %}<p class="muse-warn">{{ current.account.email }} {{ current.label | replace("hết lượt", "hết lượt video", 1) }}; tạo ảnh vẫn được.</p>
 {% elif current and current.resting %}<p class="muse-warn">{{ current.account.email }} đang {{ current.label }}: gửi sẽ báo lỗi ngay.</p>
 {% elif not choices and unusable %}<p class="muse-warn">Chưa có Gmail nào dùng được cho Muse; lý do ghi trong ô chọn.</p>
 {% elif not choices %}<p class="muse-warn">Chưa có Gmail nào dùng được cho Muse: cần Gmail "Chưa dùng" hoặc "Đang dùng", một mình trong một profile có proxy.</p>{% endif %}

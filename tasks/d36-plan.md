@@ -91,7 +91,7 @@ task phải qua gate (khoảng 10 phút) trước khi commit.
 
 ### Checkpoint 1: sau T2–T3
 
-- [ ] `uv run --directory tools/tool-muse pytest` và ruff của tool-muse xanh; gate của repo xanh
+- [x] `uv run --directory tools/tool-muse pytest` và ruff của tool-muse xanh; gate của repo xanh
 
 ### Phần 2: bridge, chat, MCP
 
@@ -99,7 +99,7 @@ task phải qua gate (khoảng 10 phút) trước khi commit.
 - [x] T5: Ô Loại trên bộ chọn, lưu theo hội thoại (S)
 - [x] T6: Gửi việc ảnh và nhận ảnh về thành tin bên trái; Gửi lại theo loại đang chọn (M)
 - [x] T7: Ghi chú "Không kèm ảnh tham chiếu" cho tin Video không có ảnh (XS)
-- [ ] T8: L3 nhãn ngắn trong ô chọn; L4 câu hết lượt khi không còn Gmail nào (S)
+- [x] T8: L3 nhãn ngắn trong ô chọn; L4 câu hết lượt khi không còn Gmail nào (S)
 - [ ] T9: Nút "Dùng làm ảnh tham chiếu" trên ô ảnh của tin (S)
 - [ ] T10: MCP: `set_conversation_muse(kind)`, `generate_video` luôn là Video (S)
 

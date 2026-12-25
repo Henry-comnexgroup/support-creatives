@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from app.modules.muse_bridge.errors import blocked, classify
+from app.modules.muse_bridge.errors import blocked, classify, none_left
 
 EMAIL = "a@gmail.com"
 PICK = "Chọn Gmail khác rồi bấm Gửi lại."
@@ -91,3 +91,17 @@ def test_a_safety_block_says_what_to_change():
     assert failure.text == (
         "Muse từ chối: bộ lọc an toàn chặn yêu cầu này. Đổi mô tả hoặc ảnh kèm rồi gửi lại."
     )
+
+
+def test_none_left_replaces_the_ask_to_pick_another_gmail():
+    job = {"errorKind": "quota", "limitReason": "limit tuần", "limitUntil": JAN_1.timestamp()}
+    failure = none_left(classify(job, EMAIL))
+    assert failure.text == (
+        "a@gmail.com đã hết lượt video tuần này, dùng lại từ 01/01 08:00. "
+        "Không còn Gmail nào còn lượt: thêm Gmail mới, hoặc đợi tới lúc đó rồi bấm Gửi lại."
+    )
+    assert failure.block_kind == "week"
+    undated = none_left(classify({"errorKind": "quota", "limitUntil": 0}, EMAIL))
+    assert undated.text.endswith("Không còn Gmail nào còn lượt: thêm Gmail mới rồi bấm Gửi lại.")
+    logout = classify({"errorKind": "logout"}, EMAIL)
+    assert none_left(logout) == logout

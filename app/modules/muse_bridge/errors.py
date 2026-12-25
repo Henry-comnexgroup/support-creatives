@@ -4,7 +4,7 @@ Every sentence the user sees comes from here (SPEC-muse-bridge.md, "Lỗi báo c
 Times are Vietnam time, like the other pages.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from app.modules.muse_bridge.models import MAX_ERROR
@@ -23,6 +23,10 @@ QUOTA_TIME = "{email} đang hết lượt, dùng lại từ {when}. Chọn Gmail
 QUOTA_IMAGE = "{email} đã hết lượt ảnh, dùng lại từ {when}. Chọn Gmail khác rồi bấm Gửi lại."
 QUOTA_IMAGE_UNDATED = "{email} đã hết lượt ảnh. Chọn Gmail khác rồi bấm Gửi lại."
 UNKNOWN = "tool-muse báo lỗi không rõ"
+PICK = "Chọn Gmail khác rồi bấm Gửi lại."
+# D36 (L4): said instead of PICK when no other Gmail can take the send
+NONE_LEFT = "Không còn Gmail nào còn lượt: thêm Gmail mới, hoặc đợi tới lúc đó rồi bấm Gửi lại."
+NONE_LEFT_UNDATED = "Không còn Gmail nào còn lượt: thêm Gmail mới rồi bấm Gửi lại."
 SAFETY_PREFIX = "Muse từ chối: bộ lọc an toàn"  # tool-muse's refusal for Muse's safety check (D36)
 SAFETY = "Muse từ chối: bộ lọc an toàn chặn yêu cầu này. Đổi mô tả hoặc ảnh kèm rồi gửi lại."
 # D36: a video sent without images is made from the words alone; said under the message
@@ -96,6 +100,14 @@ def classify(job: dict, email: str, kind: str = "video") -> Failure:
     if error_kind == "refusal" and text.startswith(SAFETY_PREFIX):
         return Failure("other", SAFETY)
     return Failure("other", text[:MAX_ERROR])
+
+
+def none_left(failure: Failure) -> Failure:
+    """A quota failure when no other Gmail can take the send: do not send the user to pick one."""
+    if failure.kind not in ("quota_week", "quota_time") or not failure.text.endswith(PICK):
+        return failure
+    tail = NONE_LEFT if failure.until is not None else NONE_LEFT_UNDATED
+    return replace(failure, text=failure.text.removesuffix(PICK) + tail)
 
 
 def blocked(kind: str, email: str, until: datetime) -> Failure:

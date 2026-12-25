@@ -15,6 +15,7 @@ from app.modules.identity import clock
 from app.modules.identity.models import User
 from app.modules.muse_bridge.models import MuseConversation
 from app.modules.profiles.models import ProfileGmailAccount
+from app.web.render import LOCAL_TZ
 from tests.integration.chat.conftest import member
 from tests.integration.muse_bridge.conftest import add_muse_gmail
 
@@ -310,3 +311,39 @@ def test_a_saved_gmail_that_became_unusable_stays_selected_with_the_reason(
         f"Gmail đã chọn không còn dùng được cho Muse: Profile {profile} có 2 Gmail; "
         "Muse cần mỗi profile 1 Gmail" in html
     )
+
+
+def test_option_texts_are_short_and_keep_the_whole_state_in_the_title(
+    muse_on: FastAPI, client_as, db: Session
+) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    until = clock.now() + timedelta(days=3)
+    day = until.astimezone(LOCAL_TZ).strftime("%d/%m")
+    add_muse_gmail(muse_on, "d@gmail.com", state="login_failed", message="sai mật khẩu")
+    add_muse_gmail(muse_on, "e@gmail.com", blocked_until=until, block_kind="week")
+
+    html = unescape(_picker(client_as(owner), conversation.id))
+
+    assert f">e@gmail.com · hết lượt tới {day}</option>" in html
+    assert 'title="e@gmail.com · hết lượt tuần tới ' in html
+    assert ">d@gmail.com · đăng nhập lỗi</option>" in html
+    assert 'title="d@gmail.com · đăng nhập lỗi: sai mật khẩu"' in html
+
+
+def test_an_image_conversation_says_a_video_quota_does_not_stop_images(
+    muse_on: FastAPI, client_as, db: Session
+) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    gid = add_muse_gmail(
+        muse_on, "e@gmail.com", blocked_until=clock.now() + timedelta(days=3), block_kind="week"
+    )
+    db.add(MuseConversation(conversation_id=conversation.id, gmail_account_id=gid, kind="image"))
+    db.commit()
+
+    html = _picker(client_as(owner), conversation.id)
+
+    assert "e@gmail.com hết lượt video tuần tới" in html
+    assert "tạo ảnh vẫn được" in html
+    assert "gửi sẽ báo lỗi ngay" not in html

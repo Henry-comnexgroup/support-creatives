@@ -81,7 +81,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 
 ### Checkpoint 1
 
-- [ ] Gate tool-muse và gate repo xanh
+- [x] Gate tool-muse và gate repo xanh (`bc9c4b8`: 1790 passed, coverage 97,56%; tool-muse 107 passed)
 
 ## Phần 2: bridge, chat, MCP
 
@@ -146,7 +146,9 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
   - Files: `app/modules/muse_bridge/service.py`, `app/modules/muse_bridge/errors.py`, `tests/integration/muse_bridge/test_send.py`
   - Dependencies: T6
 
-- [ ] **T8: L3 nhãn ngắn; L4 câu hết lượt khi không còn Gmail nào** (S)
+- [x] **T8: L3 nhãn ngắn; L4 câu hết lượt khi không còn Gmail nào** (S)
+  - Khác plan: câu L4 là "Không còn Gmail nào còn lượt: thêm Gmail mới, hoặc đợi tới lúc đó rồi bấm Gửi lại." và **không có link**
+    `/gmail`. Câu lỗi dưới tin là chữ thường; Thành viên (D27) không vào được trang Gmail, nên câu không nhắc tới trang đó.
   - Acceptance:
     - L3: chữ trong ô chọn là "<email> · sẵn sàng", "<email> · hết lượt tới 02/01", "<email> · đang đăng nhập…". Câu đầy đủ nằm ở
       `title` của `option` và ở dòng cảnh báo như cũ;

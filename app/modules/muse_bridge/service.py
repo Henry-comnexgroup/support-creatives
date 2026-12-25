@@ -51,6 +51,11 @@ class Choice:
     account: muse_login.MuseAccount
     label: str
     resting: bool
+    short: str = ""  # D36 (L3): the option's text; the whole label goes in its title
+
+    @property
+    def text(self) -> str:
+        return self.short or self.label
 
 
 def configured(app: FastAPI) -> bool:
@@ -79,19 +84,27 @@ def resting_label(account: muse_login.MuseAccount, now: datetime) -> str | None:
     return f"hết lượt tới {local.strftime('%H:%M %d/%m')}"
 
 
+def resting_short(account: muse_login.MuseAccount) -> str:
+    """The short form of resting_label for the option text: "hết lượt tới 01/01" / "… tới 14:30"."""
+    local = account.blocked_until.astimezone(LOCAL_TZ)
+    return f"hết lượt tới {local.strftime('%d/%m' if account.block_kind == 'week' else '%H:%M')}"
+
+
 def choice(account: muse_login.MuseAccount, now: datetime) -> Choice:
     resting = resting_label(account, now)
+    short = ""
     if muse_login.login_running(account.gmail_id):
         label = "đang đăng nhập…"
     elif resting:
-        label = resting
+        label, short = resting, resting_short(account)
     elif account.state == "login_failed":
         label = (
             account.state_label[:1].lower() + account.state_label[1:]
         )  # "đăng nhập lỗi: <lý do>"
+        short = label.split(":", 1)[0]
     else:
         label = STATE_WORDS.get(account.state, account.state_label)
-    return Choice(account, label, resting is not None)
+    return Choice(account, label, resting is not None, short if short != label else "")
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,12 +204,32 @@ def _new_job(db: Session, message_id: int, gmail_id: int | None, kind: str) -> M
     return job
 
 
+def _others_left(db: Session, cipher: Cipher, gmail_id: int | None, kind: str) -> bool:
+    """Is there another Gmail the user could pick for this send? For a video it must not be
+    resting on a video quota; image quotas are not kept here, so any other usable Gmail counts."""
+    now = clock.now()
+    usable, _unusable = muse_login.accounts_by_use(db, cipher)
+    return any(
+        account.gmail_id != gmail_id
+        and (
+            kind == MuseKind.IMAGE
+            or account.blocked_until is None
+            or account.blocked_until <= now
+        )
+        for account in usable
+    )
+
+
 def fail(app: FastAPI, job_id: int, failure: errors.Failure) -> None:
     """The job failed: show the sentence under the message; record logout / quota on the Gmail."""
     with app.state.sessionmaker() as db:
         job = db.get(MuseJob, job_id)
         if job is None:
             return
+        if failure.kind in ("quota_week", "quota_time") and not _others_left(
+            db, app.state.cipher, job.gmail_account_id, job.kind or MuseKind.VIDEO
+        ):
+            failure = errors.none_left(failure)
         job.status, job.error_kind, job.error = "failed", failure.kind, failure.text[:MAX_ERROR]
         db.commit()
         if failure.kind == "logout" and job.gmail_account_id is not None:

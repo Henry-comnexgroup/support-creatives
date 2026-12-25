@@ -285,3 +285,51 @@ def test_an_image_without_references_has_no_such_note(
     bridge.drain()
 
     assert _message(db).delivery_note == "Đã gửi tool-muse"
+
+
+NONE_LEFT = "Không còn Gmail nào còn lượt: thêm Gmail mới, hoặc đợi tới lúc đó rồi bấm Gửi lại."
+
+
+def test_with_no_other_gmail_left_the_quota_sentence_says_so(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    gid = add_muse_gmail(
+        bridge.app, "a@gmail.com", blocked_until=clock.now() + timedelta(days=5), block_kind="week"
+    )
+    owner, cid = _conversation(bridge, db, gid)
+
+    _send(client_as(owner), cid, "Cảnh A")
+    bridge.drain()
+
+    error = _message(db).error
+    assert error.startswith("a@gmail.com đã hết lượt video tuần này, dùng lại từ ")
+    assert error.endswith(NONE_LEFT)
+
+
+def test_with_another_usable_gmail_the_quota_sentence_asks_to_pick_it(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    gid = add_muse_gmail(
+        bridge.app, "a@gmail.com", blocked_until=clock.now() + timedelta(days=5), block_kind="week"
+    )
+    add_muse_gmail(bridge.app, "b@gmail.com")
+    owner, cid = _conversation(bridge, db, gid)
+
+    _send(client_as(owner), cid, "Cảnh A")
+    bridge.drain()
+
+    assert _message(db).error.endswith("Chọn Gmail khác rồi bấm Gửi lại.")
+
+
+def test_a_resting_other_gmail_does_not_count_for_a_video(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    later = clock.now() + timedelta(days=5)
+    gid = add_muse_gmail(bridge.app, "a@gmail.com", blocked_until=later, block_kind="week")
+    add_muse_gmail(bridge.app, "b@gmail.com", blocked_until=later, block_kind="time")
+    owner, cid = _conversation(bridge, db, gid)
+
+    _send(client_as(owner), cid, "Cảnh A")
+    bridge.drain()
+
+    assert _message(db).error.endswith(NONE_LEFT)
