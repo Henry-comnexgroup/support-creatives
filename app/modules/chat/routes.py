@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 
@@ -118,6 +118,7 @@ def send(
     conversation_id: int,
     db: DbSession,
     user: CanChat,
+    background: BackgroundTasks,
     body: FormStr = "",
     media_ids: Annotated[list[int] | None, Form()] = None,
 ) -> Response:
@@ -128,6 +129,8 @@ def send(
         message = service.send_message(db, user.id, conversation_id, body, media_ids or [])
     except service.MessageError as error:
         return JSONResponse({"error": str(error)}, status_code=422)
+    if message.status == "sending":  # a send/receive module is attached: hand it over afterwards
+        background.add_task(service.deliver, request.app.state.sessionmaker, message.id)
     items = service.timeline(db, [message], service.previous_time(db, message))
     response = render(request, "chat/_messages.html", status_code=201, items=items)
     response.headers["HX-Trigger"] = CONVERSATIONS_CHANGED

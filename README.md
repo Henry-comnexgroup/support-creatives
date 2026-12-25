@@ -201,6 +201,34 @@ xem màn hình; không có quyền này vẫn thấy cột trạng thái nhưng 
     "Xem màn hình".
 - **H.264:** image có `libavcodec59` nên trình duyệt phát được video H.264.
 
+## Chat và kho media
+
+Màn hình chat kiểu trợ lý: tin gửi bên phải, tin nhận bên trái, chữ kèm ảnh và video. **v1 chưa nối với bên nào**: bấm Gửi
+chỉ lưu tin. Module gửi/nhận gắn sau qua hợp đồng trong [`SPEC-chat.md`](SPEC-chat.md) (`register_outgoing_handler`,
+`add_incoming`, `set_delivery`). Quyền: `chat.use`, `media.view`, `media.upload`; nhóm Thành viên có cả ba theo mặc định.
+
+- **Hội thoại** (`/chat`) là riêng từng người, kể cả admin cũng không xem được của người khác. Hệ thống đặt tên "Hội thoại N"
+  lúc tạo; bấm vào tên (hoặc nút bút) để đổi. Tên không trùng trong danh sách của một người (không phân biệt hoa thường).
+- **Gửi:** Enter gửi, Shift+Enter xuống dòng. Đính kèm bằng nút "+", dán (Ctrl+V) hoặc kéo thả vào khung chat; chỉ nhận ảnh và
+  video, tối đa 10 tệp một tin. Tệp được tải lên kho ngay khi chọn, có thanh tiến trình; còn tệp đang tải thì chưa gửi được.
+- **Xem:** trong khung chat chỉ có ảnh đại diện (video có thời lượng ở góc). Bấm vào thì mở trình chiếu mọi ảnh/video của hội
+  thoại: ← → để lướt, Esc để đóng, nút Tải về, và "Đưa vào tin nhắn" để gắn tệp đang xem vào tin mới mà không tải lên lại.
+  Rê chuột lên ảnh trong khung chat cũng có nút tải về.
+- **Kho media** (`/media`) dùng chung: ai có `media.view` thấy mọi tệp. Lọc ảnh/video, tìm theo tên không dấu, 60 ô mỗi trang,
+  trình chiếu đi qua mọi kết quả lọc. v1 không xóa tệp.
+  - Tệp giữ nguyên bản gốc, không giới hạn dung lượng, nằm ở `<SC_DATA_DIR>/media/originals/`; thông tin ở bảng `media_items`.
+    Cùng nội dung chỉ lưu một bản (SHA-256). App nhận biết ảnh/video theo nội dung tệp, không theo đuôi tên; SVG bị từ chối.
+  - Ảnh đại diện do trình duyệt tạo khi tải lên (hoặc lần đầu có người xem tệp nhận từ nơi khác). Định dạng trình duyệt không
+    đọc được (HEIC, AVI, WMV, MOV quay iPhone mã HEVC...) chỉ hiện biểu tượng kèm tên định dạng, vẫn tải về được.
+- **Dữ liệu mẫu** để xem giao diện khi chưa có module nhận: mỗi lần chạy thêm một "Hội thoại mẫu" (2, 3...) có tin hai phía,
+  ảnh và video:
+
+  ```
+  docker compose exec app python -m app.tools.chat_demo --email <email>
+  ```
+
+- Trang đang mở hỏi tin mới mỗi 5 giây. Trạng thái gửi đổi sau đó (ví dụ "Gửi lỗi") hiện khi mở lại hội thoại.
+
 ## Kiểm tra (gate)
 
 Phải xanh trước mỗi commit:

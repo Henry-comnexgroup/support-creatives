@@ -435,7 +435,7 @@ tests/browser/test_chat_send.py`, gate xanh.
 
 ### Checkpoint 4: chat có ảnh/video
 
-- [ ] Gate xanh; image test Linux xanh.
+- [x] Gate xanh; image test Linux xanh.
 
 ---
 
@@ -457,10 +457,10 @@ tests/browser/test_chat_send.py`, gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] Handler được gọi một lần sau khi tin đã commit, nhận đủ tệp; handler ném lỗi → `failed` kèm lý do, request gửi vẫn 200;
+- [x] Handler được gọi một lần sau khi tin đã commit, nhận đủ tệp; handler ném lỗi → `failed` kèm lý do, request gửi vẫn 200;
       không có handler → `saved`.
-- [ ] `add_incoming` lần hai cùng `external_id` → `None`, không thêm tin; `set_delivery` đổi trạng thái và `external_id`.
-- [ ] Lệnh demo chạy hai lần → hai hội thoại "Hội thoại mẫu", "Hội thoại mẫu 2" của đúng người, có tin nhận kèm ảnh và video;
+- [x] `add_incoming` lần hai cùng `external_id` → `None`, không thêm tin; `set_delivery` đổi trạng thái và `external_id`.
+- [x] Lệnh demo chạy hai lần → hai hội thoại "Hội thoại mẫu", "Hội thoại mẫu 2" của đúng người, có tin nhận kèm ảnh và video;
       email không có → thoát mã khác 0 kèm câu báo.
 
 **Verification:** `uv run pytest tests/integration/chat/test_contract.py tests/integration/chat/test_demo.py`, gate xanh.
