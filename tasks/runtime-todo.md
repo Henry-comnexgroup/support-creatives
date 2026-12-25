@@ -84,12 +84,12 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Mở → `starting` rồi `running`; tắt → `stopping` rồi không còn.
-- [ ] Mở lần hai khi `starting`/`running` → bị từ chối ngay, trạng thái cũ giữ nguyên.
-- [ ] 5 lần mở với `concurrency=3` → `FakeLauncher` không bao giờ thấy quá 3 lần song song; cả 5 thành `running`.
-- [ ] Launcher treo quá `timeout` → `failed` với "Mở trình duyệt quá <n> giây".
-- [ ] `Handle` báo tự đóng → profile rời danh sách.
-- [ ] `shutdown` đóng mọi `Handle`; một `Handle` treo khi đóng không chặn quá `timeout_each`.
+- [x] Mở → `starting` rồi `running`; tắt → `stopping` rồi không còn.
+- [x] Mở lần hai khi `starting`/`running` → bị từ chối ngay, trạng thái cũ giữ nguyên.
+- [x] 5 lần mở với `concurrency=3` → `FakeLauncher` không bao giờ thấy quá 3 lần song song; cả 5 thành `running`.
+- [x] Launcher treo quá `timeout` → `failed` với "Mở trình duyệt quá <n> giây".
+- [x] `Handle` báo tự đóng → profile rời danh sách.
+- [x] `shutdown` đóng mọi `Handle`; một `Handle` treo khi đóng không chặn quá `timeout_each`.
 
 **Verification:** `uv run pytest tests/unit/browser_runtime/test_runtime.py tests/unit/test_main.py`, gate xanh.
 

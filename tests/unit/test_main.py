@@ -1,6 +1,7 @@
 import tomllib
 from pathlib import Path
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -39,3 +40,25 @@ def test_log_level_setting_applies_to_app_loggers(settings: Settings) -> None:
 
     create_app(settings.model_copy(update={"log_level": "warning"}))
     assert logging.getLogger("app").level == logging.WARNING
+
+
+def test_shutdown_hooks_run_in_order_and_survive_errors(
+    settings: Settings, caplog: "pytest.LogCaptureFixture"
+) -> None:
+    from app.main import create_app
+
+    calls: list[str] = []
+
+    def bad() -> None:
+        calls.append("bad")
+        raise RuntimeError("hook failed")
+
+    app = create_app(settings)
+    assert app.state.shutdown_hooks == []
+    app.state.shutdown_hooks.extend([lambda: calls.append("a"), bad, lambda: calls.append("b")])
+
+    with TestClient(app):
+        assert calls == []
+
+    assert calls == ["a", "bad", "b"]
+    assert "hook failed" in caplog.text

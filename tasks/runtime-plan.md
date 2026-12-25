@@ -71,7 +71,7 @@ migration. `profiles` do session khác làm trên `feat/profiles`. Runtime rebas
 
 - [x] Task 1: Khung module, quyền `browser.run`, biến môi trường, `resources.py`
 - [x] Task 2: `options.py` (`camoucat_options`) và giao diện `Launcher` + `FakeLauncher`
-- [ ] Task 3: `runtime.py`: luồng nền, trạng thái, giới hạn song song, timeout, trình duyệt tự đóng, tắt app
+- [x] Task 3: `runtime.py`: luồng nền, trạng thái, giới hạn song song, timeout, trình duyệt tự đóng, tắt app
 - [ ] Task 4: `service.open_profile` (các bước mở), tắt, guard với profiles
 
 ### Checkpoint 1

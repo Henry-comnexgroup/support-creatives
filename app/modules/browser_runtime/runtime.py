@@ -1,0 +1,296 @@
+"""Background thread that owns the browsers: states, concurrency, timeout, auto-close, shutdown.
+
+Routes (and `service`) call the thread-safe methods; everything that touches a `Handle` runs on the
+runtime's own asyncio loop. Options (which hold the proxy password) are never logged.
+"""
+
+import asyncio
+import logging
+import threading
+from collections.abc import Awaitable, Callable, Coroutine
+from concurrent.futures import Future
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any, Literal
+
+from app.modules.browser_runtime.launcher import Handle, Launcher, LaunchError
+
+logger = logging.getLogger(__name__)
+
+State = Literal["starting", "running", "stopping", "failed"]
+_BUSY: tuple[State, ...] = ("starting", "running", "stopping")
+_QUERY_TIMEOUT = 10.0
+
+
+@dataclass(frozen=True)
+class PreparedOpen:
+    """What `prepare` returns: launch options, and whether the machine's own IP is used (D19)."""
+
+    options: dict
+    direct: bool = False
+
+
+@dataclass(frozen=True)
+class RunState:
+    state: State
+    reason: str | None
+    since: datetime
+    actor: str | None
+    direct: bool = False
+
+
+Prepare = Callable[[], Awaitable[PreparedOpen]]
+OnOpened = Callable[[], Awaitable[None]]
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _seconds(value: float) -> str:
+    return f"{value:g}"
+
+
+class BrowserRuntime:
+    def __init__(self, launcher: Launcher, concurrency: int, timeout: float) -> None:
+        self._launcher = launcher
+        self._concurrency = max(1, concurrency)
+        self._timeout = timeout
+        self._lock = threading.Lock()
+        self._states: dict[int, RunState] = {}
+        self._handles: dict[int, Handle] = {}
+        self._tasks: set[asyncio.Task] = set()
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._thread: threading.Thread | None = None
+        self._semaphore = asyncio.Semaphore(1)  # replaced inside the loop thread by _startup
+        self._accepting = False
+        self._close_timeout = 10.0
+
+    # ----- life cycle -----
+
+    def start(self) -> None:
+        if self._thread is not None:
+            return
+        loop = asyncio.new_event_loop()
+        ready = threading.Event()
+
+        def run() -> None:
+            asyncio.set_event_loop(loop)
+            loop.call_soon(ready.set)
+            try:
+                loop.run_forever()
+            finally:
+                try:
+                    loop.run_until_complete(loop.shutdown_asyncgens())
+                finally:
+                    loop.close()
+
+        thread = threading.Thread(target=run, name="browser-runtime", daemon=True)
+        thread.start()
+        ready.wait()
+        self._loop, self._thread = loop, thread
+        try:
+            self._submit(self._startup()).result()
+        except BaseException:
+            self._stop_loop()
+            raise
+        self._accepting = True
+
+    async def _startup(self) -> None:
+        self._semaphore = asyncio.Semaphore(self._concurrency)
+        await self._launcher.start()
+
+    def shutdown(self, timeout_each: float = 10) -> None:
+        """Close every browser (each within `timeout_each`), stop the launcher, stop the thread."""
+        if self._thread is None:
+            return
+        self._accepting = False
+        try:
+            self._submit(self._shutdown(timeout_each)).result()
+        finally:
+            self._stop_loop()
+
+    async def _shutdown(self, timeout_each: float) -> None:
+        tasks = list(self._tasks)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        with self._lock:
+            handles = list(self._handles.items())
+        await asyncio.gather(*(self._close_handle(pid, h, timeout_each) for pid, h in handles))
+        with self._lock:
+            self._states.clear()
+            self._handles.clear()
+        try:
+            await self._launcher.stop()
+        except Exception:
+            logger.exception("Launcher stop failed")
+
+    def _stop_loop(self) -> None:
+        loop, thread = self._loop, self._thread
+        self._loop = self._thread = None
+        if loop is not None:
+            loop.call_soon_threadsafe(loop.stop)
+        if thread is not None:
+            thread.join()
+
+    def _submit(self, coro: Coroutine[Any, Any, Any]) -> Future:
+        if self._loop is None:
+            coro.close()
+            raise RuntimeError("BrowserRuntime is not running")
+        return asyncio.run_coroutine_threadsafe(coro, self._loop)
+
+    # ----- open -----
+
+    def submit_open(
+        self,
+        profile_id: int,
+        actor: str | None,
+        prepare: Prepare,
+        on_opened: OnOpened | None = None,
+    ) -> bool:
+        """Start opening in the background. False (state untouched) if the profile is busy."""
+        with self._lock:
+            current = self._states.get(profile_id)
+            if not self._accepting or (current is not None and current.state in _BUSY):
+                return False
+            self._states[profile_id] = RunState("starting", None, _now(), actor)
+        self._submit(self._track(self._open(profile_id, actor, prepare, on_opened)))
+        return True
+
+    async def _track(self, coro: Coroutine[Any, Any, None]) -> None:
+        task = asyncio.ensure_future(coro)
+        self._tasks.add(task)
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        finally:
+            self._tasks.discard(task)
+
+    async def _open(
+        self, profile_id: int, actor: str | None, prepare: Prepare, on_opened: OnOpened | None
+    ) -> None:
+        handle: Handle | None = None
+        try:
+            async with self._semaphore:
+                async with asyncio.timeout(self._timeout):
+                    prepared = await prepare()
+                    handle = await self._launcher.launch(prepared.options)
+            if on_opened is not None:
+                await on_opened()
+        except asyncio.CancelledError:
+            await self._discard(handle)
+            with self._lock:
+                self._states.pop(profile_id, None)
+            raise
+        except TimeoutError:
+            await self._discard(handle)
+            self._fail(profile_id, actor, f"Mở trình duyệt quá {_seconds(self._timeout)} giây")
+        except LaunchError as error:
+            await self._discard(handle)
+            self._fail(profile_id, actor, error.message)
+        except Exception:
+            await self._discard(handle)
+            logger.exception("Unexpected error while opening browser for profile %s", profile_id)
+            self._fail(profile_id, actor, "Lỗi không mong đợi khi mở trình duyệt")
+        else:
+            opened = handle
+            with self._lock:
+                self._handles[profile_id] = opened
+                self._states[profile_id] = RunState("running", None, _now(), actor, prepared.direct)
+            opened.on_closed(lambda: self._on_browser_closed(profile_id, opened))
+
+    async def _discard(self, handle: Handle | None) -> None:
+        if handle is None:
+            return
+        try:
+            await asyncio.wait_for(handle.close(), self._close_timeout)
+        except Exception:
+            logger.warning("Could not close a browser after a failed open")
+
+    def _fail(self, profile_id: int, actor: str | None, reason: str) -> None:
+        with self._lock:
+            self._states[profile_id] = RunState("failed", reason, _now(), actor)
+
+    def _on_browser_closed(self, profile_id: int, handle: Handle) -> None:
+        with self._lock:
+            state = self._states.get(profile_id)
+            if (
+                self._handles.get(profile_id) is not handle
+                or state is None
+                or state.state != "running"
+            ):
+                return  # closed by us (stopping) or already replaced
+            del self._handles[profile_id]
+            del self._states[profile_id]
+        logger.warning("Browser of profile %s was closed from its window", profile_id)
+
+    # ----- close -----
+
+    def submit_close(self, profile_id: int) -> bool:
+        with self._lock:
+            state = self._states.get(profile_id)
+            handle = self._handles.get(profile_id)
+            if state is None or state.state != "running" or handle is None:
+                return False
+            self._states[profile_id] = RunState("stopping", None, _now(), state.actor, state.direct)
+        self._submit(self._close_and_forget(profile_id, handle))
+        return True
+
+    async def _close_and_forget(self, profile_id: int, handle: Handle) -> None:
+        await self._close_handle(profile_id, handle, self._close_timeout)
+        with self._lock:
+            if self._handles.get(profile_id) is handle:
+                del self._handles[profile_id]
+                self._states.pop(profile_id, None)
+
+    async def _close_handle(self, profile_id: int, handle: Handle, timeout: float) -> None:
+        try:
+            await asyncio.wait_for(handle.close(), timeout)
+        except TimeoutError:
+            logger.warning(
+                "Browser of profile %s did not close within %s s", profile_id, _seconds(timeout)
+            )
+        except Exception:
+            logger.exception("Closing browser of profile %s failed", profile_id)
+
+    # ----- queries -----
+
+    def status(self, profile_id: int) -> RunState | None:
+        with self._lock:
+            return self._states.get(profile_id)
+
+    def running_ids(self) -> set[int]:
+        with self._lock:
+            return {pid for pid, s in self._states.items() if s.state == "running"}
+
+    def _running_handle(self, profile_id: int) -> Handle | None:
+        with self._lock:
+            state = self._states.get(profile_id)
+            if state is None or state.state != "running":
+                return None
+            return self._handles.get(profile_id)
+
+    def _query(self, profile_id: int, call: Callable[[Handle], Awaitable[Any]]) -> Any | None:
+        handle = self._running_handle(profile_id)
+        if handle is None or self._loop is None:
+            return None
+
+        async def run() -> Any:
+            return await call(handle)
+
+        try:
+            return self._submit(run()).result(_QUERY_TIMEOUT)
+        except Exception:
+            logger.warning("Query on browser of profile %s failed", profile_id, exc_info=True)
+            return None
+
+    def screenshot(self, profile_id: int) -> bytes | None:
+        return self._query(profile_id, lambda h: h.screenshot())
+
+    def page_info(self, profile_id: int) -> tuple[str, str] | None:
+        async def info(handle: Handle) -> tuple[str, str]:
+            return handle.current_page_info()
+
+        return self._query(profile_id, info)
