@@ -163,7 +163,14 @@ ngẫu nhiên ở `127.0.0.1`, không Docker, không cổng công khai; Chromium
 ### Phase 6: Hoàn tất
 
 - [x] Task 14: Tài liệu (spec module, README) và e2e
-- [ ] Task 15: Soát trên bench (khóa bench, merge vào `main`, dựng lại, e2e, báo người dùng)
+- [x] Task 15: Soát trên bench (khóa bench, merge vào `main`, dựng lại, e2e, báo người dùng)
+  - 2026-12-25: lần dựng đầu, `0011` dừng giữa chừng trên database bench (dựng lại `media_items` vướng khóa ngoại
+    `RESTRICT` của `chat_message_media`; SQLite đã commit `media_types`, mỗi lần khởi động lại đều dừng ở đó). Sửa ở commit
+    `36438f5` (dựng lại với `PRAGMA foreign_keys=OFF`, kiểm `foreign_key_check`, dọn phần sót), thử trên bản sao database bench,
+    merge lại, bench healthy ở `0011`.
+  - e2e: 38 passed, 2 hết giờ chập chờn (proxy, XPath), chạy lại 2/2 xanh. Mật khẩu admin của bench lúc đó là
+    `SC_ADMIN_PASSWORD`, không phải `SC_E2E_ADMIN_PASSWORD` của `var/e2e.env`; lần chạy dùng mật khẩu đúng qua biến môi
+    trường, không đổi gì trên bench.
 
 ### Checkpoint 6: xong
 
