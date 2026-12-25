@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from types import SimpleNamespace
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -42,12 +41,7 @@ def _get(db: Session, profile_id: int) -> Profile:
     return profile
 
 
-def _update(request: Request, profile_id: int) -> HTMLResponse:
-    # the templates only need the id, so polling does not touch the database
-    return render(request, "sniffing/_update.html", p=SimpleNamespace(id=profile_id, name=""))
-
-
-def _named(request: Request, profile: Profile) -> HTMLResponse:
+def _update(request: Request, profile: Profile) -> HTMLResponse:
     return render(request, "sniffing/_update.html", p=profile)
 
 
@@ -57,8 +51,8 @@ def count(request: Request, _user: CanRun) -> HTMLResponse:
 
 
 @router.get("/{profile_id}/cell", response_class=HTMLResponse)
-def cell(request: Request, profile_id: int, _user: CanRun) -> HTMLResponse:
-    return _update(request, profile_id)
+def cell(request: Request, db: DbSession, profile_id: int, _user: CanRun) -> HTMLResponse:
+    return _update(request, _get(db, profile_id))  # the buttons carry the profile's name
 
 
 @router.post("/{profile_id}/start", response_class=HTMLResponse)
@@ -69,7 +63,7 @@ def start(request: Request, db: DbSession, profile_id: int, user: CanRun) -> HTM
         service.manager_of(request.app).start(profile_id, profile.name, user.email)
     except service.SniffError as problem:
         error = problem.message
-    response = _named(request, profile)
+    response = _update(request, profile)
     if error:
         hx_toast(response, error, "error")
     return response
@@ -83,7 +77,7 @@ def stop(request: Request, db: DbSession, profile_id: int, _user: CanRun) -> HTM
         service.manager_of(request.app).stop(profile_id)
     except service.SniffError as problem:
         error = problem.message
-    response = _named(request, profile)
+    response = _update(request, profile)
     if error:
         hx_toast(response, error, "info")
     return response
