@@ -31,10 +31,10 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Mỗi định dạng ở giả định 3 nhận đúng `format` và `kind` từ byte đầu tự dựng trong test.
-- [ ] MP4, M4V, MOV, 3GP, HEIC, AVIF (cùng hộp `ftyp`) phân biệt đúng; WebM khác MKV; WebP khác AVI.
-- [ ] SVG (cả có và không có `<?xml`), PDF, văn bản, zip, tệp rỗng, tệp ngắn hơn chữ ký → `None`.
-- [ ] `sha256` lạ (`..`, `/`, sai độ dài, chữ hoa) → `ValueError`; tên gốc được làm sạch đúng các trường hợp trên.
+- [x] Mỗi định dạng ở giả định 3 nhận đúng `format` và `kind` từ byte đầu tự dựng trong test.
+- [x] MP4, M4V, MOV, 3GP, HEIC, AVIF (cùng hộp `ftyp`) phân biệt đúng; WebM khác MKV; WebP khác AVI.
+- [x] SVG (cả có và không có `<?xml`), PDF, văn bản, zip, tệp rỗng, tệp ngắn hơn chữ ký → `None`.
+- [x] `sha256` lạ (`..`, `/`, sai độ dài, chữ hoa) → `ValueError`; tên gốc được làm sạch đúng các trường hợp trên.
 
 **Verification:** `uv run pytest tests/unit/media`, gate xanh.
 
@@ -140,7 +140,7 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 ## Phase 2: Kho media, giao diện
 
-### Task 5: Mức test trình duyệt `tests/browser/` (chỉ làm nếu Open Questions 1 của plan được duyệt)
+### Task 5: Mức test trình duyệt `tests/browser/` (đã duyệt)
 
 **Mô tả:**
 

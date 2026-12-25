@@ -1,7 +1,7 @@
 # Implementation Plan: media + chat (support-creatives)
 
 Spec: `SPEC-media.md` (D21), `SPEC-chat.md` (D22), cả hai đã duyệt 2026-12-25. Bản đồ: `CAPABILITY-MAP.md`. Chi tiết từng task:
-`tasks/media-chat-todo.md`. Trạng thái: **chờ duyệt plan**. Spec đổi thì sửa plan trước khi làm.
+`tasks/media-chat-todo.md`. Trạng thái: **đã duyệt** ngày 2026-12-25 (cả hai câu hỏi theo đề xuất). Spec đổi thì sửa plan trước khi làm.
 
 Plan nằm ở file riêng (không dùng `tasks/plan.md`) vì các nhánh khác cũng sửa `tasks/plan.md`; tên riêng tránh xung đột khi
 gộp vào `main` của bench.
@@ -62,7 +62,7 @@ vì `origin/main` chưa có `core`/`identity` và migration phải nối sau `00
   `IntegrityError` và thử N kế tiếp (tối đa 5 lần).
 - **Handler gửi chạy nền** bằng `BackgroundTasks` của FastAPI, với session database riêng. Lỗi trong handler: `logger.exception`
   rồi `set_delivery(..., "failed", error=str(exc)[:500])`.
-- **Kiểm JS sớm (chờ duyệt, xem Open Questions 1):** thêm mức test `tests/browser/`: pytest chạy uvicorn trong chính tiến
+- **Kiểm JS sớm (đã duyệt 2026-12-25, ngoại lệ cho nhánh này):** thêm mức test `tests/browser/`: pytest chạy uvicorn trong chính tiến
   trình test, ở `127.0.0.1` với cổng ngẫu nhiên, database SQLite tạm; Playwright Chromium (đã cài cho e2e). Không Docker,
   không mở cổng ra ngoài, không đụng bench. Đánh dấu `@pytest.mark.browser`; image test Linux bỏ qua mức này.
 
@@ -70,7 +70,7 @@ vì `origin/main` chưa có `core`/`identity` và migration phải nối sau `00
 
 ### Phase 1: Kho media, phần lõi (nhánh `feat/media`)
 
-- [ ] Task 1: Nhận biết định dạng (`sniff.py`) và đường dẫn lưu an toàn (`storage.py`)
+- [x] Task 1: Nhận biết định dạng (`sniff.py`) và đường dẫn lưu an toàn (`storage.py`)
 - [ ] Task 2: Bảng `media_items`, migration `0008`, quyền, đăng ký module
 - [ ] Task 3: `store_file` (luồng → tệp tạm → băm → chống trùng), hàm hợp đồng, dọn tệp tạm lúc khởi động
 - [ ] Task 4: Route tải lên dạng luồng, đọc tệp (ảnh đại diện, tệp gốc có Range, tải về), nhận ảnh đại diện
@@ -82,7 +82,7 @@ vì `origin/main` chưa có `core`/`identity` và migration phải nối sau `00
 
 ### Phase 2: Kho media, giao diện
 
-- [ ] Task 5: Mức test trình duyệt `tests/browser/` (nếu Open Questions 1 được duyệt)
+- [ ] Task 5: Mức test trình duyệt `tests/browser/`
 - [ ] Task 6: Ô `media_thumb`, icon, CSS; `media.js` tạo ảnh đại diện (lúc tải lên và tạo bù) và `Media.upload`
 - [ ] Task 7: Trang `/media`: lưới, lọc, tìm, phân trang, thống kê, menu, `/media/entries`
 - [ ] Task 8: Trình chiếu `Media.openViewer`, gắn vào trang kho
@@ -145,11 +145,9 @@ tiếp.
 
 ## Open Questions
 
-1. **Thêm mức test trình duyệt vào gate?** Phần lớn chat là JS (dán ảnh, tiến trình tải lên, ảnh đại diện, trình chiếu, cuộn).
-   Quy tắc hiện tại ghi "No e2e during development", nên các phần đó chỉ được kiểm ở Task 16 trên bench.
-   - Đề xuất: thêm `tests/browser/` như mục Architecture Decisions: uvicorn chạy trong tiến trình pytest ở `127.0.0.1` cổng
-     ngẫu nhiên, database tạm, Playwright Chromium; không Docker, không mở cổng ra ngoài, không đụng bench. Đây là ngoại lệ cho
-     riêng nhánh này.
-   - Không duyệt thì bỏ Task 5; phần JS của Task 6–8 và 10–14 chỉ kiểm ở e2e Task 16.
-2. **Hai PR, soát bench một lần** (khi xong cả media và chat) như mục Overview. Hay bạn muốn soát kho media trên bench trước,
-   rồi mới làm chat? Kho trước thì cần một cách đưa tệp vào kho để soát (ví dụ lệnh demo chuyển sang làm ở Phase 2).
+Không còn. Hai câu đã chốt ngày 2026-12-25, đều theo đề xuất:
+
+1. Thêm mức test trình duyệt `tests/browser/` vào gate (uvicorn trong tiến trình pytest ở `127.0.0.1` cổng ngẫu nhiên, database
+   tạm, Playwright Chromium; không Docker, không mở cổng ra ngoài, không đụng bench). Ngoại lệ cho câu "No e2e during
+   development", chỉ cho nhánh này.
+2. Hai PR (`feat/media` → `feat/profiles`, `feat/chat` → `feat/media`), soát bench một lần khi xong cả media và chat.
