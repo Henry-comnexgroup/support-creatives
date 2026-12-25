@@ -96,8 +96,8 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] e2e đủ các module xanh hai lần liên tiếp trên bench.
-- [ ] Success Criteria 1 (bản đã sửa) đạt trên bench.
+- [x] e2e đủ các module xanh hai lần liên tiếp trên bench.
+- [x] Success Criteria 1 (bản đã sửa) đạt trên bench.
 
 **Verification:** e2e xanh; bạn soát http://localhost:8000/xpaths.
 

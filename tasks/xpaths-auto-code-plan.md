@@ -40,7 +40,7 @@ PR sau này: `feat/xpaths-auto-code` → `feat/profiles`. Không đụng PR #5, 
 
 - [x] Task 1: Lõi: `slugify_description`, `validate_group`, `XPathCode`, migration `0007`, `propose_code`, `create_xpath` mới
 - [x] Task 2: Panel thêm: ô nhóm (datalist), mô tả bắt buộc, mã xem trước chỉ đọc, thông báo nêu mã vừa cấp
-- [ ] Task 3: e2e xpaths sửa theo luồng mới, README mục XPath, đưa lên bench
+- [x] Task 3: e2e xpaths sửa theo luồng mới, README mục XPath, đưa lên bench
 
 ### Checkpoint cuối
 
