@@ -57,12 +57,12 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] `unpack(pack(fp)) == fp`; kết quả nén của fingerprint thật nhỏ hơn 60 KB.
-- [ ] `summarize` của mẫu ra đúng "Windows", màn hình, số nhân, GPU.
-- [ ] Hàm sinh thật: màn hình ≤ 1920×1080; `os="macos"` cho user agent macOS (một test, đánh dấu chậm vừa phải, chạy trên
+- [x] `unpack(pack(fp)) == fp`; kết quả nén của fingerprint thật nhỏ hơn 60 KB.
+- [x] `summarize` của mẫu ra đúng "Windows", màn hình, số nhân, GPU.
+- [x] Hàm sinh thật: màn hình ≤ 1920×1080; `os="macos"` cho user agent macOS (một test, đánh dấu chậm vừa phải, chạy trên
       Windows và Linux).
-- [ ] `data_dir` từ chối `..`, `/`, chữ hoa, độ dài sai; đường dẫn luôn nằm trong `<root>/profiles`.
-- [ ] `remove` thư mục không có thì không lỗi; không bao giờ xóa ngoài `<root>/profiles` (test bằng thư mục tạm).
+- [x] `data_dir` từ chối `..`, `/`, chữ hoa, độ dài sai; đường dẫn luôn nằm trong `<root>/profiles`.
+- [x] `remove` thư mục không có thì không lỗi; không bao giờ xóa ngoài `<root>/profiles` (test bằng thư mục tạm).
 
 **Verification:** `uv run pytest tests/unit/profiles`, gate xanh.
 

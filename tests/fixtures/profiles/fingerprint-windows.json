@@ -1,0 +1,52 @@
+{
+  "browser": "Firefox",
+  "navigator": {
+    "appName": "Netscape",
+    "product": "Gecko",
+    "productSub": "20100101",
+    "appCodeName": "Mozilla",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0",
+    "languages": [
+      "en-US",
+      "en"
+    ],
+    "language": "en-US",
+    "deviceMemory": "undefined",
+    "hardwareConcurrency": 12,
+    "platform": "Win32",
+    "appVersion": "5.0 (Windows)",
+    "doNotTrack": "unspecified",
+    "oscpu": "Windows NT 10.0; Win64; x64",
+    "maxTouchPoints": 0
+  },
+  "platformInfo": "Windows NT 10.0; Win64; x64; rv:146.0",
+  "os": "Windows",
+  "screen": {
+    "availWidth": 1920,
+    "availHeight": 1032,
+    "availLeft": 0,
+    "availTop": 0,
+    "width": 1920,
+    "height": 1080,
+    "colorDepth": 24,
+    "pixelDepth": 24
+  },
+  "window": {
+    "innerWidth": 1920,
+    "innerHeight": 947,
+    "outerWidth": 1936,
+    "outerHeight": 1048,
+    "devicePixelRatio": 1,
+    "screenX": -8,
+    "screenY": -8,
+    "pageYOffset": 0
+  },
+  "gpu": {
+    "vendor": "Google Inc. (NVIDIA)",
+    "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar"
+  },
+  "gpuInfo": {
+    "unmaskedVendor": "Google Inc. (NVIDIA)",
+    "unmaskedRenderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar"
+  }
+}
