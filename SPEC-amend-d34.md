@@ -111,6 +111,11 @@ Thêm ô ☑ "Tạo profile và tự gắn proxy cho mỗi tài khoản mới" (
 Bảng kết quả thêm: "Tạo N profile; M profile chưa có proxy (hết proxy sống)". Email trùng bị bỏ qua như hiện nay và không tạo
 profile.
 
+**Giới hạn 100 profile mỗi lần nhập** (người dùng chọn ngày 2026-12-26, sau khi đo ở Task 12: Camoucat mất khoảng 180 ms mỗi
+fingerprint, 200 dòng khoảng 36 giây): chỉ 100 Gmail mới đầu tiên được tự tạo profile, khoảng 20 giây. Gmail còn lại vẫn được
+thêm, bảng kết quả ghi "Còn N Gmail chưa có profile (mỗi lần nhập tự tạo tối đa 100 profile): lọc Profile “Chưa có” rồi bấm
+Tạo profile đã chọn."
+
 ### 3. Bảng Gmail (`/gmail`)
 
 - Cột mới **"Profile"** (cần `profiles.view`): tên profile, dưới là proxy (tên hoặc `host:cổng`, nước). Gmail chưa có profile thì

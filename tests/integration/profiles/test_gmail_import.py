@@ -96,3 +96,27 @@ def test_without_profiles_manage_only_accounts_are_added(
     )
     assert response.status_code == 200
     assert proxies_by_email(db) == {}
+
+
+def test_one_paste_makes_at_most_the_limit_of_profiles(
+    client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.modules.profiles import gmail_extension
+
+    monkeypatch.setattr(gmail_extension, "IMPORT_PROFILE_LIMIT", 3)
+    add_proxy(db, "10.0.0.1", status="ok")
+
+    page = paste(client, "\n".join(f"user{n}@gmail.com|mk" for n in range(5)))
+
+    assert sorted(proxies_by_email(db)) == ["user0@gmail.com", "user1@gmail.com", "user2@gmail.com"]
+    assert "Tạo 3 profile." in page
+    assert (
+        "Còn 2 Gmail chưa có profile (mỗi lần nhập tự tạo tối đa 3 profile): lọc Profile "
+        "“Chưa có” rồi bấm Tạo profile đã chọn."
+    ) in page
+
+
+def test_the_limit_is_one_hundred() -> None:
+    from app.modules.profiles import gmail_extension
+
+    assert gmail_extension.IMPORT_PROFILE_LIMIT == 100

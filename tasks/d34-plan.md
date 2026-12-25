@@ -164,6 +164,8 @@ và tạo thư mục: **quá ngưỡng 30 giây**. 5.000 dòng (giới hạn c�
 
 ## Open Questions
 
-1. **Nhập nhiều dòng chậm** (số đo ở trên). Chờ người dùng chọn: (a) giới hạn số profile tự tạo mỗi lượt nhập (đề xuất 100,
-   khoảng 20 giây), Gmail còn lại dùng "Tạo profile đã chọn"; (b) tạo profile chạy nền sau khi nhập, có thanh tiến độ như "Kiểm
-   tra tất cả" của trang Proxy; (c) để nguyên, chấp nhận chờ.
+1. ~~Nhập nhiều dòng chậm~~ — **đã chốt** ngày 2026-12-26: người dùng chọn (a), giới hạn 100 profile tự tạo mỗi lần nhập;
+   Gmail còn lại dùng "Tạo profile đã chọn" (`gmail_extension.IMPORT_PROFILE_LIMIT`).
+2. ~~Bộ test trên image Linux ở Checkpoint 3~~ — **đã chốt** ngày 2026-12-26: ổ D chỉ còn khoảng 2,5 GB (98%), người dùng chọn
+   bỏ bước build image `test` ở Checkpoint 3, dựa vào gate trên Windows; test chỉ chạy trên Linux đợi khi D có chỗ. Image của
+   app vẫn được build khi dựng lại bench ở Task 16.

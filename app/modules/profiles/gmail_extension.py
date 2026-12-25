@@ -262,15 +262,23 @@ async def after_create(
     return await run_in_threadpool(make)
 
 
+# about 180 ms of Camoucat per profile: 100 keeps one paste near 20 s (user, 2026-12-26)
+IMPORT_PROFILE_LIMIT = 100
+OVER_LIMIT = (
+    "Còn {count} Gmail chưa có profile (mỗi lần nhập tự tạo tối đa {limit} profile): "
+    "lọc Profile “Chưa có” rồi bấm Tạo profile đã chọn."
+)
+
+
 def after_import(ctx: ExtContext, added_ids: list[int], values: FormValues) -> list[str]:
     """A profile with a live proxy for each new account (the last check decides: no new check)."""
     if not values.get("auto_profile_import"):
         return []
     generator = getattr(ctx.state, "fingerprint_generator", None)
+    limit = IMPORT_PROFILE_LIMIT
+    chosen, rest = added_ids[:limit], added_ids[limit:]
     with ctx.state.sessionmaker() as db:
-        result = autosetup.create_for_gmails(
-            db, ctx.state.settings, ctx.actor, added_ids, generator
-        )
+        result = autosetup.create_for_gmails(db, ctx.state.settings, ctx.actor, chosen, generator)
     line = f"Tạo {len(result.made)} profile"
     if result.without_proxy:
         line += f"; {result.without_proxy} profile chưa có proxy (hết proxy sống)"
@@ -279,6 +287,8 @@ def after_import(ctx: ExtContext, added_ids: list[int], values: FormValues) -> l
         shown = "; ".join(f"{email}: {reason}" for _gmail_id, email, reason in result.failed[:5])
         more = f" và {len(result.failed) - 5} Gmail khác" if len(result.failed) > 5 else ""
         lines.append(f"Không tạo được profile cho {shown}{more}. {RETRY}")
+    if rest:
+        lines.append(OVER_LIMIT.format(count=len(rest), limit=limit))
     return lines
 
 
