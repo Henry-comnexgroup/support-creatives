@@ -47,15 +47,41 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+NO_RAM_HINT = "Có thể máy không đủ RAM."
+CRASHED = f"Trình duyệt dừng đột ngột. {NO_RAM_HINT}"
+_STOPPED_MARKERS = (
+    "has been closed",
+    "target closed",
+    "target page, context or browser has been closed",
+    "browser closed",
+    "browser process",
+    "process exited",
+    "killed",
+    "crashed",
+    "connection closed",
+)
+
+
+def _with_ram_hint(message: str) -> str:
+    """A launch failure that says the process was stopped may be an out-of-memory kill."""
+    lowered = message.lower()
+    if NO_RAM_HINT in message or not any(marker in lowered for marker in _STOPPED_MARKERS):
+        return message
+    return f"{message.rstrip('. ')}. {NO_RAM_HINT}"
+
+
 def _seconds(value: float) -> str:
     return f"{value:g}"
 
 
 class BrowserRuntime:
-    def __init__(self, launcher: Launcher, concurrency: int, timeout: float) -> None:
+    def __init__(
+        self, launcher: Launcher, concurrency: int, timeout: float, headed: bool = False
+    ) -> None:
         self._launcher = launcher
         self._concurrency = max(1, concurrency)
         self._timeout = timeout
+        self._headed = headed
         self._lock = threading.Lock()
         self._states: dict[int, RunState] = {}
         self._handles: dict[int, Handle] = {}
@@ -189,7 +215,7 @@ class BrowserRuntime:
             self._fail(profile_id, actor, f"Mở trình duyệt quá {_seconds(self._timeout)} giây")
         except LaunchError as error:
             await self._discard(handle)
-            self._fail(profile_id, actor, error.message)
+            self._fail(profile_id, actor, _with_ram_hint(error.message))
         except Exception:
             await self._discard(handle)
             logger.exception("Unexpected error while opening browser for profile %s", profile_id)
@@ -223,8 +249,14 @@ class BrowserRuntime:
             ):
                 return  # closed by us (stopping) or already replaced
             del self._handles[profile_id]
-            del self._states[profile_id]
-        logger.warning("Browser of profile %s was closed from its window", profile_id)
+            if self._headed:
+                del self._states[profile_id]
+            else:  # nobody can click a window that is not there: it crashed, maybe out of memory
+                self._states[profile_id] = RunState("failed", CRASHED, _now(), state.actor)
+        if self._headed:
+            logger.warning("Browser of profile %s was closed from its window", profile_id)
+        else:
+            logger.warning("Browser of profile %s stopped unexpectedly", profile_id)
 
     # ----- close -----
 

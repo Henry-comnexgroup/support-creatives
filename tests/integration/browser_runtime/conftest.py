@@ -29,7 +29,6 @@ def runtime_app(app: FastAPI, launcher: FakeLauncher) -> Iterator[FastAPI]:
     app.state.browser_launcher_factory = lambda: launcher
     app.state.settings = app.state.settings.model_copy(
         update={
-            "browser_min_free_mb": 1,
             "browser_min_free_disk_mb": 1,
             "browser_min_free_shm_mb": 1,
         }

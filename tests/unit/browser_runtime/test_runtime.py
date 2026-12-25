@@ -31,8 +31,10 @@ def ok_prepare(options: dict | None = None, *, direct: bool = False):
 def make_runtime():
     runtimes: list[BrowserRuntime] = []
 
-    def make(launcher: FakeLauncher, concurrency: int = 3, timeout: float = 5) -> BrowserRuntime:
-        runtime = BrowserRuntime(launcher, concurrency, timeout)
+    def make(
+        launcher: FakeLauncher, concurrency: int = 3, timeout: float = 5, headed: bool = False
+    ) -> BrowserRuntime:
+        runtime = BrowserRuntime(launcher, concurrency, timeout, headed)
         runtime.start()
         runtimes.append(runtime)
         return runtime
@@ -211,9 +213,11 @@ def test_on_opened_failure_closes_browser(make_runtime) -> None:
     wait_until(lambda: launcher.closed == 1)
 
 
-def test_browser_closed_by_user_leaves_list(make_runtime, caplog: pytest.LogCaptureFixture) -> None:
+def test_headed_browser_closed_by_user_leaves_list(
+    make_runtime, caplog: pytest.LogCaptureFixture
+) -> None:
     launcher = FakeLauncher()
-    runtime = make_runtime(launcher)
+    runtime = make_runtime(launcher, headed=True)
     runtime.submit_open(1, "a", ok_prepare())
     wait_until(lambda: runtime.status(1).state == "running")
 
@@ -224,6 +228,62 @@ def test_browser_closed_by_user_leaves_list(make_runtime, caplog: pytest.LogCapt
     assert runtime.running_ids() == set()
     assert any(r.levelno == logging.WARNING for r in caplog.records)
     assert runtime.submit_open(1, "a", ok_prepare()) is True
+
+
+def test_headless_browser_that_stops_is_failed_with_ram_hint(
+    make_runtime, caplog: pytest.LogCaptureFixture
+) -> None:
+    launcher = FakeLauncher()
+    runtime = make_runtime(launcher)
+    runtime.submit_open(1, "a", ok_prepare())
+    wait_until(lambda: runtime.status(1).state == "running")
+
+    with caplog.at_level(logging.WARNING):
+        launcher.handles[0].simulate_closed()
+
+    state = runtime.status(1)
+    assert state is not None and state.state == "failed"
+    assert state.reason == "Trình duyệt dừng đột ngột. Có thể máy không đủ RAM."
+    assert runtime.running_ids() == set()
+    assert any(r.levelno == logging.WARNING for r in caplog.records)
+    assert runtime.submit_open(1, "a", ok_prepare()) is True  # can be reopened
+
+
+@pytest.mark.parametrize(
+    "reason",
+    ["Browser has been closed", "Target closed", "Target page, context or browser has been closed"],
+)
+def test_launch_error_saying_the_process_stopped_adds_ram_hint(make_runtime, reason: str) -> None:
+    launcher = FakeLauncher(failures={0: LaunchError(f"Không mở được trình duyệt: {reason}")})
+    runtime = make_runtime(launcher)
+
+    runtime.submit_open(1, "a", ok_prepare())
+    wait_until(lambda: runtime.status(1).state == "failed")
+
+    assert runtime.status(1).reason == (
+        f"Không mở được trình duyệt: {reason}. Có thể máy không đủ RAM."
+    )
+
+
+def test_other_launch_error_keeps_its_reason_without_ram_hint(make_runtime) -> None:
+    launcher = FakeLauncher(failures={0: LaunchError("Không mở được trình duyệt: Firefox lỗi X")})
+    runtime = make_runtime(launcher)
+
+    runtime.submit_open(1, "a", ok_prepare())
+    wait_until(lambda: runtime.status(1).state == "failed")
+
+    assert runtime.status(1).reason == "Không mở được trình duyệt: Firefox lỗi X"
+
+
+def test_ram_hint_is_not_added_twice(make_runtime) -> None:
+    message = "Trình duyệt dừng đột ngột. Có thể máy không đủ RAM."
+    launcher = FakeLauncher(failures={0: LaunchError(message)})
+    runtime = make_runtime(launcher)
+
+    runtime.submit_open(1, "a", ok_prepare())
+    wait_until(lambda: runtime.status(1).state == "failed")
+
+    assert runtime.status(1).reason == message
 
 
 def test_screenshot_and_page_info(make_runtime) -> None:

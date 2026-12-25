@@ -100,7 +100,6 @@ def test_check_reports_problems_and_exit_code(capsys: pytest.CaptureFixture[str]
 @pytest.mark.parametrize(
     "name",
     [
-        "browser_min_free_mb",
         "browser_min_free_disk_mb",
         "browser_min_free_shm_mb",
         "browser_launch_concurrency",
@@ -119,8 +118,15 @@ def test_browser_defaults() -> None:
     settings = make(env="test")
 
     assert settings.browser_headed is False
-    assert settings.browser_min_free_mb == 1024
     assert settings.browser_min_free_disk_mb == 1024
     assert settings.browser_min_free_shm_mb == 256
     assert settings.browser_launch_concurrency == 3
     assert settings.browser_launch_timeout == 60
+
+
+def test_old_ram_threshold_variable_is_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SC_BROWSER_MIN_FREE_MB", "999999")
+
+    settings = make(env="test")
+
+    assert not hasattr(settings, "browser_min_free_mb")

@@ -47,7 +47,6 @@ class Settings(BaseSettings):
     proxy_check_concurrency: int = Field(default=20, ge=1, le=100)
     geoip_db: str = ""
     browser_headed: bool = False
-    browser_min_free_mb: int = 1024
     browser_min_free_disk_mb: int = 1024
     browser_min_free_shm_mb: int = 256
     browser_launch_concurrency: int = 3
@@ -87,7 +86,6 @@ def _encryption_key_problems(value: str) -> list[str]:
 
 
 BROWSER_POSITIVE_NUMBERS = (
-    "browser_min_free_mb",
     "browser_min_free_disk_mb",
     "browser_min_free_shm_mb",
     "browser_launch_concurrency",

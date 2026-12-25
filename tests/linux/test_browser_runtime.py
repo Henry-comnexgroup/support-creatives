@@ -291,3 +291,41 @@ def test_measure_ram_of_one_browser(tmp_path: Path) -> None:
             f"by process: { {k: round(v[0] / 1024) for k, v in measured.items()} }"
         )
         assert browser_rss > 50
+
+
+def test_opening_gives_no_h264_encoder_warning(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """libavcodec is in the image (D19), so Camoucat has no `no_h264_encoder` LeakWarning."""
+    options = camoucat_options(make_spec(tmp_path), proxies.GEOIP_KNOWN_IP, settings())
+
+    async def scenario(launcher: CamoucatLauncher) -> None:
+        handle = await launcher.launch(options)
+        await handle.close()
+
+    with caplog.at_level("WARNING"):
+        run(scenario)
+    assert "H.264" not in caplog.text, caplog.text
+
+
+def test_webcodecs_supports_h264_encoding(tmp_path: Path) -> None:
+    with page_server() as (site, _seen):
+        options = camoucat_options(make_spec(tmp_path), proxies.GEOIP_KNOWN_IP, settings())
+        answer: dict[str, Any] = {}
+
+        async def scenario(launcher: CamoucatLauncher) -> None:
+            handle = await launcher.launch(options)
+            try:
+                page = handle.context.pages[-1]
+                await page.goto(f"http://127.0.0.1:{site}/")
+                answer.update(
+                    await page.evaluate(
+                        "() => VideoEncoder.isConfigSupported("
+                        "{codec: 'avc1.42001E', width: 640, height: 480})"
+                    )
+                )
+            finally:
+                await handle.close()
+
+        run(scenario)
+        assert answer.get("supported") is True, answer

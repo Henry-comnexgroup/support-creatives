@@ -92,7 +92,7 @@ migration. `profiles` do session khác làm trên `feat/profiles`. Runtime rebas
 - [x] Task 7: Chế độ có cửa sổ (compose, `.env.example`), thử tay qua WSLg
 - [x] Task 8: Panel xem màn hình
 
-- [ ] Task 10: Bỏ ngưỡng RAM, báo lỗi rõ khi thiếu RAM; thêm `libavcodec59` vào image (làm trước Task 9)
+- [x] Task 10: Bỏ ngưỡng RAM, báo lỗi rõ khi thiếu RAM; thêm `libavcodec59` vào image (làm trước Task 9)
 
 ### Checkpoint 3
 

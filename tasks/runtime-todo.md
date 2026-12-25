@@ -273,12 +273,12 @@ Làm trước Task 9. Bạn chốt ngày 2026-12-25, xem `SPEC-browser-runtime.m
 
 **Acceptance criteria:**
 
-- [ ] Không còn `SC_BROWSER_MIN_FREE_MB` ở đâu trong code, test, `.env.example`; đặt biến đó cũng không làm gì.
-- [ ] Đĩa hoặc `/dev/shm` thiếu vẫn từ chối như cũ.
-- [ ] Launcher ném lỗi kiểu "browser has been closed" → `failed` có "Có thể máy không đủ RAM."
-- [ ] Chạy ngầm: `FakeHandle.simulate_closed()` → `failed` "Trình duyệt dừng đột ngột. Có thể máy không đủ RAM."; có cửa sổ
+- [x] Không còn `SC_BROWSER_MIN_FREE_MB` ở đâu trong code, test, `.env.example`; đặt biến đó cũng không làm gì.
+- [x] Đĩa hoặc `/dev/shm` thiếu vẫn từ chối như cũ.
+- [x] Launcher ném lỗi kiểu "browser has been closed" → `failed` có "Có thể máy không đủ RAM."
+- [x] Chạy ngầm: `FakeHandle.simulate_closed()` → `failed` "Trình duyệt dừng đột ngột. Có thể máy không đủ RAM."; có cửa sổ
       (`browser_headed=True`) → rời danh sách.
-- [ ] Test Linux xanh, gồm hai test H.264; báo dung lượng image trước và sau.
+- [x] Test Linux xanh, gồm hai test H.264; báo dung lượng image trước và sau.
 
 **Verification:** gate xanh; lệnh test Linux ở đầu file.
 

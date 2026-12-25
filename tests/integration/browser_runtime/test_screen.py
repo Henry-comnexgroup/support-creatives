@@ -9,12 +9,18 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from tests.integration.browser_runtime.conftest import wait_until
-from tests.integration.browser_runtime.test_routes import HX, profile, settled, state
+from tests.integration.browser_runtime.test_routes import (  # noqa: F401 - `ready` is a fixture
+    HX,
+    profile,
+    ready,
+    settled,
+    state,
+)
 from tests.support.browser import PNG_1X1, FakeLauncher
 
 
 @pytest.fixture
-def web(runtime_app: FastAPI, client: TestClient) -> TestClient:
+def web(ready: FastAPI, client: TestClient) -> TestClient:  # noqa: F811
     return client
 
 
