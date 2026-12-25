@@ -6,8 +6,9 @@ from pathlib import Path
 import pytest
 
 from app.config import Settings
+from app.modules.browser_runtime import options as options_module
 from app.modules.browser_runtime.launcher import Handle, Launcher, LaunchError
-from app.modules.browser_runtime.options import camoucat_options
+from app.modules.browser_runtime.options import NO_DISPLAY, camoucat_options, display_problem
 from tests.support.browser import FakeHandle, FakeLauncher, FakeLaunchSpec
 
 PASSWORD = "s3cret-pw"
@@ -15,7 +16,7 @@ PROXY = {"server": "http://10.0.0.1:8080", "username": "user", "password": PASSW
 
 
 def make_settings(**values: object) -> Settings:
-    return Settings(_env_file=None, env="test", **values)
+    return Settings(_env_file=None, env="test", **{"browser_headed": False, **values})
 
 
 def make_spec(proxy: dict | None = None) -> FakeLaunchSpec:
@@ -46,20 +47,64 @@ def test_fingerprint_is_the_same_object() -> None:
     assert camoucat_options(spec, "1.1.1.1", make_settings())["fingerprint"] is spec.fingerprint
 
 
-def test_headless_by_default() -> None:
+def test_headless_when_turned_off_and_no_display_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DISPLAY", raising=False)
     assert camoucat_options(make_spec(), "1.1.1.1", make_settings())["headless"] is True
 
 
-def test_headed_with_display(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture
+def x11(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An X socket directory holding the socket of display :99."""
+    (tmp_path / "X99").touch()
+    monkeypatch.setattr(options_module, "X11_SOCKET_DIR", tmp_path)
+    return tmp_path
+
+
+def test_headed_with_display_and_socket(monkeypatch: pytest.MonkeyPatch, x11: Path) -> None:
     monkeypatch.setenv("DISPLAY", ":99")
     options = camoucat_options(make_spec(), "1.1.1.1", make_settings(browser_headed=True))
     assert options["headless"] is False
 
 
-def test_headed_without_display_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_headed_without_display_fails(monkeypatch: pytest.MonkeyPatch, x11: Path) -> None:
     monkeypatch.delenv("DISPLAY", raising=False)
-    with pytest.raises(LaunchError, match="DISPLAY"):
+    with pytest.raises(LaunchError) as error:
         camoucat_options(make_spec(), "1.1.1.1", make_settings(browser_headed=True))
+    assert error.value.message == NO_DISPLAY
+
+
+def test_headed_with_display_but_no_socket_fails(
+    monkeypatch: pytest.MonkeyPatch, x11: Path
+) -> None:
+    monkeypatch.setenv("DISPLAY", ":0")  # x11 only has X99
+    with pytest.raises(LaunchError) as error:
+        camoucat_options(make_spec(), "1.1.1.1", make_settings(browser_headed=True))
+    assert error.value.message == NO_DISPLAY
+
+
+def test_no_display_sentence_says_how_to_fix() -> None:
+    assert NO_DISPLAY == (
+        "Chưa có màn hình cho chế độ có cửa sổ. Cấu hình WSLg theo README, "
+        "hoặc đặt SC_BROWSER_HEADED=0 để chạy ngầm."
+    )
+
+
+@pytest.mark.parametrize("display", ["", "  "])
+def test_display_problem_without_display(tmp_path: Path, display: str) -> None:
+    assert display_problem({"DISPLAY": display}, tmp_path) == NO_DISPLAY
+    assert display_problem({}, tmp_path) == NO_DISPLAY
+
+
+@pytest.mark.parametrize("display", [":0", ":0.0", "unix:0", "unix:0.1"])
+def test_display_problem_local_display_needs_its_socket(tmp_path: Path, display: str) -> None:
+    assert display_problem({"DISPLAY": display}, tmp_path) == NO_DISPLAY
+    (tmp_path / "X0").touch()
+    assert display_problem({"DISPLAY": display}, tmp_path) is None
+
+
+@pytest.mark.parametrize("display", ["host.docker.internal:0", "10.0.0.5:1.0"])
+def test_display_problem_network_display_needs_no_socket(tmp_path: Path, display: str) -> None:
+    assert display_problem({"DISPLAY": display}, tmp_path) is None
 
 
 def test_launch_error_never_shows_proxy_password() -> None:

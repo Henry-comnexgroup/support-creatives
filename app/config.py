@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     proxy_check_timeout: float = Field(default=10, gt=0, le=60)
     proxy_check_concurrency: int = Field(default=20, ge=1, le=100)
     geoip_db: str = ""
-    browser_headed: bool = False
+    browser_headed: bool = True  # D20: a window by default; 0 on machines with no display
     browser_min_free_disk_mb: int = 1024
     browser_min_free_shm_mb: int = 256
     browser_launch_concurrency: int = 3

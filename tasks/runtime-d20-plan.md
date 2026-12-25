@@ -2,7 +2,7 @@
 
 Spec: `SPEC-browser-runtime.md` (D20 duyệt 2026-12-25: giả định 10, 13; Giao diện; Hợp đồng cho module khác; Testing;
 Success Criteria 9, 12–15; "Quyết định đã chốt D20"). Bản đồ: `CAPABILITY-MAP.md` (D20). Chi tiết task:
-`tasks/runtime-d20-todo.md`. Trạng thái: **chờ duyệt**.
+`tasks/runtime-d20-todo.md`. Trạng thái: **đã duyệt 2026-12-25**, bạn bảo chạy hết các task.
 
 Plan D20 nằm ở `tasks/runtime-d20-*.md`, không sửa `tasks/runtime-plan.md`/`runtime-todo.md`. Hai file đó còn Task 8–9 do worker
 Orca R8/R9 làm trên `feat/browser-runtime`. Tách file thì ghép nhánh không xung đột ở `tasks/*`.
@@ -75,7 +75,7 @@ Một session làm tuần tự, không cần worker.
 
 ### Phase A: Thứ bạn nhìn thấy
 
-- [ ] Task 11: Mặc định có cửa sổ, kiểm tra màn hình (DISPLAY + socket), cảnh báo lúc khởi động, `.env.example`
+- [x] Task 11: Mặc định có cửa sổ, kiểm tra màn hình (DISPLAY + socket), cảnh báo lúc khởi động, `.env.example`
 - [ ] Task 12: Nút Mở/Tắt ở thanh chọn nhiều chỉ có icon; test `title`/`aria-label` cho cả dòng lẫn thanh chọn nhiều
 
 ### Checkpoint A

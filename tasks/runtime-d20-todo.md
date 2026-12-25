@@ -36,14 +36,14 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] `Settings(_env_file=None, env="test").browser_headed is True`; `SC_BROWSER_HEADED=0` → `False`.
-- [ ] `display_problem`: không `DISPLAY` → câu lỗi; `DISPLAY=:0` và không có `X0` → câu lỗi; `:0`, `:0.0`, `unix:0` có `X0` →
+- [x] `Settings(_env_file=None, env="test").browser_headed is True`; `SC_BROWSER_HEADED=0` → `False`.
+- [x] `display_problem`: không `DISPLAY` → câu lỗi; `DISPLAY=:0` và không có `X0` → câu lỗi; `:0`, `:0.0`, `unix:0` có `X0` →
   `None`; `DISPLAY=máy:0` → `None` không cần socket.
-- [ ] Có cửa sổ mà thiếu màn hình → `camoucat_options` raise `LaunchError` với đúng câu; integration: dòng "Không mở được"
+- [x] Có cửa sổ mà thiếu màn hình → `camoucat_options` raise `LaunchError` với đúng câu; integration: dòng "Không mở được"
   kèm câu đó, launcher giả không được gọi.
-- [ ] Có cửa sổ, đủ màn hình → `headless=False`; `browser_headed=False` → `headless=True`, không kiểm tra màn hình.
-- [ ] Khởi động app với `browser_headed=True` và không có màn hình → log có đúng một cảnh báo (`caplog`).
-- [ ] Cả bộ test cũ vẫn xanh (không test nào phụ thuộc mặc định cũ).
+- [x] Có cửa sổ, đủ màn hình → `headless=False`; `browser_headed=False` → `headless=True`, không kiểm tra màn hình.
+- [x] Khởi động app với `browser_headed=True` và không có màn hình → log có đúng một cảnh báo (`caplog`).
+- [x] Cả bộ test cũ vẫn xanh (không test nào phụ thuộc mặc định cũ).
 
 **Verification:** `uv run pytest tests/unit/test_config.py tests/unit/browser_runtime/test_options.py tests/integration/browser_runtime`,
 rồi gate xanh.

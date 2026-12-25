@@ -114,10 +114,17 @@ def test_browser_numbers_must_be_positive_and_name_the_variable(name: str, value
     assert f"SC_{name.upper()}" in str(error.value)
 
 
-def test_browser_defaults() -> None:
+def test_browser_headed_can_be_turned_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SC_BROWSER_HEADED", "0")
+
+    assert make(env="test").browser_headed is False
+
+
+def test_browser_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SC_BROWSER_HEADED", raising=False)
     settings = make(env="test")
 
-    assert settings.browser_headed is False
+    assert settings.browser_headed is True  # D20: a window by default
     assert settings.browser_min_free_disk_mb == 1024
     assert settings.browser_min_free_shm_mb == 256
     assert settings.browser_launch_concurrency == 3

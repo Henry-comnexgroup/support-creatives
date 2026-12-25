@@ -51,6 +51,7 @@ def make_settings(tmp_path: Path, template: Path, env: str = "test") -> Settings
         env=env,
         database_url=f"sqlite:///{database.as_posix()}",
         data_dir=tmp_path / "data",
+        browser_headed=False,  # tests never open a window; D20 tests turn it on themselves
         **keys,
     )
 

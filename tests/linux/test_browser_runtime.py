@@ -97,7 +97,7 @@ def make_spec(tmp_path: Path, proxy: dict | None = None) -> FakeLaunchSpec:
 
 
 def settings() -> Settings:
-    return Settings(_env_file=None, env="test")
+    return Settings(_env_file=None, env="test", browser_headed=False)
 
 
 async def probe(handle: ContextHandle, url: str) -> dict[str, Any]:
