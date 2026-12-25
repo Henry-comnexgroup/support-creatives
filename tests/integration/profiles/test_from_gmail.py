@@ -175,3 +175,63 @@ def test_making_profiles_needs_the_csrf_token(client: TestClient, db: Session) -
     response = client.post("/profiles/from-gmail", data={"ids": [account.id]})
     assert response.status_code == 403
     assert holder(db, account.id) is None
+
+
+# ---------- attaching a proxy ----------
+
+
+def test_attach_a_live_proxy_to_a_profile_without_one(client: TestClient, db: Session) -> None:
+    busy = add_proxy(db, "10.0.0.1", status="ok", country_code="US", exit_ip="203.0.113.1")
+    idle = add_proxy(db, "10.0.0.2", status="ok", country_code="US", exit_ip="203.0.113.5")
+    add_profile(db, "Máy khác", proxy_id=busy.id)
+    profile = add_profile(db, "a@gmail.com", notes="giữ nguyên")
+    account = add_gmail(db, "a@gmail.com")
+    link(db, profile, account)
+    assert f'hx-post="/profiles/{profile.id}/auto-proxy"' in client.get("/gmail").text
+
+    response = client.post(f"/profiles/{profile.id}/auto-proxy")
+
+    assert response.status_code == 200
+    assert events(response)["gmailChanged"] is True
+    assert toast_of(response)["message"] == (
+        "Đã gắn proxy US 203.0.113.5 cho profile “a@gmail.com”."
+    )
+    db.expire_all()
+    changed = db.get(Profile, profile.id)
+    assert changed is not None
+    assert changed.proxy_id == idle.id
+    assert changed.notes == "giữ nguyên"
+    assert [link.gmail_account_id for link in changed.gmail_links] == [account.id]
+
+
+def test_a_profile_with_a_proxy_keeps_it(client: TestClient, db: Session) -> None:
+    first = add_proxy(db, "10.0.0.1", status="ok")
+    add_proxy(db, "10.0.0.2", status="ok")
+    profile = add_profile(db, "Máy 1", proxy_id=first.id)
+    response = client.post(f"/profiles/{profile.id}/auto-proxy")
+    assert response.status_code == 409
+    assert toast_of(response)["message"] == "Profile này đã có proxy."
+    db.expire_all()
+    assert db.get(Profile, profile.id).proxy_id == first.id  # type: ignore[union-attr]
+
+
+def test_attach_without_a_live_proxy_is_refused(client: TestClient, db: Session) -> None:
+    add_proxy(db, "10.0.0.1", status="error")
+    profile = add_profile(db, "Máy 1")
+    response = client.post(f"/profiles/{profile.id}/auto-proxy")
+    assert response.status_code == 409
+    assert toast_of(response)["message"] == (
+        "Chưa có proxy sống. Kiểm tra lại proxy ở trang Proxy rồi thử lại."
+    )
+    db.expire_all()
+    assert db.get(Profile, profile.id).proxy_id is None  # type: ignore[union-attr]
+
+
+def test_attach_needs_profiles_manage_and_a_profile(
+    client: TestClient, db: Session, client_with: Callable[..., TestClient]
+) -> None:
+    add_proxy(db, "10.0.0.1", status="ok")
+    profile = add_profile(db, "Máy 1")
+    viewer = client_with("gmail.view", "profiles.view")
+    assert viewer.post(f"/profiles/{profile.id}/auto-proxy").status_code == 403
+    assert client.post("/profiles/9999/auto-proxy").status_code == 404

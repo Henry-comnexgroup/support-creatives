@@ -113,8 +113,8 @@ chú, Gmail). Profile đã có proxy → 409 "Profile này đã có proxy". Khô
 
 **Acceptance criteria:**
 
-- [ ] Profile chưa có proxy → bấm "Gắn proxy" → có proxy sống ít người dùng nhất; ô hiện proxy mới.
-- [ ] Profile đã có proxy → 409, không đổi; không có proxy sống → 409, không đổi; không có `profiles.manage` → 403.
+- [x] Profile chưa có proxy → bấm "Gắn proxy" → có proxy sống ít người dùng nhất; ô hiện proxy mới.
+- [x] Profile đã có proxy → 409, không đổi; không có proxy sống → 409, không đổi; không có `profiles.manage` → 403.
 
 **Verification:** `uv run pytest tests/integration/profiles/test_from_gmail.py -q`; gate xanh.
 

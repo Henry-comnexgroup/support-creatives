@@ -25,7 +25,9 @@ from app.modules.profiles.service import (
     ProfileForm,
     ProfileFormError,
     create_profile,
+    profile_gmail_ids,
     taken_gmail_ids,
+    update_profile,
 )
 from app.modules.proxies import service as proxy_service
 from app.modules.proxies.models import Proxy
@@ -126,6 +128,14 @@ def create_for_gmail(
         notes=AUTO_NOTE,
     )
     return create_profile(db, settings, actor, form, generator)
+
+
+def attach_proxy(db: Session, profile: Profile, proxy_id: int) -> None:
+    """Give a profile without a proxy this one; name, notes and accounts stay."""
+    form = ProfileForm(
+        profile.name, profile.os, proxy_id, profile_gmail_ids(profile), profile.notes
+    )
+    update_profile(db, profile, form)
 
 
 def failure_reason(error: Exception) -> str:
