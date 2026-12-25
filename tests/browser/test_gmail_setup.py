@@ -88,3 +88,28 @@ def test_pick_a_proxy_from_the_pool(
         "Kho chọn tay D34"
     )
     assert proxy_of(live_app, "d34-chon-tay@gmail.com") == proxy_id
+
+
+def test_the_optional_fields_open_on_demand(
+    live_app: FastAPI, page_as: Callable[..., Page]
+) -> None:
+    page = page_as("admin")
+    open_add_panel(page)
+    totp = page.locator("#f-totp_secret")
+    expect(totp).to_be_hidden()
+
+    page.get_by_text("Thông tin khác").click()
+    expect(totp).to_be_visible()
+    totp.fill("GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ")
+    page.fill("#f-email", "d34-co-2fa@gmail.com")
+    page.fill("#f-password", "mat-khau-1")
+    page.get_by_label("Tạo profile riêng cho Gmail này").uncheck()
+    page.locator("#panel-body button[type=submit]").click()
+
+    expect(page.locator('[data-gmail-row="d34-co-2fa@gmail.com"]')).to_contain_text("Có")
+    with live_app.state.sessionmaker() as db:
+        account = db.scalar(
+            select(GmailAccount).where(GmailAccount.email == "d34-co-2fa@gmail.com")
+        )
+        assert account is not None
+        assert account.has_totp

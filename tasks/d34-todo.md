@@ -269,9 +269,9 @@ lưu và kiểm. `after_create`: lưu proxy mới (`create_proxy` + `apply_check
 
 **Acceptance criteria:**
 
-- [ ] `/gmail/new`: các ô phụ nằm trong `details` đóng; email + mật khẩu (+ phần profile) ở ngoài.
-- [ ] Gửi SĐT sai → 422, `details` có `open`, lỗi hiện dưới ô; form sửa không có `details`.
-- [ ] Browser: mở "Thông tin khác", nhập khóa 2FA, thêm → Gmail có 2FA.
+- [x] `/gmail/new`: các ô phụ nằm trong `details` đóng; email + mật khẩu (+ phần profile) ở ngoài.
+- [x] Gửi SĐT sai → 422, `details` có `open`, lỗi hiện dưới ô; form sửa không có `details`.
+- [x] Browser: mở "Thông tin khác", nhập khóa 2FA, thêm → Gmail có 2FA.
 
 **Verification:** `uv run pytest tests/integration/gmail_accounts tests/browser/test_gmail_setup.py -q`; gate xanh.
 

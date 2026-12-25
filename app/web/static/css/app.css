@@ -252,6 +252,9 @@ fieldset.field.invalid .check { border-color: #FECACA; }
 .gmail-setup .setup-modes { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .gmail-setup .setup-modes .err { flex-basis: 100%; margin: 0; }
 .gmail-profile .btn.ghost { padding: 0 6px; height: 28px; }
+details.more { border-top: 1px solid var(--ln); padding-top: 12px; }
+details.more > summary { cursor: pointer; font-size: 13px; font-weight: 500; color: var(--t2); }
+details.more > .more-b { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; }
 .secret-box { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px dashed #CBD5E1; border-radius: var(--r); background: var(--bg); }
 .secret-box code { flex: 1; font-size: 16px; letter-spacing: .04em; background: none; padding: 0; color: var(--fg); }
 
