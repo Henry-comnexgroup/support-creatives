@@ -152,9 +152,9 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Một test mẫu: đăng nhập, mở `/`, thấy menu; chạy dưới 15 giây.
-- [ ] Image test Linux vẫn xanh (test trình duyệt bị bỏ qua, có lý do).
-- [ ] Không có tiến trình hay cổng nào còn lại sau khi pytest xong.
+- [x] Một test mẫu: đăng nhập, mở `/`, thấy menu; chạy dưới 15 giây.
+- [x] Image test Linux vẫn xanh (test trình duyệt bị bỏ qua, có lý do).
+- [x] Không có tiến trình hay cổng nào còn lại sau khi pytest xong.
 
 **Verification:** `uv run pytest tests/browser -m browser`, gate xanh.
 

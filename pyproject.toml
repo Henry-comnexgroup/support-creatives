@@ -47,6 +47,7 @@ pythonpath = ["."]
 addopts = "-ra --strict-markers"
 markers = [
     "linux: cần Linux và trình duyệt Camoucat, chạy trong image test",
+    "browser: chạy app thật trong tiến trình pytest và lái bằng Chromium của Playwright",
 ]
 
 [tool.coverage.run]

@@ -82,7 +82,7 @@ vì `origin/main` chưa có `core`/`identity` và migration phải nối sau `00
 
 ### Phase 2: Kho media, giao diện
 
-- [ ] Task 5: Mức test trình duyệt `tests/browser/`
+- [x] Task 5: Mức test trình duyệt `tests/browser/`
 - [ ] Task 6: Ô `media_thumb`, icon, CSS; `media.js` tạo ảnh đại diện (lúc tải lên và tạo bù) và `Media.upload`
 - [ ] Task 7: Trang `/media`: lưới, lọc, tìm, phân trang, thống kê, menu, `/media/entries`
 - [ ] Task 8: Trình chiếu `Media.openViewer`, gắn vào trang kho
