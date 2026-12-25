@@ -196,7 +196,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 
 ## Phần 3: tài liệu và bench
 
-- [ ] **T11: Tài liệu** (S)
+- [x] **T11: Tài liệu** (S)
   - Acceptance:
     - `SPEC-muse-bridge.md`: ô Loại, `kind`, `result_media_id`, ghi chú không kèm ảnh, L3, L4;
     - `SPEC-tool-muse.md`: tạo ảnh đã thêm lại theo D36, cùng `kind` và `/jobs/{id}/file`;

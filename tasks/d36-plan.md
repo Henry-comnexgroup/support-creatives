@@ -110,7 +110,7 @@ task phải qua gate (khoảng 10 phút) trước khi commit.
 
 ### Phần 3: tài liệu và bench
 
-- [ ] T11: Tài liệu: spec các module, `CAPABILITY-MAP.md`, README (S)
+- [x] T11: Tài liệu: spec các module, `CAPABILITY-MAP.md`, README (S)
 - [ ] T12: Bench: khóa, merge vào `main` local, build lại, e2e, làm lại ba bước của người dùng (M)
 
 ### Checkpoint 3: xong

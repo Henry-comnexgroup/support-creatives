@@ -1,7 +1,7 @@
 # Spec: sửa đổi D36 — chat tạo ảnh tham chiếu bằng Muse, dùng lại ảnh đó để tạo video
 
 Trạng thái: **đã duyệt** ngày 2026-12-26. Người dùng trả lời "duyệt", tức nhận mọi đề xuất ở câu hỏi mở 1–6. Câu 7 (thêm Gmail
-còn lượt) là việc của người dùng, còn mở.
+còn lượt) là việc của người dùng, còn mở. **Code xong T1–T11** (2026-12-26), chờ soát trên bench (T12).
 
 Plan: `tasks/d36-plan.md`, task ở `tasks/d36-todo.md`. Nhánh `vu-diep/muse-image` cắt từ `vu-diep/mcp` (`92ff160`), migration
 `0015_muse_image`. Đây là ngoại lệ đã duyệt cho luật "cắt từ origin/main", vì code Muse và MCP chưa lên origin/main. PR đi sau PR
@@ -91,8 +91,8 @@ sửa ảnh trong app; tự chuyển sang Gmail khác khi hết lượt.
 8. **L3:** chữ trong ô chọn rút gọn, ví dụ "a@… · hết lượt tới 02/01" hay "a@… · sẵn sàng". Câu đầy đủ vẫn ở dòng cảnh báo, và hiện
    khi rê chuột (`title`).
 9. **L4:** nếu ngoài Gmail đang chọn không còn Gmail nào dùng được (không hết lượt, không mờ), câu hết lượt đổi phần cuối thành
-   "Không còn Gmail nào còn lượt: thêm Gmail ở trang Gmail, hoặc đợi tới <mốc>", kèm link tới `/gmail` nếu người dùng có quyền
-   xem trang đó.
+   "Không còn Gmail nào còn lượt: thêm Gmail mới, hoặc đợi tới lúc đó rồi bấm Gửi lại." (sửa khi code T8: **không có link**
+   `/gmail`, vì câu lỗi dưới tin là chữ thường, và Thành viên (D27) không vào được trang Gmail).
 10. **Spike S5 đã làm** (2026-12-26, `tasks/d36-spike.md`):
     - tạo ảnh chỉ từ chữ chạy được trên Gmail #6 (đã hết lượt video), khoảng 16 giây;
     - ảnh trong thẻ chỉ là bản xem trước 498×885. Bản đầy đủ 1152×2048 nằm trong hộp xem ảnh mở bằng nút "Open generated image",
@@ -214,8 +214,8 @@ def result_name(conversation_id: int, message_id: int, kind: MuseKind, content_t
 4. Đổi sang Video, gửi câu bước 2 kèm ảnh đó: tool-muse nhận 1 ảnh tham chiếu, video 10 giây về (cần Gmail còn lượt video).
 5. Bước 3 với `D:\anh-test\test1.png`: video về.
 6. Tin Video không kèm ảnh hiện ghi chú "Không kèm ảnh tham chiếu …".
-7. Hết lượt ảnh hoặc video: câu báo đúng loại, đúng mốc giờ Việt Nam. Khi không còn Gmail nào dùng được thì câu nói đúng như vậy và
-   chỉ tới trang Gmail (L4).
+7. Hết lượt ảnh hoặc video: câu báo đúng loại, đúng mốc giờ Việt Nam. Khi không còn Gmail nào dùng được thì câu nói đúng như vậy
+   (L4).
 8. Chữ trong ô chọn Gmail không bị cắt ở độ rộng 1440 px (L3).
 9. Gate của repo và của tool-muse xanh; e2e bench xanh; log app và tool-muse không có cookie, token hay data URL.
 

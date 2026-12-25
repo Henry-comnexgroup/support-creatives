@@ -2,7 +2,8 @@
 
 Module id: `tool-muse` (xem `CAPABILITY-MAP.md`, D32). Không phụ thuộc module nào của app: là một chương trình riêng, chạy thành
 service thứ hai trong `compose.yaml`. `muse-bridge` gọi nó qua HTTP trên mạng nội bộ của compose.
-Trạng thái: **đã duyệt** ngày 2026-12-25 (bản 2: chạy trên Linux theo kết quả thử cùng ngày).
+Trạng thái: **đã duyệt** ngày 2026-12-25 (bản 2: chạy trên Linux theo kết quả thử cùng ngày). (D36, 2026-12-26) Thêm lại
+phần tạo ảnh, xem `SPEC-amend-d36.md` và mục "Tạo ảnh (D36)" bên dưới.
 
 ## Objective
 
@@ -44,7 +45,7 @@ Bài học từ lần thử, đã đưa vào phần "Thay đổi hành vi":
 
 | Phần gốc | Quyết định |
 |---|---|
-| `backend/engines/muse.py` (2.091 dòng) | **Giữ** phần gửi việc, theo dõi thread, tải video, kiểm phiên, nạp cookie. **Bỏ:** tạo ảnh, kéo video từ Library, mở cửa sổ đăng nhập tay, "Mở trình duyệt", đăng xuất, "Xem trực tiếp", chế độ khung đầu–cuối và nối dài (cần ffmpeg), gửi tiếp vào thread có sẵn |
+| `backend/engines/muse.py` (2.091 dòng) | **Giữ** phần gửi việc, theo dõi thread, tải video, kiểm phiên, nạp cookie. **Bỏ:** tạo ảnh (thêm lại ở D36), kéo video từ Library, mở cửa sổ đăng nhập tay, "Mở trình duyệt", đăng xuất, "Xem trực tiếp", chế độ khung đầu–cuối và nối dài (cần ffmpeg), gửi tiếp vào thread có sẵn |
 | `backend/engines/dola.py` (3.484 dòng) | **Bỏ** engine Dola. Tách ra `engine/browser.py` khoảng 15 hàm và hằng mà `muse.py` dùng: tìm Chrome, nhận lỗi trình duyệt bị đóng, đọc cookie dán, ghi ảnh data URL ra tệp, đặt tên tệp video, các lỗi `BadInput`, `LoggedOut`. **Bỏ** phần riêng Windows (giấu cửa sổ bằng `ctypes.windll`, trả focus) |
 | Phần riêng Windows trong `muse.py` | **Viết lại cho Linux:** watchdog đóng Chrome kẹt (`_kill_profile_browser`) và kiểm hồ sơ còn mở (`_profile_alive`) dò `/proc/*/cmdline` tìm `--user-data-dir=<hồ sơ>` thay cho PowerShell; đo RAM trống (`_avail_mb`) đọc `/proc/meminfo` |
 | `dola_chat.py`, `dola_media.py`, `mock.py`, `multi.py`, `engines/__init__.py` | **Bỏ** |
@@ -92,7 +93,7 @@ Bài học từ lần thử, đã đưa vào phần "Thay đổi hành vi":
 10. **Dữ liệu** ở volume `tool-muse-data` gắn vào `/data`, gồm `jobs.json`, `accounts.json`, hồ sơ Chrome `profiles/gmail-<id>`,
     video và log. Cookie và mật khẩu proxy nằm trong `accounts.json` của volume này, như bản gốc. Volume chỉ container `tool-muse`
     đọc.
-11. **`POST /jobs/{id}/ack`:** hệ thống đã lưu video thì xóa tệp video và việc khỏi `tool-muse`.
+11. **`POST /jobs/{id}/ack`:** hệ thống đã lưu video (hoặc ảnh, D36) thì xóa tệp kết quả và việc khỏi `tool-muse`.
 12. Câu lệnh gửi Muse giữ mẫu gốc: "Generate a video: duration … AUTONOMY … Video brief: <prompt>" kèm quy tắc bám ảnh tham chiếu.
     Hộp "Allow Muse to access…" giữ mặc định gốc: bấm "Always allow this site".
 
@@ -104,16 +105,35 @@ Mọi request cần `Authorization: Bearer <token>`. Thân request và phản h�
 |---|---|---|
 | `GET /health` | | `{version, museOk, browser, parallel}` |
 | `PUT /accounts/{id}` | `{name, cookies, proxy}`: `cookies` là danh sách cookie dạng Playwright; `proxy` dạng `socks5://user:pass@host:port` hoặc `http://…` | `{id, changed: ["cookies", "proxy"], proxyExit: {ip, country}, warn}`. 400 khi cookie không đọc được hay thiếu `hatch_sess`, hoặc proxy chết |
-| `GET /accounts/{id}` | | `{id, name, status, limitUntil, limitKind, limitReason, limitMsg, busy}`, với `status` là `ready`, `die` hoặc rỗng (chưa kiểm) |
+| `GET /accounts/{id}` | | `{id, name, status, limitUntil, limitKind, limitReason, limitMsg, imageLimit, busy}`, với `status` là `ready`, `die` hoặc rỗng (chưa kiểm). `limit*` là hết lượt video hoặc hết phiên; `imageLimit` (D36) là `{limitUntil, limitReason, limitMsg}` khi hết lượt ảnh, không thì `{}` |
 | `POST /accounts/{id}/check` | | `{status: "ready" \| "die" \| "busy", message}` |
-| `POST /jobs` | `{account_id, prompt, images: [data URL, tối đa 9], duration, ratio, ref}` | `{id}`. 409 khi nick đang nghỉ (kèm `errorKind`, `limitUntil`…); 400 khi dữ liệu sai |
-| `GET /jobs?ids=a,b` | | `[{id, status, stage, progress, thread, error, errorKind, limitUntil, limitReason, limitMsg, account, duration, width, height}]` |
-| `GET /jobs/{id}/video` | | MP4 |
+| `POST /jobs` | `{account_id, prompt, images: [data URL, tối đa 9], kind, duration, ratio, ref}`. `kind` (D36): `video` (mặc định) hoặc `image`; việc `image` bỏ qua `duration` | `{id}`. 409 khi nick đang nghỉ với đúng loại việc (kèm `errorKind`, `limitUntil`…); 400 khi dữ liệu sai |
+| `GET /jobs?ids=a,b` | | `[{id, kind, status, stage, progress, thread, error, errorKind, limitUntil, limitReason, limitMsg, account, duration, width, height, contentType}]` |
+| `GET /jobs/{id}/file` | | (D36) tệp kết quả, `Content-Type` đúng loại: `video/mp4`, `image/webp`, `image/png`, `image/jpeg` |
+| `GET /jobs/{id}/video` | | MP4, chỉ cho việc video (tên cũ, giữ để bản app cũ không gãy) |
 | `POST /jobs/{id}/ack` | | `{ok: true}` |
 | `POST /jobs/{id}/cancel` | | `{ok: true}` (có sẵn ở bản gốc; chat chưa dùng) |
 
 `status` của việc là `queued`, `running`, `done`, `failed` hoặc `cancelled`. `ref` là chuỗi tự do của người gọi, ví dụ
 `msg-123`, chỉ để ghi log.
+
+### Tạo ảnh (D36)
+
+Theo spike S5 ngày 2026-12-26 (`tasks/d36-spike.md`):
+
+- **Câu gửi:** `IMAGE_TEMPLATE` lấy từ bản gốc: "Generate 1 image, aspect ratio 9:16 (vertical portrait).{images} Do not ask
+  questions and do not answer with text only: generate now and send the image file here.\nImage brief: <prompt>". Có ảnh kèm thì
+  thêm `REFS_NOTE` và `MUSE_RULES` như video. `museTemplate` (mẫu video tuỳ chỉnh) không áp cho ảnh.
+- **Chờ thẻ ảnh** (`hatch-chat-attachment-presentation-image`) thay vì thẻ video. Thẻ chỉ có bản xem trước 498×885; bản đầy đủ
+  1152×2048 nằm trong hộp xem ảnh mở bằng nút "Open generated image …". Engine mở hộp, đọc blob của ảnh lớn nhất, rồi đóng hộp.
+  Không mở được thì lấy ảnh của thẻ. Đuôi tệp theo `Content-Type`.
+- **Lượt ảnh tách khỏi lượt video.** Nick hết lượt video vẫn tạo được ảnh:
+  - hết lượt video (`cool`) chỉ chặn việc video;
+  - hết lượt ảnh ghi vào `imageCool` và chỉ chặn việc ảnh;
+  - hết phiên (`logout`) chặn cả hai.
+- **Câu chặn an toàn** của Muse ("… blocked the request on its safety check …") là từ chối (`refusal`), xét trước mẫu lỗi máy
+  chủ, nên không tự tạo lại. Lỗi của việc ghi "Muse từ chối: bộ lọc an toàn chặn yêu cầu này. <câu của Muse>". Muse chặn mọi ảnh
+  kèm có người mặc đồ lót, kể cả ảnh do chính Muse tạo.
 
 ## Chạy trong Docker
 
@@ -274,7 +294,7 @@ def schedule(self) -> None:
   - giữ việc trên đúng nick của nó
   - không mở cổng `tool-muse` ra ngoài máy
 - **Hỏi trước:**
-  - thêm lại phần đã bỏ (dashboard, kéo video từ Library, tạo ảnh, MCP)
+  - thêm lại phần đã bỏ (dashboard, kéo video từ Library, MCP; tạo ảnh đã thêm lại ở D36)
   - đổi mẫu câu lệnh gửi Muse, hoặc cách bấm hộp xin phép
   - mở cổng `tool-muse` ra máy để gỡ lỗi
 - **Không bao giờ:**

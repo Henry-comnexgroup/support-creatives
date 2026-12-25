@@ -3,7 +3,8 @@
 Module id: `muse-bridge` (xem `CAPABILITY-MAP.md`, D32). Phụ thuộc: `muse-login`, `chat`, `media`; gọi `tool-muse` qua
 HTTP theo hợp đồng ở `SPEC-tool-muse.md`.
 Trạng thái: **đã duyệt** ngày 2026-12-25 (bản 2: `tool-muse` là service trong compose, theo kết quả thử cùng ngày). Các câu
-hỏi mở của bản trước đã có trả lời (xem cuối spec).
+hỏi mở của bản trước đã có trả lời (xem cuối spec). (D36, 2026-12-26) Tin còn có thể tạo **ảnh**: xem mục "Tạo ảnh (D36)" và
+`SPEC-amend-d36.md`.
 
 Quy ước chung theo `SPEC-core.md`; chat theo `SPEC-chat.md` (hợp đồng gửi/nhận); kho tệp theo `SPEC-media.md`. Spec này chỉ ghi
 phần riêng của `muse-bridge` và các chỗ phải sửa ở chat.
@@ -107,6 +108,33 @@ Giờ hiện theo giờ Việt Nam như các trang khác.
 
 Câu gốc của Muse (`limitMsg`) lưu ở `block_message`, hiện khi rê chuột lên dòng lỗi.
 
+(D36) Hai thay đổi ở bảng trên:
+
+- **Không còn Gmail nào khác dùng được** (với video: không Gmail nào ngoài Gmail này mà không đang nghỉ): phần cuối "Chọn Gmail
+  khác rồi bấm Gửi lại." đổi thành "Không còn Gmail nào còn lượt: thêm Gmail mới, hoặc đợi tới lúc đó rồi bấm Gửi lại." (không
+  có mốc: "… thêm Gmail mới rồi bấm Gửi lại.").
+- **Muse chặn vì bộ lọc an toàn** (`errorKind = refusal`, lỗi bắt đầu bằng "Muse từ chối: bộ lọc an toàn"): "Muse từ chối: bộ
+  lọc an toàn chặn yêu cầu này. Đổi mô tả hoặc ảnh kèm rồi gửi lại."
+
+## Tạo ảnh (D36)
+
+- **Bộ chọn có ô Loại** (Video mặc định / Ảnh) cạnh ô Khung, lưu ở `muse_conversations.kind`. Đổi lúc nào cũng được, áp dụng cho
+  tin gửi sau, như ô Khung.
+- **Lúc gửi**, loại của hội thoại được chép vào `muse_jobs.kind`. Việc `image` gửi tool-muse với `kind: "image"`, không có
+  `duration`. Ảnh kèm theo luật của video (0–9 JPG/PNG/WEBP); thiếu chữ thì báo "Muse cần chữ mô tả ảnh".
+- **Xong**, bridge tải `GET /jobs/{id}/file` theo loại **của việc**, không theo loại hiện tại của hội thoại. Tệp lưu là
+  `muse-<hội thoại>-<tin>.<webp|png|jpg>`; tin nhận ghi "Ảnh Muse · 9:16 · <email>" (khung đọc từ kích thước ảnh) với
+  `external_id = "<mã việc>-image"`.
+- **Lượt ảnh tách khỏi lượt video** (spike S5):
+  - mốc hết lượt video của `muse-login` chỉ chặn tin Video trước khi gửi;
+  - việc ảnh hết lượt thì báo "<email> đã hết lượt ảnh, dùng lại từ …", **không** gọi `set_blocked`;
+  - khi Loại = Ảnh, bộ chọn ghi "<email> hết lượt video … ; tạo ảnh vẫn được" thay vì "gửi sẽ báo lỗi ngay".
+- **"Gửi lại"** dùng loại đang chọn, như Gmail và Khung.
+- **Tin Video không kèm ảnh:** từ "Đã gửi tool-muse" trở đi, mọi ghi chú dưới tin có thêm đuôi " · Không kèm ảnh tham chiếu: Muse
+  tạo video chỉ từ chữ".
+- **Chữ trong ô chọn Gmail rút gọn** (L3): "<email> · hết lượt tới 02/01", "<email> · đăng nhập lỗi". Câu đầy đủ nằm ở `title`
+  của dòng đó.
+
 ## Thay đổi ở chat (cùng PR, mở rộng hợp đồng của `SPEC-chat.md`)
 
 - **C1.** `register_outgoing_handler(handler, applies=None)`, với `applies(db, conversation_id) -> bool`. `send_message` chỉ đặt
@@ -140,6 +168,7 @@ Bảng `muse_conversations`:
 | `conversation_id` | Khóa chính, khóa ngoại tới `chat_conversations`, `CASCADE` |
 | `gmail_account_id` | Khóa ngoại tới `gmail_accounts`, `SET NULL` (Gmail bị xóa thì hội thoại quay về chưa chọn) |
 | `ratio` | `9:16` / `16:9` / `1:1`, mặc định `9:16` |
+| `kind` | (D36, migration `0015`) `video` / `image`, mặc định `video` |
 | `updated_at` | Giờ UTC |
 
 Bảng `muse_jobs` (một dòng cho mỗi lần gửi hoặc gửi lại một tin):
@@ -154,7 +183,8 @@ Bảng `muse_jobs` (một dòng cho mỗi lần gửi hoặc gửi lại một t
 | `error_kind` | `logout` / `quota_week` / `quota_time` / `other` |
 | `error` | Tối đa 500 ký tự |
 | `thread_url` | Link thread Muse |
-| `video_media_id` | Khóa ngoại tới `media_items` khi xong |
+| `kind` | (D36) loại của hội thoại lúc gửi: `video` / `image` |
+| `result_media_id` | Khóa ngoại tới `media_items` khi xong: video hoặc ảnh (D36 đổi tên từ `video_media_id`) |
 | `created_at`, `updated_at` | Giờ UTC |
 
 Chỉ mục: (`status`) cho vòng theo dõi; (`message_id`, `id`).
