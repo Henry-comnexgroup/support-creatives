@@ -2,6 +2,7 @@
 
 import hashlib
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -70,9 +71,22 @@ def revoke(db: Session, session: UserSession) -> None:
     db.commit()
 
 
+RevokeAllHook = Callable[[Session, int], object]
+_revoke_all_hooks: list[RevokeAllHook] = []
+
+
+def register_revoke_all_hook(hook: RevokeAllHook) -> None:
+    """Run `hook(db, user_id)` whenever every session of a user ends (password reset, lock), so
+    other credentials of that user (e.g. MCP tokens) end too. Registering twice is a no-op."""
+    if hook not in _revoke_all_hooks:
+        _revoke_all_hooks.append(hook)
+
+
 def revoke_all(db: Session, user_id: int) -> int:
     result = db.execute(delete(UserSession).where(UserSession.user_id == user_id))
     db.commit()
+    for hook in list(_revoke_all_hooks):
+        hook(db, user_id)
     return result.rowcount
 
 

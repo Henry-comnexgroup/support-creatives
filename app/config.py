@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     tool_muse_url: str = "http://tool-muse:8766"
     tool_muse_token: str = Field(default="", repr=False)
     tool_muse_poll_seconds: float = Field(default=5, ge=1, le=60)
+    # mcp (SPEC-mcp.md): how long a new MCP token lasts
+    mcp_token_days: int = 90
 
     @model_validator(mode="after")
     def _require_valid_keys(self) -> "Settings":
@@ -70,6 +72,7 @@ class Settings(BaseSettings):
         problems += _first_admin_problems(self.admin_email, self.admin_password)
         problems += _browser_problems(self)
         problems += _sniff_problems(self)
+        problems += _mcp_problems(self)
         if problems:
             raise ValueError("; ".join(problems) + f". {GENKEYS_HINT}")
         return self
@@ -118,6 +121,16 @@ def _sniff_problems(settings: "Settings") -> list[str]:
         for name in SNIFF_POSITIVE_NUMBERS
         if getattr(settings, name) <= 0
     ]
+
+
+MCP_TOKEN_DAYS = (1, 365)
+
+
+def _mcp_problems(settings: "Settings") -> list[str]:
+    low, high = MCP_TOKEN_DAYS
+    if not low <= settings.mcp_token_days <= high:
+        return [f"SC_MCP_TOKEN_DAYS phải từ {low} đến {high}"]
+    return []
 
 
 def _first_admin_problems(email: str, password: str) -> list[str]:

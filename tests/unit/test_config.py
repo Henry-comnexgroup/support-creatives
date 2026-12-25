@@ -155,3 +155,15 @@ def test_sniff_defaults() -> None:
     assert settings.sniff_max_body_kb == 1024
     assert settings.sniff_max_file_mb == 200
     assert settings.sniff_queue_max == 2000
+
+
+def test_mcp_token_days_default_to_90() -> None:
+    assert make(env="test").mcp_token_days == 90
+
+
+@pytest.mark.parametrize("value", [0, 366])
+def test_mcp_token_days_out_of_range_name_the_variable(value: int) -> None:
+    with pytest.raises(ValidationError) as error:
+        make(env="test", mcp_token_days=value)
+
+    assert "SC_MCP_TOKEN_DAYS phải từ 1 đến 365" in str(error.value)
