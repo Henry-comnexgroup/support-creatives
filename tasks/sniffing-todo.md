@@ -2,7 +2,7 @@
 
 Plan: `tasks/sniffing-plan.md`. Spec: `SPEC-sniffing.md`. Gate: `bash var/gate.sh`.
 
-- [ ] **T1: Spike Camoucat — sự kiện thật** (S, ngoài repo: `C:\Users\ADMIN\sc-spike`)
+- [x] **T1: Spike Camoucat — sự kiện thật** (S, ngoài repo: `C:\Users\ADMIN\sc-spike`)
   - Acceptance: báo cáo ngắn nói với Camoucat thật: (a) `context.on("request"/"response"/"requestfinished"/"requestfailed")`
     thấy tab mới và popup; (b) có thấy request của service worker không; (c) `response.body()` với JSON, ảnh, 302, request bị hủy
     cho kết quả gì; (d) `request.post_data` với JSON và form; (e) `context.on("websocket")` có chạy không.

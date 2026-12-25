@@ -1,8 +1,8 @@
 # Spec: sniffing — ghi request/response của trình duyệt profile ra file
 
-Module id: `sniffing` (module mới, chưa có trong `CAPABILITY-MAP.md`; thêm khi spec được duyệt). Phụ thuộc: `browser-runtime`
+Module id: `sniffing` (D21 trong `CAPABILITY-MAP.md`). Phụ thuộc: `browser-runtime`
 (qua đó `profiles`).
-Trạng thái: **bản nháp, chờ duyệt** (đã chốt câu 5 và 7 ngày 2026-12-25).
+Trạng thái: **đã duyệt 2026-12-25** (D21), các mặc định câu 1–4 và 6 được giữ.
 
 Công cụ này chỉ dùng ở máy local khi phát triển, do chính người dùng xem, nên dữ liệu ghi nguyên văn, không che, không tự dọn.
 
@@ -87,11 +87,11 @@ Qua `register_row_extension` của profiles, cùng cách browser-runtime đã l�
 - **Nút ở mỗi dòng** (`sniffing.run`), chỉ hiện khi trình duyệt của dòng đó đang chạy:
   - "Bắt đầu Sniff" (icon `circle-dot`) khi chưa ghi
   - "Dừng Sniff" (icon `square`, màu đỏ) khi đang ghi
-- **Ô trạng thái:** thêm dòng phụ ở cột "Trình duyệt": "● Đang ghi · 57 request · 1,2 MB" (cập nhật mỗi 2 giây bằng cơ chế hỏi lại
-  sẵn có của dòng). Dừng xong hiện "Đã lưu `20261225-100000.jsonl`" kèm nút tải (nếu có `sniffing.download`).
+- **Cột "Sniff"** (cột riêng sau "Trình duyệt"): "● Đang ghi" kèm "57 request · 1,2 MB", cập nhật mỗi 2 giây và khi trình
+  duyệt đổi trạng thái (sự kiện `browserChanged`); dừng xong hiện "Đã lưu" kèm tên file.
 - **Panel "Các lần sniff"** (icon `file-down`, mở bằng panel bên hiện có): liệt kê file của profile: giờ bắt đầu, thời lượng, số
   request, dung lượng, người bắt đầu, nút Tải, nút Xóa từng file, và nút **"Xóa tất cả"** (xóa hết file của profile, có hộp xác nhận). Chỉ cần `sniffing.download`.
-- **Tiêu đề trang:** thêm "N đang sniff" khi N > 0.
+- **Thanh chọn nhiều:** thêm "N đang sniff" (chỉ thấy khi có quyền `profiles.manage`, như cả thanh).
 - Tắt trình duyệt khi đang sniff: hộp xác nhận "Đang sniff, tắt sẽ dừng và lưu file". Có thì tắt, không thì giữ nguyên.
 
 Route của module:
@@ -109,9 +109,9 @@ Route của module:
 
 - **Móc vào trình duyệt đang chạy qua một cửa hẹp trong browser-runtime.** Sniffing cần `BrowserContext` của profile, mà
   `Handle` hiện chỉ có `close/screenshot/on_closed/current_page_info`. Đề xuất thêm vào `BrowserRuntime`:
-  `async attach(profile_id, hook)` với `hook` là hàm nhận `context` và trả hàm `detach`; runtime gọi `detach` khi trình duyệt
-  đóng. Đây cũng chính là "module hook" D20 đang chờ duyệt, nên **sniffing dùng đúng hook của D20 nếu D20 được duyệt**, và chỉ thêm
-  hàm riêng nếu D20 bị bỏ (Câu hỏi 1). Sniffing không đụng `Handle` hay Playwright trực tiếp ngoài hook đó.
+  `run_on_handle(profile_id, call)` (chạy `call(handle)` trên vòng lặp của runtime, ném `NotRunningError` nếu chưa chạy) và
+  `run_async(coro)`. Sniffing gắn listener qua `run_on_handle`, và nghe `handle.on_closed` để chốt file. Khi D20 được duyệt thì
+  đổi sang hook của D20 (Câu hỏi 1). Sniffing không đụng `Handle` hay Playwright trực tiếp ngoài hook đó.
 - **Chạy trên vòng lặp asyncio của runtime** (luồng riêng đã có). Bộ nghe sự kiện chỉ đẩy việc vào hàng đợi; một task ghi
   file tuần tự đọc hàng đợi, nên request nhiều không làm chậm trang. Hàng đợi đầy (`SC_SNIFF_QUEUE_MAX`) thì bỏ entry mới và đếm
   vào `dropped` ở dòng `end`, không làm trình duyệt đứng.

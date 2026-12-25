@@ -64,6 +64,30 @@ nhóm Thành viên có cả hai theo mặc định.
 - Fingerprint được lưu nén trong DB (khoảng 25 KB một profile). **Không** chép fingerprint ra log hay màn hình; trang chỉ
   hiện bản tóm tắt.
 
+## Sniffing
+
+Ghi lại mọi request và response của trình duyệt một profile ra file, để phân tích sau. Công cụ cho máy phát triển: file
+chứa nguyên văn cookie, token, `Authorization` và body của các request (không che).
+
+- Cột **Sniff** trên `/profiles` (quyền `sniffing.run`; tải và xóa file cần `sniffing.download`; **chỉ `admin` có theo mặc
+  định**, không cấp cho `member`). Mở trình duyệt của profile, bấm "Bắt đầu Sniff", thao tác trên web, rồi "Dừng Sniff".
+- Tắt trình duyệt (hay trình duyệt tự đóng, hay app tắt) khi đang ghi thì file vẫn được chốt, giữ những gì đã ghi. Tắt từ
+  nút của app thì có hộp xác nhận.
+- Nút "Các lần sniff" (icon file) mở panel: tải file, xóa từng file, hoặc "Xóa tất cả". File đang ghi không tải và không xóa
+  được. Không có tự dọn: bạn xóa thì xóa hết.
+- File ở `<SC_DATA_DIR>/sniffs/<id profile>/<YYYYmmdd-HHMMSS>.jsonl`, mỗi dòng một JSON: dòng đầu `meta`, mỗi request một
+  `entry` (method, url, header, `post_data`, status, header response, body), dòng cuối `end` (lý do dừng, số entry, số bị bỏ).
+  Đọc bằng `jq`, hoặc Python: `[json.loads(l) for l in open(f, encoding="utf-8")]`.
+  - Body chữ (JSON, HTML, form, text) ghi nguyên văn, cắt ở `SC_SNIFF_MAX_BODY_KB` (mặc định 1024). Ảnh, font, video chỉ ghi
+    `mime` và `body_size`.
+  - Redirect: mỗi chặng là một entry, `redirected_from` trỏ tới `id` của chặng trước. Request lỗi có `response: null` và
+    `failure`.
+  - File vượt `SC_SNIFF_MAX_FILE_MB` (200) thì tự dừng; hàng chờ ghi đầy (`SC_SNIFF_QUEUE_MAX`, 2000) thì bỏ entry mới và đếm
+    vào `dropped`.
+- **Không thấy:** request của service worker và của `fetch` trong worker (Firefox không báo chúng), và nội dung từng frame
+  WebSocket (chỉ ghi lúc mở kết nối). Trang dùng service worker để cache sẽ thiếu request trong file.
+- Chi tiết: [`SPEC-sniffing.md`](SPEC-sniffing.md).
+
 ## Proxy
 
 - Trang `/proxies` (quyền `proxies.view`; thêm, sửa, nhập, kiểm tra cần `proxies.manage`). Nhóm Thành viên có cả hai
