@@ -1,0 +1,274 @@
+# Spec: browser-runtime — mở/tắt trình duyệt theo profile
+
+Module id: `browser-runtime` (xem `CAPABILITY-MAP.md`, D1, D2, D6, D8). Phụ thuộc: `profiles` (qua đó `proxies`).
+Trạng thái: **chờ duyệt** (viết ngày 2026-12-25).
+
+Quy ước chung theo `SPEC-core.md`; quyền theo `SPEC-identity.md`. Profile, fingerprint, thư mục dữ liệu theo
+`SPEC-profiles.md`. Spec này chỉ ghi phần riêng của `browser-runtime`.
+
+## Objective
+
+Từ bảng profile, bấm "Mở" để chạy một trình duyệt Camoucat của profile đó, và "Tắt" để đóng nó:
+
+- trình duyệt dùng đúng fingerprint và thư mục dữ liệu của profile, nên cookie và đăng nhập còn lại giữa các lần mở;
+- luôn đi qua proxy của profile (D8); proxy không dùng được thì không mở;
+- chạy thật thì trình duyệt chạy ngầm (headless). Bật một biến môi trường thì có cửa sổ trên màn hình của máy chạy Docker
+  (D2, không dùng noVNC);
+- không giới hạn số trình duyệt mở cùng lúc; máy thiếu tài nguyên thì từ chối mở và nói rõ thiếu gì (D6).
+
+**Người dùng (có quyền):** mở, tắt một hoặc nhiều profile; xem profile nào đang chạy; xem ảnh màn hình của trình duyệt đang
+chạy ngầm.
+
+**Ngoài phạm vi v1:**
+
+- tự động hóa (đăng nhập Gmail, điền form): D7, để module sau; module đó sẽ dùng `get_xpath` và trình duyệt do module này mở
+- điều khiển trình duyệt từ xa qua web (noVNC, stream màn hình): D2
+- hẹn giờ tự tắt, tự mở lại khi trình duyệt chết
+- giới hạn số trình duyệt theo người dùng
+
+### Giả định
+
+1. **Mở một profile** = một tiến trình Camoucat với `persistent_context=True`:
+   - `user_data_dir` là thư mục dữ liệu của profile;
+   - `fingerprint` là bản đã lưu;
+   - luôn có `telemetry=False` (D1);
+   - mở ra một tab trống.
+
+   Cảnh báo `LeakWarning` của Camoucat không bị tắt mà ghi vào log.
+2. **Trước khi mở, kiểm tra proxy** bằng đúng phép kiểm tra của `proxies` (một request qua proxy tới
+   `SC_PROXY_CHECK_URL`), và cập nhật luôn trạng thái proxy trong kho.
+   - Lỗi: không mở, báo "Proxy lỗi: <lý do>. Không mở trình duyệt để tránh lộ IP thật."
+   - Được: truyền IP ra cho Camoucat (`geoip=<IP ra>`, tra offline bằng database GeoIP có sẵn), để múi giờ, ngôn ngữ, vị trí
+     và IP WebRTC khớp với nước của proxy.
+3. **Profile chưa có proxy thì không mở được**, báo "Gán proxy cho profile trước khi mở". Như vậy app không bao giờ mở
+   trình duyệt bằng IP của máy chủ. Xem câu hỏi 2.
+4. **Kiểm tra tài nguyên trước mỗi lần mở (D6).** Thiếu một trong ba thứ dưới đây thì từ chối, báo số còn và số cần, ví dụ
+   "Máy còn 640 MB RAM trống, cần tối thiểu 1024 MB để mở thêm trình duyệt".
+   - **RAM trống** ≥ `SC_BROWSER_MIN_FREE_MB` (mặc định 1024). Lấy số nhỏ hơn giữa phần còn lại theo giới hạn cgroup của
+     container (nếu có giới hạn) và `MemAvailable` trong `/proc/meminfo`.
+   - **Ổ đĩa** chứa `SC_DATA_DIR` còn ≥ `SC_BROWSER_MIN_FREE_DISK_MB` (mặc định 1024).
+   - **`/dev/shm`** còn ≥ `SC_BROWSER_MIN_FREE_SHM_MB` (mặc định 256). Compose đặt `shm_size: 1gb`, và mọi trình duyệt dùng
+     chung phần này.
+
+   Không có giới hạn cứng về số trình duyệt.
+5. **Mỗi profile chỉ mở một lần tại một thời điểm.** Bấm "Mở" khi profile đang mở hoặc đang chạy thì báo "Profile đang
+   mở".
+6. **Mở chạy nền.** Bấm "Mở" thì dòng chuyển sang "Đang mở…" ngay. Bảng tự hỏi lại mỗi 2 giây cho tới khi xong.
+   - Xong: "Đang chạy" kèm giờ mở và người mở.
+   - Lỗi: pill đỏ "Không mở được", rê chuột xem lý do.
+   - Tối đa `SC_BROWSER_LAUNCH_CONCURRENCY` (mặc định 3) lần mở chạy cùng lúc; các lần khác chờ đến lượt.
+   - Mỗi lần mở chờ tối đa `SC_BROWSER_LAUNCH_TIMEOUT` (mặc định 60) giây, tính cả bước kiểm tra proxy.
+7. **Trạng thái nằm trong bộ nhớ của tiến trình app**, không lưu database: Đang mở, Đang chạy, Đang tắt, Không mở được
+   (kèm lý do, giữ đến lần mở sau).
+   - App dùng đúng một tiến trình uvicorn, như hiện nay.
+   - Lúc app tắt, nó đóng lần lượt từng trình duyệt, mỗi cái chờ tối đa 10 giây, để cookie kịp ghi xuống đĩa.
+   - Container chết đột ngột thì trình duyệt chết theo (`init: true` dọn tiến trình con); lần sau mở lại bình thường.
+8. **Trình duyệt tự đóng** (người dùng bấm X ở chế độ có cửa sổ, hoặc trình duyệt bị crash): app nhận sự kiện đóng và bỏ
+   profile khỏi danh sách đang chạy. Crash thì ghi log mức cảnh báo.
+9. **Xem màn hình:**
+   - nút "Xem màn hình" ở dòng đang chạy mở panel có ảnh chụp tab đang hiện, kèm địa chỉ và tiêu đề trang;
+   - nút "Chụp lại" để chụp ảnh mới;
+   - ảnh chụp lúc bấm, trả thẳng về trình duyệt của người xem, không lưu.
+
+   Chạy ngầm thì đây là cách duy nhất để thấy trình duyệt đang ở đâu. Xem câu hỏi 1.
+10. **Chế độ có cửa sổ** bật bằng `SC_BROWSER_HEADED=1`.
+    - Cửa sổ hiện trên màn hình của **máy chạy Docker**, qua WSLg của Docker Desktop. Đã thử ngày 2026-12-25 trên máy này:
+      mở được có cửa sổ, chụp được màn hình.
+    - Ai mở app từ máy khác trong mạng nội bộ thì không thấy cửa sổ đó, chỉ dùng được "Xem màn hình".
+    - `compose.yaml` thêm một volume
+      `${SC_X11_SOCKET_DIR:-./var/no-x11}:/tmp/.X11-unix` (socket X của WSLg). Biến `DISPLAY` lấy từ `.env`.
+    - Mặc định tắt, nên bench và máy chủ vẫn chạy ngầm. Không thêm file compose (D2, `SPEC-core.md` → Docker).
+    - Bật mà không có màn hình thì mở thất bại, báo "Đã bật chế độ có cửa sổ nhưng container không có màn hình (DISPLAY)".
+11. **Đổi proxy hay Gmail của profile đang chạy** thì có hiệu lực ở lần mở sau. Xóa profile đang chạy và "Tạo lại
+    fingerprint" khi đang chạy đều bị chặn, qua `register_delete_guard` của profiles.
+12. **Quyền:** `browser.run` (mở, tắt, xem màn hình); nhóm `member` mặc định có. Không có quyền này thì vẫn thấy cột trạng
+    thái, nhưng không có nút.
+
+## Quyền
+
+| Mã | Ý nghĩa | Mặc định |
+|---|---|---|
+| `browser.run` | Mở, tắt trình duyệt của profile, xem màn hình | `member` (và `admin`) |
+
+## Dữ liệu
+
+Không có bảng mới. Giờ mở gần nhất ghi vào `profiles.last_opened_at` qua `mark_opened` của profiles. Trạng thái chạy chỉ nằm
+trong bộ nhớ (giả định 7).
+
+## Giao diện (gắn vào `/profiles`)
+
+Qua `register_row_extension` của profiles:
+
+- **Cột "Trình duyệt":**
+  - "Đang chạy" (xanh) kèm giờ mở và người mở
+  - "Đang mở…" hoặc "Đang tắt…" (vàng)
+  - "Không mở được" (đỏ), rê chuột xem lý do
+  - "—" khi đang tắt
+- **Nút ở mỗi dòng** (`browser.run`): "Mở" (icon `play`), "Tắt" (icon `square`), "Xem màn hình" (icon `eye`), hiện theo
+  trạng thái.
+- **Thanh chọn nhiều:** "Mở đã chọn", "Tắt đã chọn". Mở nhiều thì từng profile vẫn qua đủ các bước kiểm tra. Dòng nào
+  không mở được thì báo lý do ở chính dòng đó.
+- **Tiêu đề trang:** "N trình duyệt đang chạy".
+- **Hỏi lại tự động:** dòng ở trạng thái "Đang mở…" hoặc "Đang tắt…" tự làm mới mỗi 2 giây; trạng thái ổn định thì thôi hỏi.
+
+Route của module:
+
+- `POST /browser/{profile_id}/open`
+- `POST /browser/{profile_id}/close`
+- `POST /browser/open-many`, `POST /browser/close-many`
+- `GET /browser/{profile_id}/cell`: trả phần dòng để hỏi lại
+- `GET /browser/{profile_id}/screen`: panel xem màn hình
+- `GET /browser/{profile_id}/screen.png`: ảnh chụp
+
+## Kiến trúc
+
+- **Một luồng riêng chạy vòng lặp asyncio**, trong đó có một phiên Playwright async dùng cho mọi trình duyệt.
+  - Route gửi việc sang luồng đó và trả lời ngay, không chờ trình duyệt mở xong.
+  - Lý do: tách khỏi vòng lặp của uvicorn, chỉ một tiến trình driver Node cho mọi trình duyệt, chạy được cả trên Windows (máy
+    dev) lẫn Linux.
+- **Bộ phận mở trình duyệt thay được** (giao diện `Launcher`). Test thường dùng một launcher giả. Test Linux trong image
+  test dùng Camoucat thật.
+- **Tùy chọn mở là hàm thuần:** `camoucat_options(spec, exit_ip, settings)` trả các tham số cho Camoucat, nên test được
+  không cần trình duyệt.
+
+## Hợp đồng cho module khác
+
+```python
+from app.modules.browser_runtime.service import runtime_of
+
+runtime = runtime_of(app)
+runtime.status(profile_id)  # RunState | None
+runtime.running_ids()  # set[int]
+```
+
+Module tự động hóa sau này sẽ cần lấy `BrowserContext` của profile đang chạy. Hàm đó viết khi có module ấy.
+
+## Tech Stack bổ sung
+
+Không thêm thư viện:
+
+- RAM đọc từ `/proc/meminfo` và cgroup (`/sys/fs/cgroup/memory.max`, `memory.current`); không phải Linux thì bỏ qua kiểm tra
+  RAM và ghi log;
+- ổ đĩa và `/dev/shm` đọc bằng `shutil.disk_usage`;
+- trình duyệt dùng `camoucat.async_api`.
+
+**Biến môi trường mới:**
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `SC_BROWSER_HEADED` | `0` | `1`: trình duyệt có cửa sổ (cần `DISPLAY` và socket X) |
+| `SC_BROWSER_MIN_FREE_MB` | `1024` | RAM trống tối thiểu để mở thêm một trình duyệt |
+| `SC_BROWSER_MIN_FREE_DISK_MB` | `1024` | Dung lượng trống tối thiểu ở ổ chứa `SC_DATA_DIR` |
+| `SC_BROWSER_MIN_FREE_SHM_MB` | `256` | `/dev/shm` trống tối thiểu |
+| `SC_BROWSER_LAUNCH_CONCURRENCY` | `3` | Số lần mở chạy cùng lúc |
+| `SC_BROWSER_LAUNCH_TIMEOUT` | `60` | Giây chờ tối đa cho một lần mở |
+| `SC_X11_SOCKET_DIR` | `./var/no-x11` | Chỉ dùng trong `compose.yaml`: thư mục socket X gắn vào `/tmp/.X11-unix`; WSLg là `/run/desktop/mnt/host/wslg/.X11-unix` |
+| `DISPLAY` | trống | Màn hình X trong container; WSLg là `:0` |
+
+## Project Structure
+
+```
+app/modules/browser_runtime/
+  __init__.py          → register(app): route, quyền, gắn vào bảng profile, guard, đóng trình duyệt khi app tắt
+  permissions.py       → browser.run
+  resources.py         → RAM (cgroup + /proc/meminfo), ổ đĩa, /dev/shm; câu báo thiếu tiếng Việt
+  options.py           → camoucat_options(spec, exit_ip, settings)
+  launcher.py          → Launcher thật (camoucat.async_api) và giao diện cho launcher giả
+  runtime.py           → luồng nền, trạng thái từng profile, mở/tắt, giới hạn số lần mở cùng lúc, đóng khi app tắt
+  service.py           → runtime_of, các bước mở: tài nguyên → proxy → mở → mark_opened
+  routes.py
+  templates/runtime/   → ô trạng thái, nút, thanh chọn nhiều, panel xem màn hình
+tests/unit/browser_runtime/, tests/integration/browser_runtime/, tests/linux/test_browser_runtime.py
+e2e/test_browser_runtime.py
+```
+
+Sửa ở chỗ khác:
+
+- `compose.yaml`: một volume cho socket X (giả định 10);
+- `.env.example`, `README.md`: các biến mới, cách bật chế độ có cửa sổ trên Windows.
+
+## Testing Strategy
+
+- **Unit:**
+  - `resources`: đọc `/proc/meminfo` và cgroup từ file mẫu (giới hạn `max` và giới hạn có số); câu báo thiếu cho từng loại
+  - `options`: có proxy → `proxy` và `geoip` đúng; `headless` theo `SC_BROWSER_HEADED`; luôn có `telemetry=False`;
+    fingerprint và `user_data_dir` đúng
+  - trạng thái: mở → đang chạy → tắt; mở lần hai bị từ chối; lỗi giữ lý do; giới hạn số lần mở cùng lúc; trình duyệt tự đóng
+    thì rời danh sách
+- **Integration** (launcher giả):
+  - route mở và tắt, hỏi lại trạng thái, mở nhiều, tắt nhiều
+  - proxy lỗi → không gọi launcher, proxy được cập nhật sang `error`
+  - chưa có proxy → từ chối; thiếu tài nguyên → từ chối kèm số liệu
+  - xóa profile đang chạy và "Tạo lại fingerprint" khi đang chạy đều bị chặn
+  - quyền `browser.run`: không có thì không có nút, các route trả 403
+  - app tắt thì mọi trình duyệt giả được đóng
+- **Linux** (image test, Camoucat thật, `--network none`, dùng proxy tạm và server tạm sẵn có trong `tests/support`):
+  - mở profile qua proxy HTTP tạm: proxy ghi nhận request, server đích nhận request đi qua proxy
+  - tắt rồi mở lại: cookie và localStorage còn; user agent, màn hình, số nhân, GPU, font giống lần trước
+  - proxy chết: không mở, và server đích không nhận request nào
+  - chụp màn hình ra PNG hợp lệ
+- **e2e trên bench:**
+  - e2e chạy một proxy HTTP tạm trên máy Windows; bench gọi tới nó qua `host.docker.internal`
+  - tạo profile gán proxy đó, bấm "Mở", chờ "Đang chạy", "Xem màn hình" thấy ảnh, bấm "Tắt"
+  - proxy hỏng: "Không mở được" kèm lý do
+  - tự dọn dữ liệu e2e
+- **Kiểm tra tay chế độ có cửa sổ** trên máy này (WSLg), ghi kết quả và ảnh vào báo cáo bench.
+- **Coverage:** giữ ngưỡng 80%. Phần chỉ chạy trên Linux được tính khi chạy trong image test.
+
+## Boundaries (thêm cho browser-runtime)
+
+- **Luôn làm:**
+  - kiểm tra proxy ngay trước mỗi lần mở; lỗi thì không mở
+  - `telemetry=False`
+  - đóng trình duyệt cho sạch khi app tắt
+  - ghi log lý do mở thất bại, nhưng không ghi mật khẩu proxy
+- **Hỏi trước:**
+  - mở profile không có proxy
+  - thêm giới hạn số trình duyệt
+  - thêm cổng, service hay file compose
+  - tự động thao tác trên trang web
+- **Không bao giờ:**
+  - mở trình duyệt bằng kết nối thẳng khi profile có proxy (D8)
+  - bật telemetry
+  - lưu ảnh chụp màn hình xuống đĩa
+  - đưa mật khẩu proxy vào log, vào trang hay vào thông báo lỗi
+
+## Success Criteria
+
+1. Profile có proxy tốt: bấm "Mở" thì dòng hiện "Đang mở…" rồi "Đang chạy" trong vòng 60 giây. Trình duyệt đi qua proxy
+   (test Linux thấy request đi qua proxy tạm), múi giờ theo IP ra.
+2. Tắt rồi mở lại cùng profile: cookie còn; user agent, màn hình, số nhân, GPU, font không đổi.
+3. Proxy chết: không mở, dòng báo "Không mở được: Proxy lỗi…", proxy chuyển sang "Lỗi" trong kho, không có request nào đi
+   thẳng ra ngoài.
+4. Profile chưa có proxy: không mở, báo cần gán proxy.
+5. Đặt `SC_BROWSER_MIN_FREE_MB` cao hơn RAM trống: từ chối, báo số MB còn và cần.
+6. Bấm "Mở" lần hai khi đang mở: bị từ chối. Mở 5 profile cùng lúc: không quá `SC_BROWSER_LAUNCH_CONCURRENCY` lần mở chạy
+   song song, cả 5 cuối cùng đều chạy.
+7. Xóa profile đang chạy bị chặn; tắt xong thì xóa được.
+8. "Xem màn hình" của profile đang chạy ngầm trả ảnh PNG của tab hiện tại.
+9. `SC_BROWSER_HEADED=1` với socket WSLg: cửa sổ hiện trên màn hình máy này, fingerprint (màn hình 1920×1080 trở xuống)
+   giống lúc chạy ngầm.
+10. Dừng app (`docker compose stop`) thì mọi trình duyệt được đóng; mở lại profile, cookie vẫn còn.
+11. Người không có `browser.run` không thấy nút Mở/Tắt và bị 403 ở các route.
+12. Gate xanh, coverage ≥ 80%; test Linux xanh; e2e đủ các module xanh trên bench.
+
+## Open Questions
+
+Mỗi câu có phương án đề xuất. Bạn trả lời "theo đề xuất" thì tôi chốt cả năm.
+
+1. **Ai thao tác trên trình duyệt?** Ở v1 chưa có tự động hóa, nên chạy ngầm thì không ai gõ vào trình duyệt được. Đề xuất:
+   - mặc định chạy ngầm, có "Xem màn hình" để xem nó đang ở đâu;
+   - bật `SC_BROWSER_HEADED=1` khi bạn muốn tự thao tác (ví dụ đăng nhập Gmail bằng tay với panel "Đăng nhập" của Gmail)
+     trên chính máy chạy Docker.
+
+   Như vậy chế độ có cửa sổ dùng được cả khi dùng thật trên máy Windows, không chỉ lúc dev.
+2. **Profile chưa có proxy có được mở không?** Đề xuất: không (giả định 3), để không bao giờ lộ IP máy chủ. Phương án khác:
+   cho mở bằng IP máy chủ, kèm cảnh báo và hộp xác nhận.
+3. **Ảnh canvas.** Khi fingerprint là Windows hoặc macOS mà máy chạy là Linux, Camoucat trả dữ liệu ngẫu nhiên cho canvas,
+   mỗi lần một khác, như Tor Browser hay LibreWolf. Lý do: ảnh canvas thật sẽ lộ máy Linux, và mọi profile trên cùng máy sẽ
+   có cùng một ảnh canvas. Trang web sẽ thấy "Firefox bảo mật cao". Đề xuất: giữ mặc định này. Phương án khác: chỉ dùng
+   fingerprint Linux, khi đó canvas cố định nhưng mọi profile có cùng ảnh canvas và cùng GPU của máy.
+4. **Ngưỡng tài nguyên.** Đề xuất: RAM trống 1024 MB, đĩa 1024 MB, `/dev/shm` 256 MB, tối đa 3 lần mở cùng lúc. Chưa đo
+   một trình duyệt Camoucat dùng bao nhiêu RAM. Task 5 sẽ đo trong image test, Task 9 ghi vào README; số đo cách xa ngưỡng thì
+   tôi báo lại.
+5. **"Mở đã chọn" và "Tắt đã chọn"** trong v1? Đề xuất: có.
