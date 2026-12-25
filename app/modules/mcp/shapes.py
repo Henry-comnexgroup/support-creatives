@@ -132,3 +132,16 @@ def xpath(row: XPath) -> dict[str, Any]:
         "updated_at": local_iso(row.updated_at),
     }
 
+
+def muse_gmail(choice: Any) -> dict[str, Any]:
+    """A muse-bridge Choice: the Gmail as the chat picker shows it. Never its cookies or proxy."""
+    account = choice.account
+    return {
+        "gmail_id": account.gmail_id,
+        "email": account.email,
+        "profile": account.profile_name,
+        "state": account.state,
+        "label": choice.label,
+        "resting": choice.resting,
+        "blocked_until": local_iso(account.blocked_until),
+    }

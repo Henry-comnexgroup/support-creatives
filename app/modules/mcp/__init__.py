@@ -32,7 +32,7 @@ def register(app: FastAPI) -> None:
     from app.modules.identity.routes_account import AccountSection, register_account_section
     from app.modules.mcp import links, routes, server, tickets, tokens
     from app.modules.mcp.registry import TOOLS
-    from app.modules.mcp.tools import browser, chat, inventory, me, media  # noqa: F401
+    from app.modules.mcp.tools import browser, chat, inventory, me, media, muse  # noqa: F401
 
     app.state.templates.env.loader.loaders.append(FileSystemLoader(TEMPLATES))
     app.include_router(routes.router)
