@@ -16,11 +16,11 @@
 
 {% macro pill(text, tone="gray") %}<span class="pill {{ tone }}">{{ text }}</span>{% endmacro %}
 
-{% macro page_header(title, sub=None) -%}
+{#- A page title with optional controls on the right. No line under the title (D26). -#}
+{% macro page_header(title) -%}
 <div class="pg-h">
   <div>
     <h1>{{ title }}</h1>
-    {% if sub %}<p class="sub">{{ sub }}</p>{% endif %}
   </div>
   {% if caller is defined %}<div class="ctrls">{{ caller() }}</div>{% endif %}
 </div>
@@ -37,8 +37,9 @@
 </div>
 {%- endmacro %}
 
-{% macro empty_row(colspan, text, hint=None) -%}
-<tr class="empty"><td colspan="{{ colspan }}"><div class="empty-state">{{ icon("info") }}<div><b>{{ text }}</b>{% if hint %}<p>{{ hint }}</p>{% endif %}</div></div></td></tr>
+{#- One line for an empty table, no hint under it (D26). -#}
+{% macro empty_row(colspan, text) -%}
+<tr class="empty"><td colspan="{{ colspan }}"><div class="empty-state">{{ icon("info") }}<div><b>{{ text }}</b></div></div></td></tr>
 {%- endmacro %}
 
 {% macro search_box(name="q", value="", placeholder="Tìm kiếm", label="Tìm kiếm", attrs={}) -%}

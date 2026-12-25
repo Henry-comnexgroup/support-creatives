@@ -1,7 +1,6 @@
 {% from "_macros.html" import panel, button, icon_button, pill %}
 {% call panel("Lịch sử " ~ xpath.code) %}
 <div class="panel-b">
-  <p class="muted">Mỗi lần đổi giá trị được giữ lại, mới nhất ở trên (tối đa 50 lần gần nhất).</p>
   <ol class="history">
     {% for r in rows %}
     <li data-revision="{{ r.id }}"{% if r.current %} class="current"{% endif %}>

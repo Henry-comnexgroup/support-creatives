@@ -1,7 +1,12 @@
-{#- The conversation's title, renamed in place (SPEC-chat, assumption 3). -#}
+{#- The conversation's title, renamed in place (SPEC-chat, assumption 3), and deleted (D28). -#}
+{% from "_macros.html" import csrf_field %}
 <div class="chat-title"{% if editing %} hidden{% endif %}>
   <h1 data-chat-rename title="Bấm để đổi tên">{{ conversation.title }}</h1>
   <button type="button" class="ibtn" data-chat-rename aria-label="Đổi tên hội thoại" title="Đổi tên hội thoại">{{ icon("pencil") }}</button>
+  <form class="chat-del" method="post" action="/chat/{{ conversation.id }}/delete" data-confirm="Xóa hội thoại “{{ conversation.title }}”? Mọi tin nhắn trong hội thoại sẽ mất hẳn, không khôi phục được. Ảnh, video vẫn còn trong Kho media." data-confirm-ok="Xóa">
+    {{ csrf_field(csrf_token) }}
+    <button type="submit" class="ibtn" aria-label="Xóa hội thoại" title="Xóa hội thoại">{{ icon("trash-2") }}</button>
+  </form>
 </div>
 <form class="chat-rename field" hx-post="/chat/{{ conversation.id }}/title" hx-target="#chat-head"{% if not editing %} hidden{% endif %}>
   <input type="text" name="title" value="{{ typed if typed is defined else conversation.title }}" data-original="{{ conversation.title }}" maxlength="100" aria-label="Tên hội thoại" autocomplete="off"{% if error %} aria-invalid="true" aria-describedby="chat-rename-err"{% endif %}>

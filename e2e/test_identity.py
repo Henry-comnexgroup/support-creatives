@@ -61,14 +61,18 @@ def test_first_login_forces_a_password_change(page: Page, anon_page: Page, base_
     expect(anon_page).to_have_url(f"{base_url}/account/password")
 
     ui_change_password(anon_page, temp, NEW_PASSWORD)
-    # the home page sends people with profile access to /profiles
-    expect(anon_page).to_have_url(f"{base_url}/profiles")
+    # a new member has no profile access since D27, so stays on the home page
+    expect(anon_page).to_have_url(f"{base_url}/")
     expect(anon_page.locator("#toasts .toast")).to_contain_text("Đã đổi mật khẩu.")
 
 
-def test_member_sees_no_admin_menu(member: Member, base_url: str) -> None:
+def test_member_sees_chat_and_the_media_store_only(member: Member, base_url: str) -> None:
     member.page.goto(f"{base_url}/")
 
+    menu = member.page.locator(".sb-nav a")
+    expect(menu).to_have_text(["Chat", "Kho media"])  # D27
+    assert member.page.goto(f"{base_url}/proxies").status == 403
+    member.page.goto(f"{base_url}/")
     expect(member.page.locator(".sb-sec", has_text="Quản trị")).to_have_count(0)
     expect(member.page.locator('a[href="/users"]')).to_have_count(0)
     response = member.page.goto(f"{base_url}/users")

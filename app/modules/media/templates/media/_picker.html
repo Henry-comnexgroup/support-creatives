@@ -1,0 +1,54 @@
+{#- The add-media modal (D29): the upload area on top, the media store below. media.js clones it
+    on first open (Media.openPicker). The store part needs media.view; typing uploads, media.manage. -#}
+<template id="media-picker-template">
+  <dialog class="mp" aria-labelledby="mp-title">
+    <div class="mp-head">
+      <h2 id="mp-title">Thêm ảnh, video</h2>
+      <button type="button" class="ibtn" data-mp-close aria-label="Đóng" title="Đóng">{{ icon("x") }}</button>
+    </div>
+    <div class="mp-body">
+      <section class="mp-drop" data-mp-drop aria-label="Tải lên từ máy">
+        {{ icon("image") }}
+        <p class="mp-drop-text">Kéo thả ảnh, video vào đây hoặc dán (Ctrl+V)</p>
+        <p class="mp-drop-over">Thả ảnh hoặc video vào đây</p>
+        <button type="button" class="btn" data-mp-choose>{{ icon("plus") }}<span>Chọn từ máy</span></button>
+        <input type="file" accept="image/*,video/*" multiple hidden data-mp-input>
+        {% if can("media.manage") %}
+        <span class="mp-uptype">
+          <label class="sel"><span>Gắn loại cho tệp tải lên</span><select data-mp-uptype aria-label="Gắn loại cho tệp tải lên"></select></label>
+          <span class="mp-newtype" hidden><input maxlength="50" autocomplete="off" placeholder="Tên loại mới" aria-label="Tên loại mới"></span>
+        </span>
+        {% endif %}
+        <p class="mp-drop-note" role="status" aria-live="polite"></p>
+      </section>
+      {#- files sent from the computer in this opening: on top of the store, chosen already -#}
+      <div class="media-grid mp-grid mp-pinned" data-mp-pinned aria-label="Tệp vừa tải lên"></div>
+      {% if can("media.view") %}
+      <section class="mp-store" aria-label="Kho media">
+        <div class="filters mp-filters">
+          <fieldset class="seg" aria-label="Kiểu tệp">
+            <label><input type="radio" name="mp-kind" value="" checked><span>Tất cả</span></label>
+            <label><input type="radio" name="mp-kind" value="image"><span>Ảnh</span></label>
+            <label><input type="radio" name="mp-kind" value="video"><span>Video</span></label>
+          </fieldset>
+          <label class="sel"><span>Loại</span><select data-mp-filter="type" aria-label="Loại"></select></label>
+          <label class="sel"><span>Nguồn</span><select data-mp-filter="source" aria-label="Nguồn">
+            <option value="">Tất cả nguồn</option><option value="upload">Tải lên</option><option value="paste">Dán</option><option value="incoming">Nhận về</option><option value="demo">Mẫu</option>
+          </select></label>
+          <label class="search">{{ icon("search") }}<span class="sr-only">Tìm theo tên tệp</span><input type="search" data-mp-filter="q" placeholder="Tìm theo tên tệp" autocomplete="off"></label>
+        </div>
+        <div class="media-grid mp-grid" data-mp-grid></div>
+        <p class="mp-empty" data-mp-empty hidden></p>
+        <div class="mp-more" data-mp-more aria-hidden="true"></div>
+      </section>
+      {% endif %}
+    </div>
+    <div class="mp-foot">
+      <span class="mp-count" data-mp-count>Đã chọn 0</span>
+      <p class="mp-note" role="status" aria-live="polite"></p>
+      <button type="button" class="btn" data-mp-cancel>Hủy</button>
+      <button type="button" class="btn primary" data-mp-done disabled>Đưa vào tin nhắn</button>
+    </div>
+    <template class="mp-icon-film">{{ icon("film") }}</template>
+  </dialog>
+</template>

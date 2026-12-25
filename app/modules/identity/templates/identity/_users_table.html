@@ -23,7 +23,7 @@
     </td>
   </tr>
   {% else %}
-  {{ empty_row(5, "Không có tài khoản nào khớp bộ lọc.", "Thử bỏ bớt điều kiện lọc hoặc từ khóa.") }}
+  {{ empty_row(5, "Không có tài khoản nào khớp bộ lọc.") }}
   {% endfor %}
 {% endcall %}
 {{ pagination(page, "/users", params, target="#users-table") }}

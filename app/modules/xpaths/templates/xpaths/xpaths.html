@@ -2,7 +2,7 @@
 {% from "_macros.html" import page_header, search_box, select, button %}
 {% block title %}XPath{% endblock %}
 {% block content %}
-{% call page_header("XPath", "Code gọi theo mã định danh; đổi giá trị ở đây có hiệu lực ngay, không cần sửa code.") %}
+{% call page_header("XPath") %}
   {% if can("xpaths.manage") %}
   {{ button("Thêm XPath", "primary", "plus", attrs={"hx-get": "/xpaths/new", "hx-target": "#panel-body", "id": "add-xpath"}) }}
   {% endif %}

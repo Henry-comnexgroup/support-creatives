@@ -159,6 +159,17 @@
     composer.note.textContent = text || "";
   }
 
+  // The conversation was deleted (in another tab, D28): stop asking for news, keep what was typed.
+  let gone = false;
+  function conversationGone() {
+    gone = true;
+    if (!composer.note) return;
+    const link = document.createElement("a");
+    link.href = "/chat";
+    link.textContent = "Về Chat";
+    composer.note.replaceChildren("Hội thoại này đã bị xóa. ", link);
+  }
+
   // ---------- attachments ----------
   function chipFor(name) {
     const template = $("template[data-composer-chip]", composer.form);
@@ -218,34 +229,8 @@
         skipped += 1;
         continue;
       }
-      const file = { state: "uploading", name: raw.name || "ảnh dán", entry: null, objectUrl: null };
-      file.el = chipFor(file.name);
-      if (raw.type.startsWith("image/")) {
-        file.objectUrl = URL.createObjectURL(raw);
-        showPicture(file, file.objectUrl, false);
-      } else {
-        const pic = $(".cf-pic", file.el);
-        pic.replaceChildren(document.createElement("span"));
-        pic.firstChild.className = "cf-video";
-      }
-      const bar = $(".cf-bar > span", file.el);
-      file.job = window.Media.upload(raw, {
-        source,
-        onProgress: (sent, total) => {
-          bar.style.width = `${Math.round((sent / total) * 100)}%`;
-        },
-      });
-      composer.files.push(file);
-      file.job.done.then(
-        (entry) => {
-          if (composer.files.includes(file)) markDone(file, entry);
-          updateSendButton();
-        },
-        (error) => {
-          if (!error.aborted && composer.files.includes(file)) markError(file, error.message);
-          updateSendButton();
-        },
-      );
+      const objectUrl = raw.type.startsWith("image/") ? URL.createObjectURL(raw) : null;
+      trackUpload(raw, window.Media.upload(raw, { source }), objectUrl);
     }
     const notes = [];
     if (refused.length) notes.push(`Chỉ nhận ảnh và video: ${refused.join(", ")}`);
@@ -253,6 +238,37 @@
     if (notes.length) say(notes.join(". "));
     updateSendButton();
     if (stayDown) scrollToEnd();
+  }
+
+  // A file on its way to the store: a chip that follows its upload (started here, or in the
+  // add-media modal and handed over still uploading, D29).
+  function trackUpload(raw, job, objectUrl) {
+    const file = { state: "uploading", name: raw.name || "ảnh dán", entry: null, objectUrl, job };
+    file.el = chipFor(file.name);
+    if (objectUrl) {
+      showPicture(file, objectUrl, false);
+    } else {
+      const pic = $(".cf-pic", file.el);
+      pic.replaceChildren(document.createElement("span"));
+      pic.firstChild.className = "cf-video";
+    }
+    const bar = $(".cf-bar > span", file.el);
+    job.onProgress((sent, total) => {
+      bar.style.width = `${Math.round((sent / total) * 100)}%`;
+    });
+    composer.files.push(file);
+    job.done.then(
+      (entry) => {
+        if (composer.files.includes(file)) markDone(file, entry);
+        updateSendButton();
+      },
+      (error) => {
+        if (!error.aborted && composer.files.includes(file)) markError(file, error.message);
+        updateSendButton();
+      },
+    );
+    updateSendButton();
+    return file;
   }
 
   // A file already in the store (from the viewer): attached at once, nothing to upload.
@@ -299,7 +315,9 @@
         body,
         credentials: "same-origin",
       });
-      if (response.ok) {
+      if (response.status === 404) {
+        conversationGone();
+      } else if (response.ok) {
         appendMessages(await response.text());
         composer.field.value = "";
         clearFiles();
@@ -375,13 +393,25 @@
         send();
       }
     });
-    const input = $("[data-composer-input]", form);
-    if (input) {
-      $("[data-composer-add]", form).addEventListener("click", () => input.click());
-      input.addEventListener("change", () => {
-        addFiles(input.files, "upload");
-        input.value = "";
+    if (form.hasAttribute("data-can-upload")) {
+      // "+" opens the add-media modal (D29): the upload area on top, the media store below
+      $("[data-composer-add]", form).addEventListener("click", () => {
+        window.Media.openPicker({
+          max: MAX_FILES - composer.files.length,
+          exclude: composer.files.filter((file) => file.entry).map((file) => file.entry.id),
+          onPick: (picks) => {
+            const stayDown = nearBottom();
+            for (const pick of picks) {
+              if (pick.entry) addEntry(pick.entry);
+              else if (composer.files.length < MAX_FILES) trackUpload(pick.file, pick.job, pick.objectUrl);
+              else pick.job.abort();
+            }
+            if (stayDown) scrollToEnd();
+            composer.field.focus();
+          },
+        });
       });
+      // a paste in the text box still attaches at once, without the modal
       composer.field.addEventListener("paste", (event) => {
         const files = event.clipboardData ? [...event.clipboardData.files] : [];
         if (!files.length) return;
@@ -460,10 +490,14 @@
 
   async function poll() {
     const url = messagesUrl();
-    if (!url || polling || document.visibilityState !== "visible") return;
+    if (!url || gone || polling || document.visibilityState !== "visible") return;
     polling = true;
     try {
       const response = await fetch(`${url}?after=${lastMessageId()}`, { credentials: "same-origin" });
+      if (response.status === 404) {
+        conversationGone();
+        return;
+      }
       if (!response.ok) return;
       const html = await response.text();
       const stayDown = nearBottom();

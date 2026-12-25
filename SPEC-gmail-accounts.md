@@ -56,9 +56,9 @@ Một kho tài khoản Gmail dùng chung, để biết mỗi tài khoản đang 
 
 | Mã | Ý nghĩa | Mặc định |
 |---|---|---|
-| `gmail.view` | Xem danh sách Gmail (không thấy mật khẩu, khóa 2FA) | `member` (và `admin`) |
-| `gmail.manage` | Thêm, sửa, xóa, nhập, đổi trạng thái | `member` (và `admin`) |
-| `gmail.reveal` | Xem mật khẩu, lấy mã 2FA, xem mã dự phòng | `member` (và `admin`) |
+| `gmail.view` | Xem danh sách Gmail (không thấy mật khẩu, khóa 2FA) | không ai (D27, trước đó `member`) (và `admin`) |
+| `gmail.manage` | Thêm, sửa, xóa, nhập, đổi trạng thái | không ai (D27, trước đó `member`) (và `admin`) |
+| `gmail.reveal` | Xem mật khẩu, lấy mã 2FA, xem mã dự phòng | không ai (D27, trước đó `member`) (và `admin`) |
 
 ## Dữ liệu (migration `0004_gmail_accounts`)
 

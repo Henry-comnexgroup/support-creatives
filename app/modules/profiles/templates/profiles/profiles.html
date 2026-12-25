@@ -2,7 +2,7 @@
 {% from "_macros.html" import page_header, search_box, select, button %}
 {% block title %}Profile{% endblock %}
 {% block content %}
-{% call page_header("Profile", "Mỗi profile là một máy riêng: fingerprint cố định, thư mục dữ liệu riêng, tối đa một proxy.") %}
+{% call page_header("Profile") %}
   {% if can("profiles.manage") %}
   {{ button("Thêm profile", "primary", "plus", attrs={"hx-get": "/profiles/new", "hx-target": "#panel-body", "id": "add-profile"}) }}
   {% endif %}

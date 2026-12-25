@@ -1,0 +1,5 @@
+{#- A page of tiles for the add-media modal (D29): media.js appends them to its grid. -#}
+{% from "media/_macros.html" import media_thumb %}
+{% for entry in entries %}
+{{ media_thumb(entry, fill=can("media.upload"), caption=True, pick=True) }}
+{% endfor %}

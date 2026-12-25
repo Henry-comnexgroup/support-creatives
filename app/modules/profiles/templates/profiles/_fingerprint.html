@@ -9,7 +9,6 @@
     <dt>GPU</dt><dd>{{ fp.gpu_renderer or "—" }}</dd>
     <dt>Sinh lúc</dt><dd>{{ profile.fingerprint_created_at | dt }}</dd>
   </dl>
-  <p class="help">Fingerprint được sinh một lần và giữ nguyên ở mọi lần mở.</p>
   <div class="fp-regen{% if regen_error %} invalid{% endif %}">
     <label for="regen-os">Hệ điều hành mới</label>
     <select id="regen-os" name="os">

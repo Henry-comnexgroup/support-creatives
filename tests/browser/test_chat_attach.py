@@ -47,6 +47,15 @@ def paste_image(page: Page, content: bytes) -> None:
     )
 
 
+def choose_in_modal(page: Page, paths: list[Path], hand_over: bool = True) -> None:
+    """'+' opens the add-media modal (D29); its 'Chọn từ máy' takes the files."""
+    page.get_by_role("button", name="Thêm ảnh, video").click()
+    page.locator("dialog.mp [data-mp-input]").set_input_files([str(p) for p in paths])
+    if hand_over:
+        page.get_by_role("button", name="Đưa vào tin nhắn").click()
+        expect(page.locator("dialog.mp")).to_be_hidden()
+
+
 def last_message_files(app: FastAPI) -> list[int]:
     with app.state.sessionmaker() as db:
         message = db.scalars(select(Message).order_by(Message.id.desc())).first()
@@ -62,7 +71,7 @@ def test_choose_paste_and_send_four_files(
     clip.write_bytes((FIXTURES / "clip.webm").read_bytes() + os.urandom(16))
     chosen = [*images(tmp_path, 2), clip]
 
-    page.locator("[data-composer-input]").set_input_files([str(p) for p in chosen])
+    choose_in_modal(page, chosen)
     chips = page.locator(".composer-files .cf")
     expect(chips).to_have_count(3)
     paste_image(page, bmp(32, 32))
@@ -86,19 +95,25 @@ def test_a_pdf_is_refused_with_its_name(page_as: Callable[..., Page], tmp_path: 
     pdf = tmp_path / "checklist.pdf"
     pdf.write_bytes(b"%PDF-1.7\n" + b"x" * 500)
 
-    page.locator("[data-composer-input]").set_input_files(str(pdf))
+    choose_in_modal(page, [pdf], hand_over=False)
 
-    expect(page.locator(".composer-note")).to_have_text("Chỉ nhận ảnh và video: checklist.pdf")
+    modal = page.locator("dialog.mp")
+    expect(modal.locator(".mp-drop-note")).to_have_text("Chỉ nhận ảnh và video: checklist.pdf")
+    expect(modal.locator("[data-mp-pinned] .mt")).to_have_count(0)
+    expect(modal.get_by_role("button", name="Đưa vào tin nhắn")).to_be_disabled()
+    modal.get_by_role("button", name="Hủy").click()
     expect(page.locator(".composer-files .cf")).to_have_count(0)
 
 
 def test_eleven_files_keep_ten(page_as: Callable[..., Page], tmp_path: Path) -> None:
     page = new_conversation(page_as)
 
-    page.locator("[data-composer-input]").set_input_files([str(p) for p in images(tmp_path, 11)])
+    choose_in_modal(page, images(tmp_path, 11), hand_over=False)
 
+    expect(page.locator("dialog.mp .mp-note")).to_have_text("Mỗi tin tối đa 10 tệp")
+    expect(page.locator("dialog.mp [data-mp-pinned] .mt")).to_have_count(10)
+    page.get_by_role("button", name="Đưa vào tin nhắn").click()
     expect(page.locator(".composer-files .cf")).to_have_count(10)
-    expect(page.locator(".composer-note")).to_have_text("Mỗi tin tối đa 10 tệp")
 
 
 def test_send_waits_for_uploads_and_a_removed_upload_is_cancelled(
@@ -117,7 +132,7 @@ def test_send_waits_for_uploads_and_a_removed_upload_is_cancelled(
     send = page.get_by_role("button", name="Gửi")
 
     field.fill("kèm video")
-    page.locator("[data-composer-input]").set_input_files(str(big))
+    choose_in_modal(page, [big])
 
     expect(page.locator('.cf[data-state="uploading"]')).to_have_count(1)
     expect(page.locator("[data-composer-wait]")).to_have_text("Đang tải 1 tệp…")

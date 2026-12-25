@@ -97,6 +97,19 @@ def rename_conversation(db: Session, user_id: int, conversation_id: int, raw: st
     return conversation
 
 
+def delete_conversation(db: Session, user_id: int, conversation_id: int) -> str:
+    """Delete the caller's conversation with its messages (D28); the files stay in the media store.
+
+    Returns the title it had, for the toast.
+    """
+    conversation = owned_conversation(db, user_id, conversation_id)
+    title = conversation.title
+    db.delete(conversation)  # chat_messages and chat_message_media go by ON DELETE CASCADE
+    db.commit()
+    db.expire_all()  # messages loaded before are gone from the database
+    return title
+
+
 MAX_BODY = 20_000
 PAGE_SIZE = 50
 

@@ -45,7 +45,7 @@ def test_correct_password_starts_a_session_and_follows_next(
     assert response.status_code == 303
     assert response.headers["location"] == "/_ui"
     assert COOKIE in response.cookies
-    assert anon_client.get("/profiles", follow_redirects=False).status_code == 200
+    assert anon_client.get("/chat", follow_redirects=False).status_code == 200
     assert db.get(User, user.id).last_login_at is not None
 
 

@@ -58,6 +58,7 @@ def test_history_lists_every_value_newest_first_with_who_changed_it(
     ids = revision_ids(app, xpath_id)
     assert shown(html) == ids[::-1]
     assert html.index("Người Ba") < html.index("Người Hai") < html.index("Quản Trị Viên")
+    assert "Mỗi lần đổi giá trị được giữ lại" not in html  # D26: no intro line under the title
     assert "//input[@id=&#39;email&#39;]" in html or "//input[@id='email']" in html
     assert 'id="panel-title"' in html and CODE in html
 

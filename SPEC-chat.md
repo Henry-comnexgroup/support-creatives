@@ -4,6 +4,9 @@ Module id: `chat` (xem `CAPABILITY-MAP.md`, D22). Phụ thuộc: `media` (và `i
 Trạng thái: **đã duyệt** ngày 2026-12-25 (D22): bản đồ module, Q1–Q6 theo đề xuất, giả định 4 và 6 theo câu trả lời của người
 dùng, tên hội thoại không trùng (giả định 3), hai câu hỏi mở theo đề xuất.
 
+Sửa đổi (`SPEC-amend-d26-d31.md`, đã duyệt 2026-12-25): **D28** xóa hội thoại; **D29** nút "+" mở một modal chung (khu tải
+lên ở trên, kho media ở dưới); **D26** bỏ dòng mô tả dưới "Chưa có hội thoại nào". Các chỗ đổi có ghi "(D2x)".
+
 Quy ước chung theo `SPEC-core.md`; quyền, đăng nhập, CSRF theo `SPEC-identity.md`; tải lên, ảnh đại diện, trình chiếu và tải về
 theo `SPEC-media.md`. Spec này chỉ ghi phần riêng của `chat`.
 
@@ -28,7 +31,7 @@ lại.
 
 - những phần của ảnh mẫu 1 để sau (Q4): thẻ tệp tài liệu (MD/PDF), nút gợi ý trả lời viền nét đứt, thả cảm xúc, nút micro và
   ghi âm
-- sửa, xóa, thu hồi tin; xóa hội thoại
+- sửa, xóa, thu hồi tin (xóa cả hội thoại có từ D28)
 - tìm trong tin nhắn
 - định dạng markdown, tự biến link thành liên kết
 - trả lời trích dẫn một tin
@@ -56,7 +59,8 @@ lại.
    cả hai; phải có ít nhất một thứ. Chữ hiện nguyên văn, giữ xuống dòng, không định dạng.
 5. **Đính kèm:**
    - nút "+" mở hộp chọn tệp (`accept="image/*,video/*"`, chọn nhiều); dán (Ctrl+V) ảnh/video vào ô nhập; kéo thả vào khung
-     chat;
+     chat. (D29) Nút "+" mở modal "Thêm ảnh, video": chọn từ máy, dán, kéo thả ở trên, chọn tệp có sẵn trong kho ở dưới;
+     dán vào ô chữ và kéo thả vào khung chat vẫn đính kèm thẳng;
    - tệp không phải ảnh/video: báo "Chỉ nhận ảnh và video: <tên>" và bỏ qua tệp đó;
    - vượt 10 tệp: nhận đủ 10, báo "Mỗi tin tối đa 10 tệp";
    - mỗi tệp thành một ô xem trước trong khung ô nhập, được tải lên kho ngay, có thanh tiến trình; nút X để bỏ (đang tải thì
@@ -107,7 +111,7 @@ lại.
 
 | Mã | Ý nghĩa | Mặc định |
 |---|---|---|
-| `chat.use` | Dùng chat: tạo, đổi tên hội thoại của mình, gửi tin | `member` (và `admin`) |
+| `chat.use` | Dùng chat: tạo, đổi tên, xóa (D28) hội thoại của mình, gửi tin | `member` (và `admin`) |
 
 Đính kèm cần thêm `media.upload`; xem ảnh đại diện, mở trình chiếu, tải về cần `media.view` (của `SPEC-media.md`). Thiếu
 `media.upload` thì không có nút "+" và không dán, kéo thả được; thiếu `media.view` thì ô tệp hiện "Không có quyền xem tệp".
@@ -296,8 +300,7 @@ e2e/test_chat.py                   → gồm cả phần kho media
   - nút Tải về khi rê chuột trong khung chat
   - hội thoại từ lệnh demo hiện tin nhận bên trái kèm ảnh, video
   - `/media` thấy các tệp vừa gửi
-  - hội thoại e2e đặt tên `e2e-<mã>` và ở lại trên bench, vì v1 chưa có xóa hội thoại; tệp trong kho cũng ở lại vì kho
-    không xóa
+  - hội thoại e2e đặt tên `e2e-<mã>`; từ D28 e2e xóa hội thoại của mình khi xong; tệp trong kho ở lại vì kho không xóa
 - **Coverage:** giữ ngưỡng 80%.
 
 ## Boundaries (thêm cho chat)
@@ -308,7 +311,7 @@ e2e/test_chat.py                   → gồm cả phần kho media
   - escape chữ tin nhắn khi hiện
 - **Hỏi trước:**
   - cho admin hoặc người khác xem hội thoại không phải của mình
-  - xóa tin hoặc hội thoại
+  - xóa tin (xóa hội thoại đã làm ở D28)
   - hiện markdown hay HTML trong tin
   - thay việc hỏi tin mới định kỳ bằng WebSocket hoặc SSE
 - **Không bao giờ:**

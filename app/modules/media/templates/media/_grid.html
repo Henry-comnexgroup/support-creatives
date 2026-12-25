@@ -8,8 +8,8 @@
   {% endfor %}
 </div>
 {% elif filters.active %}
-<div class="empty-state">{{ icon("search") }}<div><b>Không có tệp nào khớp bộ lọc.</b><p>Thử bỏ bớt điều kiện lọc hoặc tìm tên khác.</p></div></div>
+<div class="empty-state">{{ icon("search") }}<div><b>Không có tệp nào khớp bộ lọc.</b></div></div>
 {% else %}
-<div class="empty-state">{{ icon("image") }}<div><b>Kho chưa có tệp nào.</b><p>Ảnh và video gửi trong Chat sẽ nằm ở đây.</p></div></div>
+<div class="empty-state">{{ icon("image") }}<div><b>Kho chưa có tệp nào.</b></div></div>
 {% endif %}
 {{ pagination(page, "/media", params, target="#media-grid") }}

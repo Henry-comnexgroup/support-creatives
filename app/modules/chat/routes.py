@@ -17,6 +17,7 @@ from app.modules.identity.deps import require
 from app.modules.identity.models import User
 from app.modules.media.permissions import MEDIA_UPLOAD
 from app.web.render import render
+from app.web.toast import redirect_with_toast
 
 router = APIRouter(prefix="/chat", include_in_schema=False)
 CanChat = Annotated[User, Depends(require(CHAT_USE))]
@@ -110,6 +111,28 @@ def rename(
     response = render(request, "chat/_header.html", conversation=conversation)
     response.headers["HX-Trigger"] = CONVERSATIONS_CHANGED
     return response
+
+
+@router.post("/{conversation_id}/delete")
+def delete(
+    request: Request,
+    conversation_id: int,
+    db: DbSession,
+    user: CanChat,
+    current: Annotated[int | None, Form()] = None,
+) -> Response:
+    """Delete one of my conversations (D28). From the list, `current` is the one left open."""
+    try:
+        title = service.delete_conversation(db, user.id, conversation_id)
+    except service.ChatNotFoundError:
+        raise HTTPException(status_code=404, detail="Không tìm thấy hội thoại") from None
+    target = "/chat"
+    if current is not None and current != conversation_id:
+        try:
+            target = f"/chat/{service.owned_conversation(db, user.id, current).id}"
+        except service.ChatNotFoundError:
+            target = "/chat"
+    return redirect_with_toast(request, target, f"Đã xóa hội thoại “{title}”")
 
 
 @router.post("/{conversation_id}/messages", response_class=HTMLResponse)

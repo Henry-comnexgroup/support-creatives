@@ -1,7 +1,7 @@
-"""SPEC-chat and SPEC-media success criteria in a real browser against the bench.
+"""SPEC-chat and SPEC-media success criteria in a real browser against the bench, with D28-D29.
 
-Runs as the bench admin. Conversations are named e2e-<tag>; v1 has no way to delete a conversation
-or a stored file (SPEC-chat/SPEC-media, out of scope), so they stay on the bench, findable by name.
+Runs as the bench admin. Conversations are named e2e-<tag> and deleted at the end of each test
+(D28). Stored files stay: the store never deletes (SPEC-media), they are findable by name.
 Uploaded files get a few random bytes so each run stores new content (the store keeps one row per
 content). Videos are WebM: Playwright's Chromium cannot play H.264.
 """
@@ -41,6 +41,24 @@ def new_conversation(page: Page, base_url: str, title: str) -> int:
     return int(page.url.rstrip("/").split("/")[-1])
 
 
+def delete_open_conversation(page: Page) -> None:
+    """D28: the header's trash button, the app's confirm dialog, then the conversation is gone."""
+    gone = page.url.rstrip("/").split("/")[-1]
+    page.get_by_role("button", name="Xóa hội thoại").click()
+    page.locator("#confirm-dialog").get_by_role("button", name="Xóa").click()
+    expect(page.locator(f'.chat-item[data-conversation-id="{gone}"]')).to_have_count(0)
+    expect(page.locator("#toasts .toast").last).to_contain_text("Đã xóa hội thoại")
+
+
+def choose_in_modal(page: Page, paths: list[Path], hand_over: bool = True) -> None:
+    """D29: '+' opens the add-media modal; 'Chọn từ máy' uploads into it."""
+    page.get_by_role("button", name="Thêm ảnh, video").click()
+    page.locator("dialog.mp [data-mp-input]").set_input_files([str(p) for p in paths])
+    if hand_over:
+        page.get_by_role("button", name="Đưa vào tin nhắn").click()
+        expect(page.locator("dialog.mp")).to_be_hidden()
+
+
 def test_conversations_have_unique_titles_and_keep_their_messages(
     page: Page, base_url: str
 ) -> None:
@@ -63,6 +81,9 @@ def test_conversations_have_unique_titles_and_keep_their_messages(
     page.reload()
     expect(page.locator(".msg.out .bubble").last).to_have_text("hello muse")
     expect(page.locator(".chat-item.on .chat-item-prev")).to_have_text("hello muse")
+    delete_open_conversation(page)
+    expect(page.locator(".chat-title h1")).to_have_text(f"e2e-{t} khác")
+    delete_open_conversation(page)
 
 
 def test_attach_paste_send_view_download_and_attach_again(
@@ -76,9 +97,11 @@ def test_attach_paste_send_view_download_and_attach_again(
     pdf.write_bytes(b"%PDF-1.7\n" + b"x" * 400)
     chips = page.locator(".composer-files .cf")
 
-    page.locator("[data-composer-input]").set_input_files(str(pdf))
-    expect(page.locator(".composer-note")).to_have_text(f"Chỉ nhận ảnh và video: e2e-{t}.pdf")
-    page.locator("[data-composer-input]").set_input_files([str(image), str(video)])
+    choose_in_modal(page, [pdf], hand_over=False)
+    note = page.locator("dialog.mp .mp-drop-note")
+    expect(note).to_have_text(f"Chỉ nhận ảnh và video: e2e-{t}.pdf")
+    page.locator("dialog.mp").get_by_role("button", name="Hủy").click()
+    choose_in_modal(page, [image, video])
     page.get_by_role("textbox", name="Nhắn tin").focus()
     page.evaluate(
         """(b64) => {
@@ -119,9 +142,39 @@ def test_attach_paste_send_view_download_and_attach_again(
     page.keyboard.press("Enter")
     expect(page.locator(".msg.out").last.locator(".mt.video")).to_have_count(1)
 
+    delete_open_conversation(page)
+
     page.goto(f"{base_url}/media?q=e2e-{t}")
     expect(page.locator(".media-grid .mt")).to_have_count(2)  # the pasted one is named anh-dan-...
     page.get_by_text("Video", exact=True).click()
     expect(page.locator(".media-grid .mt")).to_have_count(1)
     page.locator(".media-grid .mt .mt-open").click()
     expect(page.locator("dialog.mv .mv-name")).to_have_text(f"e2e-{t}-video.webm")
+
+
+def test_pick_again_from_the_store_in_the_modal(page: Page, base_url: str, tmp_path: Path) -> None:
+    """D29: a file already in the store goes into a new message without uploading again."""
+    t = tag()
+    image = own_copy(tmp_path, "photo.jpg", f"e2e-{t}-kho.jpg")
+    new_conversation(page, base_url, f"e2e-{t} kho")
+    choose_in_modal(page, [image])
+    expect(page.locator('.cf[data-state="done"]')).to_have_count(1, timeout=SLOW)
+    page.get_by_role("button", name="Gửi").click()
+    expect(page.locator(".msg.out")).to_have_count(1)
+    delete_open_conversation(page)
+
+    new_conversation(page, base_url, f"e2e-{t} dùng lại")
+    uploads: list[str] = []
+    page.on("request", lambda r: uploads.append(r.url) if "/media/uploads" in r.url else None)
+    page.get_by_role("button", name="Thêm ảnh, video").click()
+    modal = page.locator("dialog.mp")
+    modal.get_by_role("searchbox").fill(f"e2e-{t}-kho")
+    expect(modal.locator("[data-mp-grid]")).to_have_attribute("data-q", f"e2e-{t}-kho")
+    modal.locator(".mp-grid .mt-pick").first.click()
+    modal.get_by_role("button", name="Đưa vào tin nhắn").click()
+    expect(page.locator('.cf[data-state="done"]')).to_have_count(1)
+    page.get_by_role("button", name="Gửi").click()
+
+    expect(page.locator(".msg.out .mt")).to_have_count(1)
+    assert uploads == []
+    delete_open_conversation(page)

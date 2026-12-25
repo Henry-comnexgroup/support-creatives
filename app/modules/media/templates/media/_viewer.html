@@ -1,10 +1,33 @@
-{#- The viewer's frame: media.js clones it on first open (SPEC-media, "Trình chiếu"). -#}
+{#- The viewer's frame: media.js clones it on first open (SPEC-media, "Trình chiếu").
+    With media.manage the name can be changed in place (D31) and the type chosen (D30). -#}
+{% set manage = can("media.manage") %}
 <template id="media-viewer-template">
   <dialog class="mv" aria-label="Xem ảnh và video">
     <div class="mv-top">
-      <div class="mv-info"><b class="mv-name"></b><span class="mv-meta"></span></div>
+      <div class="mv-info">
+        <div class="mv-title">
+          <b class="mv-name"{% if manage %} data-mv-rename title="Bấm để đổi tên"{% endif %}></b>
+          {% if manage %}<button type="button" class="mv-edit" data-mv-rename aria-label="Đổi tên tệp" title="Đổi tên tệp">{{ icon("pencil") }}</button>{% endif %}
+        </div>
+        {% if manage %}
+        <form class="mv-rename" hidden>
+          <span class="mv-rename-row"><input name="name" maxlength="200" autocomplete="off" aria-label="Tên tệp"><span class="mv-ext"></span></span>
+          <span class="mv-rename-err" role="alert" hidden></span>
+        </form>
+        {% endif %}
+        <span class="mv-meta"></span>
+      </div>
+      <span class="mv-note" role="status" aria-live="polite"></span>
       <span class="mv-count" aria-live="polite"></span>
       <div class="mv-actions">
+        {% if manage %}
+        <span class="mv-type">
+          <select data-mv-type aria-label="Loại"></select>
+          <span class="mv-newtype" hidden><input maxlength="50" autocomplete="off" placeholder="Tên loại mới" aria-label="Tên loại mới"></span>
+        </span>
+        {% else %}
+        <span class="mv-type-text"></span>
+        {% endif %}
         <a class="btn mv-dl" download>{{ icon("download") }}<span>Tải về</span></a>
         <button type="button" class="mv-x" data-mv-close aria-label="Đóng">{{ icon("x") }}</button>
       </div>
