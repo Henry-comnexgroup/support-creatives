@@ -5,14 +5,17 @@ Adding a Gmail account is enough to use it in chat: the account gets a profile n
 the fewest profiles use. Kept out of service.py on purpose: the Muse branch edits that file.
 """
 
+import asyncio
 import heapq
 import itertools
 import logging
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.config import Settings
 from app.modules.gmail_accounts import service as gmail_service
@@ -29,6 +32,7 @@ from app.modules.profiles.service import (
     taken_gmail_ids,
     update_profile,
 )
+from app.modules.proxies import checker
 from app.modules.proxies import service as proxy_service
 from app.modules.proxies.models import Proxy
 
@@ -96,6 +100,63 @@ def load_candidates(db: Session) -> list[Candidate]:
         Candidate(proxy.id, users.get(proxy.id, 0), proxy.latency_ms, proxy.country_code)
         for proxy in proxy_service.alive_proxies(db)
     ]
+
+
+LIVE_TRIES = 3
+
+
+class Unchecked:
+    """No proxy was checked beforehand: pick by the last check."""
+
+
+UNCHECKED = Unchecked()
+
+
+async def pick_live(state: Any) -> int | None:
+    """For work on one account: check the top three candidates at once, keep the best live one.
+
+    Waits at most one SC_PROXY_CHECK_TIMEOUT. Every result is saved like the "Kiểm tra" button,
+    so a proxy that failed turns "Lỗi" and is not picked again.
+    """
+
+    def load() -> list[tuple[int, str]]:
+        with state.sessionmaker() as db:
+            top = rank(load_candidates(db))[:LIVE_TRIES]
+            proxies = proxy_service.get_proxies(db, [c.proxy_id for c in top])
+            return [
+                (c.proxy_id, proxy_service.proxy_url(proxies[c.proxy_id], state.cipher))
+                for c in top
+                if c.proxy_id in proxies
+            ]
+
+    top = await run_in_threadpool(load)
+    if not top:
+        return None
+    settings = state.settings
+    results = await asyncio.gather(
+        *(
+            checker.check(
+                url,
+                url=settings.proxy_check_url,
+                timeout=settings.proxy_check_timeout,
+                geoip=getattr(state, "geoip", None),
+            )
+            for _proxy_id, url in top
+        )
+    )
+
+    def save() -> None:
+        with state.sessionmaker() as db:
+            for (proxy_id, _url), result in zip(top, results, strict=True):
+                proxy = proxy_service.get_proxy(db, proxy_id)
+                if proxy is not None:
+                    proxy_service.apply_check_result(db, proxy, result)
+
+    await run_in_threadpool(save)
+    return next(
+        (proxy_id for (proxy_id, _url), result in zip(top, results, strict=True) if result.ok),
+        None,
+    )
 
 
 # ---------- the profile ----------
@@ -208,10 +269,13 @@ def create_for_gmails(
     actor: User,
     gmail_ids: Sequence[int],
     generator: fingerprint.Generator | None = None,
+    *,
+    checked: int | Unchecked | None = UNCHECKED,
 ) -> SetupResult:
     """A profile for each account that has none, proxies spread over the live ones.
 
-    Uses the status each proxy got at its last check (no new check: there may be hundreds).
+    Uses the status each proxy got at its last check (no new check: there may be hundreds),
+    unless the caller checked one already with `pick_live` (`checked`: its pick, None for none).
     One account failing is recorded and the others go on.
     """
     result = SetupResult()
@@ -220,7 +284,10 @@ def create_for_gmails(
     taken = taken_gmail_ids(db)
     todo = [accounts[i] for i in wanted if i in accounts and i not in taken]
     result.skipped = sum(1 for i in wanted if i in taken)
-    proxies = pick_proxies(load_candidates(db), len(todo))
+    if isinstance(checked, Unchecked) or len(todo) != 1:
+        proxies = pick_proxies(load_candidates(db), len(todo))
+    else:
+        proxies = [checked]
     for account, proxy_id in zip(todo, proxies, strict=True):
         gmail_id, email = account.id, account.email
         try:

@@ -11,6 +11,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.profiles.models import Profile, ProfileGmailAccount
+from app.modules.proxies import checker
+from app.modules.proxies.checker import CheckResult
 from tests.integration.profiles.conftest import (
     FakeGenerator,
     add_gmail,
@@ -23,6 +25,16 @@ from tests.integration.profiles.conftest import (
 @pytest.fixture(autouse=True)
 def fake_generator(app: FastAPI, generator: FakeGenerator) -> None:
     app.state.fingerprint_generator = generator
+
+
+@pytest.fixture(autouse=True)
+def every_check_passes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Work on one account checks proxies first (test_pick_live.py); here every check passes."""
+
+    async def passes(_proxy_url: str | None, **_kwargs: Any) -> CheckResult:
+        return CheckResult(ok=True, exit_ip="203.0.113.5", country_code="US", latency_ms=5)
+
+    monkeypatch.setattr(checker, "check", passes)
 
 
 def events(response: Any) -> dict[str, Any]:

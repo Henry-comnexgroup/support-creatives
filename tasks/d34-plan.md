@@ -98,7 +98,7 @@ Một PR từ nhánh này vào `origin/main` khi xong (push chỉ khi người d
 
 ### Phase 2: thêm Gmail là xong
 
-- [ ] Task 6: Kiểm sống 3 proxy đầu cho việc trên một Gmail
+- [x] Task 6: Kiểm sống 3 proxy đầu cho việc trên một Gmail
 - [ ] Task 7: `gmail-accounts`: chỗ gắn của form thêm (`prepare`, `after_create`), route thêm thành async
 - [ ] Task 8: `profiles`: phần "Profile và proxy" (Tự chọn, Chọn trong kho, Không gắn)
 - [ ] Task 9: Lựa chọn "Dán proxy mới"

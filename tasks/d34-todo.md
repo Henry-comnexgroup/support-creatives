@@ -168,9 +168,9 @@ database qua `run_in_threadpool`. "Tạo profile đã chọn" (nhiều dòng) v�
 
 **Acceptance criteria:**
 
-- [ ] Ứng viên đầu chết (cổng đóng), ứng viên hai sống → gắn ứng viên hai; ứng viên đầu thành "Lỗi" với `last_error`.
-- [ ] Cả 3 chết → profile không proxy, cảnh báo; ứng viên thứ 4 không bị kiểm.
-- [ ] Thời gian chờ ≤ một `proxy_check_timeout` (test với timeout 1 giây và 3 proxy treo: xong dưới 2,5 giây).
+- [x] Ứng viên đầu chết (cổng đóng), ứng viên hai sống → gắn ứng viên hai; ứng viên đầu thành "Lỗi" với `last_error`.
+- [x] Cả 3 chết → profile không proxy, cảnh báo; ứng viên thứ 4 không bị kiểm.
+- [x] Thời gian chờ ≤ một `proxy_check_timeout` (test với timeout 1 giây và 3 proxy treo: xong dưới 2,5 giây).
 
 **Verification:** `uv run pytest tests/integration/profiles/test_pick_live.py -q` (máy chủ thử ở `tests/support/proxies.py`,
 fixture `checking`); gate xanh.
