@@ -116,7 +116,7 @@ vì `origin/main` chưa có `core`/`identity` và migration phải nối sau `00
 
 ### Phase 5: Hợp đồng gửi/nhận, dữ liệu mẫu, hoàn tất
 
-- [ ] Task 15: Hợp đồng `register_outgoing_handler`, `set_delivery`, `add_incoming`; dòng "Gửi lỗi"; lệnh demo và tệp mẫu
+- [x] Task 15: Hợp đồng `register_outgoing_handler`, `set_delivery`, `add_incoming`; dòng "Gửi lỗi"; lệnh demo và tệp mẫu
 - [ ] Task 16: e2e (`e2e/test_chat.py`, gồm kho), README, trạng thái tài liệu; lên bench
 
 ### Checkpoint 5: xong

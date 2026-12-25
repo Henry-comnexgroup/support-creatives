@@ -2,7 +2,8 @@
 a conversation is only ever seen by its owner (SPEC-chat, assumption 1).
 """
 
-from collections.abc import Sequence
+import logging
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -20,6 +21,7 @@ from app.modules.media.models import MediaItem
 from app.modules.media.service import format_count
 
 CREATE_ATTEMPTS = 5
+logger = logging.getLogger(__name__)
 
 
 class ChatNotFoundError(LookupError):
@@ -143,7 +145,7 @@ def send_message(
         conversation_id=conversation.id,
         direction="out",
         body=text,
-        status="saved",
+        status="sending" if _handlers else "saved",
         sender_user_id=user_id,
         created_at=now,
         media_links=[
@@ -271,3 +273,139 @@ def conversation_files(db: Session, user_id: int, conversation_id: int) -> list[
         for row in rows
         if row.media_id in items
     ]
+
+
+# ---------- contract for the send/receive module (attached later, SPEC-chat "Hợp đồng") ----------
+
+DELIVERY_STATUSES = ("sending", "sent", "failed")
+MAX_ERROR = 500
+
+
+@dataclass(frozen=True, slots=True)
+class OutgoingMessage:
+    """A message to send out. Read the files with media.service.open_original."""
+
+    id: int
+    conversation_id: int
+    owner_id: int
+    body: str
+    media: list[MediaItem]
+
+
+OutgoingHandler = Callable[[OutgoingMessage], None]
+_handlers: list[OutgoingHandler] = []
+
+
+def register_outgoing_handler(handler: OutgoingHandler) -> Callable[[], None]:
+    """Call `handler` for every message saved from now on; returns a function that undoes it."""
+    _handlers.append(handler)
+
+    def unregister() -> None:
+        if handler in _handlers:
+            _handlers.remove(handler)
+
+    return unregister
+
+
+def outgoing_handlers() -> tuple[OutgoingHandler, ...]:
+    return tuple(_handlers)
+
+
+def deliver(sessionmaker: Callable[[], Session], message_id: int) -> None:
+    """Hand a saved message to every handler, after the request (its own session).
+
+    A handler that raises marks the message failed with the reason; the message itself stays.
+    """
+    with sessionmaker() as db:
+        message = db.get(Message, message_id)
+        if message is None:
+            return
+        conversation = db.get(Conversation, message.conversation_id)
+        if conversation is None:
+            return
+        items = media_service.get_items(db, [link.media_id for link in message.media_links])
+        outgoing = OutgoingMessage(
+            id=message.id,
+            conversation_id=conversation.id,
+            owner_id=conversation.owner_id,
+            body=message.body,
+            media=[items[link.media_id] for link in message.media_links if link.media_id in items],
+        )
+        for handler in outgoing_handlers():
+            try:
+                handler(outgoing)
+            except Exception as exc:
+                logger.exception("Gửi tin %s ra ngoài bị lỗi", message_id)
+                set_delivery(db, message_id, "failed", error=str(exc) or type(exc).__name__)
+                return
+
+
+def set_delivery(
+    db: Session,
+    message_id: int,
+    status: str,
+    error: str | None = None,
+    external_id: str | None = None,
+) -> Message:
+    """Record how sending an outgoing message went (for the send/receive module)."""
+    if status not in DELIVERY_STATUSES:
+        raise ValueError(f"Trạng thái gửi không hợp lệ: {status}")
+    message = db.get(Message, message_id)
+    if message is None:
+        raise ChatNotFoundError
+    if message.direction != "out":
+        raise ValueError("Chỉ đặt trạng thái gửi cho tin gửi đi.")
+    message.status = status
+    message.error = ((error or "")[:MAX_ERROR] or None) if status == "failed" else None
+    if external_id is not None:
+        message.external_id = external_id
+    db.commit()
+    return message
+
+
+def add_incoming(
+    db: Session,
+    conversation_id: int,
+    body: str = "",
+    media_ids: Sequence[int] = (),
+    external_id: str | None = None,
+    created_at: datetime | None = None,
+) -> Message | None:
+    """Add a message received from the other side; None when `external_id` was already added.
+
+    Files received are put in the media store first (media.service.store_file, source "incoming").
+    """
+    conversation = db.get(Conversation, conversation_id)
+    if conversation is None:
+        raise ChatNotFoundError
+    if external_id is not None and db.scalar(
+        select(Message.id).where(
+            Message.conversation_id == conversation_id, Message.external_id == external_id
+        )
+    ):
+        return None
+    text = _clean_body(body)
+    files = _files(db, media_ids)
+    if not text and not files:
+        raise MessageError("Tin nhận được trống.")
+    when = created_at or clock.now()
+    message = Message(
+        conversation_id=conversation_id,
+        direction="in",
+        body=text,
+        external_id=external_id,
+        created_at=when,
+        media_links=[
+            MessageMedia(position=position, media_id=item.id) for position, item in enumerate(files)
+        ],
+    )
+    db.add(message)
+    latest = conversation.last_message_at
+    conversation.last_message_at = when if latest is None or when > latest else latest
+    conversation.last_preview = preview(text, [item.kind for item in files])
+    try:
+        db.commit()
+    except IntegrityError:  # the same external_id added by a call running alongside
+        db.rollback()
+        return None
+    return message
