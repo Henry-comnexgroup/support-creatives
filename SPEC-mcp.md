@@ -2,7 +2,8 @@
 
 Module id: `mcp` (đề xuất, quyết định nháp **D33**). Phụ thuộc: `identity`, `media`, `chat` (đợt 1); `profiles`, `proxies`,
 `gmail-accounts`, `xpaths`, `browser-runtime` (đợt 2); `muse-bridge`, `muse-login` (đợt 3).
-Trạng thái: **chờ duyệt** (viết ngày 2026-12-25).
+Trạng thái: **đã duyệt** ngày 2026-12-25. Người dùng duyệt nguyên bản, nên mỗi câu hỏi mở lấy đúng đề xuất của spec (xem
+"Câu hỏi đã chốt" ở cuối).
 
 Quy ước chung theo `SPEC-core.md`; quyền, đăng nhập, phiên theo `SPEC-identity.md`; kho tệp theo `SPEC-media.md`; chat theo
 `SPEC-chat.md`; Muse theo `SPEC-muse-bridge.md` (ở nhánh muse). Spec này chỉ ghi phần riêng của `mcp`.
@@ -105,8 +106,9 @@ Bảng `mcp_tokens` (migration `0014_mcp`):
   bằng phiên đang đăng nhập của người dùng, và không cần CSRF. Ngược lại, token MCP không mở được trang nào khác của app.
 - Thiếu hoặc sai token: 401 JSON, kèm `WWW-Authenticate: Bearer`. Token đúng nhưng không có `mcp.use`: 403. Đang phải đổi mật khẩu:
   403 "Bạn phải đổi mật khẩu trước khi tiếp tục."
-- Request có header `Origin` mà host khác host của request thì trả 403, chống DNS rebinding như spec MCP yêu cầu. Claude Code không
-  gửi `Origin`.
+- Request có header `Origin` thì bị từ chối, để chống DNS rebinding như spec MCP yêu cầu. Chỉ trình duyệt gửi `Origin`; Claude
+  Code và `mcp-remote` không gửi. Việc này dùng lớp kiểm `Origin` có sẵn của SDK (danh sách origin cho phép để trống) và tắt kiểm
+  `Host`, để app trả lời được qua `localhost` lẫn IP trong mạng nội bộ.
 - `/mcp/upload/{vé}` và `/mcp/download/{vé}` xác thực bằng **chính vé**: ký bằng `SC_SECRET_KEY`, gắn với người dùng, có hạn.
   Không cần token, để token không nằm trong lệnh `curl` và lịch sử shell.
   - Vé tải lên: hạn 10 phút, nhận tối đa 10 tệp, mỗi request một tệp `multipart/form-data` (trường `file`). Lưu bằng
@@ -322,13 +324,21 @@ Theo `SPEC-core.md` (pytest, TDD, gate xanh trước mỗi commit, coverage ≥ 
    lấy được link tải video.
 8. Gate xanh (ruff, pytest, coverage ≥ 80%), e2e `e2e/test_mcp.py` xanh trên bench, README và `docs/mcp.md` có hướng dẫn nối.
 
-## Khi được duyệt
+## Câu hỏi đã chốt (2026-12-25)
 
-- Thêm vào `CAPABILITY-MAP.md`: dòng module `mcp` (phụ thuộc `identity`, `media`, `chat`; đợt sau thêm các module đợt 2, 3) và dòng
-  D33 tóm tắt các giả định 1–5, 7.
-- Lập plan theo `planning-and-task-breakdown` (`tasks/mcp-plan.md`, `tasks/mcp-todo.md`), chia theo ba đợt ở trên.
+Người dùng trả lời "duyệt", nên lấy đề xuất của từng câu dưới đây:
 
-## Open Questions
+1. Đúng hướng: app là MCP server, Claude Code là client.
+2. Xếp chồng `vu-diep/mcp` lên `vu-diep/select-gmail-per-chat`, migration `0014_mcp`; PR của MCP vào sau PR của muse. Đây là
+   ngoại lệ với rule "cắt từ `origin/main`", được duyệt cùng spec.
+3. `mcp.use` mặc định chỉ cho `admin`.
+4. Làm cả ba đợt trong ticket này. Email Gmail, tên profile, IP proxy được đi tới Claude; bí mật thì không.
+5. Chỉ cần Claude Code. Claude Desktop qua `mcp-remote` có hướng dẫn, nhưng không thuộc cổng xong.
+6. Token hết hạn sau 90 ngày.
+
+Plan: `tasks/mcp-plan.md`, `tasks/mcp-todo.md`.
+
+## Open Questions (bản chờ duyệt, giữ để tra)
 
 1. **Đúng hướng chưa?** Mình hiểu là app làm MCP server để Claude Code dùng app (giả định 1). Nếu bạn muốn ngược lại, tức Claude
    trả lời ngay trong chat của app, thì đó là một spec khác.
