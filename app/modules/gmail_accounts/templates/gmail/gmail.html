@@ -13,6 +13,7 @@
   {{ search_box(value=filters.q, placeholder="Tìm email, email khôi phục, ghi chú") }}
   {{ select("status", status_options, value=filters.status, label="Trạng thái") }}
   {{ select("totp", totp_options, value=filters.totp, label="2FA") }}
+  {% for ext, value in ext_filters %}{{ select(ext.filter_param, held_options, value=value, label=ext.filter_label) }}{% endfor %}
 </form>
 {% if can("gmail.manage") %}
 {# hx-* sit on the buttons, not the form: htmx would let the delete confirmation leak into the status change #}

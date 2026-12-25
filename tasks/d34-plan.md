@@ -90,7 +90,7 @@ Một PR từ nhánh này vào `origin/main` khi xong (push chỉ khi người d
 - [x] Task 2: `gmail-accounts`: chỗ gắn cột và thanh chọn nhiều; test ranh giới
 - [x] Task 3: `profiles`: cột Profile, "Tạo profile", "Tạo profile đã chọn"
 - [x] Task 4: `profiles`: "Gắn proxy" cho profile chưa có proxy
-- [ ] Task 5: Lọc "Profile: Có / Chưa có" ở bảng Gmail
+- [x] Task 5: Lọc "Profile: Có / Chưa có" ở bảng Gmail
 
 ### Checkpoint 1: sau Task 1–5
 

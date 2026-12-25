@@ -50,7 +50,8 @@ def test_the_column_shows_the_profile_and_its_proxy(client: TestClient, db: Sess
     proxy = add_proxy(db, "10.0.0.1", name="Mỹ 1", status="ok", country_code="US")
     shared = add_profile(db, "Máy chung", proxy_id=proxy.id)
     own = add_profile(db, "Máy riêng")
-    a, b = add_gmail(db, "a@gmail.com"), add_gmail(db, "b@gmail.com")
+    a = add_gmail(db, "a@gmail.com")
+    b = add_gmail(db, "b@gmail.com")
     c = add_gmail(db, "c@gmail.com")
     add_gmail(db, "d@gmail.com")
     link(db, shared, a)
@@ -118,7 +119,8 @@ def test_make_a_profile_for_one_account(client: TestClient, db: Session) -> None
 
 def test_make_profiles_for_the_selected_accounts(client: TestClient, db: Session) -> None:
     add_proxy(db, "10.0.0.1", status="ok")
-    a, b = add_gmail(db, "a@gmail.com"), add_gmail(db, "b@gmail.com")
+    a = add_gmail(db, "a@gmail.com")
+    b = add_gmail(db, "b@gmail.com")
     held = add_gmail(db, "c@gmail.com")
     link(db, add_profile(db, "Máy cũ"), held)
 
@@ -235,3 +237,21 @@ def test_attach_needs_profiles_manage_and_a_profile(
     viewer = client_with("gmail.view", "profiles.view")
     assert viewer.post(f"/profiles/{profile.id}/auto-proxy").status_code == 403
     assert client.post("/profiles/9999/auto-proxy").status_code == 404
+
+
+# ---------- the filter ----------
+
+
+def test_filter_accounts_with_or_without_a_profile(client: TestClient, db: Session) -> None:
+    a = add_gmail(db, "a@gmail.com")
+    add_gmail(db, "b@gmail.com")
+    link(db, add_profile(db, "Máy 1"), a)
+
+    def emails(url: str) -> list[str]:
+        page = client.get(url).text
+        return sorted(part.split('"')[0] for part in page.split('data-gmail-row="')[1:])
+
+    assert '<select name="profile"' in client.get("/gmail").text
+    assert emails("/gmail?profile=has") == ["a@gmail.com"]
+    assert emails("/gmail?profile=none") == ["b@gmail.com"]
+    assert emails("/gmail") == ["a@gmail.com", "b@gmail.com"]

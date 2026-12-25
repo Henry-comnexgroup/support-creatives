@@ -135,8 +135,8 @@ số). `gmail.html` thêm ô chọn "Profile" khi có phần gắn. Phân trang 
 
 **Acceptance criteria:**
 
-- [ ] `?profile=has` chỉ ra Gmail có profile, `?profile=none` chỉ ra Gmail chưa có; kết hợp được với `q`, `status`, `totp`.
-- [ ] Người không có `profiles.view` không thấy ô lọc; gửi `profile=has` thì danh sách không bị lọc.
+- [x] `?profile=has` chỉ ra Gmail có profile, `?profile=none` chỉ ra Gmail chưa có; kết hợp được với `q`, `status`, `totp`.
+- [x] Người không có `profiles.view` không thấy ô lọc; gửi `profile=has` thì danh sách không bị lọc.
 
 **Verification:** `uv run pytest tests/integration/gmail_accounts/test_extension.py tests/integration/profiles/test_from_gmail.py -q`; gate xanh.
 

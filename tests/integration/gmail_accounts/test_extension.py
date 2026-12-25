@@ -146,3 +146,67 @@ def test_unregister_removes_only_that_extension(fake: FakeExtension) -> None:
     unregister()
     unregister()  # twice is harmless (shutdown hooks may run twice in tests)
     assert _registered() == before
+
+
+# ---------- the filter ----------
+
+
+@pytest.fixture
+def held(app: FastAPI) -> Iterator[set[int]]:
+    """An extension that says which accounts it holds, filtered as "Giữ: Có / Chưa có"."""
+    holding: set[int] = set()
+    unregister = service.register_extension(
+        AccountExtension(
+            view_permission="gmail.reveal",
+            manage_permission="gmail.manage",
+            filter_param="held",
+            filter_label="Giữ",
+            held_ids=lambda _db: frozenset(holding),
+        )
+    )
+    yield holding
+    unregister()
+
+
+def _emails(page: str) -> list[str]:
+    return [part.split('"')[0] for part in page.split('data-gmail-row="')[1:]]
+
+
+def test_filter_by_what_the_extension_holds(
+    app: FastAPI, client: TestClient, held: set[int]
+) -> None:
+    a = add_account(app, "a@gmail.com")
+    add_account(app, "b@gmail.com")
+    c = add_account(app, "c@gmail.com", notes="ghi chú")
+    held.update({a, c})
+
+    page = client.get("/gmail").text
+    assert '<select name="held"' in page
+    assert sorted(_emails(page)) == ["a@gmail.com", "b@gmail.com", "c@gmail.com"]
+    assert sorted(_emails(client.get("/gmail?held=has").text)) == ["a@gmail.com", "c@gmail.com"]
+    assert _emails(client.get("/gmail?held=none").text) == ["b@gmail.com"]
+    assert _emails(client.get("/gmail?held=has&q=ghi").text) == ["c@gmail.com"]
+    assert sorted(_emails(client.get("/gmail?held=nonsense").text)) == [
+        "a@gmail.com",
+        "b@gmail.com",
+        "c@gmail.com",
+    ]
+
+
+def test_the_filter_is_kept_by_the_pager(app: FastAPI, client: TestClient, held: set[int]) -> None:
+    for n in range(60):
+        add_account(app, f"user{n:02d}@gmail.com")
+    page = client.get("/gmail?held=none").text
+    pager = page.split('<nav class="pager"')[1].split("</nav>")[0]
+    assert "held=none" in pager
+
+
+def test_without_the_permission_the_filter_is_ignored(
+    app: FastAPI, client_with: Callable[..., TestClient], held: set[int]
+) -> None:
+    held.add(add_account(app, "a@gmail.com"))
+    add_account(app, "b@gmail.com")
+    viewer = client_with("gmail.view")
+    page = viewer.get("/gmail?held=has").text
+    assert '<select name="held"' not in page
+    assert sorted(_emails(page)) == ["a@gmail.com", "b@gmail.com"]

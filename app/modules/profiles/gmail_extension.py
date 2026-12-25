@@ -13,6 +13,7 @@ from app.modules.gmail_accounts import service as gmail_service
 from app.modules.gmail_accounts.service import AccountExtension, RowInfo
 from app.modules.profiles.models import Profile, ProfileGmailAccount
 from app.modules.profiles.permissions import PROFILES_MANAGE, PROFILES_VIEW
+from app.modules.profiles.service import taken_gmail_ids
 from app.modules.proxies import service as proxy_service
 
 
@@ -72,6 +73,9 @@ EXTENSION = AccountExtension(
     cell_template="profiles/_gmail_cell.html",
     bulk_template="profiles/_gmail_bulk.html",
     rows=rows,
+    filter_param="profile",
+    filter_label="Profile",
+    held_ids=taken_gmail_ids,
 )
 
 _registered = False

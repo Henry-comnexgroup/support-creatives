@@ -1,5 +1,7 @@
 """/gmail: the list (gmail.view); add, edit, import, delete (gmail.manage); secrets (reveal)."""
 
+from collections.abc import Mapping
+from dataclasses import replace
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -11,6 +13,7 @@ from app.modules.gmail_accounts.models import STATUS_LABELS, STATUSES, GmailAcco
 from app.modules.gmail_accounts.parsing import AccountLineError
 from app.modules.gmail_accounts.permissions import GMAIL_MANAGE, GMAIL_REVEAL, GMAIL_VIEW
 from app.modules.gmail_accounts.service import (
+    AccountExtension,
     GmailActionError,
     GmailFilter,
     GmailForm,
@@ -42,15 +45,52 @@ TABLE_TARGET = "gmail-table"
 CHANGED = {"gmailChanged": True}
 STATUS_OPTIONS = [("", "Tất cả"), *((s, STATUS_LABELS[s]) for s in STATUSES)]
 TOTP_OPTIONS = [("", "Tất cả"), ("yes", "Có 2FA"), ("no", "Chưa có 2FA")]
+HELD_OPTIONS = [("", "Tất cả"), ("has", "Có"), ("none", "Chưa có")]
+HELD_VALUES = ("has", "none")
 
 
 def _permissions(request: Request) -> frozenset[str]:
     return getattr(request.state, "permissions", frozenset())
 
 
+def _ext_filters(
+    db: Session, query: Mapping[str, str], permissions: frozenset[str]
+) -> tuple[frozenset[int] | None, frozenset[int], tuple[tuple[str, str], ...], list[Any]]:
+    """Read every extension filter the caller may use: (include, exclude, values, shown)."""
+    include: frozenset[int] | None = None
+    exclude: frozenset[int] = frozenset()
+    values: list[tuple[str, str]] = []
+    shown: list[tuple[AccountExtension, str]] = []
+    for ext in extensions():
+        if not ext.filter_param or ext.held_ids is None:
+            continue
+        if ext.view_permission not in permissions:
+            continue
+        value = query.get(ext.filter_param, "")
+        value = value if value in HELD_VALUES else ""
+        shown.append((ext, value))
+        if not value:
+            continue
+        values.append((ext.filter_param, value))
+        held = ext.held_ids(db)
+        if value == "has":
+            include = held if include is None else include & held
+        else:
+            exclude = exclude | held
+    return include, exclude, tuple(values), shown
+
+
 def list_context(
-    db: Session, filters: GmailFilter, page: int, permissions: frozenset[str]
+    db: Session,
+    filters: GmailFilter,
+    page: int,
+    permissions: frozenset[str],
+    query: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
+    include, exclude, values, shown = _ext_filters(db, query or {}, permissions)
+    filters = replace(
+        filters, include_ids=include, exclude_ids=filters.exclude_ids | exclude, extra=values
+    )
     found = list_accounts(db, filters, page)
     ids = [account.id for account in found.items]
     columns = [
@@ -64,6 +104,8 @@ def list_context(
         "filters": filters,
         "status_options": STATUS_OPTIONS,
         "totp_options": TOTP_OPTIONS,
+        "held_options": HELD_OPTIONS,
+        "ext_filters": shown,
         "ext_columns": columns,
         "ext_bulk": [
             ext
@@ -84,7 +126,11 @@ def gmail_page(
     page: str | None = None,
 ) -> HTMLResponse:
     context = list_context(
-        db, GmailFilter(q, status, totp), parse_page(page), _permissions(request)
+        db,
+        GmailFilter(q, status, totp),
+        parse_page(page),
+        _permissions(request),
+        request.query_params,
     )
     if request.headers.get("hx-target") == TABLE_TARGET:
         return render(request, "gmail/_table.html", **context)

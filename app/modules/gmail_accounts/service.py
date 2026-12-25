@@ -111,6 +111,10 @@ class AccountExtension:
     cell_template: str = ""
     bulk_template: str = ""  # added to the bulk bar
     rows: Callable[[Session, list[int]], dict[int, RowInfo]] | None = None  # once per page
+    # a "Có / Chưa có" filter: ?<filter_param>=has|none, from the accounts it holds
+    filter_param: str = ""
+    filter_label: str = ""
+    held_ids: Callable[[Session], frozenset[int]] | None = None
 
 
 _extensions: list[AccountExtension] = []
@@ -309,9 +313,11 @@ class GmailFilter:
     status: str = ""
     totp: str = ""  # "yes" has a 2FA key, "no" has none
     exclude_ids: frozenset[int] = frozenset()  # never part of the result (profiles: taken accounts)
+    include_ids: frozenset[int] | None = None  # only these, when set (an extension's filter, D34)
+    extra: tuple[tuple[str, str], ...] = ()  # extension filter values the pager must keep
 
     def params(self) -> dict[str, str]:
-        return {"q": self.q, "status": self.status, "totp": self.totp}
+        return {"q": self.q, "status": self.status, "totp": self.totp, **dict(self.extra)}
 
 
 def _filtered(filters: GmailFilter) -> Select[tuple[GmailAccount]]:
@@ -328,6 +334,8 @@ def _filtered(filters: GmailFilter) -> Select[tuple[GmailAccount]]:
         stmt = stmt.where(GmailAccount.status == filters.status)
     if filters.exclude_ids:
         stmt = stmt.where(GmailAccount.id.not_in(filters.exclude_ids))
+    if filters.include_ids is not None:
+        stmt = stmt.where(GmailAccount.id.in_(filters.include_ids))
     if filters.totp == "yes":
         stmt = stmt.where(GmailAccount.totp_secret_encrypted != "")
     elif filters.totp == "no":
