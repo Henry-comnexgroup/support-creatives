@@ -25,6 +25,13 @@ QUOTA_IMAGE_UNDATED = "{email} đã hết lượt ảnh. Chọn Gmail khác rồ
 UNKNOWN = "tool-muse báo lỗi không rõ"
 SAFETY_PREFIX = "Muse từ chối: bộ lọc an toàn"  # tool-muse's refusal for Muse's safety check (D36)
 SAFETY = "Muse từ chối: bộ lọc an toàn chặn yêu cầu này. Đổi mô tả hoặc ảnh kèm rồi gửi lại."
+# D36: a video sent without images is made from the words alone; said under the message
+NO_REFERENCES = "Không kèm ảnh tham chiếu: Muse tạo video chỉ từ chữ"
+
+
+def with_no_references(note: str, kind: str, images: int) -> str:
+    """The note under a sending message, with NO_REFERENCES after it for a video with no image."""
+    return f"{note} · {NO_REFERENCES}" if kind == "video" and not images else note
 
 
 @dataclass(frozen=True, slots=True)

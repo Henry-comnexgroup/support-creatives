@@ -252,3 +252,36 @@ def test_an_image_quota_in_tool_muse_fails_without_blocking_the_gmail(
     assert message.status == "failed" and "đã hết lượt ảnh, dùng lại từ" in message.error
     db.expire_all()
     assert db.get(MuseAccountRow, gid).blocked_until is None
+
+
+NO_REFS = " · Không kèm ảnh tham chiếu: Muse tạo video chỉ từ chữ"
+
+
+def test_a_video_without_images_says_so_under_the_message(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    gid = add_muse_gmail(bridge.app, "a@gmail.com")
+    owner, cid = _conversation(bridge, db, gid)
+    client = client_as(owner)
+
+    _send(client, cid, "Video quảng cáo áo lót")
+    bridge.drain()
+    words_only = _message(db).delivery_note
+    _send(client, cid, "Video từ ảnh", [store(bridge.app, "1.jpg")])
+    bridge.drain()
+    with_image = _message(db).delivery_note
+
+    assert words_only == "Đã gửi tool-muse" + NO_REFS
+    assert with_image == "Đã gửi tool-muse"
+
+
+def test_an_image_without_references_has_no_such_note(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    gid = add_muse_gmail(bridge.app, "a@gmail.com")
+    owner, cid = _conversation(bridge, db, gid, kind="image")
+
+    _send(client_as(owner), cid, "Ảnh A")
+    bridge.drain()
+
+    assert _message(db).delivery_note == "Đã gửi tool-muse"

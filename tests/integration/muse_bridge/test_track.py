@@ -52,7 +52,10 @@ def test_progress_shows_under_the_message(bridge: Bridge, client_as, db: Session
     worker_of(bridge.app).track_now()
 
     [message] = _messages(db, cid)
-    assert (message.status, message.delivery_note) == ("sending", "Đang render · 45%")
+    assert (message.status, message.delivery_note) == (
+        "sending",
+        "Đang render · 45% · Không kèm ảnh tham chiếu: Muse tạo video chỉ từ chữ",
+    )
     assert db.get(MuseJob, job.id).thread_url == "https://muse.ai/thread/t1"
 
 

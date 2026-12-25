@@ -136,7 +136,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
     test unit đi cùng)
   - Dependencies: T2 (hợp đồng API), T4, T5
 
-- [ ] **T7: Ghi chú tin Video không kèm ảnh** (XS)
+- [x] **T7: Ghi chú tin Video không kèm ảnh** (XS)
   - Acceptance:
     - tin Muse loại Video không có tệp nào: từ "Đã gửi tool-muse" trở đi, mọi ghi chú dưới tin có thêm đuôi " · Không kèm ảnh tham
       chiếu: Muse tạo video chỉ từ chữ";

@@ -320,7 +320,8 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
         if job is not None:
             job.runner_job_id, job.status = runner_id, "queued"
             db.commit()
-        chat_service.set_delivery(db, message_id, "sending", note="Đã gửi tool-muse")
+        note = errors.with_no_references("Đã gửi tool-muse", kind, len(content.images))
+        chat_service.set_delivery(db, message_id, "sending", note=note)
 
 
 # ---------- tracking (B8) ----------
@@ -476,7 +477,8 @@ def _track_one(
             job.status, job.thread_url = status, str(view.get("thread") or job.thread_url)[:300]
             db.commit()
             message = db.get(Message, message_id)
-            note = _note(view)
+            images = len(message.media_links) if message is not None else 0
+            note = errors.with_no_references(_note(view), kind, images)
             if (
                 message is not None
                 and message.status == "sending"
