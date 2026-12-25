@@ -488,8 +488,8 @@ tính), có tên dưới ô và chip loại, không có nút mở trình chiếu
 
 **Acceptance criteria:**
 
-- [ ] e2e xanh trên bench; Success Criteria 1–7 của spec kiểm tay được trên bench.
-- [ ] Khóa bench đã gỡ; người dùng nhận được danh sách chỗ cần xem.
+- [x] e2e xanh trên bench; Success Criteria 1–7 của spec kiểm tay được trên bench.
+- [x] Khóa bench đã gỡ; người dùng nhận được danh sách chỗ cần xem.
 
 **Verification:** kết quả e2e; ảnh chụp hoặc mô tả từng tiêu chí.
 
