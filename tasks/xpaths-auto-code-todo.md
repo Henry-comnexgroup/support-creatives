@@ -65,11 +65,11 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Gõ nhóm `gmail`, mô tả "Ô nhập email" → phần xem trước hiện `gmail.o_nhap_email`; mã đó đã có thì hiện `..._2`.
-- [ ] Nhóm sai dạng → xem trước hiện câu lỗi; bấm lưu → lỗi dưới ô nhóm.
-- [ ] Thiếu mô tả → lỗi dưới ô mô tả.
-- [ ] Form không có ô gõ mã; gửi kèm `code` thì server bỏ qua.
-- [ ] Không có `xpaths.manage` → `/xpaths/_code-preview` trả 403.
+- [x] Gõ nhóm `gmail`, mô tả "Ô nhập email" → phần xem trước hiện `gmail.o_nhap_email`; mã đó đã có thì hiện `..._2`.
+- [x] Nhóm sai dạng → xem trước hiện câu lỗi; bấm lưu → lỗi dưới ô nhóm.
+- [x] Thiếu mô tả → lỗi dưới ô mô tả.
+- [x] Form không có ô gõ mã; gửi kèm `code` thì server bỏ qua.
+- [x] Không có `xpaths.manage` → `/xpaths/_code-preview` trả 403.
 
 **Verification:** `uv run pytest tests/integration/xpaths`, gate xanh.
 

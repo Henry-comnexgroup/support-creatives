@@ -22,10 +22,12 @@ from app.modules.xpaths.service import (
     groups,
     list_revisions,
     list_xpaths,
+    propose_code,
     revert_xpath,
     update_xpath,
     updater_names,
 )
+from app.modules.xpaths.validation import XPathCodeError
 from app.pagination import parse_page
 from app.web.render import render
 from app.web.toast import hx_toast
@@ -71,8 +73,19 @@ def _get(db: Session, xpath_id: int) -> XPath:
     return xpath
 
 
+def _preview(db: Session, group: str, description: str) -> dict[str, str]:
+    """What the read-only code field shows: the code to be issued, an error, or a hint."""
+    if not group.strip():
+        return {}
+    try:
+        return {"preview_code": propose_code(db, group.strip(), description)}
+    except XPathCodeError as error:
+        return {"preview_error": str(error)}
+
+
 def _panel(
     request: Request,
+    db: Session,
     form: XPathForm,
     *,
     xpath: XPath | None = None,
@@ -84,6 +97,8 @@ def _panel(
         "xpaths/_panel.html",
         status_code=status_code,
         form=form,
+        group_names=groups(db),
+        **_preview(db, form.group, form.description),
         xpath=xpath,
         errors=errors or {},
     )
@@ -98,8 +113,15 @@ FormStr = Annotated[str, Form()]
 
 
 @router.get("/new", response_class=HTMLResponse)
-def new_panel(request: Request, _user: CanManage) -> HTMLResponse:
-    return _panel(request, XPathForm())
+def new_panel(request: Request, db: DbSession, _user: CanManage) -> HTMLResponse:
+    return _panel(request, db, XPathForm())
+
+
+@router.get("/_code-preview", response_class=HTMLResponse)
+def code_preview(
+    request: Request, db: DbSession, _user: CanManage, group: str = "", description: str = ""
+) -> HTMLResponse:
+    return render(request, "xpaths/_code_preview.html", **_preview(db, group, description))
 
 
 @router.post("", response_class=HTMLResponse)
@@ -115,14 +137,14 @@ def create(
     try:
         xpath = create_xpath(db, user, form)
     except XPathFormError as error:
-        return _panel(request, form, errors=error.errors, status_code=422)
+        return _panel(request, db, form, errors=error.errors, status_code=422)
     return _done(f"Đã thêm XPath {xpath.code}.")
 
 
 @router.get("/{xpath_id:int}/edit", response_class=HTMLResponse)
 def edit_panel(request: Request, db: DbSession, _user: CanManage, xpath_id: int) -> HTMLResponse:
     xpath = _get(db, xpath_id)
-    return _panel(request, XPathForm(xpath.group, xpath.value, xpath.description), xpath=xpath)
+    return _panel(request, db, XPathForm(xpath.group, xpath.value, xpath.description), xpath=xpath)
 
 
 @router.post("/{xpath_id:int}", response_class=HTMLResponse)
@@ -139,7 +161,7 @@ def update(
     try:
         changed = update_xpath(db, user, xpath, form)
     except XPathFormError as error:
-        return _panel(request, form, xpath=xpath, errors=error.errors, status_code=422)
+        return _panel(request, db, form, xpath=xpath, errors=error.errors, status_code=422)
     if not changed:
         return _done("Không có gì thay đổi.", "info")
     return _done(f"Đã lưu XPath {xpath.code}.")

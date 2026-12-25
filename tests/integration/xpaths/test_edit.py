@@ -231,3 +231,71 @@ def test_without_any_xpath_permission_every_route_is_403(
 
     assert [r.status_code for r in responses] == [403] * len(responses)
     assert stored(app).value == EMAIL_INPUT  # type: ignore[union-attr]
+
+
+# ---------- add panel: group suggestions and code preview ----------
+
+
+def preview(client: TestClient, group: str, description: str) -> str:
+    response = client.get(
+        "/xpaths/_code-preview", params={"group": group, "description": description}, headers=HX
+    )
+    assert response.status_code == 200
+    return response.text
+
+
+def test_the_add_panel_has_a_group_datalist_and_a_live_code_preview(
+    app: FastAPI, client: TestClient, admin: User
+) -> None:
+    add_xpath(app, admin, code="gmail.login.email_input")
+    add_xpath(app, admin, code="shopee.a.b")
+
+    panel = client.get("/xpaths/new", headers=HX).text
+
+    assert 'id="f-group"' in panel and 'list="xpath-groups"' in panel
+    assert re.search(r'<datalist id="xpath-groups">\s*<option value="gmail">', panel)
+    assert '<option value="shopee">' in panel
+    assert 'id="f-description"' in panel and 'id="f-value"' in panel
+    assert 'id="code-preview"' in panel and "Nhập nhóm và mô tả để xem mã" in panel
+    for field in ("f-group", "f-description"):
+        assert re.search(rf'id="{field}"[^>]*hx-get="/xpaths/_code-preview"', panel)
+    assert panel.count('hx-trigger="input changed delay:300ms"') == 2
+    assert panel.count('hx-target="#code-preview"') == 2
+    assert 'name="code"' not in panel
+
+
+def test_the_preview_shows_the_next_free_code(
+    app: FastAPI, client: TestClient, admin: User
+) -> None:
+    assert "<code>gmail.o_nhap_email</code>" in preview(client, "gmail", "Ô nhập email")
+    assert "Mã chính thức được chốt khi lưu" in preview(client, "gmail", "Ô nhập email")
+
+    add_xpath(app, admin, code="gmail.o_nhap_email")
+
+    assert "<code>gmail.o_nhap_email_2</code>" in preview(client, "gmail", "Ô nhập email")
+
+
+def test_the_preview_says_what_is_wrong_with_the_group_or_waits_for_input(
+    app: FastAPI, client: TestClient
+) -> None:
+    assert "Nhóm gồm chữ thường" in preview(client, "Sai Ma", "x")
+    assert "Nhập nhóm và mô tả để xem mã" in preview(client, "", "")
+    assert "Nhập nhóm và mô tả để xem mã" in preview(client, "", "Ô email")
+    assert "<code>" not in preview(client, "Sai Ma", "x")
+    with app.state.sessionmaker() as db:
+        assert db.scalars(select(XPath.id)).all() == []
+
+
+def test_the_preview_needs_xpaths_manage(client_with: Callable[..., TestClient]) -> None:
+    params = {"group": "gmail", "description": "x"}
+
+    assert client_with("xpaths.view").get("/xpaths/_code-preview", params=params).status_code == 403
+    assert client_with().get("/xpaths/_code-preview", params=params).status_code == 403
+
+
+def test_a_wrong_group_is_refused_under_the_group_field(client: TestClient) -> None:
+    response = client.post("/xpaths", data=FORM | {"group": "1abc"}, headers=HX)
+
+    assert response.status_code == 422
+    assert re.search(r'id="f-group-err"[^>]*>Nhóm gồm chữ thường', response.text)
+    assert 'id="code-preview"' in response.text

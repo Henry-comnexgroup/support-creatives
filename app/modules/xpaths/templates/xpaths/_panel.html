@@ -1,4 +1,6 @@
 {% from "_macros.html" import panel, field, button, note %}
+{% set preview_attrs = {"hx-get": "/xpaths/_code-preview", "hx-trigger": "input changed delay:300ms", "hx-target": "#code-preview", "hx-include": "#f-group, #f-description"} %}
+{% set group_attrs = {"autofocus": True, "spellcheck": "false", "list": "xpath-groups", "hx-get": "/xpaths/_code-preview", "hx-trigger": "input changed delay:300ms", "hx-target": "#code-preview", "hx-include": "#f-group, #f-description"} %}
 {% call panel(("Sửa XPath " ~ xpath.code) if xpath else "Thêm XPath") %}
 <form class="panel-form" hx-post="{{ '/xpaths/%d' % xpath.id if xpath else '/xpaths' }}" hx-target="#panel-body">
   <div class="panel-b">
@@ -8,11 +10,20 @@
       <div class="code-line"><code>{{ xpath.code }}</code></div>
     </div>
     {{ note("Code gọi XPath này bằng mã định danh, nên mã không đổi được. Đổi giá trị ở đây có hiệu lực ngay, không cần sửa code.", "blue") }}
-    {% else %}
-    {{ field("group", "Nhóm", value=form.group, required=True, error=errors.group, placeholder="gmail", autocomplete="off", help="Chữ thường không dấu, số và dấu gạch dưới, ví dụ gmail. Mã định danh được sinh từ nhóm và mô tả, không đổi được sau khi tạo.", attrs={"autofocus": True, "spellcheck": "false"}) }}
-    {% endif %}
     {{ field("value", "Giá trị XPath", value=form.value, type="textarea", required=True, error=errors.value, placeholder="//input[@type='email']", help="XPath 1.0, ví dụ //input[@type='email'].", attrs={"class": "mono", "spellcheck": "false", "autocomplete": "off"}) }}
-    {{ field("description", "Mô tả", value=form.description, required=not xpath, error=errors.description, placeholder="Ô nhập email ở bước đăng nhập đầu tiên", autocomplete="off") }}
+    {{ field("description", "Mô tả", value=form.description, error=errors.description, placeholder="Ô nhập email ở bước đăng nhập đầu tiên", autocomplete="off") }}
+    {% else %}
+    {{ field("group", "Nhóm", value=form.group, required=True, error=errors.group, placeholder="gmail", autocomplete="off", help="Chọn nhóm có sẵn hoặc gõ nhóm mới: chữ thường không dấu, số và dấu gạch dưới, ví dụ gmail. Mã định danh được sinh từ nhóm và mô tả, không đổi được sau khi tạo.", attrs=group_attrs) }}
+    <datalist id="xpath-groups">
+      {% for name in group_names %}<option value="{{ name }}">{% endfor %}
+    </datalist>
+    {{ field("description", "Mô tả", value=form.description, required=True, error=errors.description, placeholder="Ô nhập email ở bước đăng nhập đầu tiên", autocomplete="off", attrs=preview_attrs) }}
+    {{ field("value", "Giá trị XPath", value=form.value, type="textarea", required=True, error=errors.value, placeholder="//input[@type='email']", help="XPath 1.0, ví dụ //input[@type='email'].", attrs={"class": "mono", "spellcheck": "false", "autocomplete": "off"}) }}
+    <div class="field">
+      <span class="label" id="code-preview-label">Mã định danh</span>
+      <div id="code-preview" class="code-line" aria-live="polite" aria-labelledby="code-preview-label">{% include "xpaths/_code_preview.html" %}</div>
+    </div>
+    {% endif %}
   </div>
   <div class="panel-f">
     {{ button("Hủy", attrs={"data-panel-close": ""}) }}
