@@ -1,9 +1,9 @@
 import pytest
 from fastapi import FastAPI
+from sqlalchemy.orm import Session
 
 from app.modules.identity.models import User
-from app.modules.xpaths import service
-from app.modules.xpaths.service import XPathForm
+from app.modules.xpaths.models import XPath, XPathCode, XPathRevision
 from tests.conftest import MakeUser, create_user
 
 EMAIL_INPUT = '//input[@type="email"]'
@@ -14,6 +14,17 @@ def admin(make_user: MakeUser) -> User:
     return make_user(name="Quản Trị Viên", roles=("admin",))
 
 
+def seed_xpath(
+    db: Session, actor: User, code: str, value: str = EMAIL_INPUT, description: str = ""
+) -> XPath:
+    """Store an XPath under a code of the test's choosing (create_xpath always makes its own)."""
+    xpath = XPath(code=code, value=value, description=description, updated_by_id=actor.id)
+    xpath.revisions.append(XPathRevision(value=value, changed_by_id=actor.id))
+    db.add_all([XPathCode(code=code), xpath])
+    db.commit()
+    return xpath
+
+
 def add_xpath(
     app: FastAPI,
     actor: User,
@@ -22,7 +33,7 @@ def add_xpath(
     description: str = "",
 ) -> int:
     with app.state.sessionmaker() as db:
-        return service.create_xpath(db, actor, XPathForm(code, value, description)).id
+        return seed_xpath(db, actor, code, value, description).id
 
 
 def make_admin(app: FastAPI, name: str = "Quản Trị Viên") -> User:

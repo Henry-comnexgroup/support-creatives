@@ -33,14 +33,14 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] `slugify_description("Ô nhập email ở trang đăng nhập") == "o_nhap_email_o_trang_dang_nhap"`; `"Đăng nhập"` → `dang_nhap`;
+- [x] `slugify_description("Ô nhập email ở trang đăng nhập") == "o_nhap_email_o_trang_dang_nhap"`; `"Đăng nhập"` → `dang_nhap`;
       `"!!!"` → `xpath`; chuỗi dài cắt ≤ 40 ký tự ở ranh giới `_`.
-- [ ] `validate_group` từ chối chữ hoa, bắt đầu bằng số, có dấu chấm, ký tự lạ, quá 30 ký tự.
-- [ ] Thêm hai lần cùng nhóm và mô tả → `gmail.o_nhap_email`, rồi `gmail.o_nhap_email_2`.
-- [ ] Xóa `..._2` rồi thêm lại → `..._3`, không cấp lại `_2`.
-- [ ] Đụng mã giữa chừng (giả lập `IntegrityError` lần đầu) → lưu được với mã kế tiếp.
-- [ ] Migration: lên `0007` trên database có sẵn XPath thì `xpath_codes` chứa đủ các mã đó; xuống `0006` rồi lên lại không lỗi.
-- [ ] `get_xpath`, sửa, xóa, lịch sử, "Dùng lại" vẫn như cũ (test cũ xanh).
+- [x] `validate_group` từ chối chữ hoa, bắt đầu bằng số, có dấu chấm, ký tự lạ, quá 30 ký tự.
+- [x] Thêm hai lần cùng nhóm và mô tả → `gmail.o_nhap_email`, rồi `gmail.o_nhap_email_2`.
+- [x] Xóa `..._2` rồi thêm lại → `..._3`, không cấp lại `_2`.
+- [x] Đụng mã giữa chừng (giả lập `IntegrityError` lần đầu) → lưu được với mã kế tiếp.
+- [x] Migration: lên `0007` trên database có sẵn XPath thì `xpath_codes` chứa đủ các mã đó; xuống `0006` rồi lên lại không lỗi.
+- [x] `get_xpath`, sửa, xóa, lịch sử, "Dùng lại" vẫn như cũ (test cũ xanh).
 
 **Verification:** `uv run pytest tests/unit/xpaths tests/integration/xpaths tests/integration/test_migrations.py`, gate xanh.
 

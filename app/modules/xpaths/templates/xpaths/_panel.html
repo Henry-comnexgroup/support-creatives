@@ -9,10 +9,10 @@
     </div>
     {{ note("Code gọi XPath này bằng mã định danh, nên mã không đổi được. Đổi giá trị ở đây có hiệu lực ngay, không cần sửa code.", "blue") }}
     {% else %}
-    {{ field("code", "Mã định danh", value=form.code, required=True, error=errors.code, placeholder="gmail.login.email_input", autocomplete="off", help="Chữ thường không dấu, số và dấu gạch dưới; các đoạn cách nhau bằng dấu chấm, ví dụ gmail.login.email_input. Không đổi được sau khi tạo.", attrs={"autofocus": True, "spellcheck": "false"}) }}
+    {{ field("group", "Nhóm", value=form.group, required=True, error=errors.group, placeholder="gmail", autocomplete="off", help="Chữ thường không dấu, số và dấu gạch dưới, ví dụ gmail. Mã định danh được sinh từ nhóm và mô tả, không đổi được sau khi tạo.", attrs={"autofocus": True, "spellcheck": "false"}) }}
     {% endif %}
     {{ field("value", "Giá trị XPath", value=form.value, type="textarea", required=True, error=errors.value, placeholder="//input[@type='email']", help="XPath 1.0, ví dụ //input[@type='email'].", attrs={"class": "mono", "spellcheck": "false", "autocomplete": "off"}) }}
-    {{ field("description", "Mô tả", value=form.description, error=errors.description, placeholder="Ô nhập email ở bước đăng nhập đầu tiên", autocomplete="off") }}
+    {{ field("description", "Mô tả", value=form.description, required=not xpath, error=errors.description, placeholder="Ô nhập email ở bước đăng nhập đầu tiên", autocomplete="off") }}
   </div>
   <div class="panel-f">
     {{ button("Hủy", attrs={"data-panel-close": ""}) }}

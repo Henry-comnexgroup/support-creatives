@@ -107,11 +107,11 @@ def create(
     request: Request,
     db: DbSession,
     user: CanManage,
-    code: FormStr = "",
+    group: FormStr = "",
     value: FormStr = "",
     description: FormStr = "",
 ) -> Response:
-    form = XPathForm(code, value, description)
+    form = XPathForm(group, value, description)
     try:
         xpath = create_xpath(db, user, form)
     except XPathFormError as error:
@@ -122,7 +122,7 @@ def create(
 @router.get("/{xpath_id:int}/edit", response_class=HTMLResponse)
 def edit_panel(request: Request, db: DbSession, _user: CanManage, xpath_id: int) -> HTMLResponse:
     xpath = _get(db, xpath_id)
-    return _panel(request, XPathForm(xpath.code, xpath.value, xpath.description), xpath=xpath)
+    return _panel(request, XPathForm(xpath.group, xpath.value, xpath.description), xpath=xpath)
 
 
 @router.post("/{xpath_id:int}", response_class=HTMLResponse)
@@ -135,7 +135,7 @@ def update(
     description: FormStr = "",
 ) -> Response:
     xpath = _get(db, xpath_id)
-    form = XPathForm(xpath.code, value, description)  # the code is never read from the request
+    form = XPathForm(xpath.group, value, description)  # the code is never read from the request
     try:
         changed = update_xpath(db, user, xpath, form)
     except XPathFormError as error:

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.modules.identity import clock
 from app.modules.identity.models import User
 from app.modules.xpaths import service
-from app.modules.xpaths.models import XPath, XPathRevision
+from app.modules.xpaths.models import XPath, XPathCode, XPathRevision
 from app.modules.xpaths.service import (
     RevisionNotFound,
     XPathFilter,
@@ -16,14 +16,24 @@ from app.modules.xpaths.service import (
     XPathFormError,
     XPathNotFound,
 )
+from app.modules.xpaths.validation import XPathCodeError
 from tests.conftest import MakeUser
-from tests.integration.xpaths.conftest import EMAIL_INPUT, add_xpath
+from tests.integration.xpaths.conftest import EMAIL_INPUT, add_xpath, seed_xpath
 
 CODE = "gmail.login.email_input"
 
 
 def make(db: Session, actor: User, code: str = CODE, value: str = EMAIL_INPUT, **extra: str):  # type: ignore[no-untyped-def]
-    return service.create_xpath(db, actor, XPathForm(code, value, extra.get("description", "")))
+    """An XPath stored under a fixed code (create_xpath makes its own codes)."""
+    return seed_xpath(db, actor, code, value, extra.get("description", ""))
+
+
+def create(
+    db: Session, actor: User, group: str = "gmail", description: str = "Ô nhập email", **v: str
+):  # type: ignore[no-untyped-def]
+    return service.create_xpath(
+        db, actor, XPathForm(group, v.get("value", EMAIL_INPUT), description)
+    )
 
 
 def revisions(db: Session, xpath: XPath) -> list[str]:
@@ -41,25 +51,125 @@ def later(monkeypatch: pytest.MonkeyPatch, hour: int) -> datetime:
 
 
 def test_create_stores_the_first_revision_and_who_made_it(db: Session, admin: User) -> None:
-    xpath = make(db, admin, description="Ô email ở bước 1")
+    xpath = create(db, admin, description="Ô nhập email")
 
-    assert (xpath.code, xpath.value, xpath.description) == (CODE, EMAIL_INPUT, "Ô email ở bước 1")
+    assert (xpath.code, xpath.value, xpath.description) == (
+        "gmail.o_nhap_email",
+        EMAIL_INPUT,
+        "Ô nhập email",
+    )
     assert xpath.updated_by_id == admin.id and xpath.group == "gmail"
     (revision,) = db.scalars(select(XPathRevision)).all()
     assert (revision.value, revision.changed_by_id) == (EMAIL_INPUT, admin.id)
+    assert db.scalars(select(XPathCode.code)).all() == ["gmail.o_nhap_email"]
 
 
-def test_code_and_value_are_trimmed(db: Session, admin: User) -> None:
-    xpath = make(db, admin, code="  gmail.login.next \n", value="  //button  ")
+def test_group_description_and_value_are_trimmed(db: Session, admin: User) -> None:
+    xpath = create(db, admin, group="  gmail \n", description="  Nút tiếp theo ", value=" //b  ")
 
-    assert (xpath.code, xpath.value) == ("gmail.login.next", "//button")
+    assert (xpath.code, xpath.value, xpath.description) == (
+        "gmail.nut_tiep_theo",
+        "//b",
+        "Nút tiếp theo",
+    )
+
+
+def test_the_same_group_and_description_get_numbered_codes(db: Session, admin: User) -> None:
+    codes = [create(db, admin).code for _ in range(3)]
+
+    assert codes == ["gmail.o_nhap_email", "gmail.o_nhap_email_2", "gmail.o_nhap_email_3"]
+
+
+def test_a_deleted_code_is_never_issued_again(db: Session, admin: User) -> None:
+    create(db, admin)
+    second = create(db, admin)
+    service.delete_xpath(db, second)
+
+    third = create(db, admin)
+
+    assert second.code == "gmail.o_nhap_email_2" and third.code == "gmail.o_nhap_email_3"
+    assert "gmail.o_nhap_email_2" in db.scalars(select(XPathCode.code)).all()
+
+
+def test_the_first_code_of_a_deleted_xpath_is_not_reused_either(db: Session, admin: User) -> None:
+    first = create(db, admin)
+    service.delete_xpath(db, first)
+
+    assert create(db, admin).code == "gmail.o_nhap_email_2"
+
+
+def test_a_code_taken_meanwhile_moves_on_to_the_next(
+    db: Session, admin: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make(db, admin, code="gmail.o_nhap_email")
+    real = service.propose_code
+    asked: list[str] = []
+
+    def stale_first(db: Session, group: str, description: str) -> str:
+        asked.append("x")
+        # the first answer was true a moment ago; another admin has taken it since
+        return "gmail.o_nhap_email" if len(asked) == 1 else real(db, group, description)
+
+    monkeypatch.setattr(service, "propose_code", stale_first)
+
+    xpath = create(db, admin)
+
+    assert xpath.code == "gmail.o_nhap_email_2" and len(asked) == 2
+    assert len(db.scalars(select(XPath)).all()) == 2
+
+
+def test_it_gives_up_after_many_collisions_and_stores_nothing(
+    db: Session, admin: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make(db, admin, code="gmail.o_nhap_email")
+    monkeypatch.setattr(service, "propose_code", lambda *_: "gmail.o_nhap_email")
+
+    with pytest.raises(XPathFormError) as error:
+        create(db, admin)
+
+    assert "group" in error.value.errors
+    assert len(db.scalars(select(XPath)).all()) == 1
+
+
+def test_a_code_in_xpaths_but_not_in_the_register_is_still_skipped(
+    db: Session, admin: User
+) -> None:
+    db.add(XPath(code="gmail.o_nhap_email", value="//a"))
+    db.commit()
+
+    assert service.propose_code(db, "gmail", "Ô nhập email") == "gmail.o_nhap_email_2"
+
+
+def test_propose_code_changes_nothing(db: Session, admin: User) -> None:
+    assert service.propose_code(db, "gmail", "Ô nhập email") == "gmail.o_nhap_email"
+    assert db.scalar(select(XPathCode)) is None
+
+
+def test_propose_code_refuses_a_bad_group(db: Session) -> None:
+    with pytest.raises(XPathCodeError):
+        service.propose_code(db, "Gmail", "x")
+
+
+def test_a_generated_code_still_goes_through_validate_code(
+    db: Session, admin: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(service, "propose_code", lambda *_: "Sai.Ma")
+
+    with pytest.raises(XPathFormError) as error:
+        create(db, admin)
+
+    assert "Mã định danh gồm chữ thường" in error.value.errors["group"]
+    assert db.scalar(select(XPath)) is None and db.scalar(select(XPathCode)) is None
 
 
 @pytest.mark.parametrize(
     ("values", "field", "message"),
     [
-        ({"code": ""}, "code", "Nhập mã định danh."),
-        ({"code": "Gmail.Login"}, "code", "Mã định danh gồm chữ thường"),
+        ({"group": ""}, "group", "Nhập nhóm"),
+        ({"group": "Gmail"}, "group", "Nhóm gồm chữ thường"),
+        ({"group": "gmail.login"}, "group", "Nhóm gồm chữ thường"),
+        ({"description": ""}, "description", "Nhập mô tả, mã định danh được sinh từ mô tả."),
+        ({"description": "  "}, "description", "Nhập mô tả"),
         ({"value": ""}, "value", "Nhập giá trị XPath."),
         ({"value": "//div["}, "value", "Cú pháp XPath không đúng"),
         ({"value": "//a[lower-case(.)='x']"}, "value", "Hàm lower-case()"),
@@ -69,30 +179,21 @@ def test_code_and_value_are_trimmed(db: Session, admin: User) -> None:
 def test_validation_errors_per_field_and_nothing_is_stored(
     db: Session, admin: User, values: dict[str, str], field: str, message: str
 ) -> None:
-    form = XPathForm(**({"code": CODE, "value": EMAIL_INPUT, "description": ""} | values))
+    form = XPathForm(**({"group": "gmail", "value": EMAIL_INPUT, "description": "Ô"} | values))
 
     with pytest.raises(XPathFormError) as error:
         service.create_xpath(db, admin, form)
 
     assert message in error.value.errors[field]
     assert db.scalar(select(XPath)) is None and db.scalar(select(XPathRevision)) is None
+    assert db.scalar(select(XPathCode)) is None
 
 
 def test_every_error_is_reported_at_once(db: Session, admin: User) -> None:
     with pytest.raises(XPathFormError) as error:
-        service.create_xpath(db, admin, XPathForm("sai", "//div[", "x" * 501))
+        service.create_xpath(db, admin, XPathForm("Sai", "//div[", ""))
 
-    assert set(error.value.errors) == {"code", "value", "description"}
-
-
-def test_a_code_in_use_is_refused(db: Session, admin: User) -> None:
-    make(db, admin)
-
-    with pytest.raises(XPathFormError) as error:
-        make(db, admin, value="//other")
-
-    assert error.value.errors == {"code": "Mã định danh này đã có."}
-    assert db.scalars(select(XPath)).one().value == EMAIL_INPUT
+    assert set(error.value.errors) == {"group", "value", "description"}
 
 
 # ---------- update ----------
