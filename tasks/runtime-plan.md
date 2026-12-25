@@ -80,7 +80,7 @@ migration. `profiles` do session khác làm trên `feat/profiles`. Runtime rebas
 
 ### Phase 2: Trình duyệt thật
 
-- [ ] Task 5: `CamoucatLauncher` + test Linux (qua proxy, cookie và fingerprint còn sau khi mở lại, proxy chết, chụp màn hình, đo RAM)
+- [x] Task 5: `CamoucatLauncher` + test Linux (qua proxy, cookie và fingerprint còn sau khi mở lại, proxy chết, chụp màn hình, đo RAM)
 
 ### Checkpoint 2
 

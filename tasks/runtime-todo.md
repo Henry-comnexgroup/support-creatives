@@ -158,8 +158,8 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Các test Linux trên xanh trong image test (`--network none`).
-- [ ] Ghi số RAM đo được; số đo cách xa ngưỡng 1024 MB thì ghi chú để báo bạn.
+- [x] Các test Linux trên xanh trong image test (`--network none`).
+- [x] Ghi số RAM đo được; số đo cách xa ngưỡng 1024 MB thì ghi chú để báo bạn.
 
 **Verification:** lệnh Test Linux ở đầu file; gate xanh trên Windows (test Linux tự bỏ qua).
 
