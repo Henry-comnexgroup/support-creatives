@@ -121,12 +121,12 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
 
 ### Phase 2: cần D34 Task 1 và Task 9
 
-- [ ] Task 3: `import_and_check(check_known_schemes=True)`: kiểm dòng có loại, kiểm lại proxy đã có, trả id (phụ thuộc D34 Task 9)
+- [x] Task 3: `import_and_check(check_known_schemes=True)`: kiểm dòng có loại, kiểm lại proxy đã có, trả id (phụ thuộc D34 Task 9)
 - [x] Task 4: Tự chọn proxy đếm theo số Gmail (phụ thuộc D34 Task 1)
 
 ### Checkpoint 2: sau Task 3–4
 
-- [ ] Gate xanh; Success Criteria 3 của spec có test; test của D34 vẫn xanh với cách đếm mới
+- [x] Gate xanh; Success Criteria 3 của spec có test; test của D34 vẫn xanh với cách đếm mới
 
 ### Phase 3: panel nhập (cần D34 Task 11–12)
 

@@ -88,10 +88,10 @@ Một `Semaphore(proxy_check_concurrency)` cho mọi lần dò/kiểm. Trả `Im
 
 **Acceptance criteria:**
 
-- [ ] Kho có proxy X ("Chưa kiểm tra"); dán X (không loại), Y `http://` sống, Z `http://127.0.0.1:<cổng đóng>` → X được kiểm lại
+- [x] Kho có proxy X ("Chưa kiểm tra"); dán X (không loại), Y `http://` sống, Z `http://127.0.0.1:<cổng đóng>` → X được kiểm lại
       và đếm trùng, Y thêm "Hoạt động", Z thêm "Lỗi"; `ids` = [X, Y, Z], `new_ids` = [Y, Z], `alive` 2, `dead` 1 (Success Criteria 3).
-- [ ] Hai dòng cùng một proxy trong một lần dán → một id, một lần kiểm.
-- [ ] Không có tới quá `proxy_check_concurrency` lần dò/kiểm cùng lúc (đếm bằng checker giả); `errors` không chứa mật khẩu.
+- [x] Hai dòng cùng một proxy trong một lần dán → một id, một lần kiểm.
+- [x] Không có tới quá `proxy_check_concurrency` lần dò/kiểm cùng lúc (đếm bằng checker giả); `errors` không chứa mật khẩu.
 
 **Verification:** `uv run pytest tests/integration/proxies/test_import_check.py -q`; gate xanh.
 
@@ -126,7 +126,7 @@ code) đếm số `ProfileGmailAccount` của các profile dùng proxy đó thay
 
 ### Checkpoint 2: sau Task 3–4
 
-- [ ] Gate xanh; test của D34 vẫn xanh
+- [x] Gate xanh; test của D34 vẫn xanh
 - [ ] Nếu D34 chưa commit Task 11–12 thì theo dõi nhánh D34 rồi làm tiếp
 
 ---

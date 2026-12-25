@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.crypto import Cipher
 from app.modules.identity import clock
+from app.modules.proxies import checker
 from app.modules.proxies.checker import (
     AUTO,
     NOT_DETECTED,
@@ -235,14 +236,22 @@ def import_proxies(db: Session, cipher: Cipher, text: str, default_scheme: str) 
     return import_parsed(db, cipher, parse_many(text, default_scheme))  # raises over the line limit
 
 
-async def import_and_check(state: Any, parsed: ParseResult) -> ImportResult:
+async def import_and_check(
+    state: Any, parsed: ParseResult, *, check_known_schemes: bool = False
+) -> ImportResult:
     """Add the pasted proxies; an "auto" line gets the first type that works and keeps that check.
 
     `state` is the app state (settings, geoip, sessionmaker, cipher). An "auto" line where no type
     works becomes an error line: a proxy cannot be stored without its type. Lines naming their type
-    are stored unchecked.
+    are stored unchecked, unless `check_known_schemes` (D35, proxies pasted with Gmail accounts):
+    then every line is checked, and a line naming a stored proxy (of any type when the line names
+    none) checks that proxy again with its stored type and login. At most
+    `proxy_check_concurrency` proxies are checked at once.
     """
-    checks = await _detect_auto(state, parsed)
+    stored: dict[int, str] = {}
+    if check_known_schemes:
+        stored = await run_in_threadpool(_match_stored, state, parsed)
+    checks = await _check_lines(state, parsed, stored, check_all=check_known_schemes)
 
     def save() -> ImportResult:
         with state.sessionmaker() as db:
@@ -251,41 +260,81 @@ async def import_and_check(state: Any, parsed: ParseResult) -> ImportResult:
     return await run_in_threadpool(save)
 
 
-async def _detect_auto(state: Any, parsed: ParseResult) -> dict[int, CheckResult]:
-    """Replace every "auto" type in `parsed` by the one that works; returns that check by line."""
-    pending = {
-        (item.host, item.port, item.username, item.password)
-        for _number, item in parsed.items
-        if item.scheme == AUTO
-    }
-    if not pending:
-        return {}
+def _match_stored(state: Any, parsed: ParseResult) -> dict[int, str]:
+    """Lines naming a stored proxy take its type; returns that proxy's checker URL by line."""
+    urls: dict[int, str] = {}
+    kept: list[tuple[int, ParsedProxy]] = []
+    with state.sessionmaker() as db:
+        for number, item in parsed.items:
+            scheme = None if item.scheme == AUTO else item.scheme
+            found = find_existing(db, item.host, item.port, item.username, scheme)
+            if found is not None:
+                item = replace(item, scheme=found.scheme)
+                urls[number] = proxy_url(found, state.cipher)
+            kept.append((number, item))
+    parsed.items = kept
+    return urls
+
+
+async def _check_lines(
+    state: Any, parsed: ParseResult, stored: Mapping[int, str], *, check_all: bool
+) -> dict[int, CheckResult]:
+    """Check the lines that need it, each proxy once; returns each line's check.
+
+    "auto" lines get the type that works (lines where none does move to `parsed.errors`); with
+    `check_all`, lines with a type are checked too, through `stored` URLs for stored proxies.
+    """
     settings = state.settings
     gate = asyncio.Semaphore(settings.proxy_check_concurrency)
-    found: dict[tuple[str, int, str, str], tuple[str | None, CheckResult]] = {}
+    done: dict[tuple[str, ...], tuple[str | None, CheckResult]] = {}
 
-    async def one(key: tuple[str, int, str, str]) -> None:
+    def target(number: int, item: ParsedProxy) -> tuple[str, ...] | None:
+        if number in stored:
+            return ("url", stored[number])
+        if item.scheme == AUTO:
+            return ("auto", item.host, str(item.port), item.username, item.password)
+        return ("url", endpoint_url_of(item)) if check_all else None
+
+    async def one(key: tuple[str, ...]) -> None:
         async with gate:
-            found[key] = await detect_scheme(
-                *key,
-                url=settings.proxy_check_url,
-                timeout=settings.proxy_check_timeout,
-                geoip=state.geoip,
-            )
+            if key[0] == "auto":
+                _kind, host, port, username, password = key
+                done[key] = await detect_scheme(
+                    host,
+                    int(port),
+                    username,
+                    password,
+                    url=settings.proxy_check_url,
+                    timeout=settings.proxy_check_timeout,
+                    geoip=state.geoip,
+                )
+            else:
+                result = await checker.check(
+                    key[1],
+                    url=settings.proxy_check_url,
+                    timeout=settings.proxy_check_timeout,
+                    geoip=state.geoip,
+                )
+                done[key] = (None, result)
 
-    await asyncio.gather(*(one(key) for key in pending))
+    targets = {number: target(number, item) for number, item in parsed.items}
+    await asyncio.gather(*(one(key) for key in {k for k in targets.values() if k is not None}))
     checks: dict[int, CheckResult] = {}
     kept: list[tuple[int, ParsedProxy]] = []
     for number, item in parsed.items:
-        if item.scheme != AUTO:
+        key = targets[number]
+        if key is None:
             kept.append((number, item))
             continue
-        scheme, check = found[(item.host, item.port, item.username, item.password)]
-        if scheme is None:
-            parsed.errors.append((number, f"{item.host}:{item.port}", check.error or NOT_DETECTED))
+        scheme, result = done[key]
+        if item.scheme != AUTO:
+            kept.append((number, item))
+        elif scheme is None:
+            parsed.errors.append((number, f"{item.host}:{item.port}", result.error or NOT_DETECTED))
+            continue
         else:
             kept.append((number, replace(item, scheme=scheme)))
-            checks[number] = check
+        checks[number] = result
     parsed.items = kept
     parsed.errors.sort()
     return checks
@@ -300,48 +349,37 @@ def import_parsed(
     """Add every readable line; duplicates (stored or repeated in the paste) are only counted.
 
     `checks` holds, by line number, a check already made for a line; it is stored on the proxy
-    that line adds. `ids` lists every proxy the paste names, stored or new, once, in line order.
+    that line adds or names. `ids` lists every proxy the paste names, stored or new, once, in
+    line order.
     """
     checks = checks or {}
     result = ImportResult(errors=parsed.errors)
     named: dict[tuple[str, str, int, str], int] = {}
     for number, item in parsed.items:
         key = (item.scheme, item.host, item.port, item.username)
-        known = named.get(key)
-        if known is None:
-            known = _endpoint_id(db, *key)
-        if known is not None:
+        if key in named:
             result.duplicates += 1
-            if key not in named:
-                result.ids.append(known)
-            named[key] = known
             continue
-        proxy = _from_parsed(item, cipher)
+        found = find_existing(db, item.host, item.port, item.username, item.scheme)
+        if found is not None:
+            result.duplicates += 1
+            proxy = found
+        else:
+            proxy = _from_parsed(item, cipher)
+            db.add(proxy)
+            db.flush()
+            result.new_ids.append(proxy.id)
+            result.added += 1
         if (check := checks.get(number)) is not None:
             _apply(proxy, check)
             if check.ok:
                 result.alive += 1
             else:
                 result.dead += 1
-        db.add(proxy)
-        db.flush()
         named[key] = proxy.id
         result.ids.append(proxy.id)
-        result.new_ids.append(proxy.id)
-        result.added += 1
     db.commit()
     return result
-
-
-def _endpoint_id(db: Session, scheme: str, host: str, port: int, username: str) -> int | None:
-    return db.scalar(
-        select(Proxy.id).where(
-            Proxy.scheme == scheme,
-            Proxy.host == host,
-            Proxy.port == port,
-            Proxy.username == username,
-        )
-    )
 
 
 def _from_parsed(item: ParsedProxy, cipher: Cipher) -> Proxy:
