@@ -141,6 +141,8 @@ xem màn hình; không có quyền này vẫn thấy cột trạng thái nhưng 
 - **Proxy:** profile có proxy thì app kiểm tra proxy trước khi mở. Proxy lỗi thì **không mở**: ô ghi "Không mở được", lý do
   nằm trong tooltip khi rê chuột. Profile **không gán proxy** vẫn mở, chạy bằng IP của chính máy chủ, và ô ghi
   "Đang chạy · IP máy".
+  - Proxy **SOCKS5 có tên đăng nhập/mật khẩu** dùng được (D21). Firefox không tự gửi mật khẩu SOCKS5; app trao mật khẩu
+    cho trình duyệt qua cơ chế có sẵn của Camoucat ngay sau khi mở, trang web không thấy nó, và tên miền do proxy tra.
 - **Tài nguyên:** trước mỗi lần mở app kiểm tra ổ đĩa chứa `SC_DATA_DIR` còn trống ít nhất `SC_BROWSER_MIN_FREE_DISK_MB`
   (mặc định 1024 MB) và `/dev/shm` còn trống ít nhất `SC_BROWSER_MIN_FREE_SHM_MB` (mặc định 256 MB); thiếu thì không mở và
   nói rõ thiếu gì. `/dev/shm` của container là 1 GB (`shm_size` trong `compose.yaml`).

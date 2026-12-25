@@ -388,3 +388,72 @@ def test_closing_while_an_action_waits_on_a_page_gives_profile_closed(tmp_path: 
             assert runtime.status(1) is None
         finally:
             runtime.shutdown(timeout_each=10)
+
+
+# ----- D21: SOCKS5 with a password, and the proxy path really taken -----
+
+# Firefox does not send loopback traffic to a proxy unless told to; without this the page loads
+# directly and a proxy test proves nothing.
+THROUGH_PROXY_FOR_LOOPBACK = {"network.proxy.allow_hijacking_localhost": True}
+
+
+def proxied_options(tmp_path: Path, proxy: dict) -> dict:
+    options = camoucat_options(make_spec(tmp_path, proxy), proxies.GEOIP_KNOWN_IP, settings())
+    options["firefox_user_prefs"] = {
+        **options.get("firefox_user_prefs", {}),
+        **THROUGH_PROXY_FOR_LOOPBACK,
+    }
+    return options
+
+
+def load_through(options: dict, url: str) -> str:
+    """Open a browser with `options`, load `url`; the page's text, or "ERROR <message>"."""
+    result: list[str] = []
+
+    async def scenario(launcher: CamoucatLauncher) -> None:
+        handle = await launcher.launch(options)
+        try:
+            page = handle.context.pages[-1]
+            await page.goto(url, timeout=20000)
+            result.append(await page.inner_text("body"))
+        except Exception as error:
+            result.append(f"ERROR {str(error).splitlines()[0]}")
+        finally:
+            await handle.close()
+
+    run(scenario)
+    return result[0]
+
+
+def test_socks5_with_a_password_loads_through_the_proxy_by_name(tmp_path: Path) -> None:
+    connects: list[str] = []
+    with page_server() as (site, site_seen), proxies.socks5_proxy(("u21", "p21"), connects) as port:
+        proxy = {"server": f"socks5://127.0.0.1:{port}", "username": "u21", "password": "p21"}
+
+        text = load_through(proxied_options(tmp_path, proxy), f"http://localhost:{site}/socks")
+
+    assert text == "Xin chao", text
+    assert "/socks" in site_seen
+    assert f"domain localhost:{site}" in connects  # the proxy resolves names, not the machine
+
+
+def test_control_without_the_login_the_same_proxy_refuses(tmp_path: Path) -> None:
+    """Shows the page above really went through the proxy: no login, no page."""
+    with page_server() as (site, site_seen), proxies.socks5_proxy(("u21", "p21")) as port:
+        proxy = {"server": f"socks5://127.0.0.1:{port}"}
+
+        text = load_through(proxied_options(tmp_path, proxy), f"http://localhost:{site}/control")
+
+    assert text.startswith("ERROR"), text
+    assert "/control" not in site_seen
+
+
+def test_http_proxy_with_a_password_loads_through_the_proxy(tmp_path: Path) -> None:
+    forwarded: list[str] = []
+    with page_server() as (site, _seen), proxies.http_proxy(("u21", "p21"), forwarded) as port:
+        proxy = {"server": f"http://127.0.0.1:{port}", "username": "u21", "password": "p21"}
+
+        text = load_through(proxied_options(tmp_path, proxy), f"http://localhost:{site}/http")
+
+    assert text == "Xin chao", text
+    assert any("/http" in target for target in forwarded), forwarded

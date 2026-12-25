@@ -19,11 +19,11 @@ Plan: `tasks/runtime-d21-plan.md`. Lệnh chung như `tasks/runtime-d20-todo.md`
 
 **Acceptance criteria:**
 
-- [ ] Qua proxy SOCKS5 giả bắt buộc mật khẩu (trang 127.0.0.2, `allow_hijacking_localhost`): trang tải được; proxy giả nhận
+- [x] Qua proxy SOCKS5 giả bắt buộc mật khẩu (trang 127.0.0.2, `allow_hijacking_localhost`): trang tải được; proxy giả nhận
   CONNECT theo tên miền.
-- [ ] Đối chứng: không gắn script thì cùng proxy đó báo lỗi.
-- [ ] Proxy HTTP có mật khẩu: trang tải được, proxy giả ghi nhận request.
-- [ ] README mục "Trình duyệt": proxy SOCKS5 có mật khẩu dùng được.
+- [x] Đối chứng: không gắn script thì cùng proxy đó báo lỗi.
+- [x] Proxy HTTP có mật khẩu: trang tải được, proxy giả ghi nhận request.
+- [x] README mục "Trình duyệt": proxy SOCKS5 có mật khẩu dùng được.
 
 **Verification:** image test Linux xanh, gate xanh.
 
