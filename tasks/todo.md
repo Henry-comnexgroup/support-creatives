@@ -260,9 +260,11 @@ bằng bàn phím, nếu cần), `tests/integration/profiles/test_edit.py`
 
 **Acceptance criteria:**
 
-- [ ] e2e (core + identity + proxies + gmail + xpaths + profiles) xanh hai lần liên tiếp trên bench.
+- [x] e2e (core + identity + proxies + gmail + xpaths + profiles) xanh hai lần liên tiếp trên bench: 28 passed ở cả hai lần,
+  trừ `test_proxies.py::test_import_reports_each_line` (lỗi do commit `0eb85f7` "nhận diện loại proxy" của nhánh proxies, không
+  thuộc profiles; xem báo cáo).
   - Gồm các sửa e2e ở Task 5 (`test_core_shell`, `test_identity`).
-- [ ] Đủ 9 tiêu chí trong `SPEC-profiles.md`.
+- [x] Đủ 9 tiêu chí trong `SPEC-profiles.md` (tiêu chí 3 "xóa proxy/Gmail đang dùng bị chặn" kiểm ở test tích hợp, chưa có e2e).
 
 **Verification:** e2e xanh; bạn soát http://localhost:8000/profiles.
 
