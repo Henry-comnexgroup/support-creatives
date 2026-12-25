@@ -65,7 +65,7 @@ def test_a_handler_without_applies_takes_every_conversation(
         unregister()
 
     assert [m.body for m in received] == ["ai cũng nhận"]
-    assert service.outgoing_handlers() == ()
+    assert received.append not in service.outgoing_handlers()
 
 
 def test_the_note_is_kept_while_sending_and_cleared_after(app: FastAPI, db: Session) -> None:

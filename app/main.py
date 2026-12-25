@@ -32,6 +32,11 @@ def configure_logging(level: str) -> None:
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    for hook in list(app.state.startup_hooks):
+        try:
+            hook()
+        except Exception:
+            logging.getLogger(__name__).exception("Startup hook failed")
     yield
     for hook in list(app.state.shutdown_hooks):
         try:
@@ -60,7 +65,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.templates = create_templates()
     app.state.nav = NavRegistry()
     app.state.context_processors = []
-    # Modules append callables run at shutdown, in order, before the engine is disposed.
+    # Modules append callables run at startup (background workers) and at shutdown, in order, before
+    # the engine is disposed.
+    startup_hooks: list[Callable[[], None]] = []
+    app.state.startup_hooks = startup_hooks
     shutdown_hooks: list[Callable[[], None]] = []
     app.state.shutdown_hooks = shutdown_hooks
     register_all(app)

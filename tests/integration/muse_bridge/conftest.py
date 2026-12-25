@@ -1,7 +1,10 @@
 """muse-bridge: Gmail usable for Muse, an app with a tool-muse token, the in-memory tool-muse."""
 
+import io
 from collections.abc import Iterator
+from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -72,3 +75,59 @@ def logins(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[int]]:
 @pytest.fixture
 def fake_tool_muse() -> FakeToolMuse:
     return FakeToolMuse()
+
+
+FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "media"
+COOKIES = [{"name": "hatch_sess", "value": "s", "domain": ".muse.ai", "path": "/"}]
+
+
+@pytest.fixture(autouse=True)
+def _app_shutdown(app: FastAPI) -> Iterator[None]:
+    """Run the app's shutdown hooks after each test, so its chat handlers do not linger."""
+    yield
+    for hook in list(app.state.shutdown_hooks):
+        hook()
+
+
+@dataclass
+class Bridge:
+    app: FastAPI
+    fake: FakeToolMuse
+    logins: list[int]
+    stages: list[str]
+
+    def drain(self) -> None:
+        from app.modules.muse_bridge.worker import worker_of
+
+        worker_of(self.app).drain()
+
+
+@pytest.fixture
+def bridge(
+    muse_on: FastAPI, fake_tool_muse: FakeToolMuse, monkeypatch: pytest.MonkeyPatch
+) -> Bridge:
+    """muse-login gives cookies at once (no browser); tool-muse is the in-memory fake. The worker's
+    threads stay off (TestClient runs the startup hooks): tests drain its queue themselves."""
+    from app.modules.muse_bridge.worker import worker_of
+
+    muse_on.state.startup_hooks.remove(worker_of(muse_on).start)
+    muse_on.state.tool_muse_transport = fake_tool_muse.transport()
+    state = Bridge(muse_on, fake_tool_muse, [], [])
+
+    def ensure_cookies(app, gmail_id, on_stage=None):  # type: ignore[no-untyped-def]
+        state.logins.append(gmail_id)
+        if on_stage is not None:
+            on_stage(f"Đang đăng nhập Muse bằng Gmail {gmail_id}")
+            state.stages.append("login")
+        return COOKIES
+
+    monkeypatch.setattr("app.modules.muse_login.service.ensure_cookies", ensure_cookies)
+    return state
+
+
+def store(app: FastAPI, name: str = "photo.jpg", fixture: str = "photo.jpg") -> int:
+    from app.modules.media.service import store_file
+
+    data = (FIXTURES / fixture).read_bytes() + name.encode()  # unique content per name
+    with app.state.sessionmaker() as db:
+        return store_file(db, app.state.settings, io.BytesIO(data), name, source="upload").item.id
