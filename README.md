@@ -71,21 +71,29 @@ chứa nguyên văn cookie, token, `Authorization` và body của các request (
 
 - Cột **Sniff** trên `/profiles` (quyền `sniffing.run`; tải và xóa file cần `sniffing.download`; **chỉ `admin` có theo mặc
   định**, không cấp cho `member`). Mở trình duyệt của profile, bấm "Bắt đầu Sniff", thao tác trên web, rồi "Dừng Sniff".
+- **WebSocket:** chỉ ghi được WebSocket mở **sau** lúc bấm "Bắt đầu Sniff". Trang mở WebSocket ngay khi tải (chat, AI, ứng dụng
+  thời gian thực) thì bấm "Bắt đầu Sniff" rồi **tải lại trang (F5)**, sau đó mới thao tác. Nút có ghi gợi ý này khi rê chuột.
 - Tắt trình duyệt (hay trình duyệt tự đóng, hay app tắt) khi đang ghi thì file vẫn được chốt, giữ những gì đã ghi. Tắt từ
   nút của app thì có hộp xác nhận.
 - Nút "Các lần sniff" (icon file) mở panel: tải file, xóa từng file, hoặc "Xóa tất cả". File đang ghi không tải và không xóa
   được. Không có tự dọn: bạn xóa thì xóa hết.
-- File ở `<SC_DATA_DIR>/sniffs/<id profile>/<YYYYmmdd-HHMMSS>.jsonl`, mỗi dòng một JSON: dòng đầu `meta`, mỗi request một
-  `entry` (method, url, header, `post_data`, status, header response, body), dòng cuối `end` (lý do dừng, số entry, số bị bỏ).
-  Đọc bằng `jq`, hoặc Python: `[json.loads(l) for l in open(f, encoding="utf-8")]`.
-  - Body chữ (JSON, HTML, form, text) ghi nguyên văn, cắt ở `SC_SNIFF_MAX_BODY_KB` (mặc định 1024). Ảnh, font, video chỉ ghi
-    `mime` và `body_size`.
+- File ở `<SC_DATA_DIR>/sniffs/<id profile>/<YYYYmmdd-HHMMSS>.jsonl`, mỗi dòng một JSON: dòng đầu `meta` (`version: 2`), mỗi
+  request một `entry` (method, url, header, `post_data`, status, header response, body), dòng cuối `end` (lý do dừng, số
+  entry, `ws_frames`, số bị bỏ). Đọc bằng `jq`, hoặc Python: `[json.loads(l) for l in open(f, encoding="utf-8")]`.
+  - WebSocket: lúc mở là một `entry` có `resource_type: "websocket"` (chỉ có URL). Mỗi frame là một dòng `ws_frame` với `ws_id`
+    (trỏ `id` của dòng mở), `direction` (`sent`/`received`), `payload`, `payload_encoding` (`text`, hoặc `base64` cho frame
+    nhị phân), `payload_size`, `payload_truncated`; thêm `ws_error` khi lỗi và `ws_close` khi đóng. Frame của một kết nối:
+    `jq -c 'select(.type=="ws_frame" and .ws_id==9)' file.jsonl`.
+  - Body chữ (JSON, HTML, form, text) ghi nguyên văn, cắt ở `SC_SNIFF_MAX_BODY_KB` (mặc định 1024); một frame WebSocket cũng
+    cắt ở mức này. Ảnh, font, video chỉ ghi `mime` và `body_size`.
   - Redirect: mỗi chặng là một entry, `redirected_from` trỏ tới `id` của chặng trước. Request lỗi có `response: null` và
     `failure`.
-  - File vượt `SC_SNIFF_MAX_FILE_MB` (200) thì tự dừng; hàng chờ ghi đầy (`SC_SNIFF_QUEUE_MAX`, 2000) thì bỏ entry mới và đếm
-    vào `dropped`.
-- **Không thấy:** request của service worker và của `fetch` trong worker (Firefox không báo chúng), và nội dung từng frame
-  WebSocket (chỉ ghi lúc mở kết nối). Trang dùng service worker để cache sẽ thiếu request trong file.
+  - File vượt `SC_SNIFF_MAX_FILE_MB` (200) thì tự dừng; hàng chờ ghi đầy (`SC_SNIFF_QUEUE_MAX`, 2000) thì bỏ dòng mới (entry
+    hay frame) và đếm vào `dropped`.
+  - File cũ `version: 1` (trước D25) không có frame; panel hiện "—" ở cột "Frame WS".
+- **Không thấy:** request của service worker và của `fetch` trong worker (Firefox không báo chúng); trang dùng service worker
+  để cache sẽ thiếu request trong file. WebSocket mở trong worker thì vẫn thấy. Header bắt tay của WebSocket cũng không có
+  (Playwright không cho xem).
 - Chi tiết: [`SPEC-sniffing.md`](SPEC-sniffing.md).
 
 ## Proxy

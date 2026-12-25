@@ -188,11 +188,11 @@ Mục Sniffing của `README.md`:
 
 **Acceptance criteria:**
 
-- [ ] README khớp spec D25 và kết quả Task 10. Không còn câu nói WebSocket chỉ ghi lúc mở.
+- [x] README khớp spec D25 và kết quả Task 10. Không còn câu nói WebSocket chỉ ghi lúc mở.
 
 **Verification:**
 
-- [ ] Đọc lại mục Sniffing; gate xanh
+- [x] Đọc lại mục Sniffing; gate xanh
 
 **Dependencies:** Task 10, 11, 12
 

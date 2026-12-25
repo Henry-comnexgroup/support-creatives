@@ -85,7 +85,7 @@ Task 11 và 12 không phụ thuộc nhau. Làm tuần tự trong một session v
 ### Phase B: Thấy được trong app
 - [x] Task 11: Panel "Các lần sniff" hiện số frame WS (store, routes, `_files.html`)
 - [x] Task 12: Ô "Sniff" hiện số frame, nút "Bắt đầu Sniff" gợi ý tải lại trang
-- [ ] Task 13: README
+- [x] Task 13: README
 
 ### Checkpoint B
 - [ ] Gate xanh, coverage ≥ 80%; test Linux xanh; mọi thứ đã commit
