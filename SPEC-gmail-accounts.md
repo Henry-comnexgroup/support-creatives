@@ -87,13 +87,15 @@ Menu "Gmail" ở nhóm chính, cần quyền `gmail.view`.
   - email khôi phục
   - 2FA: "Có" / "—"
   - cập nhật lúc
-  - cột "Profile" sẽ thêm khi có module `profiles`
+  - cột "Profile" (D34, do `profiles` gắn qua `AccountExtension`, cần `profiles.view`): tên profile, proxy, nút "Tạo profile" /
+    "Gắn proxy"
   - thao tác:
     - "Đăng nhập" (`gmail.reveal`): mở panel thông tin đăng nhập
     - "Sửa", "Xóa" (`gmail.manage`)
-- **Tìm và lọc:** tìm theo email, email khôi phục, ghi chú (không dấu); lọc theo trạng thái, theo có/không có 2FA.
-- **Chọn nhiều dòng:** "Đổi trạng thái đã chọn" (chọn trạng thái mới) và "Xóa đã chọn" (qua hộp xác nhận; tài khoản đang
-  gán cho profile được giữ lại và báo).
+- **Tìm và lọc:** tìm theo email, email khôi phục, ghi chú (không dấu); lọc theo trạng thái, theo có/không có 2FA; lọc
+  "Profile: Có / Chưa có" (D34, phần gắn của `profiles`).
+- **Chọn nhiều dòng:** "Đổi trạng thái đã chọn" (chọn trạng thái mới), "Tạo profile đã chọn" (D34) và "Xóa đã chọn" (qua hộp
+  xác nhận; từ D34 Gmail có profile riêng bị xóa cùng profile, tài khoản thuộc profile chung được giữ lại và báo).
 - **Panel thông tin đăng nhập** (`gmail.reveal`, phản hồi luôn `no-store`):
   - email, mật khẩu, mã dự phòng, email và số điện thoại khôi phục; mỗi thứ có nút sao chép
   - mã 2FA (khi có khóa): 6 số kèm số giây còn lại; hết chu kỳ thì tự lấy mã mới; đóng panel thì thôi lấy
@@ -101,6 +103,8 @@ Menu "Gmail" ở nhóm chính, cần quyền `gmail.view`.
     localhost, nên cần cách dự phòng)
 - **Panel thêm/sửa** (`gmail.manage`):
   - các ô: email, mật khẩu, email khôi phục, số điện thoại khôi phục, khóa 2FA, mã dự phòng, trạng thái, ghi chú
+  - (D34) panel **thêm**: các ô sau mật khẩu nằm trong mục thu gọn "Thông tin khác", tự mở khi một ô trong đó có lỗi; phần
+    "Profile và proxy" của `profiles` nằm ngay sau mật khẩu (xem `SPEC-amend-d34.md`). Panel sửa không đổi
   - khi sửa, ba ô bí mật (mật khẩu, khóa 2FA, mã dự phòng) để trống nghĩa là giữ nguyên, kèm chữ "Đã lưu" nếu đang có giá
     trị; khóa 2FA và mã dự phòng có ô "Bỏ giá trị đang lưu" (mật khẩu bắt buộc nên không bỏ được)
   - panel không hiện lại bí mật; muốn xem thì dùng panel thông tin đăng nhập
@@ -108,6 +112,7 @@ Menu "Gmail" ở nhóm chính, cần quyền `gmail.view`.
   - dán mỗi dòng một tài khoản; dòng trống và dòng bắt đầu bằng `#` bị bỏ qua
   - kết quả: số dòng thêm, số dòng trùng (bỏ qua), các dòng lỗi kèm số dòng và lý do (email sai, thiếu mật khẩu)
   - tối đa 5.000 dòng mỗi lần
+  - (D34) ô "Tạo profile và tự gắn proxy cho mỗi tài khoản mới" của `profiles`; mỗi lần nhập tự tạo tối đa 100 profile
 
 ## Hợp đồng cho module khác
 
@@ -118,6 +123,40 @@ account = get_account(db, account_id)  # None nếu không có
 # profiles đăng ký hàm đếm: 0 hoặc 1 profile đang dùng tài khoản này
 unregister = register_usage_counter(lambda db, account_id: n)
 ```
+
+### Phần gắn thêm của module khác (D34)
+
+`gmail-accounts` không import `profiles`. Module khác đăng ký một `AccountExtension` (mỗi tiến trình một lần, các hàm không giữ
+trạng thái) để gắn vào các trang `/gmail`:
+
+```python
+from app.modules.gmail_accounts.service import AccountExtension, DeletePlan, register_extension
+
+register_extension(
+    AccountExtension(
+        view_permission="profiles.view",  # thấy cột và bộ lọc
+        manage_permission="profiles.manage",  # có nút, phần của form, ô của nhập danh sách, xóa kèm
+        header="Profile",
+        cell_template="profiles/_gmail_cell.html",  # nhận `a` (GmailAccount) và `info` (RowInfo hoặc None)
+        bulk_template="profiles/_gmail_bulk.html",
+        rows=rows,  # (db, ids) -> {id: RowInfo(data, delete_confirm)}, một lần mỗi trang
+        filter_param="profile",  # ?profile=has|none, từ held_ids(db)
+        filter_label="Profile",
+        held_ids=held_ids,
+        form_template="profiles/_gmail_setup.html",  # nhận `ext_values`, `ext_errors`
+        prepare=prepare,  # async (ctx, values): kiểm phần của nó trước khi lưu, ném ExtFormError(errors)
+        after_create=after_create,  # async (ctx, CreatedAccount, prepared) -> [ExtNote], gộp vào thông báo
+        import_template="profiles/_gmail_import_option.html",
+        after_import=after_import,  # (ctx, added_ids, values) -> [dòng cho bảng kết quả]
+        before_delete=before_delete,  # (ctx, db, account) -> DeletePlan.allow() / refuse(lý do) / also(...)
+        bulk_delete_note="…",  # câu thêm vào hộp xác nhận "Xóa đã chọn"
+    )
+)
+```
+
+Route chỉ gọi phần gắn khi người gọi có quyền của nó. `POST /gmail` (thêm) và `POST /gmail/import` chạy async, phần database
+qua threadpool: kiểm tài khoản (`validate_new`), rồi `prepare` của từng phần gắn; có lỗi thì không lưu gì. `after_create` lỗi
+thì tài khoản vẫn còn, thông báo có câu cảnh báo. Bí mật (mật khẩu, khóa 2FA, mã dự phòng) không bao giờ được trả lại vào panel.
 
 ## Tech Stack bổ sung
 

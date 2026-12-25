@@ -1,8 +1,10 @@
 """Gmail accounts: create, edit, delete, import, reveal secrets; usage by other modules."""
 
+import contextlib
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from typing import Any
 
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
@@ -11,6 +13,7 @@ from app.crypto import Cipher
 from app.modules.gmail_accounts import totp
 from app.modules.gmail_accounts.models import STATUSES, GmailAccount
 from app.modules.gmail_accounts.parsing import MAX_PASSWORD, parse_many, valid_email
+from app.modules.identity.models import User
 from app.pagination import Page, paginate
 from app.text import search_key
 
@@ -70,6 +73,8 @@ class ImportResult:
     added: int = 0
     duplicates: int = 0
     errors: list[tuple[int, str, str]] = field(default_factory=list)
+    added_ids: list[int] = field(default_factory=list)  # the new accounts, in line order
+    notes: list[str] = field(default_factory=list)  # what extensions did with them (D34)
 
 
 # ---------- usage by other modules ----------
@@ -83,6 +88,134 @@ def register_usage_counter(counter: UsageCounter) -> Callable[[], None]:
 
 def usage_count(db: Session, account_id: int) -> int:
     return sum(counter(db, account_id) for counter in _usage_counters)
+
+
+# ---------- what other modules add to the pages (D34) ----------
+
+
+@dataclass(frozen=True, slots=True)
+class RowInfo:
+    """What an extension shows for one account: `data` goes to its cell template as `info`."""
+
+    data: Any = None
+    # what the row's delete confirmation says instead of the default (needs manage permission)
+    delete_confirm: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DeletePlan:
+    """An extension's say before an account is deleted.
+
+    allow: nothing of its own goes; refuse: keep the account (`reason` is shown); also: `run`
+    removes what it keeps for the account (e.g. its own profile) just before the account goes.
+    """
+
+    kind: str  # "allow" | "refuse" | "also"
+    reason: str = ""
+    label: str = ""  # what also goes, for one account: 'profile “a@gmail.com”'
+    noun: str = ""  # what also goes, counted in a bulk delete: "profile riêng"
+    run: Callable[[Session], Any] | None = None
+
+    @classmethod
+    def allow(cls) -> "DeletePlan":
+        return cls("allow")
+
+    @classmethod
+    def refuse(cls, reason: str) -> "DeletePlan":
+        return cls("refuse", reason=reason)
+
+    @classmethod
+    def also(cls, label: str, noun: str, run: Callable[[Session], Any]) -> "DeletePlan":
+        return cls("also", label=label, noun=noun, run=run)
+
+
+@dataclass(frozen=True, slots=True)
+class ExtContext:
+    """Who asks, for an extension's hooks: `state` is app.state (sessionmaker, settings...)."""
+
+    state: Any
+    actor: User
+    permissions: frozenset[str]
+
+
+class ExtFormError(Exception):
+    """An extension's form part is wrong: field name -> message shown under it."""
+
+    def __init__(self, errors: dict[str, str]) -> None:
+        super().__init__(", ".join(errors))
+        self.errors = errors
+
+
+@dataclass(frozen=True, slots=True)
+class ExtNote:
+    """One part of the toast after adding an account; a warning turns the toast to "info"."""
+
+    text: str
+    warning: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class CreatedAccount:
+    id: int
+    email: str
+
+
+FormValues = Mapping[str, Any]
+Prepare = Callable[[ExtContext, FormValues], Awaitable[Any]]
+AfterCreate = Callable[[ExtContext, CreatedAccount, Any], Awaitable[list[ExtNote]]]
+AfterImport = Callable[[ExtContext, list[int], FormValues], list[str]]
+BeforeDelete = Callable[[ExtContext, Session, GmailAccount], DeletePlan]
+
+
+@dataclass(frozen=True, slots=True)
+class AccountExtension:
+    """What another module adds to the Gmail pages (profiles: its column and buttons).
+
+    gmail-accounts never imports the module behind it. Templates get the account as `a` and the
+    `RowInfo` from `rows` as `info` (None for accounts `rows` left out).
+    """
+
+    view_permission: str  # sees the column
+    manage_permission: str  # gets the buttons
+    header: str = ""
+    cell_template: str = ""
+    bulk_template: str = ""  # added to the bulk bar
+    rows: Callable[[Session, list[int]], dict[int, RowInfo]] | None = None  # once per page
+    # a "Có / Chưa có" filter: ?<filter_param>=has|none, from the accounts it holds
+    filter_param: str = ""
+    filter_label: str = ""
+    held_ids: Callable[[Session], frozenset[int]] | None = None
+    # the add panel: its own fields (template gets `ext_values`, `ext_errors`), checked by
+    # `prepare` before the account is saved (raise ExtFormError), then `after_create`
+    form_template: str = ""
+    prepare: Prepare | None = None
+    after_create: AfterCreate | None = None
+    # the import panel: one option (template gets `ext_values`), then `after_import` with the
+    # new accounts' ids; it returns lines for the result panel (runs in the threadpool)
+    import_template: str = ""
+    after_import: AfterImport | None = None
+    # deleting (holders of its manage permission): its plan for each account, and a sentence
+    # added to the bulk delete confirmation
+    before_delete: BeforeDelete | None = None
+    bulk_delete_note: str = ""
+
+
+_extensions: list[AccountExtension] = []
+
+
+def register_extension(extension: AccountExtension) -> Callable[[], None]:
+    """Returns a function that unregisters it (harmless to call twice)."""
+    _extensions.append(extension)
+
+    def unregister() -> None:
+        with contextlib.suppress(ValueError):
+            _extensions.remove(extension)
+
+    return unregister
+
+
+def extensions() -> list[AccountExtension]:
+    return list(_extensions)
 
 
 # ---------- secrets ----------
@@ -190,6 +323,11 @@ def _clean(
     return values
 
 
+def validate_new(db: Session, cipher: Cipher, form: GmailForm) -> None:
+    """Raise GmailFormError as create_account would, without saving anything."""
+    _clean(db, cipher, form, None)
+
+
 def create_account(db: Session, cipher: Cipher, form: GmailForm) -> GmailAccount:
     account = GmailAccount(**_clean(db, cipher, form, None))
     db.add(account)
@@ -243,13 +381,18 @@ def import_accounts(db: Session, cipher: Cipher, text: str) -> ImportResult:
     result = ImportResult(errors=parsed.errors)
     wanted = {item.email for _number, item in parsed.items}
     seen = set(db.scalars(select(GmailAccount.email).where(GmailAccount.email.in_(wanted))))
+    added: list[GmailAccount] = []
     for _number, item in parsed.items:
         if item.email in seen:
             result.duplicates += 1
             continue
         seen.add(item.email)
-        db.add(GmailAccount(email=item.email, password_encrypted=cipher.encrypt(item.password)))
+        account = GmailAccount(email=item.email, password_encrypted=cipher.encrypt(item.password))
+        db.add(account)
+        added.append(account)
         result.added += 1
+    db.flush()
+    result.added_ids = [account.id for account in added]
     db.commit()
     return result
 
@@ -263,9 +406,11 @@ class GmailFilter:
     status: str = ""
     totp: str = ""  # "yes" has a 2FA key, "no" has none
     exclude_ids: frozenset[int] = frozenset()  # never part of the result (profiles: taken accounts)
+    include_ids: frozenset[int] | None = None  # only these, when set (an extension's filter, D34)
+    extra: tuple[tuple[str, str], ...] = ()  # extension filter values the pager must keep
 
     def params(self) -> dict[str, str]:
-        return {"q": self.q, "status": self.status, "totp": self.totp}
+        return {"q": self.q, "status": self.status, "totp": self.totp, **dict(self.extra)}
 
 
 def _filtered(filters: GmailFilter) -> Select[tuple[GmailAccount]]:
@@ -282,6 +427,8 @@ def _filtered(filters: GmailFilter) -> Select[tuple[GmailAccount]]:
         stmt = stmt.where(GmailAccount.status == filters.status)
     if filters.exclude_ids:
         stmt = stmt.where(GmailAccount.id.not_in(filters.exclude_ids))
+    if filters.include_ids is not None:
+        stmt = stmt.where(GmailAccount.id.in_(filters.include_ids))
     if filters.totp == "yes":
         stmt = stmt.where(GmailAccount.totp_secret_encrypted != "")
     elif filters.totp == "no":

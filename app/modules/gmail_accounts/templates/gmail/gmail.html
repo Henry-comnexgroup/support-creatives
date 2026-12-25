@@ -13,6 +13,7 @@
   {{ search_box(value=filters.q, placeholder="Tìm email, email khôi phục, ghi chú") }}
   {{ select("status", status_options, value=filters.status, label="Trạng thái") }}
   {{ select("totp", totp_options, value=filters.totp, label="2FA") }}
+  {% for ext, value in ext_filters %}{{ select(ext.filter_param, held_options, value=value, label=ext.filter_label) }}{% endfor %}
 </form>
 {% if can("gmail.manage") %}
 {# hx-* sit on the buttons, not the form: htmx would let the delete confirmation leak into the status change #}
@@ -22,7 +23,8 @@
   <span class="sp"></span>
   {{ select("new_status", status_options[1:], label="Đổi sang") }}
   {{ button("Đổi trạng thái đã chọn", icon_name="refresh-cw", attrs={"hx-post": "/gmail/bulk-status", "hx-swap": "none", "id": "bulk-status"}) }}
-  {{ button("Xóa đã chọn", "danger", "trash-2", attrs={"hx-post": "/gmail/bulk-delete", "hx-swap": "none", "hx-confirm": "Xóa các tài khoản đã chọn? Tài khoản đang gán cho profile sẽ được giữ lại.", "data-confirm-ok": "Xóa", "id": "bulk-delete"}) }}
+  {% for ext in ext_bulk %}{% include ext.bulk_template %}{% endfor %}
+  {{ button("Xóa đã chọn", "danger", "trash-2", attrs={"hx-post": "/gmail/bulk-delete", "hx-swap": "none", "hx-confirm": bulk_delete_confirm, "data-confirm-ok": "Xóa", "id": "bulk-delete"}) }}
 </form>
 {% endif %}
 <div id="gmail-table" hx-get="/gmail" hx-include="#gmail-filters" hx-trigger="gmailChanged from:body" hx-target="this">
