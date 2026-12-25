@@ -1,6 +1,7 @@
 # Spec: sửa đổi D35 — dán nhiều proxy và nhiều Gmail một lần, tự chia proxy cho Gmail
 
-Trạng thái: **bản nháp, chờ duyệt** (2026-12-25). Nhánh `vu-diep/import-munty-email`.
+Trạng thái: **đã duyệt** ngày 2026-12-25, cả năm câu hỏi theo đề xuất. Nhánh `vu-diep/import-munty-email`, xếp chồng lên nhánh D34
+`vu-diep/xu-ly-gmail-voi-profile-proxy` (câu hỏi 1). Plan: `tasks/d35-plan.md`, `tasks/d35-todo.md`.
 
 Số D35 vì D32 là Muse, D33 là MCP, D34 là "thêm Gmail là xong" (`SPEC-amend-d34.md`, nhánh
 `vu-diep/xu-ly-gmail-voi-profile-proxy`). D35 **xây trên D34** (câu hỏi 1): D34 đã có profile riêng cho mỗi Gmail, bộ chọn proxy
@@ -256,7 +257,7 @@ Viết test hỏng trước (TDD). Không xóa test cũ. Không gọi mạng th�
 
 ## Open Questions
 
-Mỗi câu có đề xuất; trả lời "duyệt" là lấy cả năm đề xuất.
+**Đã chốt** ngày 2026-12-25: người dùng trả lời "Duyệt", cả năm câu theo đề xuất. Nội dung giữ lại bên dưới để tra.
 
 1. **Quan hệ với D34.** D34 (đã duyệt, đang code Task 1 ở worktree khác) đã có phần "nhập Gmail tự tạo profile và gắn proxy sống".
    Đề xuất: **xếp chồng nhánh này lên `vu-diep/xu-ly-gmail-voi-profile-proxy`** và bắt đầu code sau khi D34 xong Task 12 (chỗ gắn
