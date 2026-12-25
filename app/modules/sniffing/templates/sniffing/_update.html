@@ -2,3 +2,5 @@
 {% include "sniffing/_cell.html" %}
 {% set oob = true %}
 {% include "sniffing/_actions.html" %}
+{# The browser's close button asks first while recording, so it follows the recording too. #}
+{% include "runtime/_actions.html" %}
