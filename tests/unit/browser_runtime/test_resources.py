@@ -76,7 +76,7 @@ def test_not_linux_logs_only_once(caplog) -> None:
     assert len([x for x in caplog.records if "Không phải Linux" in x.getMessage()]) == 1
 
 
-def test_member_has_browser_run_by_default() -> None:
+def test_nobody_has_browser_run_by_default() -> None:
     declared = {p.key: p for p in registry}
     assert permissions.BROWSER_RUN == "browser.run"
-    assert "member" in declared["browser.run"].default_roles
+    assert declared["browser.run"].default_roles == ()  # D27: members had it until then

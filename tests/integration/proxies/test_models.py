@@ -38,7 +38,7 @@ def test_repr_hides_the_password(db: Session) -> None:
     assert "secret" not in repr(proxy)
 
 
-def test_member_gets_both_proxy_permissions_by_default(db: Session) -> None:
+def test_member_no_longer_gets_the_proxy_permissions_by_default(db: Session) -> None:
     member = db.scalars(select(Role).where(Role.key == "member")).one()
 
-    assert {"proxies.view", "proxies.manage"} <= {p.key for p in member.permissions}
+    assert not {"proxies.view", "proxies.manage"} & {p.key for p in member.permissions}  # D27

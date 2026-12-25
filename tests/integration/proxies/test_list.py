@@ -93,14 +93,16 @@ def test_htmx_returns_only_the_table(app: FastAPI, client: TestClient) -> None:
     assert "<html" not in html and rows(html) == ["1.1.1.1"]
 
 
-def test_members_see_proxies_but_people_without_permissions_do_not(
-    make_user: MakeUser, client_as: Callable[[User], TestClient]
+def test_viewers_see_proxies_but_people_without_permissions_do_not(
+    make_user: MakeUser,
+    client_as: Callable[[User], TestClient],
+    client_with: Callable[..., TestClient],
 ) -> None:
-    member = client_as(make_user(roles=("member",)))
+    viewer = client_with("proxies.view")
     nobody = client_as(make_user(roles=()))
 
-    assert member.get("/proxies").status_code == 200
-    assert 'href="/proxies"' in member.get("/").text
+    assert viewer.get("/proxies").status_code == 200
+    assert 'href="/proxies"' in viewer.get("/").text
     assert nobody.get("/proxies").status_code == 403
     assert 'href="/proxies"' not in nobody.get("/").text
 

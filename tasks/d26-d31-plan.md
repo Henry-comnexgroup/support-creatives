@@ -121,11 +121,11 @@ ngẫu nhiên ở `127.0.0.1`, không Docker, không cổng công khai; Chromium
 ### Phase 2: D27 — nhóm Thành viên chỉ có Chat và Kho media
 
 - [x] Task 3: Migration dữ liệu `0010_member_chat_media`
-- [ ] Task 4: Bỏ `default_roles` của 8 quyền; Thành viên chỉ thấy Chat, Kho media; sửa test cũ dựa vào quyền mặc định
+- [x] Task 4: Bỏ `default_roles` của 8 quyền; Thành viên chỉ thấy Chat, Kho media; sửa test cũ dựa vào quyền mặc định
 
 ### Checkpoint 2: D27
 
-- [ ] Gate xanh; trên bản sao database dev `upgrade head` → `downgrade 0009` → `upgrade head` chạy sạch
+- [x] Gate xanh; trên bản sao database dev `upgrade head` → `downgrade 0009` → `upgrade head` chạy sạch
 
 ### Phase 3: D28 — xóa hội thoại
 

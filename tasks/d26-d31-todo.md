@@ -116,10 +116,10 @@ Rà thêm bằng `uv run pytest` sau khi đổi: test nào đỏ vì Thành viê
 
 **Acceptance criteria:**
 
-- [ ] Database mới: `member` có đúng `chat.use`, `media.view`, `media.upload`.
-- [ ] Thành viên: `/chat`, `/media`, `/account` → 200; `/proxies`, `/gmail`, `/profiles`, `POST /browser/{id}/open` → 403; menu chỉ có
+- [x] Database mới: `member` có đúng `chat.use`, `media.view`, `media.upload`.
+- [x] Thành viên: `/chat`, `/media`, `/account` → 200; `/proxies`, `/gmail`, `/profiles`, `POST /browser/{id}/open` → 403; menu chỉ có
   "Chat" và "Kho media".
-- [ ] Admin tick lại `proxies.view` cho `member` rồi tạo app mới trên cùng database (giả lập khởi động lại) → vẫn còn.
+- [x] Admin tick lại `proxies.view` cho `member` rồi tạo app mới trên cùng database (giả lập khởi động lại) → vẫn còn.
 
 **Verification:** test mới `tests/integration/identity/test_member_defaults.py`; gate xanh (cả `tests/browser`).
 
@@ -131,8 +131,8 @@ Rà thêm bằng `uv run pytest` sau khi đổi: test nào đỏ vì Thành viê
 
 ### Checkpoint 2: D27
 
-- [ ] Gate xanh
-- [ ] Trên bản sao database dev: `uv run alembic upgrade head`, `uv run alembic downgrade 0009`, `uv run alembic upgrade head` chạy sạch
+- [x] Gate xanh
+- [x] Trên bản sao database dev: `uv run alembic upgrade head`, `uv run alembic downgrade 0009`, `uv run alembic upgrade head` chạy sạch
 
 ---
 

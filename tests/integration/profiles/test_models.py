@@ -118,11 +118,13 @@ def test_proxies_and_gmail_count_the_profiles_that_use_them(db: Session) -> None
     assert second.proxy_id == shared.id
 
 
-def test_members_may_view_and_manage_profiles_by_default(db: Session, make_user: MakeUser) -> None:
+def test_members_no_longer_get_the_profile_permissions_by_default(
+    db: Session, make_user: MakeUser
+) -> None:
     member = db.scalars(select(Role).where(Role.key == "member")).one()
     ordinary = make_user(roles=("member",))
 
     assert db.get(Permission, "profiles.view") is not None
     assert db.get(Permission, "profiles.manage") is not None
-    assert {"profiles.view", "profiles.manage"} <= {p.key for p in member.permissions}
-    assert {"profiles.view", "profiles.manage"} <= set(effective_permissions(ordinary))
+    assert not {"profiles.view", "profiles.manage"} & {p.key for p in member.permissions}  # D27
+    assert not {"profiles.view", "profiles.manage"} & set(effective_permissions(ordinary))
