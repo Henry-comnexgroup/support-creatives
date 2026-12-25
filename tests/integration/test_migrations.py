@@ -172,3 +172,73 @@ def test_0011_copies_the_names_and_starts_untyped_and_downgrades(tmp_path: Path)
         ("Áo beige.png", "Áo beige.png", None),
     ]
     assert "media_types" not in tables and not {"name", "type_id"} & columns
+
+
+def _file_in_a_message(conn: sa.Connection) -> None:
+    """A user whose chat message carries a stored file: the chat's RESTRICT key points at it."""
+    conn.execute(
+        text(
+            "INSERT INTO users (email, name, password_hash, is_active, must_change_password, "
+            "created_at, updated_at) VALUES ('a@b.c', 'A', 'x', 1, 0, '2026-12-01', '2026-12-01')"
+        )
+    )
+    conn.execute(
+        text(
+            "INSERT INTO media_items (sha256, kind, format, mime, original_name, name_key, "
+            "size_bytes, thumb_status, source, created_at) VALUES (:sha, 'image', 'jpeg', "
+            "'image/jpeg', 'a.jpg', 'a.jpg', 10, 'pending', 'upload', '2026-12-01')"
+        ),
+        {"sha": "a" * 64},
+    )
+    conn.execute(
+        text(
+            "INSERT INTO chat_conversations (owner_id, title, title_key, last_preview, created_at, "
+            "updated_at) VALUES (1, 'Hội thoại 1', 'hội thoại 1', '', '2026-12-01', '2026-12-01')"
+        )
+    )
+    conn.execute(
+        text(
+            "INSERT INTO chat_messages (conversation_id, direction, body, status, created_at) "
+            "VALUES (1, 'out', '', 'saved', '2026-12-01')"
+        )
+    )
+    conn.execute(
+        text("INSERT INTO chat_message_media (message_id, position, media_id) VALUES (1, 0, 1)")
+    )
+
+
+def test_0011_upgrades_and_downgrades_while_a_message_carries_a_file(tmp_path: Path) -> None:
+    url = sqlite_url(tmp_path / "m.db")
+    engine = make_engine(url)  # foreign keys on, as on the bench
+    upgrade(url, "0010")
+    with engine.begin() as conn:
+        _file_in_a_message(conn)
+
+    upgrade(url)
+    with engine.connect() as conn:
+        name = conn.execute(text("SELECT name FROM media_items")).scalar_one()
+    downgrade(url, "0010")
+    with engine.connect() as conn:
+        links = conn.execute(text("SELECT count(*) FROM chat_message_media")).scalar_one()
+        violations = conn.execute(text("PRAGMA foreign_key_check")).all()
+    upgrade(url)
+    engine.dispose()
+
+    assert name == "a.jpg"
+    assert links == 1 and violations == []
+
+
+def test_0011_recovers_from_an_earlier_attempt_that_stopped_half_way(tmp_path: Path) -> None:
+    """SQLite commits DDL at once: a failed run of 0011 left its new table (and batch's copy)."""
+    url = sqlite_url(tmp_path / "m.db")
+    engine = make_engine(url)
+    upgrade(url, "0010")
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE media_types (id INTEGER PRIMARY KEY)"))
+        conn.execute(text("CREATE TABLE _alembic_tmp_media_items (id INTEGER PRIMARY KEY)"))
+
+    upgrade(url)
+    tables = sa.inspect(engine).get_table_names()
+    engine.dispose()
+
+    assert "media_types" in tables and "_alembic_tmp_media_items" not in tables
