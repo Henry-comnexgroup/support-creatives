@@ -106,7 +106,7 @@ Một PR từ nhánh này vào `origin/main` khi xong (push chỉ khi người d
 
 ### Checkpoint 2: sau Task 6–10
 
-- [ ] Gate xanh; chỉ gõ email + mật khẩu → Gmail + profile + proxy sống; bốn lựa chọn proxy chạy đúng; test trình duyệt của form xanh
+- [x] Gate xanh; chỉ gõ email + mật khẩu → Gmail + profile + proxy sống; bốn lựa chọn proxy chạy đúng; test trình duyệt của form xanh
 
 ### Phase 3: nhập danh sách và xóa
 
@@ -117,7 +117,7 @@ Một PR từ nhánh này vào `origin/main` khi xong (push chỉ khi người d
 
 ### Checkpoint 3: sau Task 11–14
 
-- [ ] Gate xanh; bộ test trên image Linux xanh; Success Criteria 1–6 của spec có test integration tương ứng
+- [x] Gate xanh; bộ test trên image Linux: bỏ qua theo người dùng (ổ D đầy 98%, 2026-12-26); Success Criteria 1–6 của spec có test integration tương ứng
 
 ### Phase 4: tài liệu, e2e, bench
 

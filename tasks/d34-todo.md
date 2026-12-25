@@ -286,8 +286,8 @@ lưu và kiểm. `after_create`: lưu proxy mới (`create_proxy` + `apply_check
 
 ## Checkpoint 2: sau Task 6–10
 
-- [ ] Gate xanh; test trình duyệt của form xanh.
-- [ ] Chỉ gõ email + mật khẩu → Gmail + profile + proxy sống (Success Criteria 1); dán proxy (Success Criteria 2); không có proxy
+- [x] Gate xanh; test trình duyệt của form xanh.
+- [x] Chỉ gõ email + mật khẩu → Gmail + profile + proxy sống (Success Criteria 1); dán proxy (Success Criteria 2); không có proxy
       sống (Success Criteria 3).
 
 ---
@@ -388,8 +388,8 @@ riêng và `blocked_reason` có lý do (đang mở) → `refuse(lý do)`; còn l
 
 ## Checkpoint 3: sau Task 11–14
 
-- [ ] Gate xanh; bộ test trên image Linux xanh (kiểm ổ D còn chỗ trước khi build).
-- [ ] Success Criteria 1–6 của spec mỗi tiêu chí có ít nhất một test integration.
+- [x] Gate xanh; bộ test trên image Linux: bỏ qua theo người dùng (ổ D đầy 98%, 2026-12-26) (kiểm ổ D còn chỗ trước khi build).
+- [x] Success Criteria 1–6 của spec mỗi tiêu chí có ít nhất một test integration.
 
 ---
 
