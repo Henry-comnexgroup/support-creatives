@@ -14,6 +14,10 @@ from pathlib import Path
 
 NAME_PATTERN = re.compile(r"\d{8}-\d{6}\.jsonl")
 _TAIL_BYTES = 4096
+# How the recorder starts each kind of line (`json.dumps` defaults, `type` always first): a file
+# without its `end` line is counted by these, without parsing every line of a file up to 200 MB.
+_ENTRY_LINE = b'{"type": "entry"'
+_FRAME_LINE = b'{"type": "ws_frame"'
 
 
 @dataclass(frozen=True)
@@ -25,6 +29,7 @@ class SniffFile:
     stopped_at: str | None
     reason: str | None  # None while the file has no `end` line (app died, or still recording)
     entries: int
+    ws_frames: int | None  # None for a version 1 file, which did not record frames
     dropped: int
 
 
@@ -70,14 +75,23 @@ def _tail_line(path: Path) -> bytes:
     return lines[-1] if lines else b""
 
 
+def _count(value: object, fallback: int) -> int:
+    return value if isinstance(value, int) else fallback
+
+
 def describe(path: Path) -> SniffFile:
+    entry_lines = frame_lines = 0
     with path.open("rb") as handle:
         meta = _json_line(handle.readline()) or {}
-        lines = sum(1 for _ in handle)
+        for line in handle:
+            if line.startswith(_ENTRY_LINE):
+                entry_lines += 1
+            elif line.startswith(_FRAME_LINE):
+                frame_lines += 1
     end = _json_line(_tail_line(path)) or {}
     if end.get("type") != "end":
         end = {}
-    entries = end.get("entries")
+    has_frames = _count(meta.get("version"), 1) >= 2
     return SniffFile(
         name=path.name,
         size=path.stat().st_size,
@@ -85,8 +99,9 @@ def describe(path: Path) -> SniffFile:
         started_by=meta.get("started_by"),
         stopped_at=end.get("stopped_at"),
         reason=end.get("reason"),
-        entries=entries if isinstance(entries, int) else lines,
-        dropped=end.get("dropped", 0) if isinstance(end.get("dropped", 0), int) else 0,
+        entries=_count(end.get("entries"), entry_lines),
+        ws_frames=_count(end.get("ws_frames"), frame_lines) if has_frames else None,
+        dropped=_count(end.get("dropped"), 0),
     )
 
 

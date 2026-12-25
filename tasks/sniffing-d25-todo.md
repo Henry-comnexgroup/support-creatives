@@ -126,15 +126,15 @@ Thêm vào `tests/linux/test_sniffing.py`:
 
 **Acceptance criteria:**
 
-- [ ] File v2 có `end` (do `SniffSession` thật ghi, không viết tay): `entries`, `ws_frames` khớp. File v2 thiếu `end`: đếm đúng
+- [x] File v2 có `end` (do `SniffSession` thật ghi, không viết tay): `entries`, `ws_frames` khớp. File v2 thiếu `end`: đếm đúng
   theo loại dòng, không đếm `ws_close`/`ws_error`.
-- [ ] File v1 (có và thiếu `end`): `entries` như cũ, `ws_frames is None`.
-- [ ] Panel có cột "Frame WS": file v2 hiện số, file v1 hiện "—". Tải và xóa file v1, v2 vẫn chạy.
+- [x] File v1 (có và thiếu `end`): `entries` như cũ, `ws_frames is None`.
+- [x] Panel có cột "Frame WS": file v2 hiện số, file v1 hiện "—". Tải và xóa file v1, v2 vẫn chạy.
 
 **Verification:**
 
-- [ ] `uv run pytest tests/unit/sniffing/test_store.py tests/integration/sniffing/test_files.py -q -p no:cacheprovider` xanh
-- [ ] Gate xanh
+- [x] `uv run pytest tests/unit/sniffing/test_store.py tests/integration/sniffing/test_files.py -q -p no:cacheprovider` xanh
+- [x] Gate xanh
 
 **Dependencies:** Task 9
 

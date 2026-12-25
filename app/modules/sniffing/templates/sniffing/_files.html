@@ -10,13 +10,14 @@
     {{ button("Xóa tất cả", "danger", "trash-2", attrs={"hx-post": "/sniff/%d/files/delete-all" % profile.id, "hx-target": "#panel-body", "hx-confirm": "Xóa tất cả file sniff của " ~ profile.name ~ "? Không khôi phục được.", "data-confirm-ok": "Xóa"}) }}
   </div>
   <table class="tbl" aria-label="Các lần sniff">
-    <thead><tr><th>Bắt đầu</th><th>Thời lượng</th><th>Request</th><th>Dung lượng</th><th>Người bắt đầu</th><th>Kết thúc</th><th class="act"></th></tr></thead>
+    <thead><tr><th>Bắt đầu</th><th>Thời lượng</th><th>Request</th><th>Frame WS</th><th>Dung lượng</th><th>Người bắt đầu</th><th>Kết thúc</th><th class="act"></th></tr></thead>
     <tbody>
     {% for f in files %}
     <tr data-sniff-file="{{ f.name }}">
       <td>{{ f.started | dt }}<small class="sub">{{ f.name }}</small></td>
       <td>{{ f.duration }}</td>
       <td>{{ f.entries }}{% if f.dropped %}<small class="sub">bỏ {{ f.dropped }}</small>{% endif %}</td>
+      <td>{{ "—" if f.ws_frames is none else f.ws_frames }}</td>
       <td>{{ f.size | filesize }}</td>
       <td>{{ f.started_by or "—" }}</td>
       <td>{{ pill(f.reason_text, f.tone) }}</td>
