@@ -42,7 +42,7 @@ MUSE_GMAIL = os.environ.get("SC_E2E_MUSE_GMAIL", "")
 REAL_TIMEOUT = 35 * 60_000
 PROMPT = (
     "Generate one vertical 9:16 video, 10 seconds, an ordinary home video. Use Image 1 as the "
-    "first frame; Image 2 is a product reference only. The person smiles and waves. No speech, no text."
+    "first frame; Image 2 is a product reference only. The person smiles and waves. No text."
 )
 
 
