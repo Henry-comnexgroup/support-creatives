@@ -221,9 +221,9 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] `docker compose config` hợp lệ khi không đặt `SC_X11_SOCKET_DIR`, và khi đặt.
-- [ ] Không đặt gì thì bench chạy như cũ (chạy ngầm, không mount socket thật).
-- [ ] Báo cáo ghi kết quả lần thử tay (mở được hay không, ảnh chụp ở đâu ngoài repo).
+- [x] `docker compose config` hợp lệ khi không đặt `SC_X11_SOCKET_DIR`, và khi đặt.
+- [x] Không đặt gì thì bench chạy như cũ (chạy ngầm, không mount socket thật).
+- [x] Báo cáo ghi kết quả lần thử tay (mở được hay không, ảnh chụp ở đâu ngoài repo).
 
 **Verification:** `docker compose config` (chạy ở worktree, chỉ đọc), gate xanh.
 
