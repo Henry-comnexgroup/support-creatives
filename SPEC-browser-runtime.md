@@ -3,9 +3,71 @@
 Module id: `browser-runtime` (xem `CAPABILITY-MAP.md`, D1, D2, D6, D8). Phụ thuộc: `profiles` (qua đó `proxies`).
 Trạng thái: **đã duyệt 2026-12-25** (D19). Câu hỏi 2 đổi theo ý bạn: profile chưa gán proxy vẫn mở được, bằng IP của máy.
 Sửa đổi **D20** duyệt cùng ngày: mặc định có cửa sổ, chỗ gắn cho module sau (`submit_on`), nút Mở/Tắt chỉ có icon.
+Sửa đổi **D21** duyệt cùng ngày (mục ngay dưới): proxy SOCKS5 có mật khẩu dùng được trong trình duyệt.
 
 Quy ước chung theo `SPEC-core.md`; quyền theo `SPEC-identity.md`. Profile, fingerprint, thư mục dữ liệu theo
 `SPEC-profiles.md`. Spec này chỉ ghi phần riêng của `browser-runtime`.
+
+## Sửa đổi D21 (2026-12-25, đã duyệt): proxy SOCKS5 có mật khẩu
+
+### Vấn đề (đã kiểm chứng trên bench 2026-12-25)
+
+- Camoucat (Firefox điều khiển qua Playwright) **không gửi tên/mật khẩu cho proxy SOCKS5**. Một relay ghi log cho thấy
+  Firefox chỉ chào `05 01 00`, tức chỉ đề nghị "không xác thực".
+- Proxy SOCKS5 bắt buộc mật khẩu thì cắt kết nối, nên mọi trang báo `NS_ERROR_CONNECTION_REFUSED`. Ví dụ: proxy
+  139.162.36.175 của profile "test", loại chỉ nói SOCKS5.
+- Phép kiểm tra proxy của app (httpx) có gửi mật khẩu nên vẫn báo "Sống". Vì vậy profile vẫn mở được, nhưng không vào được
+  trang nào.
+- IP thật không lộ: trình duyệt báo lỗi chứ không đi thẳng ra mạng.
+- Test cũ dùng trang đích trên 127.0.0.x không phát hiện ra lỗi này: Firefox không dùng proxy cho địa chỉ loopback, nên đi
+  thẳng tới trang.
+
+### Cách làm (bạn chọn ngày 2026-12-25)
+
+Lúc đầu bạn duyệt cách làm cầu nối SOCKS5 trong app. Sau đó tìm ra Camoucat đã có sẵn cơ chế, chỉ chưa gắn cho kiểu mở của
+app, nên bạn chọn dùng cơ chế có sẵn thay cho cầu nối:
+
+- Juggler (phần điều khiển của Playwright nằm trong Firefox) nhận tên/mật khẩu SOCKS5 qua một init script có nhãn
+  `camoufoxProxyAuth:`. Nó gỡ script này ra khỏi danh sách nên script không bao giờ tới trang web, rồi gắn mật khẩu vào proxy
+  của context (RFC 1929). Camoucat tự gắn script này cho `new_context()`, nhưng **không** gắn cho persistent context mà app dùng.
+- **Sửa:** `CamoucatLauncher.launch`, ngay sau khi mở, nếu proxy là `socks5` có tên đăng nhập thì gọi
+  `context.add_init_script(proxy_auth_init_script(auth))`, với `auth` lấy bằng `socks5_auth(proxy)` của Camoucat. Proxy
+  `http`/`https`, và `socks5` không mật khẩu, không đổi.
+- Tên miền vẫn do proxy tra (Juggler dùng `TRANSPARENT_PROXY_RESOLVES_HOST`), DNS không tra từ máy.
+- Mật khẩu nằm trong tiến trình chính của Firefox, không tới trang web hay tiến trình nội dung. Không ghi vào log.
+- Không mở thêm cổng, không thêm thư viện. Dùng hai hàm nội bộ của Camoucat (`camoucore.camoucat.ip`), đã ghim bản (D1); test
+  Linux sẽ đỏ nếu bản mới đổi cách này.
+- Đã thử trên bench ngày 2026-12-25 với proxy của profile "test": https://api.ipify.org trả về IP của proxy, Google mở được,
+  `window.camoufoxProxyAuth` là `undefined` trong trang.
+- Không đổi: phép kiểm tra proxy trước khi mở, `geoip`, giao diện, quyền, database.
+
+### D21 — sửa ở đâu
+
+`app/modules/browser_runtime/launcher.py` (một hàm thuần `socks5_auth_script(proxy)` và lời gọi `add_init_script`), test unit
+và `tests/linux/test_browser_runtime.py`, README mục "Trình duyệt" một dòng.
+
+### D21 — Testing
+
+- **Unit:** `socks5_auth_script`: `socks5` có tên/mật khẩu → script có nhãn `camoufoxProxyAuth:` và đúng host, cổng;
+  `socks5` không mật khẩu, `http`, `https`, không proxy → `None`. Lỗi mở không lộ mật khẩu (như cũ).
+- **Linux (Camoucat thật, `--network none`):** trang đích trên 127.0.0.2 và pref `network.proxy.allow_hijacking_localhost =
+  true` để Firefox buộc phải đi qua proxy.
+  - Qua proxy SOCKS5 giả bắt buộc mật khẩu: trang tải được, proxy giả nhận CONNECT theo tên miền.
+  - Đối chứng: cùng proxy nhưng không gắn script → trang lỗi (chứng minh test thật sự đi qua proxy).
+  - Proxy HTTP có mật khẩu: trang tải được và proxy giả ghi nhận request. Nếu hỏng thì báo bạn trước khi sửa.
+- **Bench:** mở profile "test", vào https://api.ipify.org thấy IP của proxy, không phải IP máy (bạn kiểm tay).
+
+### D21 — Boundaries
+
+- **Luôn làm:** chỉ gắn script cho proxy `socks5` có mật khẩu; không ghi mật khẩu vào log hay vào câu báo lỗi.
+- **Hỏi trước:** nâng bản Camoucat; thêm thư viện proxy.
+- **Không bao giờ:** để trình duyệt đi thẳng khi proxy lỗi; để script mật khẩu tới trang web.
+
+### D21 — Success Criteria
+
+1. Profile "test" trên bench vào được mọi trang; https://api.ipify.org hiện IP của proxy, không phải IP máy.
+2. Test unit và Linux ở trên xanh; test đối chứng chứng minh trang đi qua proxy.
+3. Gate xanh, coverage ≥ 80%; test Linux xanh; e2e đủ các module xanh trên bench.
 
 ## Objective
 
