@@ -1,70 +1,12 @@
 """Bộ chạy với engine giả: việc gắn đúng nick, lỗi phân loại, lưu và chạy tiếp sau khi khởi động lại."""
 
-import base64
 import os
 import time
 
 import pytest
+from fakes import COOKIES, COOKIES_NEW, PNG, PROXY, THREAD, FakeBridges, FakeEngine
 
 from tool_muse.runner import TOOLFAIL_ROUNDS, WEEKLY_REASON, AccountRestingError, NotFoundError, Runner, limit_until
-
-COOKIES = [{"name": "hatch_sess", "value": "s1", "domain": ".muse.ai", "path": "/"}, {"name": "datr", "value": "d", "domain": ".facebook.com"}]
-COOKIES_NEW = [{"name": "hatch_sess", "value": "s2", "domain": ".muse.ai", "path": "/"}]
-PROXY = "socks5://user:pass@1.2.3.4:1080"
-PNG = "data:image/png;base64," + base64.b64encode(b"\x89PNG one").decode()
-THREAD = "https://muse.ai/thread/abc"
-
-
-class FakeEngine:
-    """submit_batch theo từ khóa trong prompt: QUOTA, LOGOUT, REFUSE, TOOLFAIL, CRASH; còn lại ra video."""
-
-    label = "engine giả"
-
-    def __init__(self):
-        self.calls = []
-        self.check = {"status": "ready", "message": ""}
-
-    def submit_batch(self, tasks, account, settings, progress, done, error, cancels):
-        for t in tasks:
-            self.calls.append((account["id"], t["id"], (t.get("retryConv") or {}).get("conv")))
-            progress(t["id"], 50, "Đang render", {"conv": THREAD})
-            p = t["prompt"]
-            if "CRASH" in p:
-                raise RuntimeError("Chrome crashed")
-            if "QUOTA" in p:
-                error(t["id"], "Muse báo hết lượt tạo: You've reached your weekly video generation limit.", "quota")
-            elif "LOGOUT" in p:
-                error(t["id"], "Muse đã đăng xuất tài khoản này giữa chừng (DIE)", "logout")
-            elif "REFUSE" in p:
-                error(t["id"], "Muse từ chối nội dung: I can't help with that", "refusal")
-            elif "TOOLFAIL" in p:
-                error(t["id"], "Muse lỗi máy chủ (công cụ video) sau 3 lần tạo lại: upstream error 502", "toolfail", {"conv": THREAD})
-            else:
-                os.makedirs(t["outDir"], exist_ok=True)
-                path = os.path.join(t["outDir"], t["id"] + ".mp4")
-                with open(path, "wb") as fh:
-                    fh.write(b"mp4")
-                done(t["id"], {"file": t["id"] + ".mp4", "path": path, "duration": 10.0, "width": 720, "height": 1280, "conv": THREAD})
-
-    def check_account(self, account):
-        return dict(self.check)
-
-
-class FakeBridges:
-    def __init__(self):
-        self.started, self.stopped = {}, []
-
-    def start(self, port, up):
-        self.started[port] = up
-
-    def stop(self, port):
-        self.stopped.append(port)
-
-    def free_port(self, taken=()):
-        port = 1082
-        while port in taken or port in self.started:
-            port += 1
-        return port
 
 
 @pytest.fixture

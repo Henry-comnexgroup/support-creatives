@@ -1,6 +1,8 @@
-"""python -m tool_muse selfcheck — mở Chrome như một lô (cửa sổ thật, trên Xvfb trong image), vào about:blank, in phiên bản.
+"""python -m tool_muse serve | selfcheck
 
-Không vào muse.ai, không cần nick hay token. Dùng để soát image và máy có Chrome chạy được không.
+serve      bật bộ chạy nền và API (cần SC_TOOL_MUSE_TOKEN; xem SPEC-tool-muse.md, "Cấu hình").
+selfcheck  mở Chrome như một lô (cửa sổ thật, trên Xvfb trong image), vào about:blank, in phiên bản. Không vào muse.ai,
+           không cần nick hay token: soát image và máy có Chrome chạy được không.
 """
 
 from __future__ import annotations
@@ -8,7 +10,7 @@ from __future__ import annotations
 import os
 import sys
 
-USAGE = "Dùng: python -m tool_muse selfcheck"
+USAGE = "Dùng: python -m tool_muse serve | selfcheck"
 
 
 def selfcheck() -> int:
@@ -32,6 +34,19 @@ def selfcheck() -> int:
     return 0
 
 
+def serve() -> int:
+    from .config import ConfigError, load_config
+    from .server import serve as run
+
+    try:
+        cfg = load_config()
+    except ConfigError as e:
+        print("tool-muse không chạy:", e, file=sys.stderr)
+        return 2
+    run(cfg)
+    return 0
+
+
 def main(argv: list[str]) -> int:
     for stream in (sys.stdout, sys.stderr):  # bảng mã console Windows không in được tiếng Việt
         reconfigure = getattr(stream, "reconfigure", None)
@@ -39,6 +54,8 @@ def main(argv: list[str]) -> int:
             reconfigure(encoding="utf-8")
     if argv[:1] == ["selfcheck"]:
         return selfcheck()
+    if argv[:1] == ["serve"]:
+        return serve()
     print(USAGE, file=sys.stderr)
     return 2
 
