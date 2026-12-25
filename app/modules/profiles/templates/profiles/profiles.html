@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, search_box, select, button %}
+{% block title %}Profile{% endblock %}
+{% block content %}
+{% call page_header("Profile", "Mỗi profile là một máy riêng: fingerprint cố định, thư mục dữ liệu riêng, tối đa một proxy.") %}
+  {% if can("profiles.manage") %}
+  {{ button("Thêm profile", "primary", "plus", attrs={"hx-get": "/profiles/new", "hx-target": "#panel-body", "id": "add-profile"}) }}
+  {% endif %}
+{% endcall %}
+<form class="filters" id="profile-filters" action="/profiles" method="get" hx-get="/profiles" hx-target="#profiles-table" hx-push-url="true"
+      hx-trigger="input changed delay:300ms from:find input[name=q], change from:find select">
+  {{ search_box(value=filters.q, placeholder="Tìm tên, ghi chú, email Gmail, proxy") }}
+  {{ select("os", os_options, value=filters.os, label="Hệ điều hành") }}
+  {{ select("proxy", proxy_options, value=filters.proxy, label="Proxy") }}
+</form>
+{% if can("profiles.manage") %}
+{# hx-* sit on the buttons, not the form: htmx would let the delete confirmation leak into other buttons #}
+<form id="profile-bulk" class="bulk-bar" onsubmit="return false">
+  <label class="check-inline"><input type="checkbox" data-select-all="profile-bulk"> Chọn tất cả trên trang</label>
+  <span class="muted" data-selected-count="profile-bulk">0 đã chọn</span>
+  <span class="sp"></span>
+  {% for ext in extensions %}{% if ext.bulk %}{% include ext.bulk %}{% endif %}{% endfor %}
+  {{ button("Xóa đã chọn", "danger", "trash-2", attrs={"hx-post": "/profiles/bulk-delete", "hx-swap": "none", "hx-confirm": "Xóa các profile đã chọn? Thư mục dữ liệu của từng profile bị xóa theo (cookie, đăng nhập mất). Profile đang mở trình duyệt sẽ được giữ lại.", "data-confirm-ok": "Xóa", "id": "bulk-delete"}) }}
+</form>
+{% endif %}
+<div id="profiles-table" hx-get="/profiles" hx-include="#profile-filters" hx-trigger="profilesChanged from:body" hx-target="this">
+  {% include "profiles/_table.html" %}
+</div>
+{% endblock %}

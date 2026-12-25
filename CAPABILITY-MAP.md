@@ -41,11 +41,12 @@ Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths`
 | D15 | Proxy: nhập hàng loạt bằng dán văn bản (4 định dạng dòng); IP ra lấy qua api.ipify.org, quốc gia tra offline bằng GeoIP của Camoucat; member mặc định có quyền xem và quản lý proxy; một proxy dùng chung được cho nhiều profile. | proxies |
 | D16 | Gmail: nhận mọi địa chỉ email (cả Google Workspace); dán danh sách dạng `email\|mật khẩu` (dấu ngăn tự nhận), email trùng thì bỏ qua; member mặc định có quyền xem, quản lý và xem bí mật (mật khẩu, mã 2FA); bốn trạng thái Chưa dùng, Đang dùng, Cần xác minh, Bị khóa. | gmail-accounts |
 | D17 | XPath: chỉ admin dùng được (hai quyền `xpaths.view`/`xpaths.manage` không cấp mặc định); mã định danh chữ thường, phân cấp bằng dấu chấm, không đổi sau khi tạo; nhóm là đoạn đầu của mã; giá trị là XPath 1.0, kiểm tra bằng `lxml` khi lưu; lịch sử đổi giá trị giữ mãi và có "Dùng lại"; v1 chưa nhập/xuất danh sách, code chưa khai báo trước các mã cần (cân nhắc ở browser-runtime). | xpaths |
+| D18 | Profile: kho dùng chung (ai có `profiles.view` thấy mọi profile); `member` mặc định có `profiles.view`/`profiles.manage`; fingerprint sinh một lần lúc tạo, lưu nén trong database, chỉ sinh lại khi bấm "Tạo lại fingerprint"; thư mục dữ liệu riêng theo `data_key` ngẫu nhiên; màn hình giả tối đa 1920×1080; mỗi Gmail thuộc tối đa 1 profile; nhân bản chép hệ điều hành, proxy, ghi chú (fingerprint mới, thư mục trống, không Gmail); v1 chưa có thẻ và chưa tạo hàng loạt. | profiles |
 
 ## Giả định chờ xác nhận ở spec của module tương ứng
 
 - **identity:** danh mục quyền do code khai báo (mỗi tính năng mới đem theo quyền của nó). Admin tạo nhóm quyền mới và tick quyền cho nhóm, nhưng không tự đặt ra quyền mà code không kiểm tra. Một người dùng có thể thuộc nhiều nhóm.
-- **profiles:** mỗi Gmail thuộc tối đa 1 profile. (Proxy dùng chung nhiều profile đã chốt ở D15.)
+- **profiles:** đã chốt ở D18 và `SPEC-profiles.md` (mỗi Gmail thuộc tối đa 1 profile; proxy dùng chung nhiều profile ở D15).
 - **xpaths:** đã chốt ở D17 và `SPEC-xpaths.md`.
 - **browser-runtime:** proxy của profile không kết nối được thì từ chối mở trình duyệt, không bao giờ mở bằng kết nối thẳng (tránh lộ IP thật).
 
@@ -68,6 +69,6 @@ Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths`
 | `SPEC-identity.md` | Đã duyệt 2026-12-24; code xong, PR #2 (`feat/identity` → `feat/core`, chuyển sang `main` khi PR #1 merge) |
 | `SPEC-proxies.md` | Đã duyệt 2026-12-24; code xong, PR #3 (`feat/proxies` → `feat/identity`) |
 | `SPEC-gmail-accounts.md` | Đã duyệt 2026-12-24; code xong, PR #4 (`feat/gmail-accounts` → `feat/proxies`, xếp chồng để migration nối tiếp `0003`) |
-| `SPEC-xpaths.md` | Đã duyệt 2026-12-25; code xong, đang ở bench chờ soát (chưa push; nhánh `feat/xpaths`, xếp chồng lên `feat/gmail-accounts` để migration nối tiếp `0004`) |
-| `SPEC-profiles.md` | Chưa viết |
+| `SPEC-xpaths.md` | Đã duyệt 2026-12-25; code xong, PR #5 (`feat/xpaths` → `feat/gmail-accounts`, xếp chồng để migration nối tiếp `0004`) |
+| `SPEC-profiles.md` | Đã duyệt 2026-12-25; plan đã duyệt; code xong (8 task), đang ở bench chờ soát (nhánh `feat/profiles`, xếp chồng lên `feat/xpaths`, migration `0006`) |
 | `SPEC-browser-runtime.md` | Chưa viết |

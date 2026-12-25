@@ -1,7 +1,7 @@
 """Gmail accounts: create, edit, delete, import, reveal secrets; usage by other modules."""
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from sqlalchemy import Select, func, or_, select
@@ -107,6 +107,13 @@ def current_code(cipher: Cipher, account: GmailAccount) -> totp.TotpCode | None:
 
 
 # ---------- create / edit / delete ----------
+
+
+def get_accounts(db: Session, account_ids: Iterable[int]) -> dict[int, GmailAccount]:
+    """The accounts that exist among these ids, by id."""
+    wanted = list(set(account_ids))
+    stmt = select(GmailAccount).where(GmailAccount.id.in_(wanted))
+    return {account.id: account for account in db.scalars(stmt)}
 
 
 def get_account(db: Session, account_id: int) -> GmailAccount | None:
@@ -255,6 +262,7 @@ class GmailFilter:
     q: str = ""
     status: str = ""
     totp: str = ""  # "yes" has a 2FA key, "no" has none
+    exclude_ids: frozenset[int] = frozenset()  # never part of the result (profiles: taken accounts)
 
     def params(self) -> dict[str, str]:
         return {"q": self.q, "status": self.status, "totp": self.totp}
@@ -272,6 +280,8 @@ def _filtered(filters: GmailFilter) -> Select[tuple[GmailAccount]]:
         )
     if filters.status in STATUSES:
         stmt = stmt.where(GmailAccount.status == filters.status)
+    if filters.exclude_ids:
+        stmt = stmt.where(GmailAccount.id.not_in(filters.exclude_ids))
     if filters.totp == "yes":
         stmt = stmt.where(GmailAccount.totp_secret_encrypted != "")
     elif filters.totp == "no":

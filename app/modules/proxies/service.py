@@ -1,6 +1,6 @@
 """Proxies: create, edit, delete, import; Playwright settings and usage for other modules."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from urllib.parse import quote
 
@@ -93,6 +93,12 @@ def proxy_url(proxy: Proxy, cipher: Cipher) -> str:
 
 
 # ---------- create / edit / delete ----------
+
+
+def get_proxies(db: Session, proxy_ids: Iterable[int]) -> dict[int, Proxy]:
+    """The proxies that exist among these ids, by id."""
+    wanted = list(set(proxy_ids))
+    return {proxy.id: proxy for proxy in db.scalars(select(Proxy).where(Proxy.id.in_(wanted)))}
 
 
 def get_proxy(db: Session, proxy_id: int) -> Proxy | None:

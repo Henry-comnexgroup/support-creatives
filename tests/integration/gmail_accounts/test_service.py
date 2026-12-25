@@ -13,7 +13,7 @@ from app.modules.gmail_accounts.service import (
     GmailForm,
     GmailFormError,
 )
-from tests.integration.gmail_accounts.conftest import RFC_SECRET
+from tests.integration.gmail_accounts.conftest import RFC_SECRET, add_account
 
 
 @pytest.fixture
@@ -383,3 +383,31 @@ def test_filter_params_round_trip() -> None:
         "status": "active",
         "totp": "yes",
     }
+
+
+def test_exclude_ids_keeps_the_listed_accounts_out_of_a_search(app: FastAPI) -> None:
+    first = add_account(app, "mot@gmail.com")
+    second = add_account(app, "hai@gmail.com")
+    third = add_account(app, "ba@gmail.com")
+
+    with app.state.sessionmaker() as db:
+        everything = service.filtered_ids(db, service.GmailFilter())
+        without = service.filtered_ids(
+            db, service.GmailFilter(exclude_ids=frozenset({first, third}))
+        )
+        searched = service.filtered_ids(
+            db, service.GmailFilter(q="gmail", exclude_ids=frozenset({second}))
+        )
+
+    assert sorted(everything) == sorted([first, second, third])
+    assert without == [second]
+    assert sorted(searched) == sorted([first, third])
+
+
+def test_get_accounts_returns_the_ones_that_exist_by_id(app: FastAPI) -> None:
+    first = add_account(app, "mot@gmail.com")
+
+    with app.state.sessionmaker() as db:
+        found = service.get_accounts(db, [first, 999])
+
+    assert list(found) == [first] and found[first].email == "mot@gmail.com"

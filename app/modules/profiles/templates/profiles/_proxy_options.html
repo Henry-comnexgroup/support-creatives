@@ -1,0 +1,6 @@
+<li><button type="button" class="opt" data-pick="proxy" data-id="" data-label="Không dùng proxy"><span>Không dùng proxy</span></button></li>
+{% for proxy, text in options %}
+<li><button type="button" class="opt" data-pick="proxy" data-id="{{ proxy.id }}" data-label="{{ text }}"{% if proxy.status == "error" %} data-warn="1"{% endif %}><span>{{ proxy.label }}</span><small>{{ text.split(" · ", 1)[1] if " · " in text else "" }}</small></button></li>
+{% else %}
+<li class="none">Không tìm thấy proxy nào khớp.</li>
+{% endfor %}

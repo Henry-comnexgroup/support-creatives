@@ -18,15 +18,14 @@ def test_healthz_reports_ok(page: Page, base_url: str) -> None:
     assert response.json()["status"] == "ok"
 
 
-def test_home_shell_uses_the_demo_tokens_and_bundled_font(page: Page, base_url: str) -> None:
+def test_shell_uses_the_demo_tokens_and_bundled_font(page: Page, base_url: str) -> None:
     hosts: set[str] = set()
     page.on("request", lambda request: hosts.add(urlsplit(request.url).netloc))
 
-    page.goto(f"{base_url}/")
+    page.goto(f"{base_url}/profiles")  # the home page sends admins and members here
     page.wait_for_function("document.fonts.status === 'loaded'")
 
     expect(page.locator(".sb-logo")).to_have_text("SC")
-    expect(page.get_by_text("Chưa có module nào")).to_be_visible()
     assert page.locator(".side").bounding_box()["width"] == 220
     assert page.evaluate(LOADED_FONT_FACES) >= 2  # latin + vietnamese subsets
     assert "Be Vietnam Pro" in page.evaluate("getComputedStyle(document.body).fontFamily")

@@ -4,7 +4,7 @@ Công cụ nội bộ quản lý profile trình duyệt chống phát hiện Cam
 Gmail và kho XPath. Giao diện web FastAPI + Jinja2 + HTMX, chạy trong Docker trên Linux.
 
 - Bản đồ module và các quyết định: [`CAPABILITY-MAP.md`](CAPABILITY-MAP.md)
-- Spec từng module: `SPEC-<module>.md` ([`SPEC-core.md`](SPEC-core.md), [`SPEC-identity.md`](SPEC-identity.md))
+- Spec từng module: `SPEC-<module>.md` ([`SPEC-core.md`](SPEC-core.md), [`SPEC-identity.md`](SPEC-identity.md), [`SPEC-profiles.md`](SPEC-profiles.md))
 - Kế hoạch của module đang làm: [`tasks/plan.md`](tasks/plan.md), [`tasks/todo.md`](tasks/todo.md); plan cũ trong
   `tasks/archive/`
 
@@ -34,6 +34,35 @@ uv run python -m app.tools.genkeys      # dán hai dòng in ra vào .env
 - **Thêm quyền cho một module mới:** khai báo bằng `registry.declare(Permission(...))` trong `permissions.py` của module,
   chặn route bằng `require("module.hanh_dong")`, và ẩn/hiện nút bằng `can("module.hanh_dong")` trong template
   (xem `SPEC-identity.md`).
+
+## Profile
+
+Mỗi profile là một "máy" riêng: **fingerprint cố định**, một thư mục dữ liệu riêng, tối đa một proxy và nhiều Gmail.
+Trang `/profiles` (mục đầu của menu; vào trang chủ thì được chuyển sang đây). Hai quyền `profiles.view` và `profiles.manage`,
+nhóm Thành viên có cả hai theo mặc định.
+
+- **Thêm profile:** tên (duy nhất, không phân biệt hoa thường), hệ điều hành (Windows, macOS, Linux), proxy, Gmail, ghi chú.
+  - Ô chọn proxy tìm theo tên, host, IP ra hoặc quốc gia (tối đa 20 kết quả); có "Không dùng proxy". Chọn proxy đang lỗi thì
+    được, kèm cảnh báo. Một proxy dùng chung được cho nhiều profile; xóa proxy đang được profile dùng thì bị chặn.
+  - Ô chọn Gmail chỉ hiện tài khoản chưa thuộc profile nào; mỗi Gmail chỉ ở một profile.
+- **Fingerprint** do Camoucat sinh **một lần lúc tạo** và giữ nguyên ở mọi lần mở (nhiễu canvas, WebGL, âm thanh… của
+  profile dựa trên chính fingerprint này). Panel sửa hiện user agent, màn hình, số nhân CPU, GPU, ngày sinh; hệ điều hành
+  chỉ đọc.
+  - Màn hình bị giới hạn **tối đa 1920×1080**: lớn hơn thì khi mở trình duyệt có cửa sổ, Camoucat thu về màn hình thật và
+    profile thành một máy khác.
+  - "Tạo lại fingerprint" (chọn lại được hệ điều hành) đổi sang một fingerprint mới nhưng **giữ thư mục dữ liệu**; trang web
+    sẽ thấy một máy khác, nên một số trang đòi đăng nhập lại.
+- **Thư mục dữ liệu** của profile nằm ở `<SC_DATA_DIR>/profiles/<mã ngẫu nhiên>/` (cookie, đăng nhập, lịch sử của trình duyệt).
+  Mã không phải tên profile nên đổi tên không đụng tới thư mục. App chỉ tạo và xóa thư mục trong `profiles/`.
+- **Nhân bản** chép hệ điều hành, proxy và ghi chú. **Không chép** fingerprint (bản sao có fingerprint mới), cookie và đăng nhập
+  (thư mục trống) và Gmail (mỗi Gmail chỉ thuộc một profile). Xong thì panel sửa của bản sao mở ra.
+- **Xóa** một dòng hoặc "Xóa đã chọn": xóa cả thư mục dữ liệu, nên cookie và đăng nhập mất, không khôi phục được. Proxy được
+  giữ lại, Gmail của profile thành chưa có chủ. Profile đang mở trình duyệt thì bị bỏ qua và toast báo số dòng bị bỏ qua.
+  Nếu dòng đã xóa mà thư mục chưa xóa được thì toast báo để xóa thủ công trên máy chủ.
+- Trang chưa có nút mở/tắt trình duyệt và cột trạng thái: phần đó do module `browser-runtime` gắn vào (`RowExtension`, xem
+  [`SPEC-profiles.md`](SPEC-profiles.md), mục "Hợp đồng cho module khác").
+- Fingerprint được lưu nén trong DB (khoảng 25 KB một profile). **Không** chép fingerprint ra log hay màn hình; trang chỉ
+  hiện bản tóm tắt.
 
 ## Proxy
 

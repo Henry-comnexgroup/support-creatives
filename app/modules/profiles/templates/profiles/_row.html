@@ -1,0 +1,31 @@
+{% from "_macros.html" import pill, icon_button %}
+{% set p = row.profile %}
+{% set proxy_status = {"ok": ("Hoạt động", "green"), "error": ("Lỗi", "red"), "unchecked": ("Chưa kiểm tra", "gray")} %}
+<tr data-profile-row="{{ p.name }}" id="profile-{{ p.id }}">
+  {% if can("profiles.manage") %}<td class="pick"><input type="checkbox" name="ids" value="{{ p.id }}" form="profile-bulk" aria-label="Chọn {{ p.name }}"></td>{% endif %}
+  <td><b>{{ p.name }}</b>{% if p.notes %}<small class="sub">{{ p.notes | truncate(60) }}</small>{% endif %}</td>
+  <td><span title="{{ p.user_agent }}{% if p.gpu_renderer %} · GPU: {{ p.gpu_renderer }}{% endif %}">{{ p.os_label }}{% if p.screen_width and p.screen_height %} · {{ p.screen_width }}×{{ p.screen_height }}{% endif %}{% if p.cpu_cores %} · {{ p.cpu_cores }} nhân{% endif %}</span></td>
+  <td>
+    {% if row.proxy %}
+    <b>{{ row.proxy.label }}</b>
+    <small class="sub">{% if row.proxy.country_code %}<span class="chip">{{ row.proxy.country_code }}</span> {% endif %}{{ pill(*proxy_status[row.proxy.status]) }}</small>
+    {% else %}
+    {{ pill("Chưa có proxy", "amber") }}
+    {% endif %}
+  </td>
+  <td>
+    {% if row.emails %}
+    <span title="{{ row.emails | join(', ') }}">{{ row.emails[0] }}{% if row.emails | length > 1 %} <span class="chip">+{{ row.emails | length - 1 }}</span>{% endif %}</span>
+    {% else %}<span class="dash">—</span>{% endif %}
+  </td>
+  <td>{{ p.last_opened_at | dt if p.last_opened_at else "Chưa mở" }}</td>
+  {% for ext in extensions %}<td>{% include ext.cell %}</td>{% endfor %}
+  <td class="act">
+    {% for ext in extensions %}{% if ext.actions %}{% include ext.actions %}{% endif %}{% endfor %}
+    {% if can("profiles.manage") %}
+    {{ icon_button("pencil", "Sửa " ~ p.name, attrs={"hx-get": "/profiles/%d/edit" % p.id, "hx-target": "#panel-body"}) }}
+    {{ icon_button("copy", "Nhân bản " ~ p.name, attrs={"hx-post": "/profiles/%d/clone" % p.id, "hx-target": "#panel-body", "hx-confirm": "Nhân bản " ~ p.name ~ "? Được chép: hệ điều hành, proxy và ghi chú. Không chép: fingerprint (bản sao có fingerprint mới), cookie và đăng nhập (bản sao có thư mục dữ liệu trống), tài khoản Gmail (mỗi Gmail chỉ thuộc một profile).", "data-confirm-ok": "Nhân bản"}) }}
+    {{ icon_button("trash-2", "Xóa " ~ p.name, "danger", attrs={"hx-post": "/profiles/%d/delete" % p.id, "hx-swap": "none", "hx-confirm": "Xóa profile " ~ p.name ~ "? Thư mục dữ liệu của nó bị xóa theo, nên cookie và đăng nhập trong đó mất, không khôi phục được. Proxy được giữ lại; Gmail gán cho profile này thành chưa có chủ.", "data-confirm-ok": "Xóa"}) }}
+    {% endif %}
+  </td>
+</tr>
