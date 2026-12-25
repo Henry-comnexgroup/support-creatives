@@ -1,6 +1,6 @@
 # Implementation Plan: media + chat (support-creatives)
 
-Spec: `SPEC-media.md` (D21), `SPEC-chat.md` (D22), cả hai đã duyệt 2026-12-25. Bản đồ: `CAPABILITY-MAP.md`. Chi tiết từng task:
+Spec: `SPEC-media.md` (D24), `SPEC-chat.md` (D22), cả hai đã duyệt 2026-12-25. Bản đồ: `CAPABILITY-MAP.md`. Chi tiết từng task:
 `tasks/media-chat-todo.md`. Trạng thái: **đã duyệt** ngày 2026-12-25 (cả hai câu hỏi theo đề xuất). Spec đổi thì sửa plan trước khi làm.
 
 Plan nằm ở file riêng (không dùng `tasks/plan.md`) vì các nhánh khác cũng sửa `tasks/plan.md`; tên riêng tránh xung đột khi
@@ -112,11 +112,11 @@ vì `origin/main` chưa có `core`/`identity` và migration phải nối sau `00
 
 ### Checkpoint 4: chat có ảnh/video
 
-- [ ] Gate xanh; Success Criteria 3–6 của `SPEC-chat.md` có test tương ứng
+- [x] Gate xanh; Success Criteria 3–6 của `SPEC-chat.md` có test tương ứng
 
 ### Phase 5: Hợp đồng gửi/nhận, dữ liệu mẫu, hoàn tất
 
-- [ ] Task 15: Hợp đồng `register_outgoing_handler`, `set_delivery`, `add_incoming`; dòng "Gửi lỗi"; lệnh demo và tệp mẫu
+- [x] Task 15: Hợp đồng `register_outgoing_handler`, `set_delivery`, `add_incoming`; dòng "Gửi lỗi"; lệnh demo và tệp mẫu
 - [ ] Task 16: e2e (`e2e/test_chat.py`, gồm kho), README, trạng thái tài liệu; lên bench
 
 ### Checkpoint 5: xong

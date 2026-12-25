@@ -92,7 +92,9 @@ lại.
    - cột hội thoại cập nhật đoạn tin cuối và thứ tự.
 10. **Trạng thái gửi** của tin gửi:
    - `saved`: v1 luôn ở trạng thái này (chưa có module gửi), không hiện gì;
-   - `sending`, `sent`, `failed`: do module gửi đặt. `failed` hiện dòng chữ đỏ nhỏ "Gửi lỗi: <lý do>" dưới bong bóng.
+   - `sending`, `sent`, `failed`: do module gửi đặt. `failed` hiện dòng chữ đỏ nhỏ "Gửi lỗi: <lý do>" dưới bong bóng;
+   - v1 chỉ hỏi tin mới, không hỏi lại trạng thái của tin đã hiện: trạng thái đổi sau khi gửi (ví dụ thành `failed`) hiện khi
+     mở lại hội thoại. Module gửi/nhận cần cập nhật ngay thì làm thêm ở bước đó.
 11. **Dữ liệu mẫu** (Q3): lệnh `python -m app.tools.chat_demo --email <email>` (chạy trong container bằng `docker compose
     exec`) tạo cho người đó một "Hội thoại mẫu" có tin gửi và tin nhận, kèm ảnh và video mẫu nằm sẵn trong repo, để soát giao
     diện. Chạy lại thì tạo thêm một hội thoại mới, không đụng dữ liệu khác; tên trùng thì thêm số ("Hội thoại mẫu 2").
@@ -294,7 +296,8 @@ e2e/test_chat.py                   → gồm cả phần kho media
   - nút Tải về khi rê chuột trong khung chat
   - hội thoại từ lệnh demo hiện tin nhận bên trái kèm ảnh, video
   - `/media` thấy các tệp vừa gửi
-  - tự dọn dữ liệu e2e (hội thoại); tệp trong kho để lại vì kho không xóa
+  - hội thoại e2e đặt tên `e2e-<mã>` và ở lại trên bench, vì v1 chưa có xóa hội thoại; tệp trong kho cũng ở lại vì kho
+    không xóa
 - **Coverage:** giữ ngưỡng 80%.
 
 ## Boundaries (thêm cho chat)
