@@ -302,8 +302,8 @@ lưu và kiểm. `after_create`: lưu proxy mới (`create_proxy` + `apply_check
 
 **Acceptance criteria:**
 
-- [ ] Phần gắn giả nhận đúng `added_ids` của các dòng mới, không có dòng trùng; ghi chú hiện ở bảng kết quả.
-- [ ] Không có `manage_permission` → không có ô tùy chọn, `after_import` không bị gọi; test nhập cũ xanh.
+- [x] Phần gắn giả nhận đúng `added_ids` của các dòng mới, không có dòng trùng; ghi chú hiện ở bảng kết quả.
+- [x] Không có `manage_permission` → không có ô tùy chọn, `after_import` không bị gọi; test nhập cũ xanh.
 
 **Verification:** `uv run pytest tests/integration/gmail_accounts -q`; gate xanh.
 

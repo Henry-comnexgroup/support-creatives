@@ -343,3 +343,84 @@ def test_without_the_permission_the_form_part_is_skipped(
     assert _toast(response)["message"] == "Đã thêm tài khoản a@gmail.com."
     assert fake_form.prepared == []
     assert fake_form.created == []
+
+
+# ---------- pasting a list ----------
+
+IMPORT_TEMPLATE = (
+    '<label data-fake-import><input type="checkbox" name="fake_import" value="1"'
+    '{% if ext_values.get("fake_import") %} checked{% endif %}> Việc giả khi nhập</label>'
+)
+
+
+class FakeImport:
+    def __init__(self) -> None:
+        self.calls: list[tuple[list[int], str]] = []
+
+    def after_import(self, _ctx: ExtContext, added_ids: list[int], values: Any) -> list[str]:
+        self.calls.append((list(added_ids), str(values.get("fake_import", ""))))
+        return [f"Giả: {len(added_ids)} tài khoản mới."]
+
+
+@pytest.fixture
+def fake_import(app: FastAPI, tmp_path: Path) -> Iterator[FakeImport]:
+    folder = tmp_path / "fake_import"
+    (folder / "fake_import").mkdir(parents=True)
+    (folder / "fake_import" / "_option.html").write_text(IMPORT_TEMPLATE, encoding="utf-8")
+    app.state.templates.env.loader.loaders.append(FileSystemLoader(folder))
+    found = FakeImport()
+    unregister = service.register_extension(
+        AccountExtension(
+            view_permission="gmail.reveal",
+            manage_permission="gmail.reveal",
+            import_template="fake_import/_option.html",
+            after_import=found.after_import,
+        )
+    )
+    yield found
+    unregister()
+
+
+def test_the_import_panel_has_the_option(client: TestClient, fake_import: FakeImport) -> None:
+    assert "data-fake-import" in client.get("/gmail/import").text
+
+
+def test_after_import_gets_the_new_accounts_in_order(
+    app: FastAPI, client: TestClient, fake_import: FakeImport
+) -> None:
+    add_account(app, "cu@gmail.com")
+    text = "b@gmail.com|mk1\ncu@gmail.com|mk2\na@gmail.com|mk3\nb@gmail.com|mk4\nhong"
+
+    response = client.post("/gmail/import", data={"text": text, "fake_import": "1"})
+
+    assert response.status_code == 200
+    with app.state.sessionmaker() as db:
+        ids = {a.email: a.id for a in service.list_accounts(db, service.GmailFilter()).items}
+    assert fake_import.calls == [([ids["b@gmail.com"], ids["a@gmail.com"]], "1")]
+    assert "Giả: 2 tài khoản mới." in response.text
+
+
+def test_nothing_new_means_no_after_import(
+    app: FastAPI, client: TestClient, fake_import: FakeImport
+) -> None:
+    add_account(app, "cu@gmail.com")
+    client.post("/gmail/import", data={"text": "cu@gmail.com|mk"})
+    assert fake_import.calls == []
+
+
+def test_a_refused_paste_keeps_the_option_state(
+    client: TestClient, fake_import: FakeImport
+) -> None:
+    response = client.post("/gmail/import", data={"text": "   ", "fake_import": "1"})
+    assert response.status_code == 422
+    assert 'name="fake_import" value="1" checked' in response.text
+
+
+def test_without_the_permission_the_import_skips_the_extension(
+    client_with: Callable[..., TestClient], fake_import: FakeImport
+) -> None:
+    manager = client_with("gmail.view", "gmail.manage")
+    assert "data-fake-import" not in manager.get("/gmail/import").text
+    response = manager.post("/gmail/import", data={"text": "a@gmail.com|mk", "fake_import": "1"})
+    assert response.status_code == 200
+    assert fake_import.calls == []

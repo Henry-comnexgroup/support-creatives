@@ -73,6 +73,8 @@ class ImportResult:
     added: int = 0
     duplicates: int = 0
     errors: list[tuple[int, str, str]] = field(default_factory=list)
+    added_ids: list[int] = field(default_factory=list)  # the new accounts, in line order
+    notes: list[str] = field(default_factory=list)  # what extensions did with them (D34)
 
 
 # ---------- usage by other modules ----------
@@ -132,6 +134,7 @@ class CreatedAccount:
 FormValues = Mapping[str, Any]
 Prepare = Callable[[ExtContext, FormValues], Awaitable[Any]]
 AfterCreate = Callable[[ExtContext, CreatedAccount, Any], Awaitable[list[ExtNote]]]
+AfterImport = Callable[[ExtContext, list[int], FormValues], list[str]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,6 +160,10 @@ class AccountExtension:
     form_template: str = ""
     prepare: Prepare | None = None
     after_create: AfterCreate | None = None
+    # the import panel: one option (template gets `ext_values`), then `after_import` with the
+    # new accounts' ids; it returns lines for the result panel (runs in the threadpool)
+    import_template: str = ""
+    after_import: AfterImport | None = None
 
 
 _extensions: list[AccountExtension] = []
@@ -340,13 +347,18 @@ def import_accounts(db: Session, cipher: Cipher, text: str) -> ImportResult:
     result = ImportResult(errors=parsed.errors)
     wanted = {item.email for _number, item in parsed.items}
     seen = set(db.scalars(select(GmailAccount.email).where(GmailAccount.email.in_(wanted))))
+    added: list[GmailAccount] = []
     for _number, item in parsed.items:
         if item.email in seen:
             result.duplicates += 1
             continue
         seen.add(item.email)
-        db.add(GmailAccount(email=item.email, password_encrypted=cipher.encrypt(item.password)))
+        account = GmailAccount(email=item.email, password_encrypted=cipher.encrypt(item.password))
+        db.add(account)
+        added.append(account)
         result.added += 1
+    db.flush()
+    result.added_ids = [account.id for account in added]
     db.commit()
     return result
 

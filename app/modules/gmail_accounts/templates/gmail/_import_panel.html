@@ -10,6 +10,7 @@
         <code>|</code>, <code>:</code>, <code>;</code>, dấu phẩy hoặc tab; mật khẩu có chứa các ký tự này vẫn đúng. Email đã có thì bỏ qua,
         không ghi đè. Email khôi phục và khóa 2FA thêm sau ở phần Sửa. Dòng trống và dòng bắt đầu bằng # được bỏ qua.</p>
     </div>
+    {% for ext in ext_imports %}{% include ext.import_template %}{% endfor %}
   </div>
   <div class="panel-f">
     {{ button("Hủy", attrs={"data-panel-close": ""}) }}
