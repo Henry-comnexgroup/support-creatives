@@ -14,10 +14,15 @@
         <button type="button" class="btn" data-mp-choose>{{ icon("plus") }}<span>Chọn từ máy</span></button>
         <input type="file" accept="image/*,video/*" multiple hidden data-mp-input>
         {% if can("media.manage") %}
-        <label class="sel mp-uptype"><span>Gắn loại cho tệp tải lên</span><select data-mp-uptype aria-label="Gắn loại cho tệp tải lên"></select></label>
+        <span class="mp-uptype">
+          <label class="sel"><span>Gắn loại cho tệp tải lên</span><select data-mp-uptype aria-label="Gắn loại cho tệp tải lên"></select></label>
+          <span class="mp-newtype" hidden><input maxlength="50" autocomplete="off" placeholder="Tên loại mới" aria-label="Tên loại mới"></span>
+        </span>
         {% endif %}
         <p class="mp-drop-note" role="status" aria-live="polite"></p>
       </section>
+      {#- files sent from the computer in this opening: on top of the store, chosen already -#}
+      <div class="media-grid mp-grid mp-pinned" data-mp-pinned aria-label="Tệp vừa tải lên"></div>
       {% if can("media.view") %}
       <section class="mp-store" aria-label="Kho media">
         <div class="filters mp-filters">
@@ -44,5 +49,6 @@
       <button type="button" class="btn" data-mp-cancel>Hủy</button>
       <button type="button" class="btn primary" data-mp-done disabled>Đưa vào tin nhắn</button>
     </div>
+    <template class="mp-icon-film">{{ icon("film") }}</template>
   </dialog>
 </template>

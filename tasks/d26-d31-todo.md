@@ -417,12 +417,12 @@ tính), có tên dưới ô và chip loại, không có nút mở trình chiếu
 
 **Acceptance criteria:**
 
-- [ ] "Chọn từ máy" 1 ảnh, dán 1 ảnh, kéo thả 1 video → 3 ô ở đầu lưới, đã chọn, có tiến trình; tệp PDF bị báo đúng câu; tải lại một
+- [x] "Chọn từ máy" 1 ảnh, dán 1 ảnh, kéo thả 1 video → 3 ô ở đầu lưới, đã chọn, có tiến trình; tệp PDF bị báo đúng câu; tải lại một
   tệp đã có trong kho → không thêm ô, ô sẵn có được chọn. Chọn "Gắn loại cho tệp tải lên: Mẫu áo" rồi thả 1 ảnh mới → ảnh có loại
   "Mẫu áo" và chip trên ô.
-- [ ] Chọn 1 tệp kho, rồi thả 1 tệp lớn (bóp băng thông bằng `page.route`) → "Đưa vào tin nhắn" ngay khi đang tải → ô nhập có 2 tệp
+- [x] Chọn 1 tệp kho, rồi thả 1 tệp lớn (bóp băng thông bằng `page.route`) → "Đưa vào tin nhắn" ngay khi đang tải → ô nhập có 2 tệp
   đúng thứ tự, tệp lớn tiếp tục tiến trình, Gửi khóa tới khi xong; gửi → tin có 2 tệp.
-- [ ] Bỏ chọn tệp đang tải → request tải lên bị hủy; "Hủy" khi còn tệp đang tải → request bị hủy, ô nhập không đổi. Người có
+- [x] Bỏ chọn tệp đang tải → request tải lên bị hủy; "Hủy" khi còn tệp đang tải → request bị hủy, ô nhập không đổi. Người có
   `media.upload` mà không có `media.view` → modal chỉ có khu tải lên, không gọi `/media/picker`.
 
 **Verification:** thêm vào `tests/browser/test_chat_picker.py` (hoặc `test_chat_picker_upload.py`); gate xanh; image test Linux xanh.

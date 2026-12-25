@@ -38,18 +38,32 @@
   }
 
   // ---------- upload ----------
-  // Returns { done, abort }. `done` resolves with the file's viewer entry once the file is stored
-  // and its thumbnail made (or found impossible), so whatever shows it next has the thumbnail.
-  function upload(file, { source = "upload", onProgress } = {}) {
+  // Returns { done, abort, progress, onProgress(fn) }. `done` resolves with the file's viewer
+  // entry once the file is stored and its thumbnail made (or found impossible), so whatever shows
+  // it next has the thumbnail. More listeners can follow the progress later (the add-media modal
+  // hands an upload still on its way to the composer, D29). `typeId` gives a new file a type (D30).
+  function upload(file, { source = "upload", typeId = null, onProgress } = {}) {
     const xhr = new XMLHttpRequest();
+    const listeners = onProgress ? [onProgress] : [];
+    const job = {
+      progress: null,
+      abort: () => xhr.abort(),
+      onProgress(listener) {
+        listeners.push(listener);
+        if (job.progress) listener(job.progress.sent, job.progress.total);
+      },
+    };
     const sent = new Promise((resolve, reject) => {
       xhr.open("POST", "/media/uploads");
       xhr.setRequestHeader("X-CSRF-Token", csrfToken());
       xhr.setRequestHeader("X-Filename", encodeURIComponent(file.name || ""));
       xhr.setRequestHeader("X-Media-Source", source);
+      if (typeId) xhr.setRequestHeader("X-Media-Type", String(typeId));
       xhr.setRequestHeader("Content-Type", "application/octet-stream");
       xhr.upload.onprogress = (event) => {
-        if (onProgress && event.lengthComputable) onProgress(event.loaded, event.total);
+        if (!event.lengthComputable) return;
+        job.progress = { sent: event.loaded, total: event.total };
+        for (const listener of listeners) listener(event.loaded, event.total);
       };
       xhr.onload = () => {
         let body = {};
@@ -65,8 +79,8 @@
       xhr.onabort = () => reject(new UploadError("Đã hủy", 0, true));
       xhr.send(file);
     });
-    const done = sent.then((entry) => (entry.thumb_status === "pending" ? makeThumb(entry, file) : entry));
-    return { done, abort: () => xhr.abort() };
+    job.done = sent.then((entry) => (entry.thumb_status === "pending" ? makeThumb(entry, file) : entry));
+    return job;
   }
 
   // ---------- thumbnails ----------
@@ -682,8 +696,10 @@
   }
 
   // ---------- the add-media modal (D29): upload area on top, the store below ----------
-  // Media.openPicker({ max, exclude, onPick, onLocalFiles }). Picks keep the order they were
-  // chosen in; each is { entry } (a file of the store). The filters stay between openings.
+  // Media.openPicker({ max, exclude, onPick }). Picks keep the order they were chosen in; each is
+  // { entry } (a file in the store) or { file, job, objectUrl } (still uploading: the page keeps
+  // following `job`). Files from the computer upload at once and sit, chosen, on top of the store.
+  // The filters stay between openings of the same page.
   const picker = {
     dialog: null,
     options: null,
@@ -695,6 +711,8 @@
     generation: 0,
     returnFocus: null,
     noteTimer: null,
+    handedOver: false,
+    justCancelled: false,
   };
   const SEARCH_DELAY_MS = 300;
 
@@ -707,19 +725,25 @@
     }, 4000);
   }
 
+  function dropNote(text) {
+    picker.dialog.querySelector(".mp-drop-note").textContent = text;
+  }
+
   function updatePickerFoot() {
     const dialog = picker.dialog;
     dialog.querySelector("[data-mp-count]").textContent = `Đã chọn ${picker.picks.length}`;
     dialog.querySelector("[data-mp-done]").disabled = picker.picks.length === 0;
   }
 
-  function pickIndex(id) {
-    return picker.picks.findIndex((pick) => pick.entry && pick.entry.id === id);
+  function pickIndex(id, tile = null) {
+    return picker.picks.findIndex(
+      (pick) => (pick.entry && pick.entry.id === id) || (tile !== null && pick.tile === tile),
+    );
   }
 
   // Mark a tile: chosen (with its order), or already in the message.
   function markTile(tile) {
-    const id = Number(tile.dataset.mediaId);
+    const id = Number(tile.dataset.mediaId) || -1;
     const button = tile.querySelector(".mt-pick");
     const inMessage = picker.options.exclude.has(id);
     tile.classList.toggle("in-message", inMessage);
@@ -729,8 +753,8 @@
       label.textContent = "Đã có trong tin";
       tile.append(label);
     }
-    if (button) button.disabled = inMessage;
-    const index = pickIndex(id);
+    if (button) button.disabled = inMessage || tile.classList.contains("upload-error");
+    const index = pickIndex(id, tile);
     tile.classList.toggle("picked", index >= 0);
     if (index >= 0) tile.dataset.order = String(index + 1);
     else delete tile.dataset.order;
@@ -738,12 +762,27 @@
   }
 
   function markTiles() {
-    const grid = picker.dialog.querySelector("[data-mp-grid]");
-    if (grid) grid.querySelectorAll(".mt").forEach(markTile);
+    picker.dialog.querySelectorAll("[data-mp-grid] .mt, [data-mp-pinned] .mt").forEach(markTile);
     updatePickerFoot();
   }
 
+  function dropPick(pick) {
+    picker.picks = picker.picks.filter((other) => other !== pick);
+  }
+
   function togglePick(button) {
+    const tile = button.closest(".mt");
+    const uploading = picker.picks.find((pick) => pick.tile === tile && pick.job);
+    if (uploading) {
+      // un-choosing a file on its way up cancels it
+      uploading.job.abort();
+      if (uploading.objectUrl) URL.revokeObjectURL(uploading.objectUrl);
+      dropPick(uploading);
+      tile.remove();
+      markTiles();
+      return;
+    }
+    if (!button.dataset.entry) return;
     const entry = JSON.parse(button.dataset.entry);
     if (picker.options.exclude.has(entry.id)) return;
     const index = pickIndex(entry.id);
@@ -758,6 +797,243 @@
     markTiles();
   }
 
+  // ----- the upload area -----
+  function uploadTile(raw, objectUrl) {
+    const kind = (raw.type || "").startsWith("video/") ? "video" : "image";
+    const name = raw.name || "tệp dán";
+    const tile = document.createElement("figure");
+    tile.className = `mt ${kind} uploading`;
+    tile.dataset.kind = kind;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "mt-open mt-pick";
+    button.dataset.mediaPick = "";
+    button.setAttribute("aria-label", `Chọn ${name}`);
+    if (objectUrl) {
+      const img = document.createElement("img");
+      img.src = objectUrl;
+      img.alt = "";
+      button.append(img);
+    } else {
+      const placeholder = document.createElement("span");
+      placeholder.className = "mt-ph";
+      placeholder.append(picker.dialog.querySelector(".mp-icon-film").content.cloneNode(true));
+      button.append(placeholder);
+    }
+    const bar = document.createElement("span");
+    bar.className = "mt-bar";
+    bar.append(document.createElement("span"));
+    button.append(bar);
+    const caption = document.createElement("figcaption");
+    caption.className = "mt-cap";
+    caption.title = name;
+    caption.append(document.createElement("span"));
+    caption.firstElementChild.textContent = name;
+    tile.append(button, caption);
+    return tile;
+  }
+
+  // An upload finished: the tile becomes a tile of the store, still chosen.
+  function settleTile(pick, entry) {
+    const { tile } = pick;
+    tile.classList.remove("uploading");
+    tile.querySelector(".mt-bar")?.remove();
+    tile.dataset.mediaId = String(entry.id);
+    tile.dataset.thumbStatus = entry.thumb_status;
+    tile.dataset.fileUrl = entry.file_url;
+    const button = tile.querySelector(".mt-pick");
+    button.dataset.entry = JSON.stringify(entry);
+    button.setAttribute("aria-label", `Chọn ${entry.name}`);
+    refreshNamed(entry);
+    if (entry.thumb_status === "ready" && pick.objectUrl) {
+      tile.querySelector("img").src = entry.thumb_url;
+    }
+    refreshTile(tile, entry);
+  }
+
+  function uploadFinished(pick, entry) {
+    if (!picker.picks.includes(pick)) return; // un-chosen meanwhile
+    if (pick.objectUrl) URL.revokeObjectURL(pick.objectUrl);
+    const already = picker.picks.find((other) => other !== pick && other.entry && other.entry.id === entry.id);
+    const inGrid = picker.dialog.querySelector(`[data-mp-grid] .mt[data-media-id="${entry.id}"]`);
+    const inMessage = picker.options.exclude.has(entry.id);
+    Object.assign(pick, { entry, file: null, job: null, objectUrl: null });
+    if (already || inMessage) {
+      // the same content is chosen already, or is in the message: one copy is enough
+      dropPick(pick);
+      pick.tile.remove();
+      if (inMessage) pickerNote(`${entry.name} đã có trong tin`);
+    } else if (inGrid) {
+      pick.tile.remove(); // the store shows this file already: choose its own tile
+      pick.tile = null;
+    } else {
+      settleTile(pick, entry);
+    }
+    markTiles();
+  }
+
+  function uploadFailed(pick, error) {
+    if (error.aborted || !picker.picks.includes(pick)) return;
+    if (pick.objectUrl) URL.revokeObjectURL(pick.objectUrl);
+    dropPick(pick);
+    pick.tile.classList.remove("uploading");
+    pick.tile.classList.add("upload-error");
+    const name = pick.file.name || "tệp dán";
+    pick.tile.title = `${name}: ${error.message}`;
+    dropNote(`${name}: ${error.message}`);
+    markTiles();
+  }
+
+  function uploadTypeId() {
+    const select = picker.dialog.querySelector("[data-mp-uptype]");
+    return select && select.value && select.value !== NEW_TYPE ? select.value : null;
+  }
+
+  function receiveFiles(list, source) {
+    const pinned = picker.dialog.querySelector("[data-mp-pinned]");
+    const refused = [];
+    let skipped = 0;
+    for (const raw of list) {
+      if (!isMediaFile(raw)) {
+        refused.push(raw.name || "tệp dán");
+        continue;
+      }
+      if (picker.picks.length >= picker.options.max) {
+        skipped += 1;
+        continue;
+      }
+      const objectUrl = (raw.type || "").startsWith("image/") ? URL.createObjectURL(raw) : null;
+      const pick = { file: raw, job: null, objectUrl, entry: null };
+      pick.tile = uploadTile(raw, objectUrl);
+      pinned.prepend(pick.tile);
+      picker.picks.push(pick);
+      const fill = pick.tile.querySelector(".mt-bar > span");
+      pick.job = upload(raw, {
+        source,
+        typeId: uploadTypeId(),
+        onProgress: (sent, total) => {
+          fill.style.width = `${Math.round((sent / total) * 100)}%`;
+        },
+      });
+      pick.job.done.then(
+        (entry) => uploadFinished(pick, entry),
+        (error) => uploadFailed(pick, error),
+      );
+    }
+    dropNote(refused.length ? `Chỉ nhận ảnh và video: ${refused.join(", ")}` : "");
+    if (skipped) pickerNote("Mỗi tin tối đa 10 tệp");
+    markTiles();
+  }
+
+  function setUpDropArea(dialog) {
+    const area = dialog.querySelector("[data-mp-drop]");
+    const carriesFiles = (event) => [...(event.dataTransfer?.types || [])].includes("Files");
+    let depth = 0;
+    dialog.addEventListener("dragenter", (event) => {
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
+      depth += 1;
+      area.classList.add("dropping");
+    });
+    dialog.addEventListener("dragover", (event) => {
+      if (carriesFiles(event)) event.preventDefault();
+    });
+    dialog.addEventListener("dragleave", () => {
+      depth = Math.max(0, depth - 1);
+      if (!depth) area.classList.remove("dropping");
+    });
+    dialog.addEventListener("drop", (event) => {
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
+      depth = 0;
+      area.classList.remove("dropping");
+      receiveFiles(event.dataTransfer.files, "upload");
+    });
+    dialog.addEventListener("paste", (event) => {
+      const files = event.clipboardData ? [...event.clipboardData.files] : [];
+      if (!files.length) return;
+      event.preventDefault();
+      receiveFiles(files, "paste");
+    });
+    const input = dialog.querySelector("[data-mp-input]");
+    dialog.querySelector("[data-mp-choose]").addEventListener("click", () => input.click());
+    input.addEventListener("change", () => {
+      receiveFiles([...input.files], "upload");
+      input.value = "";
+    });
+  }
+
+  // ----- the type given to uploads (D30, media.manage) -----
+  async function fillUploadType() {
+    const select = picker.dialog.querySelector("[data-mp-uptype]");
+    if (!select) return;
+    const keep = select.value;
+    const types = await loadTypes(true);
+    const options = [["", "Chưa phân loại"], ...types.map((t) => [String(t.id), t.name])];
+    options.push([NEW_TYPE, "+ Loại mới…"]);
+    select.replaceChildren(
+      ...options.map(([value, label]) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        return option;
+      }),
+    );
+    select.value = options.some(([value]) => value === keep) && keep !== NEW_TYPE ? keep : "";
+  }
+
+  function newTypeOpen() {
+    const fresh = picker.dialog.querySelector(".mp-newtype");
+    return Boolean(fresh && !fresh.hidden);
+  }
+
+  function closeNewType() {
+    const fresh = picker.dialog.querySelector(".mp-newtype");
+    if (!fresh) return;
+    fresh.hidden = true;
+    picker.dialog.querySelector(".mp-uptype .sel").hidden = false;
+  }
+
+  function setUpUploadType(dialog) {
+    const select = dialog.querySelector("[data-mp-uptype]");
+    if (!select) return;
+    const fresh = dialog.querySelector(".mp-newtype");
+    const field = fresh.querySelector("input");
+    select.addEventListener("change", () => {
+      if (select.value !== NEW_TYPE) return;
+      dialog.querySelector(".mp-uptype .sel").hidden = true;
+      fresh.hidden = false;
+      field.value = "";
+      field.focus();
+    });
+    field.addEventListener("keydown", async (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        picker.justCancelled = true; // the dialog's own cancel follows this key
+        setTimeout(() => {
+          picker.justCancelled = false;
+        }, 0);
+        select.value = "";
+        closeNewType();
+        select.focus();
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        const { ok, body } = await postForm("/media/types", { name: field.value });
+        if (!ok) {
+          dropNote(body.error || "Chưa thêm được loại, hãy thử lại.");
+          field.focus();
+          return;
+        }
+        dropNote("");
+        closeNewType();
+        await fillUploadType();
+        select.value = String(body.id);
+        fillTypeFilter();
+      }
+    });
+  }
+
+  // ----- the store -----
   function pickerQuery(page) {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(picker.filters)) if (value) params.set(key, value);
@@ -787,7 +1063,11 @@
       }
       const template = document.createElement("template");
       template.innerHTML = await response.text();
-      grid.append(...template.content.querySelectorAll(".mt"));
+      const pinned = picker.dialog.querySelector("[data-mp-pinned]");
+      const tiles = [...template.content.querySelectorAll(".mt")].filter(
+        (tile) => !pinned.querySelector(`.mt[data-media-id="${tile.dataset.mediaId}"]`),
+      );
+      grid.append(...tiles);
       grid.dataset.q = picker.filters.q; // what the grid now shows (tests wait on it)
       picker.page = page;
       picker.more = response.headers.get("X-Has-More") === "1";
@@ -847,6 +1127,18 @@
     if (picker.dialog && picker.dialog.open) picker.dialog.close();
   }
 
+  // Closing without handing the picks over cancels whatever is still uploading.
+  function forgetPicks() {
+    for (const pick of picker.picks) {
+      if (picker.handedOver) continue;
+      if (pick.job) pick.job.abort();
+      if (pick.objectUrl) URL.revokeObjectURL(pick.objectUrl);
+    }
+    picker.picks = [];
+    picker.dialog.querySelector("[data-mp-pinned]").replaceChildren();
+    dropNote("");
+  }
+
   function pickerDialog() {
     if (picker.dialog) return picker.dialog;
     const template = document.getElementById("media-picker-template");
@@ -857,14 +1149,22 @@
     dialog.querySelector("[data-mp-close]").addEventListener("click", closePicker);
     dialog.querySelector("[data-mp-cancel]").addEventListener("click", closePicker);
     dialog.querySelector("[data-mp-done]").addEventListener("click", () => {
-      const picks = picker.picks.slice();
+      const picks = picker.picks.map(({ entry, file, job, objectUrl }) =>
+        job ? { file, job, objectUrl } : { entry },
+      );
       const onPick = picker.options.onPick;
+      picker.handedOver = true;
       picker.returnFocus = null; // whoever takes the picks decides where focus goes
       closePicker();
       if (onPick) onPick(picks);
     });
+    dialog.addEventListener("cancel", (event) => {
+      if (newTypeOpen() || picker.justCancelled) event.preventDefault();
+    });
     dialog.addEventListener("close", () => {
       picker.generation += 1; // drop answers still on their way
+      forgetPicks();
+      closeNewType();
       const back = picker.returnFocus;
       picker.returnFocus = null;
       if (back && document.contains(back)) back.focus();
@@ -873,7 +1173,6 @@
       const pick = event.target.closest("[data-media-pick]");
       if (pick) togglePick(pick);
     });
-    // the store part
     dialog.querySelectorAll('input[name="mp-kind"]').forEach((radio) => {
       radio.addEventListener("change", () => {
         picker.filters.kind = radio.value;
@@ -900,36 +1199,27 @@
         if (event.key === "Enter") event.preventDefault();
       });
     }
-    const body = dialog.querySelector(".mp-body");
-    body.addEventListener("scroll", () => {
+    dialog.querySelector(".mp-body").addEventListener("scroll", () => {
       if (picker.more && !picker.loading && sentinelInView()) loadMore();
     });
-    // the upload area (D29): the files from the computer go where the page says
-    const input = dialog.querySelector("[data-mp-input]");
-    dialog.querySelector("[data-mp-choose]").addEventListener("click", () => input.click());
-    input.addEventListener("change", () => {
-      const files = [...input.files];
-      input.value = "";
-      if (!files.length || !picker.options.onLocalFiles) return;
-      const onLocalFiles = picker.options.onLocalFiles;
-      picker.returnFocus = null;
-      closePicker();
-      onLocalFiles(files);
-    });
+    setUpDropArea(dialog);
+    setUpUploadType(dialog);
     return dialog;
   }
 
-  function openPicker({ max = 10, exclude = [], onPick, onLocalFiles } = {}) {
+  function openPicker({ max = 10, exclude = [], onPick } = {}) {
     const dialog = pickerDialog();
     if (!dialog) return;
-    picker.options = { max, exclude: new Set(exclude.map(Number)), onPick, onLocalFiles };
+    picker.options = { max, exclude: new Set(exclude.map(Number)), onPick };
     picker.picks = [];
+    picker.handedOver = false;
     picker.returnFocus = document.activeElement;
     dialog.querySelector(".mp-note").textContent = "";
     showFilters();
     updatePickerFoot();
     if (!dialog.open) dialog.showModal();
     dialog.querySelector("[data-mp-choose]").focus();
+    fillUploadType();
     if (dialog.querySelector("[data-mp-grid]")) fillTypeFilter().then(reloadStore);
   }
 
