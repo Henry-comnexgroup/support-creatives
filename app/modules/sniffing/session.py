@@ -176,14 +176,13 @@ class SniffSession:
             return
         parent = None
         with contextlib.suppress(Exception):
-            parent = (
-                self._state.ids.pop(request.redirected_from, None)
-                if request.redirected_from
-                else None
-            )
+            if request.redirected_from:
+                # the redirect may start before the 302 itself has been written
+                parent = self._state.ids.pop(request.redirected_from, None)
         self._state.pending[request] = _Pending(
             self._state.next_id, datetime.now(UTC), time.monotonic(), parent
         )
+        self._state.ids[request] = self._state.next_id
         self._state.next_id += 1
 
     def _on_response(self, response: Any) -> None:
@@ -241,8 +240,8 @@ class SniffSession:
             logger.exception("Cannot record a request (profile %s)", self.profile_id)
             self.stats.dropped += 1
             return
-        if built["response"] and 300 <= built["response"]["status"] < 400:
-            self._state.ids[request] = pending.entry_id
+        if not (built["response"] and 300 <= built["response"]["status"] < 400):
+            self._state.ids.pop(request, None)  # a 302 stays until its redirect has started
         self._enqueue(built)
 
     async def _build(self, request: Any, pending: _Pending, failure: str | None) -> dict:

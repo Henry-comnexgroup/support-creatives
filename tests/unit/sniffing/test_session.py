@@ -96,6 +96,29 @@ def test_redirect_chain_links_entries(tmp_path):
     assert one["redirected_from"] is None and two["redirected_from"] == one["id"]
 
 
+def test_redirect_that_starts_before_the_302_is_written_is_still_linked(tmp_path):
+    async def go():
+        ctx, s = FakeContext(), _session(tmp_path)
+        await s.start(ctx)
+        first = FakeRequest("https://x.com/a")
+        first.response_obj = FakeResponse(first, 302, {"Location": "/b"}, None)
+        second = FakeRequest("https://x.com/b", redirected_from=first)
+        ctx.emit("request", first)
+        ctx.emit("response", first.response_obj)
+        ctx.emit("requestfinished", first)  # its entry is only built on a later loop turn
+        ctx.emit("request", second)  # ...and the redirect is already here
+        second.response_obj = FakeResponse(second, 200, {"Content-Type": "text/plain"}, b"ok")
+        ctx.emit("response", second.response_obj)
+        ctx.emit("requestfinished", second)
+        await _settle()
+        await s.stop()
+        assert s._state.ids == {}
+        return s
+
+    _, one, two, _ = _lines(run(go()))
+    assert two["redirected_from"] == one["id"]
+
+
 def test_requests_before_start_and_after_stop_are_ignored(tmp_path):
     async def go():
         ctx, s = FakeContext(), _session(tmp_path)

@@ -53,7 +53,7 @@ Plan: `tasks/sniffing-plan.md`. Spec: `SPEC-sniffing.md`. Gate: `bash var/gate.s
   - Files: `app/modules/sniffing/{routes,service,__init__}.py`, `templates/sniffing/_files.html`, `tests/integration/sniffing/test_files.py`
   - Dependencies: T5
 
-- [ ] **T7: Test Linux với Camoucat thật** (M, song song được với T5–T6)
+- [x] **T7: Test Linux với Camoucat thật** (M, song song được với T5–T6)
   - Acceptance: mở profile, sniff một trang thử: fetch POST JSON, ảnh, redirect 302, request tới cổng đóng, popup; file có đủ entry,
     ảnh `omitted`, `redirected_from` nối đúng, `failure` có lý do; request trước "Bắt đầu" và sau "Dừng" không có.
   - Verify: chạy trong image test như browser-runtime (không publish port); ghi số test vào checkpoint
