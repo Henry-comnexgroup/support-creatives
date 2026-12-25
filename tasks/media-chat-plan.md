@@ -71,7 +71,7 @@ vì `origin/main` chưa có `core`/`identity` và migration phải nối sau `00
 ### Phase 1: Kho media, phần lõi (nhánh `feat/media`)
 
 - [x] Task 1: Nhận biết định dạng (`sniff.py`) và đường dẫn lưu an toàn (`storage.py`)
-- [ ] Task 2: Bảng `media_items`, migration `0008`, quyền, đăng ký module
+- [x] Task 2: Bảng `media_items`, migration `0008`, quyền, đăng ký module
 - [ ] Task 3: `store_file` (luồng → tệp tạm → băm → chống trùng), hàm hợp đồng, dọn tệp tạm lúc khởi động
 - [ ] Task 4: Route tải lên dạng luồng, đọc tệp (ảnh đại diện, tệp gốc có Range, tải về), nhận ảnh đại diện
 

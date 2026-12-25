@@ -7,9 +7,9 @@ from types import ModuleType
 
 from fastapi import FastAPI
 
-from app.modules import gmail_accounts, identity, profiles, proxies, xpaths
+from app.modules import gmail_accounts, identity, media, profiles, proxies, xpaths
 
-MODULES: tuple[ModuleType, ...] = (identity, proxies, gmail_accounts, xpaths, profiles)
+MODULES: tuple[ModuleType, ...] = (identity, proxies, gmail_accounts, xpaths, profiles, media)
 
 
 def register_all(app: FastAPI) -> None:

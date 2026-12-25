@@ -57,9 +57,9 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] `upgrade`/`downgrade` sạch; `test_models_match_migrations` xanh; `alembic heads` chỉ có một head.
-- [ ] Trùng `sha256` → `IntegrityError`; `kind`, `thumb_status`, `source` ngoài danh sách bị chặn (CHECK).
-- [ ] Sau khi khởi động, nhóm `member` có `media.view` và `media.upload`.
+- [x] `upgrade`/`downgrade` sạch; `test_models_match_migrations` xanh; `alembic heads` chỉ có một head.
+- [x] Trùng `sha256` → `IntegrityError`; `kind`, `thumb_status`, `source` ngoài danh sách bị chặn (CHECK).
+- [x] Sau khi khởi động, nhóm `member` có `media.view` và `media.upload`.
 
 **Verification:** `uv run pytest tests/integration/media/test_models.py tests/integration/test_migrations.py`, gate xanh.
 
