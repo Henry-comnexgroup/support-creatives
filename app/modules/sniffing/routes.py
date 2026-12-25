@@ -99,6 +99,7 @@ class FileRow:
     started: datetime | None
     duration: str
     entries: int
+    ws_frames: int | None  # None for a version 1 file
     dropped: int
     size: int
     started_by: str | None
@@ -141,6 +142,7 @@ def _rows(request: Request, profile_id: int) -> list[FileRow]:
                 start,
                 _duration(start, _moment(item.stopped_at)),
                 item.entries,
+                item.ws_frames,
                 item.dropped,
                 item.size,
                 item.started_by,

@@ -1,5 +1,8 @@
 """One recording: listens to a browser context and writes every request to a JSON Lines file.
 
+WebSockets opened while recording also get a line per frame sent or received, and one when they
+close or fail. A WebSocket opened before the start is not reported by Playwright, so it has none.
+
 Runs on the browser runtime's event loop. Listeners only note what happened; the slow parts
 (headers, body) run in small tasks and finished entries go through a bounded queue to one writer
 task, so a busy page never waits for the disk. A full queue drops the entry and counts it.
@@ -20,7 +23,7 @@ from app.modules.sniffing import entry as entries
 
 logger = logging.getLogger(__name__)
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2  # 2: WebSocket frame lines (ws_frame, ws_close, ws_error)
 SETTLE_SECONDS = 5.0  # how long `stop` waits for requests that are still in flight
 
 
@@ -35,7 +38,8 @@ class _Pending:
 
 @dataclass
 class Stats:
-    entries: int = 0
+    entries: int = 0  # `entry` lines
+    ws_frames: int = 0  # `ws_frame` lines
     bytes: int = 0
     dropped: int = 0
     recording: bool = True
@@ -84,6 +88,7 @@ class SniffSession:
         self._stop_task: asyncio.Task[None] | None = None
         self._handlers: dict[str, Callable[..., None]] = {}
         self._pages: list[Any] = []
+        self._sockets: list[tuple[Any, dict[str, Callable[..., None]]]] = []
 
     # ----- start / stop -----
 
@@ -145,6 +150,7 @@ class SniffSession:
                 "stopped_at": entries.iso(datetime.now(UTC)),
                 "reason": reason,
                 "entries": self.stats.entries,
+                "ws_frames": self.stats.ws_frames,
                 "dropped": self.stats.dropped,
             }
         )
@@ -169,6 +175,11 @@ class SniffSession:
             with contextlib.suppress(Exception):
                 page.remove_listener("websocket", self._on_websocket)
         self._pages = []
+        for websocket, handlers in self._sockets:
+            for name, handler in handlers.items():
+                with contextlib.suppress(Exception):  # the page may be closed already
+                    websocket.remove_listener(name, handler)
+        self._sockets = []
 
     # ----- listeners (synchronous, quick) -----
 
@@ -229,6 +240,39 @@ class SniffSession:
                 limit=self.max_body,
             )
         )
+        self._watch_socket(websocket, entry_id)
+
+    def _watch_socket(self, websocket: Any, ws_id: int) -> None:
+        """Record the frames, error and close of one WebSocket until the recording stops."""
+
+        def frame(direction: str) -> Callable[[Any], None]:
+            def on_frame(payload: Any) -> None:
+                if not self._closing:
+                    now = datetime.now(UTC)
+                    self._enqueue(entries.frame_line(ws_id, direction, payload, now, self.max_body))
+
+            return on_frame
+
+        def on_error(error: Any = None) -> None:
+            if not self._closing:
+                self._enqueue(entries.ws_error_line(ws_id, datetime.now(UTC), str(error)))
+
+        def on_close(*_: Any) -> None:
+            if not self._closing:
+                self._enqueue(entries.ws_close_line(ws_id, datetime.now(UTC)))
+
+        handlers = {
+            "framesent": frame("sent"),
+            "framereceived": frame("received"),
+            "socketerror": on_error,
+            "close": on_close,
+        }
+        self._sockets.append((websocket, handlers))
+        try:
+            for name, handler in handlers.items():
+                websocket.on(name, handler)
+        except Exception:  # its page went away: keep the open line, skip the frames
+            logger.warning("Cannot follow a WebSocket's frames (profile %s)", self.profile_id)
 
     def _spawn(self, coro: Any) -> None:
         task = asyncio.ensure_future(coro)
@@ -322,7 +366,11 @@ class SniffSession:
     async def _write_loop(self) -> None:
         while (item := await self._queue.get()) is not None:
             self._write(item)
-            self.stats.entries += 1
+            kind = item.get("type")
+            if kind == "entry":
+                self.stats.entries += 1
+            elif kind == "ws_frame":
+                self.stats.ws_frames += 1
             if self.stats.bytes > self.max_file and self._stop_task is None:
                 self._stop_task = asyncio.ensure_future(self._stop("size"))
                 self._stop_task.add_done_callback(lambda task: task.exception())

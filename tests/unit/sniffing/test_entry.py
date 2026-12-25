@@ -1,3 +1,4 @@
+import base64
 from datetime import UTC, datetime
 
 from app.modules.sniffing import entry
@@ -152,3 +153,58 @@ def test_skip_fetch_keeps_declared_size():
         None, {"content-type": "text/html", "content-length": "9999"}, 100, fetched=False
     )
     assert r["body_size"] == 9999 and r["body_encoding"] == "omitted"
+
+
+# ----- WebSocket lines (D25) -----
+
+AT = "2026-12-25T10:00:01.120Z"
+
+
+def test_text_frame_is_kept_as_text():
+    assert entry.frame_line(9, "sent", "hi", T0, LIMIT) == {
+        "type": "ws_frame",
+        "ws_id": 9,
+        "at": AT,
+        "direction": "sent",
+        "payload": "hi",
+        "payload_encoding": "text",
+        "payload_size": 2,
+        "payload_truncated": False,
+    }
+
+
+def test_binary_frame_is_kept_as_base64():
+    line = entry.frame_line(9, "received", b"\x00\xff\x01\x02", T0, LIMIT)
+    assert line["payload_encoding"] == "base64" and line["direction"] == "received"
+    assert base64.b64decode(line["payload"]) == b"\x00\xff\x01\x02"
+    assert line["payload_size"] == 4 and line["payload_truncated"] is False
+
+
+def test_frame_of_exactly_the_limit_is_whole():
+    line = entry.frame_line(1, "sent", "x" * LIMIT, T0, LIMIT)
+    assert line["payload"] == "x" * LIMIT and line["payload_truncated"] is False
+
+
+def test_frames_over_the_limit_are_cut_and_keep_their_size():
+    text = entry.frame_line(1, "sent", "x" * 150, T0, LIMIT)
+    assert text["payload"] == "x" * LIMIT and text["payload_truncated"]
+    assert text["payload_size"] == 150
+    binary = entry.frame_line(1, "received", bytes(range(150)), T0, LIMIT)
+    assert base64.b64decode(binary["payload"]) == bytes(range(LIMIT))
+    assert binary["payload_truncated"] and binary["payload_size"] == 150
+
+
+def test_text_frame_cut_inside_a_character_stays_valid_utf8():
+    line = entry.frame_line(1, "sent", "\u1ec7" * 40, T0, LIMIT)  # 3 bytes each: 120 bytes
+    assert line["payload"] == "\u1ec7" * 33 and line["payload_size"] == 120
+    assert line["payload_truncated"]
+
+
+def test_close_and_error_lines():
+    assert entry.ws_close_line(9, T0) == {"type": "ws_close", "ws_id": 9, "at": AT}
+    assert entry.ws_error_line(9, T0, "reset") == {
+        "type": "ws_error",
+        "ws_id": 9,
+        "at": AT,
+        "error": "reset",
+    }

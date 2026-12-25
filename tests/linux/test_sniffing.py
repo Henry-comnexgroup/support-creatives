@@ -11,6 +11,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from websockets.exceptions import ConnectionClosed
+from websockets.sync.server import ServerConnection, serve
 
 from app.config import Settings
 from app.modules.browser_runtime.launcher import CamoucatLauncher
@@ -38,6 +40,11 @@ SCRIPT = """async (CLOSED) => {
     img.src = '/pic.png';
   });
 }"""
+WS_POPUP = b"""<!doctype html><p>ws popup</p><script>
+const port = new URLSearchParams(location.search).get('ws');
+const s = new WebSocket('ws://127.0.0.1:' + port + '/');
+s.onopen = () => s.send('pop');
+</script>"""
 LINK = """() => {
   const link = document.createElement('a');
   link.id = 'pop';
@@ -68,6 +75,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(302, b"moved", "text/plain", (("Location", "/json?after=redirect"),))
         elif self.path.startswith("/json"):
             self._send(200, b'{"ok": true}', "application/json", (("Set-Cookie", "srv=1; Path=/"),))
+        elif self.path.startswith("/wspopup"):
+            self._send(200, WS_POPUP, "text/html")
         elif self.path.startswith("/popup"):
             self._send(200, POPUP, "text/html")
         else:
@@ -222,3 +231,264 @@ def test_closing_the_real_browser_while_recording_ends_the_file(tmp_path: Path) 
     lines = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
     assert lines[-1]["type"] == "end" and lines[-1]["reason"] == "browser-closed"
     assert any(x.get("url", "").endswith("/main") for x in lines)
+
+
+# ----- WebSocket frames (D25) -----
+
+# installed on the page after each navigation: window.openWs(url) resolves with an open socket
+OPEN_WS = """() => {
+  window.openWs = (url) => new Promise((ok, bad) => {
+    const s = new WebSocket(url);
+    s.binaryType = 'arraybuffer';
+    s.onopen = () => ok(s);
+    s.onerror = () => bad(new Error('cannot open ' + url));
+  });
+  window.reply = (s) =>
+    new Promise((ok) => s.addEventListener('message', (e) => ok(e.data), {once: true}));
+}"""
+EARLY = """async (url) => { window.early = await window.openWs(url); }"""
+TALK = """async ([url, big]) => {
+  const b = await window.openWs(url);
+  let r = window.reply(b); b.send('hi'); await r;
+  r = window.reply(b); b.send(new Uint8Array([0, 255, 1, 2])); await r;
+  r = window.reply(b); b.send('z'.repeat(big)); await r;
+  r = window.reply(window.early); window.early.send('a-hi'); await r;
+  const closed = new Promise((ok) => b.addEventListener('close', ok, {once: true}));
+  b.send('close-me'); await closed;
+}"""
+LATE = """async (url) => { const s = await window.openWs(url); s.send('late'); }"""
+BURST = """async ([url, perTick, ticks]) => {
+  const s = await window.openWs(url);
+  const total = perTick * ticks;
+  let got = 0;
+  const done = new Promise((ok) => { s.onmessage = () => { if (++got === total) ok(); }; });
+  const t0 = performance.now();
+  for (let i = 0; i < ticks; i++) {
+    for (let j = 0; j < perTick; j++) s.send('m' + i + '-' + j);
+    await new Promise((ok) => setTimeout(ok, 100));
+  }
+  await done;
+  const ms = performance.now() - t0;
+  s.close();
+  return ms;
+}"""
+IN_WORKER = """(url) => new Promise((ok, bad) => {
+  const code = `const s = new WebSocket(${JSON.stringify(url)});
+    s.onopen = () => s.send('from-worker');
+    s.onmessage = (e) => { postMessage(e.data); s.close(); };
+    s.onerror = () => postMessage('error');`;
+  const w = new Worker(URL.createObjectURL(new Blob([code], {type: 'text/javascript'})));
+  w.onmessage = (e) => ok(e.data);
+  w.onerror = (e) => bad(new Error(e.message));
+})"""
+
+
+def _echo(conn: ServerConnection) -> None:
+    """Text comes back as `echo:<text>`, binary as it is; `close-me` closes the connection."""
+    with contextlib.suppress(ConnectionClosed):
+        for message in conn:
+            if message == "close-me":
+                conn.close()
+                return
+            conn.send(message if isinstance(message, bytes) else f"echo:{message}")
+
+
+@contextlib.contextmanager
+def ws_site() -> Iterator[str]:
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    sock.listen()
+    server = serve(_echo, sock=sock, compression=None)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"ws://127.0.0.1:{sock.getsockname()[1]}/"
+    finally:
+        server.shutdown()
+
+
+def _options(tmp_path: Path) -> object:
+    spec = FakeLaunchSpec(
+        fingerprint=fingerprint.unpack(fingerprint.pack(fingerprint.generate("windows"))),
+        data_dir=tmp_path / "profile",
+    )
+    return camoucat_options(
+        spec, proxies.GEOIP_KNOWN_IP, Settings(_env_file=None, env="test", browser_headed=False)
+    )
+
+
+def _session(out: Path, **over: int) -> SniffSession:
+    args = {"max_body_bytes": 4096, "max_file_bytes": 50_000_000, "queue_max": 1000}
+    args.update(over)
+    return SniffSession(out, profile_id=1, profile_name="linux", started_by="test", **args)
+
+
+def _lines(out: Path) -> list[dict]:
+    return [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
+
+
+def _frames_by_socket(lines: list[dict]) -> dict[int, list[dict]]:
+    out: dict[int, list[dict]] = {}
+    for line in lines:
+        if line["type"] in ("ws_frame", "ws_close", "ws_error"):
+            out.setdefault(line["ws_id"], []).append(line)
+    return out
+
+
+def test_records_websocket_frames_only_of_sockets_opened_while_recording(tmp_path: Path) -> None:
+    out = tmp_path / "sniff.jsonl"
+    with site() as (port, _seen), ws_site() as ws_url:
+        base = f"http://127.0.0.1:{port}"
+
+        async def scenario() -> None:
+            launcher = CamoucatLauncher()
+            await launcher.start()
+            try:
+                handle = await launcher.launch(_options(tmp_path))
+                try:
+                    page = handle.context.pages[-1]
+                    await page.goto(f"{base}/main")
+                    await page.evaluate(OPEN_WS)
+                    reported = asyncio.Event()
+                    page.on("websocket", lambda _ws: reported.set())
+                    await page.evaluate(EARLY, ws_url)
+                    # Playwright reports a socket a moment after the page sees it open: only one
+                    # reported before the start counts as opened before the start
+                    await asyncio.wait_for(reported.wait(), 10)
+                    session = _session(out, max_body_bytes=1000)
+                    await session.start(handle.context)
+                    await page.evaluate(TALK, [ws_url, 1500])
+                    await page.evaluate(
+                        """(port) => {
+                          const link = document.createElement('a');
+                          link.id = 'wspop';
+                          link.target = '_blank';
+                          link.href = '/wspopup?ws=' + port;
+                          link.textContent = 'ws popup';
+                          document.body.appendChild(link);
+                        }""",
+                        ws_url.rsplit(":", 1)[1].strip("/"),
+                    )
+                    async with handle.context.expect_page() as opened:
+                        await page.click("#wspop")  # a real click: a script cannot open popups
+                    await (await opened.value).wait_for_load_state()
+                    await asyncio.sleep(1.5)  # the popup's frame and its echo
+                    await session.stop("user")
+                    await page.evaluate(LATE, ws_url)
+                    await asyncio.sleep(0.5)
+                finally:
+                    await handle.close()
+            finally:
+                await launcher.stop()
+
+        asyncio.run(scenario())
+
+    lines = _lines(out)
+    end = lines[-1]
+    assert lines[0]["version"] == 2 and end["type"] == "end" and end["dropped"] == 0
+    opened = {x["id"]: x for x in lines if x.get("resource_type") == "websocket"}
+    by_socket = _frames_by_socket(lines)
+    assert set(by_socket) <= set(opened), (by_socket, opened)  # every frame follows its open line
+
+    talk = next(v for v in by_socket.values() if any(f.get("payload") == "hi" for f in v))
+    seen = [(f["type"], f.get("direction"), f.get("payload_encoding")) for f in talk]
+    assert seen == [
+        ("ws_frame", "sent", "text"),
+        ("ws_frame", "received", "text"),
+        ("ws_frame", "sent", "base64"),
+        ("ws_frame", "received", "base64"),
+        ("ws_frame", "sent", "text"),
+        ("ws_frame", "received", "text"),
+        ("ws_frame", "sent", "text"),
+        ("ws_close", None, None),
+    ], talk
+    hi, echo, binary, binary_back, big, big_back, bye, _closed = talk
+    assert hi["payload"] == "hi" and echo["payload"] == "echo:hi"
+    assert (
+        base64.b64decode(binary["payload"])
+        == bytes([0, 255, 1, 2])
+        == base64.b64decode(binary_back["payload"])
+    )
+    assert binary["payload_size"] == 4 and not binary["payload_truncated"]
+    assert big["payload"] == "z" * 1000 and big["payload_truncated"] and big["payload_size"] == 1500
+    assert big_back["payload_truncated"] and big_back["payload_size"] == 1505
+    assert bye["payload"] == "close-me"
+
+    payloads = [f.get("payload") for v in by_socket.values() for f in v]
+    assert "a-hi" not in payloads and "echo:a-hi" not in payloads  # opened before the start
+    assert "late" not in payloads and "echo:late" not in payloads  # after the stop
+    assert "pop" in payloads and "echo:pop" in payloads  # a popup opened while recording
+    assert end["ws_frames"] == sum(1 for x in lines if x["type"] == "ws_frame")
+
+
+def test_a_busy_websocket_does_not_slow_the_page(tmp_path: Path) -> None:
+    out = tmp_path / "sniff.jsonl"
+    per_tick, ticks = 50, 100  # 500 frames a second for 10 seconds, each echoed
+
+    with site() as (port, _seen), ws_site() as ws_url:
+
+        async def scenario() -> tuple[float, float, bool]:
+            launcher = CamoucatLauncher()
+            await launcher.start()
+            try:
+                handle = await launcher.launch(_options(tmp_path))
+                try:
+                    page = handle.context.pages[-1]
+                    await page.goto(f"http://127.0.0.1:{port}/main")
+                    await page.evaluate(OPEN_WS)
+                    baseline = await page.evaluate(BURST, [ws_url, per_tick, ticks])
+                    session = _session(out, queue_max=2000)
+                    await session.start(handle.context)
+                    recorded = await page.evaluate(BURST, [ws_url, per_tick, ticks])
+                    await asyncio.sleep(1)
+                    await session.stop("user")
+                    alive = await page.evaluate("1 + 1") == 2
+                    return baseline, recorded, alive
+                finally:
+                    await handle.close()
+            finally:
+                await launcher.stop()
+
+        baseline, recorded, alive = asyncio.run(scenario())
+
+    end = _lines(out)[-1]
+    print(
+        f"burst: baseline {baseline:.0f} ms, recording {recorded:.0f} ms, "
+        f"ws_frames {end['ws_frames']}, dropped {end['dropped']}"
+    )
+    assert alive
+    assert recorded < 2 * baseline, (baseline, recorded)
+    assert end["ws_frames"] + end["dropped"] >= 2 * per_tick * ticks
+
+
+def test_websocket_of_a_worker(tmp_path: Path) -> None:
+    """What Firefox reports for a WebSocket opened inside a dedicated worker (Camoucat 0.5.12: its
+    frames are recorded, unlike a worker's `fetch`). A skip means that changed."""
+    out = tmp_path / "sniff.jsonl"
+    with site() as (port, _seen), ws_site() as ws_url:
+
+        async def scenario() -> str:
+            launcher = CamoucatLauncher()
+            await launcher.start()
+            try:
+                handle = await launcher.launch(_options(tmp_path))
+                try:
+                    page = handle.context.pages[-1]
+                    await page.goto(f"http://127.0.0.1:{port}/main")
+                    session = _session(out)
+                    await session.start(handle.context)
+                    answer = await page.evaluate(IN_WORKER, ws_url)
+                    await asyncio.sleep(1)
+                    await session.stop("user")
+                    return answer
+                finally:
+                    await handle.close()
+            finally:
+                await launcher.stop()
+
+        answer = asyncio.run(scenario())
+
+    assert answer == "echo:from-worker"  # the worker really talked to the server
+    payloads = [x.get("payload") for x in _lines(out) if x["type"] == "ws_frame"]
+    if "from-worker" not in payloads:
+        pytest.skip("Firefox does not report a worker's WebSocket: no frames in the file")
+    assert "echo:from-worker" in payloads
