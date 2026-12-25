@@ -258,6 +258,7 @@ Module `muse-login` (D32, `SPEC-muse-login.md`) giữ phiên muse.ai của từn
   docker compose exec app python -m app.tools.muse login  --email <gmail>
   docker compose exec app python -m app.tools.muse logout --email <gmail>
   docker compose exec app python -m app.tools.muse reset  --email <gmail>   # Muse xóa dữ liệu agent, không hoàn tác
+  docker compose exec app python -m app.tools.muse recover --kind muse_session_broken --email <gmail>   # reset, đăng xuất, xóa cookie, đăng nhập lại
   ```
 
 ## Muse: tạo video từ chat
@@ -327,7 +328,7 @@ app/                 mã nguồn: main.py (create_app), config.py, db.py, crypto
                      pagination.py, text.py (search_key: tìm không dấu)
 app/web/             template, static (font, htmx, icon, css, js), render(), toast, trang lỗi, /_ui
 app/modules/         các module nghiệp vụ; identity: đăng nhập, phiên, tài khoản, nhóm quyền, quyền
-app/tools/           lệnh dòng lệnh: genkeys, reset_password, chat_demo, muse (thử đăng nhập/đăng xuất/reset Muse)
+app/tools/           lệnh dòng lệnh: genkeys, reset_password, chat_demo, muse (thử đăng nhập/đăng xuất/reset/chữa lỗi Muse)
 migrations/          Alembic
 tests/               unit, integration, linux (chạy trong container)
 e2e/                 Playwright, chạy với bench
