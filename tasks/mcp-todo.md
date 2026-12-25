@@ -213,7 +213,7 @@ Ghi chú 2026-12-26: T1–T5 qua gate đầy đủ trước khi commit. T6–T11
   - Files: `e2e/test_mcp.py`
   - Dependencies: T12
 
-- [ ] **T14: Soát trên bench (rule một bench)** (M)
+- [x] **T14: Soát trên bench (rule một bench)** (M) — 2026-12-26, xem kết quả dưới
   - Acceptance:
     - `git merge vu-diep/select-gmail-per-chat` vào `vu-diep/mcp` nếu nhánh muse có commit mới, rồi gate xanh;
     - lấy khóa `~/.claude/bench-locks/support-creatives`; trong `D:\support-creatives`: `git switch main`,
@@ -233,5 +233,21 @@ Ghi chú 2026-12-26: T1–T5 qua gate đầy đủ trước khi commit. T6–T11
 
 ### Checkpoint 5: Xong
 
-- [ ] Success Criteria 1–8 của `SPEC-mcp.md` đạt (mục 7 phần video thật tùy Gmail còn lượt)
+- [x] Success Criteria 1–8 của `SPEC-mcp.md` đạt (mục 7: đường hết lượt qua MCP đạt; video thật còn chờ Gmail còn lượt, như cổng S3 của muse)
 - [ ] Không push, không PR khi người dùng chưa yêu cầu; PR của MCP vào sau PR của muse
+
+### Kết quả T14 (2026-12-26)
+
+- Bench `main` ghép `vu-diep/mcp` (sau khi ghép 4 commit mới của nhánh muse và D34 đã có trên bench); một head `0014`;
+  build lại image (thư viện mới), ổ D không đổi (2,43 GB trống).
+- E2e toàn bộ: 43 đạt, 1 bỏ qua (gửi Muse thật, phải bật tay). Sau lần khởi động lại cuối: `test_mcp`, `test_identity`,
+  `test_chat` 9 đạt.
+- Claude Code thật (2.1.349): `claude mcp list` báo support-creatives ✔ Connected; hỏi bằng lời thì Claude gọi `whoami`,
+  `list_conversations` và trả đúng tên, email, 23 tool.
+- `generate_video` bằng Gmail #1 (đang hết lượt tuần tới 01/01): tin `failed` với đúng câu hết lượt, không tốn lượt.
+- **Đo được:** Claude Code ngắt một lời gọi tool sau khoảng 60 giây ("The operation timed out."). `wait_for_messages` đổi
+  sang chờ mặc định 45, tối đa 50 giây (commit `0dbf3ed`); thử lại bằng Claude Code: không lỗi, `timed_out: true`.
+- Gate bắt được một lỗi chập chờn thật của `wait_for_messages` (một tin vừa ở `pending` vừa ở `updated`), đã sửa trong
+  cùng commit; test đó chạy 15/15 lần đạt.
+- Giữa chừng Docker Desktop dừng hẳn (không rõ lý do, khoảng 1:28); đã khởi động lại theo rule và dựng lại bench.
+- Dữ liệu thử (token, ba hội thoại) đã dọn; cấu hình MCP thử trong Claude Code đã gỡ.
