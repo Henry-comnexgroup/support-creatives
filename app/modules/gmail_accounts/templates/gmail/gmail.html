@@ -22,6 +22,7 @@
   <span class="sp"></span>
   {{ select("new_status", status_options[1:], label="Đổi sang") }}
   {{ button("Đổi trạng thái đã chọn", icon_name="refresh-cw", attrs={"hx-post": "/gmail/bulk-status", "hx-swap": "none", "id": "bulk-status"}) }}
+  {% for ext in ext_bulk %}{% include ext.bulk_template %}{% endfor %}
   {{ button("Xóa đã chọn", "danger", "trash-2", attrs={"hx-post": "/gmail/bulk-delete", "hx-swap": "none", "hx-confirm": "Xóa các tài khoản đã chọn? Tài khoản đang gán cho profile sẽ được giữ lại.", "data-confirm-ok": "Xóa", "id": "bulk-delete"}) }}
 </form>
 {% endif %}

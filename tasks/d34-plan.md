@@ -87,7 +87,7 @@ Một PR từ nhánh này vào `origin/main` khi xong (push chỉ khi người d
 ### Phase 1: Gmail đã có → profile + proxy bằng một nút
 
 - [x] Task 1: `autosetup`: chọn proxy, tên profile, tạo profile cho nhiều Gmail
-- [ ] Task 2: `gmail-accounts`: chỗ gắn cột và thanh chọn nhiều; test ranh giới
+- [x] Task 2: `gmail-accounts`: chỗ gắn cột và thanh chọn nhiều; test ranh giới
 - [ ] Task 3: `profiles`: cột Profile, "Tạo profile", "Tạo profile đã chọn"
 - [ ] Task 4: `profiles`: "Gắn proxy" cho profile chưa có proxy
 - [ ] Task 5: Lọc "Profile: Có / Chưa có" ở bảng Gmail

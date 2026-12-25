@@ -1,8 +1,10 @@
 """Gmail accounts: create, edit, delete, import, reveal secrets; usage by other modules."""
 
+import contextlib
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from typing import Any
 
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
@@ -83,6 +85,50 @@ def register_usage_counter(counter: UsageCounter) -> Callable[[], None]:
 
 def usage_count(db: Session, account_id: int) -> int:
     return sum(counter(db, account_id) for counter in _usage_counters)
+
+
+# ---------- what other modules add to the pages (D34) ----------
+
+
+@dataclass(frozen=True, slots=True)
+class RowInfo:
+    """What an extension shows for one account: `data` goes to its cell template as `info`."""
+
+    data: Any = None
+
+
+@dataclass(frozen=True, slots=True)
+class AccountExtension:
+    """What another module adds to the Gmail pages (profiles: its column and buttons).
+
+    gmail-accounts never imports the module behind it. Templates get the account as `a` and the
+    `RowInfo` from `rows` as `info` (None for accounts `rows` left out).
+    """
+
+    view_permission: str  # sees the column
+    manage_permission: str  # gets the buttons
+    header: str = ""
+    cell_template: str = ""
+    bulk_template: str = ""  # added to the bulk bar
+    rows: Callable[[Session, list[int]], dict[int, RowInfo]] | None = None  # once per page
+
+
+_extensions: list[AccountExtension] = []
+
+
+def register_extension(extension: AccountExtension) -> Callable[[], None]:
+    """Returns a function that unregisters it (harmless to call twice)."""
+    _extensions.append(extension)
+
+    def unregister() -> None:
+        with contextlib.suppress(ValueError):
+            _extensions.remove(extension)
+
+    return unregister
+
+
+def extensions() -> list[AccountExtension]:
+    return list(_extensions)
 
 
 # ---------- secrets ----------

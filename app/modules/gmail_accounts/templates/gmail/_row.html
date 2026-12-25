@@ -6,6 +6,7 @@
   <td>{{ pill(a.status_label, tones[a.status]) }}</td>
   <td>{{ a.recovery_email or "—" }}</td>
   <td>{% if a.has_totp %}<span class="chip">Có</span>{% else %}<span class="dash">—</span>{% endif %}</td>
+  {% for ext, ext_rows in ext_columns %}{% with info = ext_rows.get(a.id) %}{% include ext.cell_template %}{% endwith %}{% endfor %}
   <td>{{ a.updated_at | dt }}</td>
   <td class="act">
     {% if can("gmail.reveal") %}

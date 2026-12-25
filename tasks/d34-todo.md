@@ -61,10 +61,10 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit.
 
 **Acceptance criteria:**
 
-- [ ] Phần gắn giả trong test: người có quyền xem thấy cột với dữ liệu từ `rows`; người không có quyền không thấy cột, `rows`
+- [x] Phần gắn giả trong test: người có quyền xem thấy cột với dữ liệu từ `rows`; người không có quyền không thấy cột, `rows`
       không bị gọi.
-- [ ] `rows` được gọi đúng một lần mỗi trang (không theo từng dòng).
-- [ ] Test ranh giới: không file nào trong `app/modules/gmail_accounts/` import `app.modules.profiles`.
+- [x] `rows` được gọi đúng một lần mỗi trang (không theo từng dòng).
+- [x] Test ranh giới: không file nào trong `app/modules/gmail_accounts/` import `app.modules.profiles`.
 
 **Verification:** `uv run pytest tests/integration/gmail_accounts tests/unit/test_module_boundaries.py -q`; gate xanh.
 

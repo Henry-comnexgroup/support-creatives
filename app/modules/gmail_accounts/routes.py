@@ -19,6 +19,7 @@ from app.modules.gmail_accounts.service import (
     current_code,
     delete_account,
     delete_many,
+    extensions,
     get_account,
     import_accounts,
     list_accounts,
@@ -43,13 +44,32 @@ STATUS_OPTIONS = [("", "Tất cả"), *((s, STATUS_LABELS[s]) for s in STATUSES)
 TOTP_OPTIONS = [("", "Tất cả"), ("yes", "Có 2FA"), ("no", "Chưa có 2FA")]
 
 
-def list_context(db: Session, filters: GmailFilter, page: int) -> dict[str, Any]:
+def _permissions(request: Request) -> frozenset[str]:
+    return getattr(request.state, "permissions", frozenset())
+
+
+def list_context(
+    db: Session, filters: GmailFilter, page: int, permissions: frozenset[str]
+) -> dict[str, Any]:
+    found = list_accounts(db, filters, page)
+    ids = [account.id for account in found.items]
+    columns = [
+        (ext, ext.rows(db, ids) if ext.rows is not None and ids else {})
+        for ext in extensions()
+        if ext.cell_template and ext.view_permission in permissions
+    ]
     return {
-        "page": list_accounts(db, filters, page),
+        "page": found,
         "params": filters.params(),
         "filters": filters,
         "status_options": STATUS_OPTIONS,
         "totp_options": TOTP_OPTIONS,
+        "ext_columns": columns,
+        "ext_bulk": [
+            ext
+            for ext in extensions()
+            if ext.bulk_template and ext.manage_permission in permissions
+        ],
     }
 
 
@@ -63,7 +83,9 @@ def gmail_page(
     totp: str = "",
     page: str | None = None,
 ) -> HTMLResponse:
-    context = list_context(db, GmailFilter(q, status, totp), parse_page(page))
+    context = list_context(
+        db, GmailFilter(q, status, totp), parse_page(page), _permissions(request)
+    )
     if request.headers.get("hx-target") == TABLE_TARGET:
         return render(request, "gmail/_table.html", **context)
     return render(request, "gmail/gmail.html", **context)
