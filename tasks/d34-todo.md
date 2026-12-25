@@ -151,9 +151,9 @@ số). `gmail.html` thêm ô chọn "Profile" khi có phần gắn. Phân trang 
 
 ## Checkpoint 1: sau Task 1–5
 
-- [ ] Gate xanh.
-- [ ] Gmail chưa có profile: bấm "Tạo profile" → có profile tên = email, proxy sống; lọc "Chưa có" không còn Gmail đó.
-- [ ] Báo người dùng tiến độ (chưa merge vào bench: theo quy tắc một bench chỉ merge khi mọi task xong).
+- [x] Gate xanh.
+- [x] Gmail chưa có profile: bấm "Tạo profile" → có profile tên = email, proxy sống; lọc "Chưa có" không còn Gmail đó.
+- [x] Báo người dùng tiến độ (chưa merge vào bench: theo quy tắc một bench chỉ merge khi mọi task xong).
 
 ---
 
@@ -222,9 +222,9 @@ làm gì; `auto` → `pick_live`; `pick` → proxy đã chọn (dù "Lỗi"); `n
 
 **Acceptance criteria:**
 
-- [ ] Ba lựa chọn tạo đúng profile như Testing Strategy (form thêm) của spec; tắt ô → chỉ có Gmail.
-- [ ] Tạo profile lỗi (generator giả ném lỗi) → Gmail còn, toast "chưa tạo được profile", bảng có nút "Tạo profile".
-- [ ] Browser: tắt ô thì radio và bộ chọn bị khóa; chọn "Chọn trong kho" hiện bộ chọn, tìm và chọn được một proxy.
+- [x] Ba lựa chọn tạo đúng profile như Testing Strategy (form thêm) của spec; tắt ô → chỉ có Gmail.
+- [x] Tạo profile lỗi (generator giả ném lỗi) → Gmail còn, toast "chưa tạo được profile", bảng có nút "Tạo profile".
+- [x] Browser: tắt ô thì radio và bộ chọn bị khóa; chọn "Chọn trong kho" hiện bộ chọn, tìm và chọn được một proxy.
 
 **Verification:** `uv run pytest tests/integration/profiles/test_gmail_setup.py -q`; `uv run pytest tests/browser/test_gmail_setup.py -m browser`; gate xanh.
 

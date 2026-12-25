@@ -222,6 +222,17 @@
       refreshSelection(target.dataset.selectAll);
     } else if (target.matches('input[type="checkbox"][form]')) {
       refreshSelection(target.getAttribute("form"));
+    } else if (target.matches("[data-setup-toggle]")) {
+      // D34: "Tạo profile riêng" off: its fields are disabled, so the form does not send them
+      const root = target.closest("[data-gmail-setup]");
+      root.querySelectorAll("[data-setup-body] input").forEach((input) => {
+        input.disabled = !target.checked;
+      });
+    } else if (target.matches("[data-setup-mode]")) {
+      const root = target.closest("[data-gmail-setup]");
+      root.querySelectorAll("[data-setup-panel]").forEach((panel) => {
+        panel.hidden = panel.dataset.setupPanel !== target.value;
+      });
     }
   });
 
@@ -237,6 +248,8 @@
     const root = option.closest('[data-picker="proxy"]');
     root.querySelector('input[name="proxy_id"]').value = option.dataset.id;
     root.querySelector("[data-picked]").textContent = option.dataset.label;
+    const label = root.querySelector('input[name="proxy_label"]'); // the Gmail form shows it again after an error
+    if (label) label.value = option.dataset.label;
     root.querySelector("[data-picker-warn]").hidden = !option.dataset.warn;
     root.querySelector("[data-picker-search]").value = "";
     root.querySelector("[data-picker-results]").replaceChildren();

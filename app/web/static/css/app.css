@@ -246,6 +246,12 @@ fieldset.field legend { font-size: 13px; font-weight: 500; color: var(--t2); pad
 .check b { display: block; font-weight: 500; font-size: 13px; }
 .check small { display: block; color: var(--fa); font-size: 12px; }
 fieldset.field.invalid .check { border-color: #FECACA; }
+/* D34: "Profile và proxy" in the Thêm tài khoản form */
+.gmail-setup { padding: 12px; border: 1px solid var(--ln); border-radius: 10px; }
+.gmail-setup .setup-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.gmail-setup .setup-modes { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.gmail-setup .setup-modes .err { flex-basis: 100%; margin: 0; }
+.gmail-profile .btn.ghost { padding: 0 6px; height: 28px; }
 .secret-box { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px dashed #CBD5E1; border-radius: var(--r); background: var(--bg); }
 .secret-box code { flex: 1; font-size: 16px; letter-spacing: .04em; background: none; padding: 0; color: var(--fg); }
 
