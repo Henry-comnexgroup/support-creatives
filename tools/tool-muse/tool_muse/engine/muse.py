@@ -41,6 +41,7 @@ from playwright.sync_api import sync_playwright
 from .. import files as media
 from ..files import data_dir, profiles_dir
 from ..proxycheck import check as proxy_check
+from ..redact import redact
 from . import browser as _d
 from .base import Cancelled, Engine, QuotaExceeded
 from .browser import BROWSER_LABEL, BadInput, LoggedOut, RotateAccount, _closed_err, find_browser
@@ -53,14 +54,14 @@ def _log_path() -> str:
 
 
 def _dbg(*a) -> None:
-    _d._dbg(*a)
+    _d._dbg(*(redact(x) for x in a))
     try:
         log_path = _log_path()
         os.makedirs(os.path.dirname(log_path), exist_ok=True)
         if os.path.exists(log_path) and os.path.getsize(log_path) > 2_000_000:
             os.replace(log_path, log_path + ".1")
         with open(log_path, "a", encoding="utf-8") as fh:
-            fh.write(time.strftime("%d/%m %H:%M:%S ") + " ".join(str(x) for x in a) + "\n")
+            fh.write(time.strftime("%d/%m %H:%M:%S ") + redact(" ".join(str(x) for x in a)) + "\n")
     except Exception:  # noqa: BLE001
         pass
 
@@ -182,6 +183,35 @@ QUOTA_RE = re.compile(
     r"out of (credits|quota)|no (more )?credits|quota|try again (tomorrow|later|in)|too many requests",
     re.I,
 )
+# tool-muse (bài học S3 ngày 25/12: Muse nói hết lượt tuần nhưng tool coi là lỗi máy chủ, nhắc tạo lại 3 lần, mất ~25 phút).
+# Câu hết lượt "mạnh" luôn thắng câu lỗi máy chủ và được kiểm ở mọi lần đọc trang; QUOTA_RE ở trên vẫn là mẫu "yếu"
+# (try again later, too many requests…) chỉ tính khi không có dấu hiệu lỗi máy chủ (ghi chú 28/10 của bản gốc).
+QUOTA_STRONG_RE = re.compile(
+    r"(weekly|daily|usage|generation|video)\s+(video\s+)?(generation\s+)?limit|limit (has been |was )?reached|"
+    r"reached (your|the) (weekly |daily )?(video )?(generation )?limit|upgrade now|out of (credits|quota)|no (more )?credits|"
+    r"limit for the last \d+ days",
+    re.I,
+)
+
+
+def reply_kind(text: str) -> str:
+    """Câu trả lời của Muse (sau tin cuối của mình) → "quota" | "toolfail" | "refusal" | "ask" | "" theo thứ tự ưu tiên:
+    hết lượt mạnh > lỗi máy chủ > hết lượt yếu > từ chối > hỏi lại."""
+    if not text:
+        return ""
+    if QUOTA_STRONG_RE.search(text):
+        return "quota"
+    if TOOLFAIL_RE.search(text):
+        return "toolfail"
+    if QUOTA_RE.search(text):
+        return "quota"
+    if REFUSAL_RE.search(text):
+        return "refusal"
+    if ASK_RE.search(text):
+        return "ask"
+    return ""
+
+
 # 21/10 (vyron-prime, thiết bị người lớn): lượt đầu agent trả lời "I couldn't generate that one as briefed — … didn't come through"
 # (công cụ video bị bộ lọc chặn) → trước đây không khớp → tool nhắc lại → agent: "I already tried that same brief … so I won't repeat it"
 # → mất thêm một lượt. Giờ bắt luôn các cách nói đó.
@@ -537,7 +567,7 @@ class MuseEngine(Engine):
             _dbg("muse: đã nạp", len(cookies), "cookie")
             return True
         except Exception as e:  # noqa: BLE001
-            print("[muse] add_cookies:", e)
+            _dbg("muse: nạp cookie lỗi:", e)
             return False
 
     @staticmethod
@@ -1257,6 +1287,10 @@ class MuseEngine(Engine):
                     raise
                 _dbg("muse: thẻ có mà chưa tải được:", str(e)[:100])
                 loading = True  # nút Download / blob chưa sẵn (máy ảo chưa kết nối) → chờ thêm trong tab rồi thăm lại sau
+        last = st.get("replyLast")
+        last = reply if last is None else last
+        if not cards and QUOTA_STRONG_RE.search(last or ""):  # tool-muse: báo hết lượt ngay, không chờ hết bận / nhắc lại
+            raise QuotaExceeded("Muse báo hết lượt tạo: " + last.strip().replace("\n", " ")[:600])
         if loading or (not busy and NOT_FOUND_RE.search(reply)):
             if since_nav < VISIT_MEDIA_SEC:
                 job.on_progress(86, "Đang nạp video")
@@ -1283,10 +1317,11 @@ class MuseEngine(Engine):
             return "wait"
         rl = st.get("replyLast")
         rl = reply if rl is None else rl  # trả lời SAU tin nhắn cuối của mình — câu lỗi cũ trước lời nhắc không tính lại
-        toolfail = bool(rl) and bool(TOOLFAIL_RE.search(rl))  # công cụ video lỗi (502…) — câu "try again later" trong đó KHÔNG phải hết lượt
-        if not toolfail and QUOTA_RE.search(rl):
+        kind = reply_kind(rl)  # tool-muse: một chỗ phân loại; câu "try again later" đi cùng lỗi 502 vẫn là lỗi máy chủ
+        toolfail = kind == "toolfail"
+        if kind == "quota":
             raise QuotaExceeded("Muse báo hết lượt tạo: " + rl.strip().replace("\n", " ")[:600])
-        if not toolfail and REFUSAL_RE.search(rl):
+        if kind == "refusal":
             raise Refused("Muse từ chối nội dung: " + rl.strip().replace("\n", " ")[:160])
         asked = bool(rl) and bool(ASK_RE.search(rl))  # agent dừng lại hỏi / mời xác nhận → nhắc ngay
         if job.was_busy:
