@@ -87,7 +87,7 @@ task phải qua gate (khoảng 10 phút) trước khi commit.
 ### Phần 1: tool-muse làm được việc ảnh
 
 - [x] T2: API: `kind` ở `POST /jobs`, `GET /jobs` trả `kind`, `GET /jobs/{id}/file`, `ack` xóa ảnh (S)
-- [ ] T3: Engine: ghép `IMAGE_TEMPLATE`, chờ thẻ ảnh, đọc blob ra tệp, nhận câu giới hạn ảnh (M)
+- [x] T3: Engine: ghép `IMAGE_TEMPLATE`, chờ thẻ ảnh, đọc blob ra tệp, nhận câu giới hạn ảnh (M)
 
 ### Checkpoint 1: sau T2–T3
 

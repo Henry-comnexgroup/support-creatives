@@ -12,6 +12,7 @@ from tool_muse.engine.muse import (
     TOOLFAIL_RE,
     VIDEO_TEMPLATE,
     MuseEngine,
+    _Job,
     framing_reply,
     parse_cookies,
 )
@@ -83,6 +84,82 @@ def test_compose_wraps_the_brief_and_names_images_by_number():
     assert text.startswith("Generate a video: duration 10 seconds, aspect ratio 9:16 (vertical portrait).")
     assert text.endswith("Video brief: Use Image 1 as the first frame. Keep Image 2 as product reference.")
     assert "AUTONOMY (mandatory)" in VIDEO_TEMPLATE
+
+
+def test_compose_an_image_job_uses_the_image_template():
+    engine = MuseEngine({"museTemplate": "custom video {prompt}"}, None)  # mẫu video tuỳ chỉnh không áp cho ảnh
+    task = {"kind": "image", "prompt": "an older woman in a beige lace bra", "ratio": "9:16"}
+    text = engine._compose(task, [], "")
+    assert text.startswith("Generate 1 image, aspect ratio 9:16 (vertical portrait). Do not ask questions")
+    assert text.endswith("Image brief: an older woman in a beige lace bra")
+    with_refs = engine._compose({**task, "ratio": "1:1"}, [""], " Use the attached images as references (Image 1 = reference 1).")
+    assert with_refs.startswith("Generate 1 image, aspect ratio 1:1 (square). Use the attached images as references")
+    assert MuseEngine._brief_marker(text) == "Image brief: an older woman in a beige lace bra"
+
+
+def _image_job(tmp_path, prompt="a mug"):
+    job = _Job(None, "m", set(), None, 600, lambda *a, **k: None, "image", 60, "nudge")
+    job.task = {"id": "j-1", "kind": "image", "prompt": prompt, "outDir": str(tmp_path)}
+    return job
+
+
+def test_finish_an_image_job_reads_the_full_image_and_names_it_by_type(tmp_path):
+    engine = MuseEngine({}, None)
+    engine._full_image = lambda page, card: ("blob:https://muse.ai/full", 1152, 2048)
+
+    def blob_to_file(page, src, path):
+        assert src == "blob:https://muse.ai/full"
+        with open(path, "wb") as fh:
+            fh.write(b"RIFF" + b"x" * 2000)
+        return "image/webp"
+
+    engine._blob_to_file = blob_to_file
+    card = {"src": "blob:https://muse.ai/preview", "w": 498, "h": 885, "idx": 3}
+    result = engine._finish(_image_job(tmp_path), {}, [card], page=object())
+    assert (result["width"], result["height"], result["contentType"]) == (1152, 2048, "image/webp")
+    assert result["file"].endswith(".webp") and result["file"].startswith("a-mug-")
+    with open(result["path"], "rb") as fh:
+        assert fh.read().startswith(b"RIFF")
+
+
+class _Clicker:
+    def __init__(self, fail=False, imgs=()):
+        self.fail, self.imgs, self.pressed = fail, list(imgs), []
+        self.keyboard = self
+
+    def locator(self, _selector):
+        return self
+
+    @property
+    def last(self):
+        return self
+
+    def click(self, timeout=None):
+        if self.fail:
+            raise RuntimeError("no button")
+
+    def wait_for_timeout(self, _ms):
+        pass
+
+    def evaluate(self, _js, *_args):
+        return self.imgs
+
+    def press(self, key):
+        self.pressed.append(key)
+
+
+def test_full_image_takes_the_largest_image_of_the_viewer():
+    engine = MuseEngine({}, None)
+    page = _Clicker(imgs=[{"src": "blob:a", "w": 498, "h": 885}, {"src": "blob:b", "w": 1152, "h": 2048}])
+    assert engine._full_image(page, {"src": "blob:p", "w": 498, "h": 885}) == ("blob:b", 1152, 2048)
+    assert page.pressed == ["Escape"]
+
+
+def test_full_image_falls_back_to_the_card_when_the_viewer_does_not_open():
+    engine = MuseEngine({}, None)
+    card = {"src": "blob:p", "w": 498, "h": 885}
+    assert engine._full_image(_Clicker(fail=True), card) == ("blob:p", 498, 885)
+    assert engine._full_image(_Clicker(imgs=[]), card) == ("blob:p", 498, 885)
 
 
 def test_materialize_writes_a_data_url_image(tmp_path):

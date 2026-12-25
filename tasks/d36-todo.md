@@ -58,7 +58,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
     `tools/tool-muse/tests/test_runner.py`
   - Dependencies: không
 
-- [ ] **T3: Engine tạo ảnh** (M)
+- [x] **T3: Engine tạo ảnh** (M): kiểm thật trên bench 26/12 (gmail-6, code chép vào /tmp của container): chữ → webp 1152×2048 sau ~30 s; kèm `test1.png` → `refusal` "bộ lọc an toàn", không tạo lại
   - Acceptance:
     - (theo S5) lấy ảnh đầy đủ: bấm `Open generated image …` của thẻ, lấy `<img>` lớn nhất trong `[role="dialog"]`, đọc blob,
       rồi Escape. Không lấy được thì dùng ảnh của thẻ và ghi log;

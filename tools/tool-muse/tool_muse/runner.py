@@ -664,7 +664,7 @@ class Runner:
                     if t["id"] not in resolved:
                         j = self.jobs.get(t["id"])
                         if j and j["status"] == "running":
-                            self._requeue(j, 30, "Lô kết thúc mà chưa có video — dò lại thread / gửi lại")
+                            self._requeue(j, 30, "Lô kết thúc mà chưa có kết quả — dò lại thread / gửi lại")
                     self.cancels.pop(t["id"], None)
                 self.busy.pop(aid, None)
                 self.touch()
