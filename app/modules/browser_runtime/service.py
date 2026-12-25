@@ -8,6 +8,7 @@ are never logged.
 import asyncio
 import contextlib
 import threading
+from collections.abc import Callable
 from typing import Any
 
 from fastapi import FastAPI
@@ -28,6 +29,7 @@ PROFILE_GONE = "Profile không còn"
 _BUSY_STATES = ("starting", "running", "stopping")
 _create_lock = threading.Lock()
 _extension_registered = False
+_close_notes: list[Callable[[int], str | None]] = []
 
 
 def _default_launcher() -> Launcher:
@@ -159,6 +161,28 @@ def register_guard(app: FastAPI) -> None:
             unregister()
 
     app.state.shutdown_hooks.append(remove_guard)
+
+
+# ----- other modules' say before a close -----
+
+
+def register_close_note(note: Callable[[int], str | None]) -> Callable[[], None]:
+    """A module asks for a confirmation text before the browser of a profile is closed."""
+    _close_notes.append(note)
+
+    def unregister() -> None:
+        with contextlib.suppress(ValueError):  # hooks may run twice in tests
+            _close_notes.remove(note)
+
+    return unregister
+
+
+def close_note(profile_id: int) -> str | None:
+    for note in _close_notes:
+        text = note(profile_id)
+        if text:
+            return text
+    return None
 
 
 # ----- profile table column -----

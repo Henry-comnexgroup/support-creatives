@@ -37,7 +37,7 @@ Plan: `tasks/sniffing-plan.md`. Spec: `SPEC-sniffing.md`. Gate: `bash var/gate.s
     `tests/integration/sniffing/test_service.py`
   - Dependencies: T3
 
-- [ ] **T5: Nút Bắt đầu/Dừng + ô trạng thái** (M)
+- [x] **T5: Nút Bắt đầu/Dừng + ô trạng thái** (M)
   - Acceptance: nút hiện khi trình duyệt dòng đó đang chạy và người dùng có `sniffing.run`; "● Đang ghi · N request · size" hỏi lại
     mỗi 2 giây, thôi hỏi khi dừng; tiêu đề trang thêm "N đang sniff"; tắt trình duyệt khi đang sniff có xác nhận; route
     start/stop/cell; không có quyền thì không có nút, route 403.

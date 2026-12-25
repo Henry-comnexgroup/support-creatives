@@ -55,9 +55,34 @@ class FakeRequest:
         return self.response_obj
 
 
+class FakePage:
+    def __init__(self) -> None:
+        self.handlers: dict[str, list[Callable[..., None]]] = {}
+
+    def on(self, event: str, handler: Callable[..., None]) -> None:
+        self.handlers.setdefault(event, []).append(handler)
+
+    def remove_listener(self, event: str, handler: Callable[..., None]) -> None:
+        self.handlers[event].remove(handler)
+
+    def emit(self, event: str, payload: Any) -> None:
+        for handler in list(self.handlers.get(event, [])):
+            handler(payload)
+
+    def listener_count(self) -> int:
+        return sum(len(v) for v in self.handlers.values())
+
+
 class FakeContext:
     def __init__(self) -> None:
         self.handlers: dict[str, list[Callable[..., None]]] = {}
+        self.pages: list[FakePage] = []
+
+    def new_page(self) -> FakePage:
+        page = FakePage()
+        self.pages.append(page)
+        self.emit("page", page)
+        return page
 
     def on(self, event: str, handler: Callable[..., None]) -> None:
         self.handlers.setdefault(event, []).append(handler)

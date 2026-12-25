@@ -179,3 +179,9 @@ def manager_of(app: FastAPI) -> SniffManager:
             app.state.sniff_manager = manager
             app.state.shutdown_hooks.insert(0, manager.shutdown)
         return manager
+
+
+def peek(app: FastAPI, profile_id: int) -> SniffInfo | None:
+    """The recording of a profile, without creating the manager."""
+    manager = getattr(app.state, "sniff_manager", None)
+    return manager.info(profile_id) if manager is not None else None

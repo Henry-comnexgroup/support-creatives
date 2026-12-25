@@ -133,17 +133,36 @@ def test_in_flight_request_settles_then_is_marked_incomplete(tmp_path):
     assert end["entries"] == 2
 
 
-def test_websocket_is_recorded_by_url(tmp_path):
+def test_websocket_is_recorded_by_url_on_old_and_new_pages(tmp_path):
+    ws = type("WS", (), {"url": "wss://x.com/live"})
+
+    async def go():
+        ctx, s = FakeContext(), _session(tmp_path)
+        old = ctx.new_page()  # open before the recording
+        await s.start(ctx)
+        new = ctx.new_page()  # opened during it
+        old.emit("websocket", ws())
+        new.emit("websocket", ws())
+        await _settle()
+        await s.stop()
+        assert old.listener_count() == 0 and new.listener_count() == 0
+        assert ctx.listener_count() == 0
+        return s
+
+    lines = _lines(run(go()))
+    sockets = [x for x in lines if x.get("resource_type") == "websocket"]
+    assert len(sockets) == 2 and sockets[0]["url"] == "wss://x.com/live"
+
+
+def test_page_opened_while_stopping_is_not_watched(tmp_path):
     async def go():
         ctx, s = FakeContext(), _session(tmp_path)
         await s.start(ctx)
-        ctx.emit("websocket", type("WS", (), {"url": "wss://x.com/live"})())
-        await _settle()
-        await s.stop()
-        return s
+        s._closing = True
+        page = ctx.new_page()
+        assert page.listener_count() == 0
 
-    _, ws, _ = _lines(run(go()))
-    assert ws["resource_type"] == "websocket" and ws["url"] == "wss://x.com/live"
+    run(go())
 
 
 def test_full_queue_drops_and_counts(tmp_path):

@@ -22,7 +22,6 @@ logger = logging.getLogger(__name__)
 
 FORMAT_VERSION = 1
 SETTLE_SECONDS = 5.0  # how long `stop` waits for requests that are still in flight
-_EVENTS = ("request", "response", "requestfinished", "requestfailed", "websocket")
 
 
 @dataclass
@@ -84,6 +83,7 @@ class SniffSession:
         self._closing = False
         self._stop_task: asyncio.Task[None] | None = None
         self._handlers: dict[str, Callable[..., None]] = {}
+        self._pages: list[Any] = []
 
     # ----- start / stop -----
 
@@ -107,10 +107,12 @@ class SniffSession:
             "response": self._on_response,
             "requestfinished": self._on_finished,
             "requestfailed": self._on_failed,
-            "websocket": self._on_websocket,
+            "page": self._watch_page,  # Firefox reports WebSockets per page, not on the context
         }
         for name, handler in self._handlers.items():
             context.on(name, handler)
+        for page in list(getattr(context, "pages", [])):
+            self._watch_page(page)
 
     async def stop(self, reason: str = "user") -> None:
         """Stop recording and close the file. Safe to call more than once."""
@@ -156,8 +158,18 @@ class SniffSession:
             with contextlib.suppress(Exception):  # the context may be closed already
                 self._context.remove_listener(name, handler)
         self._handlers = {}
+        for page in self._pages:
+            with contextlib.suppress(Exception):
+                page.remove_listener("websocket", self._on_websocket)
+        self._pages = []
 
     # ----- listeners (synchronous, quick) -----
+
+    def _watch_page(self, page: Any) -> None:
+        if self._closing:
+            return
+        self._pages.append(page)
+        page.on("websocket", self._on_websocket)
 
     def _on_request(self, request: Any) -> None:
         if self._closing:

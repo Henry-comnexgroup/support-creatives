@@ -22,7 +22,7 @@ của các lần sniff trước.
 
 - sửa, chặn hoặc giả lập request (đây là ghi thụ động, không phải proxy can thiệp)
 - nội dung từng frame WebSocket (v1 chỉ ghi việc mở kết nối WebSocket: URL và header)
-- request của service worker/worker nếu Firefox không báo qua sự kiện của context (kiểm ở spike, xem Câu hỏi 6)
+- request của service worker và của `fetch` trong worker: Firefox không báo qua context (đã kiểm ở spike T1), nên app dùng service worker để cache sẽ thiếu request trong file
 - giao diện xem/lọc/phân tích file trong app (v1 chỉ tạo file và cho tải)
 - sniff nhiều profile bằng một lần bấm
 - giải mã HTTPS bằng proxy MITM: không cần, vì ghi từ bên trong trình duyệt nên đã thấy nội dung đã giải mã
@@ -30,7 +30,7 @@ của các lần sniff trước.
 ### Giả định
 
 1. Ghi bằng sự kiện Playwright trên `BrowserContext` của profile (`request`, `response`, `requestfinished`, `requestfailed`,
-   `websocket`), nên bao mọi tab và popup mở trong lúc đang ghi, không cần proxy và không đổi fingerprint.
+   `websocket` gắn theo từng tab vì Firefox không báo ở context), nên bao mọi tab và popup mở trong lúc đang ghi, không cần proxy và không đổi fingerprint.
 2. Chỉ ghi được khi trình duyệt của profile **đang chạy** (trạng thái `running` của browser-runtime). Tắt trình duyệt (hoặc trình
    duyệt chết) khi đang ghi thì tự dừng và chốt file với những gì đã có.
 3. Mỗi profile có tối đa một lần sniff đang chạy.
@@ -246,6 +246,5 @@ def body_policy(mime: str, size: int | None, limit: int) -> str:
 4. **Phạm vi ghi:** "tất cả request" gồm cả ảnh/CSS/font (đề xuất, body nhị phân chỉ ghi kích thước). Muốn thêm công tắc "chỉ
    XHR/fetch/document" để file gọn không?
 5. **Che dữ liệu nhạy cảm: ĐÃ CHỐT, không che.** Chỉ dùng local khi phát triển, dữ liệu của chính người dùng; ghi nguyên văn.
-6. **Service worker/worker:** Firefox có thể không báo request của chúng qua sự kiện của context. Spike nhỏ trước khi làm; nếu
-   thiếu thì ghi vào "Ngoài phạm vi" của bản cuối.
+6. **Service worker/worker: ĐÃ CHỐT (spike T1), ngoài phạm vi.** Firefox không bắn sự kiện nào cho chúng; README ghi rõ giới hạn này.
 7. **Giữ file: ĐÃ CHỐT, không tự dọn.** Người dùng bấm xóa (từng file hoặc "Xóa tất cả") thì xóa hết, không đặt số ngày.
