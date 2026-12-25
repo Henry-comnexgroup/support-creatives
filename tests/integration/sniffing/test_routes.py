@@ -42,6 +42,7 @@ def test_buttons_follow_the_browser_and_the_recording(
     settled(ready, pid)
     html = client.get(f"/sniff/{pid}/cell", headers=HX).text
     assert f"/sniff/{pid}/start" in html and 'hx-swap-oob="true"' in html
+    assert 'aria-label="Bắt đầu Sniff Máy 1"' in html  # polling must not blank the name
 
     started = client.post(f"/sniff/{pid}/start", headers=HX)
     assert started.status_code == 200 and "Đang ghi" in started.text
