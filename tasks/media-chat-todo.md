@@ -435,7 +435,7 @@ tests/browser/test_chat_send.py`, gate xanh.
 
 ### Checkpoint 4: chat có ảnh/video
 
-- [ ] Gate xanh; image test Linux xanh.
+- [x] Gate xanh; image test Linux xanh.
 
 ---
 

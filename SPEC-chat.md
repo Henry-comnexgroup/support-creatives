@@ -296,7 +296,8 @@ e2e/test_chat.py                   → gồm cả phần kho media
   - nút Tải về khi rê chuột trong khung chat
   - hội thoại từ lệnh demo hiện tin nhận bên trái kèm ảnh, video
   - `/media` thấy các tệp vừa gửi
-  - tự dọn dữ liệu e2e (hội thoại); tệp trong kho để lại vì kho không xóa
+  - hội thoại e2e đặt tên `e2e-<mã>` và ở lại trên bench, vì v1 chưa có xóa hội thoại; tệp trong kho cũng ở lại vì kho
+    không xóa
 - **Coverage:** giữ ngưỡng 80%.
 
 ## Boundaries (thêm cho chat)

@@ -112,7 +112,7 @@ vì `origin/main` chưa có `core`/`identity` và migration phải nối sau `00
 
 ### Checkpoint 4: chat có ảnh/video
 
-- [ ] Gate xanh; Success Criteria 3–6 của `SPEC-chat.md` có test tương ứng
+- [x] Gate xanh; Success Criteria 3–6 của `SPEC-chat.md` có test tương ứng
 
 ### Phase 5: Hợp đồng gửi/nhận, dữ liệu mẫu, hoàn tất
 

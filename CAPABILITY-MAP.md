@@ -81,5 +81,5 @@ Nhánh riêng: `identity` → `media` → `chat` (không phụ thuộc `profiles
 | `SPEC-xpaths.md` | Đã duyệt 2026-12-25; code xong, PR #5 (`feat/xpaths` → `feat/gmail-accounts`, xếp chồng để migration nối tiếp `0004`) |
 | `SPEC-profiles.md` | Đã duyệt 2026-12-25; code xong, đã soát trên bench, PR #6 mở (nhánh `feat/profiles`, xếp chồng lên `feat/xpaths`, migration `0006`) |
 | `SPEC-browser-runtime.md` | Chưa viết |
-| `SPEC-media.md` | Đã duyệt 2026-12-25 (D21); plan ở `tasks/media-chat-plan.md` (nhánh `feat/media`, worktree `D:\support-creatives-media`) |
-| `SPEC-chat.md` | Đã duyệt 2026-12-25 (D22); cùng plan với `SPEC-media.md`, nhánh `feat/chat` xếp chồng lên `feat/media` |
+| `SPEC-media.md` | Đã duyệt 2026-12-25 (D21); code xong (Task 1–8, nhánh `feat/media`), chờ soát trên bench cùng chat; plan `tasks/media-chat-plan.md` |
+| `SPEC-chat.md` | Đã duyệt 2026-12-25 (D22); code xong (Task 9–16, nhánh `feat/chat` xếp chồng lên `feat/media`), chờ soát trên bench |
