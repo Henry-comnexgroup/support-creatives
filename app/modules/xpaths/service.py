@@ -91,6 +91,10 @@ def find_xpath(db: Session, xpath_id: int) -> XPath | None:
     return db.get(XPath, xpath_id)
 
 
+def find_by_code(db: Session, code: str) -> XPath | None:
+    return db.scalar(select(XPath).where(XPath.code == code))
+
+
 def _check_body(value: str, description: str, errors: dict[str, str]) -> tuple[str, str]:
     try:
         value = validate_value(value)

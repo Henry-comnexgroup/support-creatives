@@ -5,8 +5,12 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.modules.chat.models import Conversation, Message
+from app.modules.gmail_accounts.models import STATUS_LABELS as GMAIL_STATUS_LABELS
+from app.modules.gmail_accounts.models import GmailAccount
 from app.modules.media.models import MediaItem, MediaType
 from app.modules.media.service import format_size
+from app.modules.proxies.models import Proxy
+from app.modules.xpaths.models import XPath
 from app.web.render import LOCAL_TZ
 
 
@@ -63,5 +67,68 @@ def message(row: Message) -> dict[str, Any]:
         "note": row.delivery_note if outgoing else None,
         "media_ids": [link.media_id for link in row.media_links],
         "created_at": local_iso(row.created_at),
+    }
+
+
+def proxy_ref(row: Proxy | None) -> dict[str, Any] | None:
+    """A proxy as another row mentions it: never its login."""
+    if row is None:
+        return None
+    return {
+        "id": row.id,
+        "name": row.name or f"{row.host}:{row.port}",
+        "status": row.status,
+        "exit_ip": row.exit_ip,
+        "country": row.country_code,
+    }
+
+
+def proxy(row: Proxy, profiles: int) -> dict[str, Any]:
+    return (proxy_ref(row) or {}) | {
+        "scheme": row.scheme,
+        "host": row.host,
+        "port": row.port,
+        "latency_ms": row.latency_ms,
+        "last_checked_at": local_iso(row.last_checked_at),
+        "profiles": profiles,
+    }
+
+
+def profile(row: Any, run: Any | None) -> dict[str, Any]:
+    """A profiles.service ProfileRow and its browser RunState (None: closed). No fingerprint."""
+    item = row.profile
+    return {
+        "id": item.id,
+        "name": item.name,
+        "os": item.os,
+        "notes": item.notes,
+        "proxy": proxy_ref(row.proxy),
+        "gmail_emails": list(row.emails),
+        "browser": run.state if run is not None else "closed",
+        "browser_reason": run.reason if run is not None else None,
+        "last_opened_at": local_iso(item.last_opened_at),
+        "created_at": local_iso(item.created_at),
+    }
+
+
+def gmail(account: GmailAccount, profile_name: str | None) -> dict[str, Any]:
+    return {
+        "id": account.id,
+        "email": account.email,
+        "status": account.status,
+        "status_label": GMAIL_STATUS_LABELS.get(account.status, account.status),
+        "profile": profile_name,
+        "has_2fa": account.has_totp,
+        "created_at": local_iso(account.created_at),
+    }
+
+
+def xpath(row: XPath) -> dict[str, Any]:
+    return {
+        "code": row.code,
+        "group": row.code.split(".", 1)[0],
+        "description": row.description,
+        "value": row.value,
+        "updated_at": local_iso(row.updated_at),
     }
 
