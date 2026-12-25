@@ -76,7 +76,8 @@ module là xong:** trên bench, một tin chat ra được video thật (cần G
 6. **Xong:**
    - tải `GET /jobs/{id}/video` vào kho media bằng `media.service.store_file(source="incoming")`, tên tệp
      `muse-<mã hội thoại>-<mã tin>.mp4`;
-   - `add_incoming(conversation_id, body="Video Muse · 10 giây · a@gmail.com", media_ids=[video], external_id=<mã việc>)`;
+   - `add_incoming(conversation_id, body="Video Muse · 10 giây · a@gmail.com", media_ids=[video], external_id="<mã việc>-video")`
+     (chat giữ `external_id` không trùng trong một hội thoại, mà tin gửi đã mang mã việc);
    - tin gửi thành `sent`, `external_id` là mã việc. Link thread Muse lưu ở bảng `muse_jobs`;
    - `POST /jobs/{id}/ack` để `tool-muse` xóa bản của nó.
 7. **Ba lỗi của bước 4**, xem bảng "Lỗi báo cho người dùng".
@@ -119,8 +120,8 @@ Câu gốc của Muse (`limitMsg`) lưu ở `block_message`, hiện khi rê chu�
 |---|---|---|
 | `muse.use` | Chọn Gmail cho hội thoại của mình, gửi tin sang Muse, bấm Gửi lại | `member` (và `admin`) |
 
-Nhóm `member` vì thế có thêm quyền thứ tư, ngoài ba quyền của D27 (`chat.use`, `media.view`, `media.upload`). Migration dữ liệu
-cấp `muse.use` cho `member` trên database đang chạy.
+Nhóm `member` vì thế có thêm một quyền, ngoài các quyền của D27/D31. Không cần migration dữ liệu: lúc app khởi động, bước đồng
+bộ quyền thêm khóa mới và cấp cho nhóm mặc định của nó đúng một lần.
 
 Cần thêm `chat.use`. Đính ảnh cần `media.upload` như chat. Thiếu `muse.use` thì không thấy bộ chọn, hội thoại chạy như chat v1.
 
@@ -140,7 +141,7 @@ Bảng `muse_jobs` (một dòng cho mỗi lần gửi hoặc gửi lại một t
 | Cột | Ghi chú |
 |---|---|
 | `id` | |
-| `message_id` | Khóa ngoại tới `chat_messages`, `CASCADE` |
+| `message_id` | Khóa ngoại tới `chat_messages`, `SET NULL`: hội thoại bị xóa giữa chừng (D28) thì dòng còn lại, luồng theo dõi hủy rồi dọn việc ở `tool-muse` rồi mới xóa dòng |
 | `gmail_account_id` | Gmail dùng cho lần gửi này |
 | `runner_job_id` | Mã việc của `tool-muse`; trống khi chưa gửi tới được |
 | `status` | `preparing` / `queued` / `running` / `done` / `failed` |
@@ -182,9 +183,9 @@ app/modules/muse_bridge/
   models.py            → MuseConversation, MuseJob
   client.py            → ToolMuseClient: các API của SPEC-tool-muse.md, token, timeout; không giữ trạng thái
   errors.py            → việc tool-muse → loại lỗi + câu báo (logic thuần)
-  payload.py           → kiểm tệp, data URL, dòng proxy (logic thuần)
+  payload.py           → kiểm tệp, data URL (logic thuần); dòng proxy lấy thẳng `MuseAccount.proxy_url` của muse-login
   service.py           → chọn Gmail cho hội thoại, chuẩn bị và gửi việc, gửi lại
-  worker.py            → hàng gửi (luồng nền) + vòng hỏi việc
+  worker.py            → hàng gửi (luồng nền) + vòng hỏi việc; bật bằng `app.state.startup_hooks` (thêm vào app/main.py)
   routes.py            → POST /muse/conversations/{id} (Gmail, khung)
   templates/muse_bridge/_picker.html
 app/modules/chat/      → C1–C5
@@ -211,8 +212,8 @@ def classify(job: RunnerJob) -> Failure:
 
 - **Unit:**
   - `errors`: `logout`; `quota` với từng `limitReason`; 409 khi gửi; lỗi khác cắt ở 500 ký tự; câu báo có email và giờ Việt Nam
-  - `payload`: có video, 10 ảnh, ảnh GIF, không có chữ thì bị từ chối với đúng lý do; data URL giữ đúng thứ tự; dòng proxy cho
-    SOCKS5 có mật khẩu, HTTP có mật khẩu, không mật khẩu
+  - `payload`: có video, 10 ảnh, ảnh GIF, không có chữ thì bị từ chối với đúng lý do; data URL giữ đúng thứ tự (dòng proxy:
+    `tool-muse` giải mã user/mật khẩu %xx của `proxy_url`, test ở `tools/tool-muse/tests/test_bridges.py`)
   - `client`: mọi request có `Authorization: Bearer …`, không có `Origin`
 - **Integration**, với `tool-muse` giả và `ensure_cookies` giả:
   - hội thoại chưa chọn Gmail: tin `saved`, không gọi `tool-muse` (C1)
