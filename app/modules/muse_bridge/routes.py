@@ -37,13 +37,16 @@ def _picker(
     row = service.settings_of(db, conversation.id)
     current, warning = service.picked(db, app.state.cipher, row)
     selected = row.gmail_account_id if row is not None else None
+    on = service.configured(app)
+    choices, unusable = service.options(db, app.state.cipher) if on else ([], [])
     return render(
         request,
         "muse_bridge/_picker.html",
         status_code=status,
         conversation=conversation,
-        configured=service.configured(app),
-        choices=service.choices(db, app.state.cipher) if service.configured(app) else [],
+        configured=on,
+        choices=choices,
+        unusable=unusable,
         selected=selected,
         ratio=row.ratio if row is not None else "9:16",
         ratios=RATIOS,
