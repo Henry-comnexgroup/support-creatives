@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from fastapi import FastAPI
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.orm import Session, aliased
 
 from app.crypto import Cipher
 from app.modules.browser_runtime.launcher import LaunchError
@@ -17,7 +17,7 @@ from app.modules.chat.models import Message
 from app.modules.gmail_accounts import service as gmail_service
 from app.modules.identity import clock
 from app.modules.media import service as media_service
-from app.modules.muse_bridge import errors, payload
+from app.modules.muse_bridge import errors, history, payload
 from app.modules.muse_bridge.client import AccountRestingError, ToolMuseClient, ToolMuseError
 from app.modules.muse_bridge.models import MAX_ERROR, RATIOS, MuseConversation, MuseJob
 from app.modules.muse_login import service as muse_login
@@ -297,6 +297,51 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
             job.runner_job_id, job.status = runner_id, "queued"
             db.commit()
         chat_service.set_delivery(db, message_id, "sending", note="Đã gửi tool-muse")
+
+
+# ---------- history (SPEC-muse-history.md) ----------
+
+
+def history_of(db: Session, message: Message) -> list[history.Turn]:
+    """The earlier outgoing messages of the conversation that Muse answered (a video, or a refusal
+    after the job reached tool-muse), oldest first. Failures that are the Gmail's fault (logout,
+    quota) or never reached Muse are left out: the user sends those again."""
+    again = aliased(MuseJob)
+    last_job = select(func.max(again.id)).where(again.message_id == Message.id).scalar_subquery()
+    rows = db.execute(
+        select(Message, MuseJob)
+        .outerjoin(MuseJob, MuseJob.id == last_job)
+        .where(
+            Message.conversation_id == message.conversation_id,
+            Message.direction == "out",
+            Message.id < message.id,
+            or_(
+                Message.status == "sent",
+                and_(
+                    Message.status == "failed",
+                    MuseJob.error_kind == "other",
+                    MuseJob.runner_job_id.is_not(None),
+                ),
+            ),
+        )
+        .order_by(Message.id.desc())
+        .limit(history.MAX_TURNS)
+    ).all()
+    turns = []
+    for earlier, _job in reversed(rows):
+        ids = [link.media_id for link in earlier.media_links]
+        items = media_service.get_items(db, ids)
+        images = [
+            items[media_id]
+            for media_id in ids
+            if media_id in items
+            and items[media_id].kind == "image"
+            and items[media_id].format in payload.IMAGE_FORMATS
+        ]
+        outcome = history.VIDEO if earlier.status == "sent" else history.NO_VIDEO
+        if earlier.body.strip():
+            turns.append(history.Turn(earlier.body.strip(), images, outcome))
+    return turns
 
 
 # ---------- tracking (B8) ----------
