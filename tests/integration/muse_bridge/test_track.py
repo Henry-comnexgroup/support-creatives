@@ -23,10 +23,14 @@ VIDEO = (FIXTURES / "clip.mp4").read_bytes()
 
 
 def _sent(
-    bridge: Bridge, client_as: Callable[[User], TestClient], db: Session, email: str = "a@gmail.com"
+    bridge: Bridge,
+    client_as: Callable[[User], TestClient],
+    db: Session,
+    email: str = "a@gmail.com",
+    kind: str = "video",
 ):
     gid = add_muse_gmail(bridge.app, email)
-    owner, cid = _conversation(bridge, db, gid)
+    owner, cid = _conversation(bridge, db, gid, kind=kind)
     _send(client_as(owner), cid, "Cảnh A")
     bridge.drain()
     db.expire_all()
@@ -48,7 +52,10 @@ def test_progress_shows_under_the_message(bridge: Bridge, client_as, db: Session
     worker_of(bridge.app).track_now()
 
     [message] = _messages(db, cid)
-    assert (message.status, message.delivery_note) == ("sending", "Đang render · 45%")
+    assert (message.status, message.delivery_note) == (
+        "sending",
+        "Đang render · 45% · Không kèm ảnh tham chiếu: Muse tạo video chỉ từ chữ",
+    )
     assert db.get(MuseJob, job.id).thread_url == "https://muse.ai/thread/t1"
 
 
@@ -76,7 +83,7 @@ def test_a_finished_video_comes_back_as_an_incoming_message(
         f"muse-{cid}-{sent.id}.mp4",
     )
     done = db.get(MuseJob, job.id)
-    assert (done.status, done.video_media_id) == ("done", item.id)
+    assert (done.status, done.result_media_id) == ("done", item.id)
     assert bridge.fake.acked == [runner_id]
 
 
@@ -192,3 +199,63 @@ def test_threads_start_and_stop_with_the_app(muse_on: FastAPI) -> None:
     for thread in worker._threads:
         thread.join(timeout=10)
     assert not any(t.is_alive() for t in worker._threads)
+
+
+PHOTO = (FIXTURES / "photo.jpg").read_bytes()
+
+
+def test_a_finished_image_comes_back_as_an_incoming_message(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    _owner, cid, _gid, job = _sent(bridge, client_as, db, "a@gmail.com", kind="image")
+    runner_id = job.runner_job_id
+    bridge.fake.finish_image(runner_id, PHOTO, "image/jpeg", size=(1152, 2048))
+
+    worker_of(bridge.app).track_now()
+
+    sent, received = _messages(db, cid)
+    assert (sent.status, sent.external_id) == ("sent", runner_id)
+    assert (received.direction, received.body, received.external_id) == (
+        "in",
+        "Ảnh Muse · 9:16 · a@gmail.com",
+        f"{runner_id}-image",
+    )
+    [link] = received.media_links
+    item = db.get(MediaItem, link.media_id)
+    assert (item.kind, item.source, item.original_name) == (
+        "image",
+        "incoming",
+        f"muse-{cid}-{sent.id}.jpg",
+    )
+    assert db.get(MuseJob, job.id).result_media_id == item.id
+    assert bridge.fake.acked == [runner_id]
+
+
+def test_a_job_keeps_its_kind_when_the_conversation_changes(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    from app.modules.muse_bridge.models import MuseConversation
+
+    _owner, cid, _gid, job = _sent(bridge, client_as, db, kind="video")
+    db.get(MuseConversation, cid).kind = "image"  # switched while the video renders
+    db.commit()
+    bridge.fake.finish(job.runner_job_id, VIDEO)
+
+    worker_of(bridge.app).track_now()
+
+    _sent_message, received = _messages(db, cid)
+    assert received.body.startswith("Video Muse")
+
+
+def test_an_image_quota_on_a_job_says_image_and_does_not_block(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    _owner, cid, gid, job = _sent(bridge, client_as, db, kind="image")
+    until = (clock.now() + timedelta(hours=5)).timestamp()
+    bridge.fake.fail(job.runner_job_id, "quota", until=until, reason="limit 24 giờ")
+
+    worker_of(bridge.app).track_now()
+
+    [message] = _messages(db, cid)
+    assert message.status == "failed" and "hết lượt ảnh" in message.error
+    assert db.get(MuseAccountRow, gid).blocked_until is None

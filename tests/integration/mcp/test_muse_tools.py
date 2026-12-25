@@ -169,3 +169,41 @@ def test_muse_tools_need_muse_use(app: FastAPI, token_for: TokenFor) -> None:
         tools = mcp.tools()
     muse = {"list_muse_gmails", "set_conversation_muse", "generate_video", "retry_message"}
     assert not muse & set(tools)
+
+
+def test_set_conversation_muse_takes_a_kind_and_keeps_it_when_not_given(
+    bridge: Bridge,
+    token_for: TokenFor,
+) -> None:
+    gid = add_muse_gmail(bridge.app)
+    _, token = token_for(*MUSER)
+    with McpTestClient(bridge.app, token) as mcp:
+        cid = mcp.data("create_conversation")["id"]
+        image = mcp.data(
+            "set_conversation_muse", {"conversation_id": cid, "gmail_id": gid, "kind": "image"}
+        )
+        kept = mcp.data("set_conversation_muse", {"conversation_id": cid, "gmail_id": gid})
+        bad = mcp.call(
+            "set_conversation_muse", {"conversation_id": cid, "gmail_id": gid, "kind": "gif"}
+        )
+    assert image["kind"] == "image" and kept["kind"] == "image"
+    assert "Loại chỉ nhận Video hoặc Ảnh" in error_text(bad)
+
+
+def test_generate_video_makes_a_video_even_in_an_image_conversation(
+    bridge: Bridge,
+    token_for: TokenFor,
+) -> None:
+    gid = add_muse_gmail(bridge.app)
+    _, token = token_for(*MUSER)
+    with McpTestClient(bridge.app, token) as mcp:
+        cid = mcp.data("create_conversation")["id"]
+        mcp.data(
+            "set_conversation_muse", {"conversation_id": cid, "gmail_id": gid, "kind": "image"}
+        )
+        started = mcp.data(
+            "generate_video", {"prompt": "Cảnh C", "gmail_id": gid, "conversation_id": cid}
+        )
+        _job(bridge, started["message_id"])
+    assert started["kind"] == "video"
+    assert bridge.fake.submitted()[-1]["kind"] == "video"

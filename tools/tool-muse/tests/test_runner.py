@@ -112,6 +112,7 @@ def test_add_job_validates_its_input(make_runner):
         ({"account_id": "gmail-1", "prompt": "x", "images": ["data:image/gif;base64,R0lG"]}, "JPG/PNG/WEBP"),
         ({"account_id": "gmail-1", "prompt": "x", "duration": 3}, "4 tới 30"),
         ({"account_id": "gmail-1", "prompt": "x", "ratio": "2:1"}, "Khung"),
+        ({"account_id": "gmail-1", "prompt": "x", "kind": "gif"}, "Loại chỉ nhận video, image"),
     ]
     for spec, message in cases:
         with pytest.raises(ValueError, match=message):
@@ -131,6 +132,43 @@ def test_images_become_files_and_ack_removes_job_video_and_images(make_runner):
     assert not os.path.exists(video)
     assert not os.path.exists(image)
     assert runner.list_jobs([jid]) == []
+
+
+def test_an_image_job_runs_with_its_kind_and_its_file_comes_back_typed(make_runner):
+    engine = FakeEngine()
+    runner = make_runner(engine)
+    _ready(runner)
+    jid = _job(runner, kind="image", duration=3)  # thời lượng không áp dụng cho ảnh
+    runner.schedule()
+    assert engine.kinds == ["image"]
+    view = runner.list_jobs([jid])[0]
+    assert (view["status"], view["kind"], view["width"], view["height"]) == ("done", "image", 1152, 2048)
+    assert view["contentType"] == "image/webp"
+    path, ctype = runner.result_file(jid)
+    assert (os.path.basename(path), ctype) == (jid + ".webp", "image/webp")
+    with pytest.raises(NotFoundError, match="video"):
+        runner.video_path(jid)
+    runner.ack(jid)
+    assert not os.path.exists(path)
+
+
+def test_a_video_job_keeps_its_kind_and_type(make_runner):
+    engine = FakeEngine()
+    runner = make_runner(engine)
+    _ready(runner)
+    jid = _job(runner)
+    runner.schedule()
+    assert engine.kinds == ["video"]
+    assert runner.list_jobs([jid])[0]["kind"] == "video"
+    assert runner.result_file(jid)[1] == "video/mp4"
+
+
+def test_a_job_saved_before_kinds_reads_as_video(make_runner):
+    runner = make_runner()
+    _ready(runner)
+    jid = _job(runner)
+    del runner.jobs[jid]["kind"]
+    assert runner.list_jobs([jid])[0]["kind"] == "video"
 
 
 def test_ack_refuses_a_job_that_is_still_queued(make_runner):
@@ -166,6 +204,46 @@ def test_quota_fails_the_job_rests_the_account_and_refuses_new_jobs(make_runner)
         _job(runner)
     assert resting.value.info["errorKind"] == "quota"
     assert runner.account_view("gmail-1")["limitKind"] == "quota"
+
+
+def test_the_video_quota_does_not_stop_image_jobs(make_runner):
+    engine = FakeEngine()
+    runner = make_runner(engine)
+    _ready(runner)
+    _job(runner, "QUOTA")
+    runner.schedule()
+    with pytest.raises(AccountRestingError):
+        _job(runner)
+    image = _job(runner, "ảnh A", kind="image")
+    runner.schedule()
+    assert runner.list_jobs([image])[0]["status"] == "done"
+    assert runner.account_view("gmail-1")["imageLimit"] == {}
+
+
+def test_the_image_quota_rests_only_image_jobs(make_runner):
+    runner = make_runner()
+    _ready(runner)
+    first = _job(runner, "QUOTA", kind="image")
+    runner.schedule()
+    view = runner.list_jobs([first])[0]
+    assert (view["status"], view["errorKind"]) == ("failed", "quota")
+    assert view["limitUntil"] > time.time()
+    with pytest.raises(AccountRestingError) as resting:
+        _job(runner, kind="image")
+    assert "lượt ảnh" in resting.value.info["error"]
+    assert _job(runner)  # video vẫn nhận
+    account = runner.account_view("gmail-1")
+    assert account["limitKind"] == ""
+    assert account["imageLimit"]["limitUntil"] == pytest.approx(view["limitUntil"])
+
+
+def test_logout_stops_image_jobs_too(make_runner):
+    runner = make_runner()
+    _ready(runner)
+    _job(runner, "LOGOUT")
+    runner.schedule()
+    with pytest.raises(AccountRestingError):
+        _job(runner, kind="image")
 
 
 def test_logout_rests_the_account_until_a_new_cookie(make_runner):

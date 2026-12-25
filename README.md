@@ -243,7 +243,7 @@ theo mặc định, và từ D27 chỉ có bốn quyền này (Chat và Kho medi
   - Dán (Ctrl+V) vào ô chữ hoặc kéo thả vào khung chat vẫn đính kèm thẳng.
 - **Xem:** trong khung chat chỉ có ảnh đại diện (video có thời lượng ở góc). Bấm vào thì mở trình chiếu mọi ảnh/video của hội
   thoại: ← → để lướt, Esc để đóng, nút Tải về, và "Đưa vào tin nhắn" để gắn tệp đang xem vào tin mới mà không tải lên lại.
-  Rê chuột lên ảnh trong khung chat cũng có nút tải về.
+  Rê chuột lên ảnh trong khung chat cũng có nút tải về, và nút **Dùng làm ảnh tham chiếu** (D36) để gắn ảnh đó vào tin mới.
 - **Kho media** (`/media`) dùng chung: ai có `media.view` thấy mọi tệp. Lọc ảnh/video, theo loại và nguồn, tìm theo tên không
   dấu, 60 ô mỗi trang, tên tệp hiện dưới mỗi ô, trình chiếu đi qua mọi kết quả lọc. v1 không xóa tệp.
   - **Loại** (D30, quyền `media.manage`): nút "Loại" mở panel thêm, đổi tên, xóa loại (tệp của loại bị xóa thành Chưa phân
@@ -295,10 +295,13 @@ trên màn hình ảo, không mở cổng ra máy, app gọi qua `http://tool-mu
   `docker compose up -d --build`. Thiếu token thì `tool-muse` không chạy và trang chat ghi "Chưa cấu hình tool-muse".
   Soát Chrome trong image: `docker compose exec tool-muse xvfb-run -a python -m tool_muse selfcheck` (`exec` không có
   màn hình X nên phải có `xvfb-run -a`). Mỗi Gmail đang chạy một video là một Chrome: đo trên bench khoảng 800 MiB RAM.
-- **Dùng:** trong một hội thoại, chọn **Gmail Muse** và **Khung** ở đầu khung chat (cần quyền `muse.use`, nhóm `member`
-  có sẵn). Gmail chưa có cookie sống thì tự đăng nhập ngay. Gõ prompt, đính tối đa 9 ảnh JPG/PNG/WEBP, bấm Gửi. Dưới tin
-  hiện tiến độ ("Đang đăng nhập Muse…", "Đã gửi tool-muse", "Đang render · 45%"); xong thì video 10 giây hiện bên trái và
-  có trong `/media`. Hội thoại chưa chọn Gmail chỉ lưu tin như trước.
+- **Dùng:** trong một hội thoại, chọn **Gmail Muse**, **Loại** và **Khung** ở đầu khung chat (cần quyền `muse.use`, nhóm
+  `member` có sẵn). Gmail chưa có cookie sống thì tự đăng nhập ngay. Gõ prompt, đính tối đa 9 ảnh JPG/PNG/WEBP, bấm Gửi. Dưới
+  tin hiện tiến độ ("Đang đăng nhập Muse…", "Đã gửi tool-muse", "Đang render · 45%"); xong thì video 10 giây (Loại = Video)
+  hoặc một ảnh 1152×2048 (Loại = Ảnh, D36) hiện bên trái và có trong `/media`. Hội thoại chưa chọn Gmail chỉ lưu tin như trước.
+- **Ảnh rồi video (D36):** để Loại = Ảnh và gõ mô tả để có ảnh tham chiếu. Rê chuột lên ảnh nhận về, bấm **Dùng làm ảnh tham
+  chiếu**, đổi Loại = Video rồi gõ prompt. Muse tính lượt ảnh riêng với lượt video: Gmail hết lượt video vẫn tạo ảnh được. Bộ lọc
+  an toàn của Muse chặn ảnh kèm có người mặc đồ lót; khi đó dưới tin ghi "Muse từ chối: bộ lọc an toàn…".
 - **Lỗi:** cookie hết hạn, hết lượt tuần, hết lượt theo thời gian hiện dưới tin kèm giờ dùng lại; chọn Gmail khác rồi bấm
   **Gửi lại**. Hệ thống không tự chuyển Gmail. Lỗi khác hiện nguyên câu `tool-muse` báo.
 - **Gate của `tool-muse`:** `uv run --directory tools/tool-muse pytest` và

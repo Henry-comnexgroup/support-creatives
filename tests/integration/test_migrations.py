@@ -242,3 +242,48 @@ def test_0011_recovers_from_an_earlier_attempt_that_stopped_half_way(tmp_path: P
     engine.dispose()
 
     assert "media_types" in tables and "_alembic_tmp_media_items" not in tables
+
+
+def test_0015_reads_old_conversations_and_jobs_as_video_and_downgrades(tmp_path: Path) -> None:
+    """D36: muse kind columns default to video; muse_jobs.video_media_id becomes result_media_id."""
+    url = sqlite_url(tmp_path / "m.db")
+    engine = make_engine(url)  # foreign keys on, as on the bench
+    upgrade(url, "0014")
+    with engine.begin() as conn:
+        _file_in_a_message(conn)
+        conn.execute(
+            text(
+                "INSERT INTO muse_conversations (conversation_id, ratio, updated_at) "
+                "VALUES (1, '9:16', '2026-12-01')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO muse_jobs (message_id, status, error_kind, error, thread_url, "
+                "video_media_id, created_at, updated_at) VALUES (1, 'done', '', '', '', 1, "
+                "'2026-12-01', '2026-12-01')"
+            )
+        )
+
+    upgrade(url)
+    with engine.begin() as conn:
+        conversation = conn.execute(text("SELECT kind FROM muse_conversations")).scalar_one()
+        job = conn.execute(text("SELECT kind, result_media_id FROM muse_jobs")).one()
+        try:
+            conn.execute(text("UPDATE muse_jobs SET kind = 'gif'"))
+            refused = False
+        except sa.exc.IntegrityError:
+            refused = True
+    downgrade(url, "0014")
+    with engine.connect() as conn:
+        old = conn.execute(text("SELECT video_media_id FROM muse_jobs")).scalar_one()
+        violations = conn.execute(text("PRAGMA foreign_key_check")).all()
+    columns = {c["name"] for c in sa.inspect(engine).get_columns("muse_conversations")}
+    upgrade(url)
+    engine.dispose()
+
+    assert conversation == "video"
+    assert tuple(job) == ("video", 1)
+    assert refused
+    assert old == 1 and violations == []
+    assert "kind" not in columns

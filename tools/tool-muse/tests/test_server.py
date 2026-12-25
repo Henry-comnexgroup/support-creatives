@@ -101,6 +101,26 @@ def test_job_lifecycle_video_with_range_then_ack(api):
     assert api.get(f"/jobs/{jid}/video").status_code == 404
 
 
+def test_an_image_job_is_served_at_file_with_its_type(api):
+    _account(api)
+    jid = api.post("/jobs", json={"account_id": "gmail-1", "prompt": "ảnh A", "kind": "image", "ratio": "9:16"}).json()["id"]
+    api.runner.schedule()
+    [job] = api.get("/jobs", params={"ids": jid}).json()
+    assert (job["status"], job["kind"], job["contentType"]) == ("done", "image", "image/webp")
+    image = api.get(f"/jobs/{jid}/file")
+    assert (image.status_code, image.headers["content-type"], image.content) == (200, "image/webp", b"RIFFwebp")
+    assert api.get(f"/jobs/{jid}/video").status_code == 404
+    assert api.post("/jobs", json={"account_id": "gmail-1", "prompt": "x", "kind": "gif"}).status_code == 400
+
+
+def test_a_video_job_is_also_served_at_file(api):
+    _account(api)
+    jid = api.post("/jobs", json={"account_id": "gmail-1", "prompt": "cảnh A"}).json()["id"]
+    api.runner.schedule()
+    video = api.get(f"/jobs/{jid}/file")
+    assert (video.status_code, video.headers["content-type"], video.content) == (200, "video/mp4", b"mp4")
+
+
 def test_new_job_for_a_resting_account_is_409_with_the_limit(api):
     _account(api)
     jid = api.post("/jobs", json={"account_id": "gmail-1", "prompt": "QUOTA"}).json()["id"]

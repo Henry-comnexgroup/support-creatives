@@ -21,12 +21,14 @@ from tests.integration.muse_bridge.conftest import COOKIES, Bridge, add_muse_gma
 
 
 def _conversation(
-    bridge: Bridge, db: Session, gmail_id: int | None, ratio: str = "9:16"
+    bridge: Bridge, db: Session, gmail_id: int | None, ratio: str = "9:16", kind: str = "video"
 ) -> tuple[User, int]:
     owner = member(bridge.app)
     conversation = create_conversation(db, owner.id)
     db.add(
-        MuseConversation(conversation_id=conversation.id, gmail_account_id=gmail_id, ratio=ratio)
+        MuseConversation(
+            conversation_id=conversation.id, gmail_account_id=gmail_id, ratio=ratio, kind=kind
+        )
     )
     db.commit()
     return owner, conversation.id
@@ -199,3 +201,135 @@ def test_requests_never_carry_secrets_in_logs(
     text = caplog.text
     assert "t" * 32 not in text and "hatch_sess" not in text and "base64," not in text
     assert json.loads(bridge.fake.requests[-1].content)["ref"].startswith("msg-")
+
+
+def test_an_image_conversation_sends_an_image_job(bridge: Bridge, client_as, db: Session) -> None:
+    gid = add_muse_gmail(bridge.app, "a@gmail.com")
+    owner, cid = _conversation(bridge, db, gid, ratio="9:16", kind="image")
+
+    _send(client_as(owner), cid, "Ảnh A: phụ nữ có tuổi", [store(bridge.app, "1.jpg")])
+    bridge.drain()
+
+    [job] = bridge.fake.submitted()
+    assert (job["kind"], job["ratio"], len(job["images"]), "duration" in job) == (
+        "image",
+        "9:16",
+        1,
+        False,
+    )
+    assert db.scalars(select(MuseJob)).one().kind == "image"
+    assert _message(db).status == "sending"
+
+
+def test_a_video_quota_on_the_gmail_does_not_stop_an_image(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    gid = add_muse_gmail(
+        bridge.app, "a@gmail.com", blocked_until=clock.now() + timedelta(days=5), block_kind="week"
+    )
+    owner, cid = _conversation(bridge, db, gid, kind="image")
+
+    _send(client_as(owner), cid, "Ảnh A")
+    bridge.drain()
+
+    assert [job["kind"] for job in bridge.fake.submitted()] == ["image"]
+    assert _message(db).status == "sending"
+
+
+def test_an_image_quota_in_tool_muse_fails_without_blocking_the_gmail(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    gid = add_muse_gmail(bridge.app, "a@gmail.com")
+    bridge.fake.rest_images(
+        f"gmail-{gid}", until=(clock.now() + timedelta(hours=3)).timestamp(), reason="limit 24 giờ"
+    )
+    owner, cid = _conversation(bridge, db, gid, kind="image")
+
+    _send(client_as(owner), cid, "Ảnh A")
+    bridge.drain()
+
+    message = _message(db)
+    assert message.status == "failed" and "đã hết lượt ảnh, dùng lại từ" in message.error
+    db.expire_all()
+    assert db.get(MuseAccountRow, gid).blocked_until is None
+
+
+NO_REFS = " · Không kèm ảnh tham chiếu: Muse tạo video chỉ từ chữ"
+
+
+def test_a_video_without_images_says_so_under_the_message(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    gid = add_muse_gmail(bridge.app, "a@gmail.com")
+    owner, cid = _conversation(bridge, db, gid)
+    client = client_as(owner)
+
+    _send(client, cid, "Video quảng cáo áo lót")
+    bridge.drain()
+    words_only = _message(db).delivery_note
+    _send(client, cid, "Video từ ảnh", [store(bridge.app, "1.jpg")])
+    bridge.drain()
+    with_image = _message(db).delivery_note
+
+    assert words_only == "Đã gửi tool-muse" + NO_REFS
+    assert with_image == "Đã gửi tool-muse"
+
+
+def test_an_image_without_references_has_no_such_note(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    gid = add_muse_gmail(bridge.app, "a@gmail.com")
+    owner, cid = _conversation(bridge, db, gid, kind="image")
+
+    _send(client_as(owner), cid, "Ảnh A")
+    bridge.drain()
+
+    assert _message(db).delivery_note == "Đã gửi tool-muse"
+
+
+NONE_LEFT = "Không còn Gmail nào còn lượt: thêm Gmail mới, hoặc đợi tới lúc đó rồi bấm Gửi lại."
+
+
+def test_with_no_other_gmail_left_the_quota_sentence_says_so(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    gid = add_muse_gmail(
+        bridge.app, "a@gmail.com", blocked_until=clock.now() + timedelta(days=5), block_kind="week"
+    )
+    owner, cid = _conversation(bridge, db, gid)
+
+    _send(client_as(owner), cid, "Cảnh A")
+    bridge.drain()
+
+    error = _message(db).error
+    assert error.startswith("a@gmail.com đã hết lượt video tuần này, dùng lại từ ")
+    assert error.endswith(NONE_LEFT)
+
+
+def test_with_another_usable_gmail_the_quota_sentence_asks_to_pick_it(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    gid = add_muse_gmail(
+        bridge.app, "a@gmail.com", blocked_until=clock.now() + timedelta(days=5), block_kind="week"
+    )
+    add_muse_gmail(bridge.app, "b@gmail.com")
+    owner, cid = _conversation(bridge, db, gid)
+
+    _send(client_as(owner), cid, "Cảnh A")
+    bridge.drain()
+
+    assert _message(db).error.endswith("Chọn Gmail khác rồi bấm Gửi lại.")
+
+
+def test_a_resting_other_gmail_does_not_count_for_a_video(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    later = clock.now() + timedelta(days=5)
+    gid = add_muse_gmail(bridge.app, "a@gmail.com", blocked_until=later, block_kind="week")
+    add_muse_gmail(bridge.app, "b@gmail.com", blocked_until=later, block_kind="time")
+    owner, cid = _conversation(bridge, db, gid)
+
+    _send(client_as(owner), cid, "Cảnh A")
+    bridge.drain()
+
+    assert _message(db).error.endswith(NONE_LEFT)

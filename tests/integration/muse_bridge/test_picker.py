@@ -15,6 +15,7 @@ from app.modules.identity import clock
 from app.modules.identity.models import User
 from app.modules.muse_bridge.models import MuseConversation
 from app.modules.profiles.models import ProfileGmailAccount
+from app.web.render import LOCAL_TZ
 from tests.integration.chat.conftest import member
 from tests.integration.muse_bridge.conftest import add_muse_gmail
 
@@ -83,6 +84,44 @@ def test_picking_a_gmail_and_ratio_is_saved(
     assert db.get(MuseConversation, conversation.id).gmail_account_id is None
 
 
+def test_a_new_conversation_makes_videos(muse_on: FastAPI, client_as, db: Session) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+
+    html = _picker(client_as(owner), conversation.id)
+
+    assert 'aria-label="Loại Muse"' in html
+    assert '<option value="video" selected>Video</option>' in html
+    assert '<option value="image">Ảnh</option>' in html
+
+
+def test_picking_the_kind_is_saved_and_kept_when_not_sent(
+    muse_on: FastAPI, client_as, db: Session, logins
+) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    gid = add_muse_gmail(muse_on, "a@gmail.com")
+    client = client_as(owner)
+
+    response = client.post(
+        f"/muse/conversations/{conversation.id}",
+        data={"gmail_account_id": str(gid), "ratio": "9:16", "kind": "image"},
+    )
+    assert response.status_code == 200
+    assert '<option value="image" selected>Ảnh</option>' in response.text
+    db.expire_all()
+    assert db.get(MuseConversation, conversation.id).kind == "image"
+    assert '<option value="image" selected>Ảnh</option>' in _picker(client, conversation.id)
+
+    client.post(  # a caller that does not send the kind keeps the stored one
+        f"/muse/conversations/{conversation.id}",
+        data={"gmail_account_id": str(gid), "ratio": "1:1"},
+    )
+    db.expire_all()
+    row = db.get(MuseConversation, conversation.id)
+    assert (row.kind, row.ratio) == ("image", "1:1")
+
+
 def test_picking_a_gmail_without_a_live_cookie_starts_its_login(
     muse_on: FastAPI, client_as, db: Session, logins
 ) -> None:
@@ -148,7 +187,13 @@ def test_bad_choices_are_refused(muse_on: FastAPI, client_as, db: Session) -> No
         f"/muse/conversations/{conversation.id}", data={"gmail_account_id": "999", "ratio": "9:16"}
     )
 
+    bad_kind = client.post(
+        f"/muse/conversations/{conversation.id}",
+        data={"gmail_account_id": "", "ratio": "9:16", "kind": "gif"},
+    )
+
     assert bad_ratio.status_code == 422 and "Khung chỉ nhận" in bad_ratio.text
+    assert bad_kind.status_code == 422 and "Loại chỉ nhận Video hoặc Ảnh" in bad_kind.text
     assert missing.status_code == 422 and "không dùng được cho Muse" in missing.text
 
 
@@ -266,3 +311,39 @@ def test_a_saved_gmail_that_became_unusable_stays_selected_with_the_reason(
         f"Gmail đã chọn không còn dùng được cho Muse: Profile {profile} có 2 Gmail; "
         "Muse cần mỗi profile 1 Gmail" in html
     )
+
+
+def test_option_texts_are_short_and_keep_the_whole_state_in_the_title(
+    muse_on: FastAPI, client_as, db: Session
+) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    until = clock.now() + timedelta(days=3)
+    day = until.astimezone(LOCAL_TZ).strftime("%d/%m")
+    add_muse_gmail(muse_on, "d@gmail.com", state="login_failed", message="sai mật khẩu")
+    add_muse_gmail(muse_on, "e@gmail.com", blocked_until=until, block_kind="week")
+
+    html = unescape(_picker(client_as(owner), conversation.id))
+
+    assert f">e@gmail.com · hết lượt tới {day}</option>" in html
+    assert 'title="e@gmail.com · hết lượt tuần tới ' in html
+    assert ">d@gmail.com · đăng nhập lỗi</option>" in html
+    assert 'title="d@gmail.com · đăng nhập lỗi: sai mật khẩu"' in html
+
+
+def test_an_image_conversation_says_a_video_quota_does_not_stop_images(
+    muse_on: FastAPI, client_as, db: Session
+) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    gid = add_muse_gmail(
+        muse_on, "e@gmail.com", blocked_until=clock.now() + timedelta(days=3), block_kind="week"
+    )
+    db.add(MuseConversation(conversation_id=conversation.id, gmail_account_id=gid, kind="image"))
+    db.commit()
+
+    html = _picker(client_as(owner), conversation.id)
+
+    assert "e@gmail.com hết lượt video tuần tới" in html
+    assert "tạo ảnh vẫn được" in html
+    assert "gửi sẽ báo lỗi ngay" not in html

@@ -163,7 +163,7 @@ Bảng `mcp_tokens` (migration `0014_mcp`):
 | Tool | Quyền | Làm gì |
 |---|---|---|
 | `list_muse_gmails()` | `muse.use` | `eligible_accounts` với nhãn trạng thái như bộ chọn ở đầu khung chat: "sẵn sàng", "chưa có cookie", "đang đăng nhập…", "hết lượt tuần tới 01/01 08:00"… |
-| `set_conversation_muse(conversation_id, gmail_id, ratio="9:16")` | `muse.use` | Như bộ chọn ở đầu khung chat. Gmail chưa có cookie sống thì bắt đầu đăng nhập nền (`start_login`) |
+| `set_conversation_muse(conversation_id, gmail_id, ratio="9:16", kind=None)` | `muse.use` | Như bộ chọn ở đầu khung chat. Gmail chưa có cookie sống thì bắt đầu đăng nhập nền (`start_login`). (D36) `kind` là `"video"` hoặc `"image"`, bỏ trống thì giữ loại đang lưu; kết quả có `kind`. `generate_video` luôn lưu `kind="video"` trước khi gửi |
 | `generate_video(prompt, gmail_id, image_media_ids?, ratio="9:16", conversation_id?)` | `muse.use`, `chat.use` | Gói tiện: không truyền hội thoại thì tạo hội thoại "Claude · <30 ký tự đầu của prompt>"; chọn Gmail và khung; gửi tin. Trả `conversation_id`, `message_id` để chờ bằng `wait_for_messages` |
 | `retry_message(message_id)` | `muse.use` | Như nút "Gửi lại" dưới tin lỗi: gửi lại bằng Gmail và khung đang chọn của hội thoại |
 

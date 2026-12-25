@@ -192,6 +192,25 @@ Nhánh `vu-diep/mcp` xếp chồng lên `vu-diep/select-gmail-per-chat` (migrati
 - **Tệp:** tải lên và tải về qua link có ký, hạn ngắn; Claude Code chạy `curl`.
 - **Không có** tool xóa, tool sửa quyền hay tài khoản, OAuth, connector của claude.ai hay Claude API.
 
+## Chat tạo ảnh Muse, dùng lại ảnh để tạo video (D36, đã duyệt 2026-12-26)
+
+Từ lần test hội thoại 9 trên bench ngày 2026-12-26: mọi tin gửi Muse đều thành việc tạo video, nên chat không tạo được ảnh tham
+chiếu. Spec `SPEC-amend-d36.md`, plan `tasks/d36-plan.md`, spike `tasks/d36-spike.md`. Sửa `tool-muse`, `muse-bridge`, `chat`,
+`mcp`, không thêm module. Nhánh `vu-diep/muse-image` xếp chồng lên `vu-diep/mcp` (migration `0015_muse_image`), nên PR vào
+sau PR của muse và PR của MCP.
+
+### D36
+
+- **Loại:** bộ chọn trong chat có ô Loại (Video / Ảnh), lưu theo hội thoại; việc lưu loại của lúc gửi.
+- **tool-muse:** thêm lại phần tạo ảnh của bản gốc (`kind: "image"`, `GET /jobs/{id}/file`). Engine lấy ảnh đầy đủ 1152×2048 từ
+  hộp xem ảnh của Muse.
+- **Lượt:** lượt ảnh tách khỏi lượt video. Hết lượt video không chặn ảnh; hết lượt ảnh không ghi vào Gmail.
+- **Bộ lọc an toàn của Muse** (chặn ảnh kèm có người mặc đồ lót) là từ chối, không tự tạo lại.
+- **Dùng lại ảnh:** nút "Dùng làm ảnh tham chiếu" trên ảnh của tin, gắn tệp có sẵn vào ô nhập.
+- **Ghi chú:** tin Video không kèm ảnh được ghi chú là tạo chỉ từ chữ.
+- **Bộ chọn và câu lỗi:** chữ trong ô chọn Gmail rút gọn; câu hết lượt nói rõ khi không còn Gmail nào.
+- **MCP:** `generate_video` luôn ra video; `set_conversation_muse` nhận `kind`.
+
 ## Tài liệu
 
 | File | Trạng thái |
@@ -211,3 +230,4 @@ Nhánh `vu-diep/mcp` xếp chồng lên `vu-diep/select-gmail-per-chat` (migrati
 | `SPEC-tool-muse.md` | Đã duyệt 2026-12-25 (D32, bản 2: service Linux trong `compose.yaml` theo kết quả thử); code xong M1–M6 (nhánh `vu-diep/tool-muse`), đã soát trên bench 2026-12-25 trừ cổng S3 (video thật, cần Gmail còn lượt); plan `tasks/muse-video-plan.md` |
 | `SPEC-muse-bridge.md` | Đã duyệt 2026-12-25 (D32; chọn Gmail chưa có cookie sống thì đăng nhập ngay); code xong B1–B9 (nhánh `vu-diep/select-gmail-per-chat`, migration `0013`), đã soát trên bench 2026-12-25 (hết lượt tuần hiện dưới tin) trừ cổng S3; plan `tasks/muse-video-plan.md` |
 | `SPEC-mcp.md` | Đã duyệt 2026-12-25 (D33); code xong T1–T12 (nhánh `vu-diep/mcp`, xếp chồng lên `vu-diep/select-gmail-per-chat`, migration `0014`), chờ soát trên bench; plan `tasks/mcp-plan.md`; hướng dẫn `docs/mcp.md` |
+| `SPEC-amend-d36.md` | Đã duyệt 2026-12-26 (D36: chat tạo ảnh Muse, dùng lại ảnh để tạo video); code xong T1–T11 (nhánh `vu-diep/muse-image`, xếp chồng lên `vu-diep/mcp`, migration `0015`), chờ soát trên bench; plan `tasks/d36-plan.md` |

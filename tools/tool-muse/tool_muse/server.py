@@ -21,7 +21,7 @@ ALLOWED_HOSTS = ("tool-muse", "localhost", "127.0.0.1")
 MAX_BODY = 256 * 1024 * 1024  # 9 ảnh lớn dạng data URL
 ACCOUNT_RE = re.compile(r"^/accounts/([^/]+)$")
 ACCOUNT_CHECK_RE = re.compile(r"^/accounts/([^/]+)/check$")
-JOB_RE = re.compile(r"^/jobs/([^/]+)/(video|ack|cancel)$")
+JOB_RE = re.compile(r"^/jobs/([^/]+)/(video|file|ack|cancel)$")
 
 
 class ApiError(Exception):
@@ -155,6 +155,8 @@ def make_handler(runner: Runner, token: str, health: dict):
                 jid, action = m.groups()
                 if action == "video" and method == "GET":
                     return self._send_file(runner.video_path(jid), "video/mp4")
+                if action == "file" and method == "GET":  # D36: video hoặc ảnh, kèm đúng Content-Type
+                    return self._send_file(*runner.result_file(jid))
                 if action == "ack" and method == "POST":
                     runner.ack(jid)
                     return self._json(200, {"ok": True})
