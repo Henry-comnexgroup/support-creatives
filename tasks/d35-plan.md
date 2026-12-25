@@ -122,7 +122,7 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
 ### Phase 2: cần D34 Task 1 và Task 9
 
 - [ ] Task 3: `import_and_check(check_known_schemes=True)`: kiểm dòng có loại, kiểm lại proxy đã có, trả id (phụ thuộc D34 Task 9)
-- [ ] Task 4: Tự chọn proxy đếm theo số Gmail (phụ thuộc D34 Task 1)
+- [x] Task 4: Tự chọn proxy đếm theo số Gmail (phụ thuộc D34 Task 1)
 
 ### Checkpoint 2: sau Task 3–4
 

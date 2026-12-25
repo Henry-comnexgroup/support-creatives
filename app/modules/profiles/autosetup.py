@@ -2,7 +2,8 @@
 
 Adding a Gmail account is enough to use it in chat: the account gets a profile named after it
 (Windows, a new fingerprint, only this account) and a proxy that passed its last check, the one
-the fewest profiles use. Kept out of service.py on purpose: the Muse branch edits that file.
+the fewest Gmail accounts reach (D35: counted by account, not by profile). Kept out of service.py
+on purpose: the Muse branch edits that file.
 """
 
 import asyncio
@@ -22,7 +23,7 @@ from app.modules.gmail_accounts import service as gmail_service
 from app.modules.gmail_accounts.models import GmailAccount
 from app.modules.identity.models import User
 from app.modules.profiles import fingerprint
-from app.modules.profiles.models import Profile
+from app.modules.profiles.models import Profile, ProfileGmailAccount
 from app.modules.profiles.service import (
     MAX_NAME,
     ProfileForm,
@@ -52,7 +53,7 @@ NO_LIVE_PROXY = (
 
 @dataclass(frozen=True, slots=True)
 class Candidate:
-    """A live proxy and how many profiles already use it."""
+    """A live proxy and how many Gmail accounts already reach it through their profile."""
 
     proxy_id: int
     users: int
@@ -70,7 +71,7 @@ def _key(users: int, candidate: Candidate) -> tuple[int, bool, int, int]:
 
 
 def rank(candidates: Iterable[Candidate]) -> list[Candidate]:
-    """Best first: unused, then fewest profiles, then faster, then older. Never Vietnamese."""
+    """Best first: no account yet, then fewest accounts, faster, older. Never Vietnamese."""
     return sorted(_usable(candidates), key=lambda c: _key(c.users, c))
 
 
@@ -89,9 +90,13 @@ def pick_proxies(candidates: Iterable[Candidate], count: int) -> list[int | None
 
 
 def load_candidates(db: Session) -> list[Candidate]:
-    """Every live proxy with the number of profiles that use it."""
+    """Every live proxy with the number of Gmail accounts in the profiles that use it.
+
+    A profile holding no account adds nothing: its proxy still has "no Gmail on it" (D35).
+    """
     stmt = (
         select(Profile.proxy_id, func.count())
+        .join(ProfileGmailAccount, ProfileGmailAccount.profile_id == Profile.id)
         .where(Profile.proxy_id.is_not(None))
         .group_by(Profile.proxy_id)
     )

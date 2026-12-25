@@ -110,9 +110,9 @@ code) đếm số `ProfileGmailAccount` của các profile dùng proxy đó thay
 
 **Acceptance criteria:**
 
-- [ ] Proxy chỉ có profile tạo tay không Gmail → `users` = 0, được chọn trước proxy có 1 Gmail.
-- [ ] Proxy có một profile giữ 3 Gmail → `users` = 3, xếp sau proxy có 2 profile mỗi profile 1 Gmail.
-- [ ] Test của D34 xanh; ca nào dựa vào cách đếm cũ thì sửa theo luật mới và ghi trong commit.
+- [x] Proxy chỉ có profile tạo tay không Gmail → `users` = 0, được chọn trước proxy có 1 Gmail.
+- [x] Proxy có một profile giữ 3 Gmail → `users` = 3, xếp sau proxy có 2 profile mỗi profile 1 Gmail.
+- [x] Test của D34 xanh; ca nào dựa vào cách đếm cũ thì sửa theo luật mới và ghi trong commit.
 
 **Verification:** `uv run pytest tests/unit/profiles tests/integration/profiles -q`; gate xanh.
 
