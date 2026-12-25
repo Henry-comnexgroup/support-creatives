@@ -16,7 +16,7 @@ def make_runner(tmp_path):
     def proxy_check(p):
         if not state["alive"]:
             return {"alive": False, "error": "không kết nối được"}
-        return {"alive": True, "ip": "68.235.50.196", "country": "US", "ms": 120}
+        return {"alive": True, "ip": "203.0.113.10", "country": "US", "ms": 120}
 
     def make(engine=None, bridges=None):
         return Runner(

@@ -19,7 +19,7 @@ def api(tmp_path):
         FakeEngine(),
         home=str(tmp_path / "home"),
         spawn=lambda f, *a: f(*a),
-        proxy_check=lambda p: {"alive": True, "ip": "68.235.50.196", "country": "US", "ms": 90},
+        proxy_check=lambda p: {"alive": True, "ip": "203.0.113.10", "country": "US", "ms": 90},
         bridges=FakeBridges(),
     )
     server = make_server(runner, TOKEN, "127.0.0.1", 0, {"version": "test", "museOk": True, "browser": "chrome", "parallel": 1})
