@@ -83,13 +83,13 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Lưu một ảnh: tệp ở `originals/<ab>/<sha256>`, `sha256` khớp; dòng có `format`, `mime`, `size_bytes`, `thumb_status =
+- [x] Lưu một ảnh: tệp ở `originals/<ab>/<sha256>`, `sha256` khớp; dòng có `format`, `mime`, `size_bytes`, `thumb_status =
       pending`, đúng `source`.
-- [ ] Lưu lại cùng nội dung (tên khác) → `existed = True`, vẫn một dòng, tên gốc giữ lần đầu.
-- [ ] Hai lần lưu cùng nội dung chạy song song (giả lập `IntegrityError` ở lần hai) → lần hai trả dòng của lần một, không còn
+- [x] Lưu lại cùng nội dung (tên khác) → `existed = True`, vẫn một dòng, tên gốc giữ lần đầu.
+- [x] Hai lần lưu cùng nội dung chạy song song (giả lập `IntegrityError` ở lần hai) → lần hai trả dòng của lần một, không còn
       tệp tạm.
-- [ ] Không phải ảnh/video và ENOSPC (giả lập) → lỗi đúng loại, thư mục `tmp` trống.
-- [ ] `viewer_entry` đủ các khóa trong spec; `cleanup_tmp` xóa tệp tạm sót.
+- [x] Không phải ảnh/video và ENOSPC (giả lập) → lỗi đúng loại, thư mục `tmp` trống.
+- [x] `viewer_entry` đủ các khóa trong spec; `cleanup_tmp` xóa tệp tạm sót.
 
 **Verification:** `uv run pytest tests/integration/media/test_service.py`, gate xanh.
 

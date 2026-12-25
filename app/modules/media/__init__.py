@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from jinja2 import FileSystemLoader
 
-from app.modules.media import permissions  # noqa: F401 - declares the permissions
+from app.modules.media import permissions, storage  # noqa: F401 - permissions declares them
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 
@@ -13,5 +13,6 @@ TEMPLATES = Path(__file__).resolve().parent / "templates"
 def register(app: FastAPI) -> None:
     from app.modules.media import routes
 
+    storage.cleanup_tmp(app.state.settings.data_dir)  # uploads cut short by a restart
     app.state.templates.env.loader.loaders.append(FileSystemLoader(TEMPLATES))
     app.include_router(routes.router)
