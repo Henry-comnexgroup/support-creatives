@@ -4,9 +4,11 @@ Plan: `tasks/mcp-plan.md`. Spec: `SPEC-mcp.md` (D33). Nhánh `vu-diep/mcp`, xế
 
 Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check . ; uv run pytest --cov`
 
+Ghi chú 2026-12-26: T1–T5 qua gate đầy đủ trước khi commit. T6–T11 qua một gate đầy đủ trên trạng thái cuối (1786 test, coverage 97,5%), rồi mới tách thành sáu commit; mỗi commit chạy lại ruff và `tests/unit/mcp` + `tests/integration/mcp` ở đúng trạng thái của nó.
+
 ## Phần 1: Nền
 
-- [ ] **T1: Chỗ gắn cho module khác: lifespan contexts, đường Bearer, đường công khai** (S)
+- [x] **T1: Chỗ gắn cho module khác: lifespan contexts, đường Bearer, đường công khai** (S) — 7aafb95
   - Acceptance:
     - `app.state.lifespan_contexts` (danh sách hàm trả về async context manager) được vào bằng `AsyncExitStack` bao quanh `yield`
       trong `_lifespan`, theo đúng thứ tự, và thoát khi app tắt;
@@ -23,7 +25,7 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
     `tests/integration/identity/test_bearer_paths.py`
   - Dependencies: không
 
-- [ ] **T2: Bảng `mcp_tokens`, dịch vụ token, quyền `mcp.use`** (M)
+- [x] **T2: Bảng `mcp_tokens`, dịch vụ token, quyền `mcp.use`** (M) — c6ae158
   - Acceptance:
     - migration `0014_mcp` (`down_revision = "0013"`) tạo `mcp_tokens` đúng spec; lên rồi xuống sạch; `uv run alembic heads` ra một
       head;
@@ -41,7 +43,7 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
     `app/config.py`, `tests/unit/mcp/test_tokens.py`, `tests/integration/mcp/test_tokens.py`
   - Dependencies: T1
 
-- [ ] **T3: SDK `mcp` ở `/mcp`, registry tool, `whoami`** (M, rủi ro cao nhất, làm sớm)
+- [x] **T3: SDK `mcp` ở `/mcp`, registry tool, `whoami`** (M, rủi ro cao nhất, làm sớm) — b303977
   - Acceptance:
     - thêm `mcp>=2.4,<2.5` (không extra) vào `pyproject.toml` và `uv.lock`; image Docker build được;
     - mỗi app dựng một `MCPServer` (tên `support-creatives`, phiên bản app), với `stateless_http=True`, `json_response=True`, và
@@ -61,7 +63,7 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
     `tests/integration/mcp/test_transport.py`, `tests/unit/mcp/test_registry.py`
   - Dependencies: T1, T2
 
-- [ ] **T4: Khối "Kết nối Claude (MCP)" ở `/account`; xóa token khi reset mật khẩu hay khóa tài khoản** (M)
+- [x] **T4: Khối "Kết nối Claude (MCP)" ở `/account`; xóa token khi reset mật khẩu hay khóa tài khoản** (M) — 7c06010
   - Acceptance:
     - `identity` có `account_sections` (template, hàm dựng context, quyền cần); `account.html` render các khối người dùng được thấy;
     - khối của `mcp` (cần `mcp.use`) có:
@@ -79,13 +81,13 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
 
 ### Checkpoint 1: Nền
 
-- [ ] Gate xanh; `alembic heads` ra một head
-- [ ] Qua client SDK: tạo token, gọi `whoami`, thu hồi, gọi lại bị 401
-- [ ] Câu hỏi mở 1 của plan (thử Claude Code thật sớm trên bench) theo câu trả lời của người dùng
+- [x] Gate xanh; `alembic heads` ra một head
+- [x] Qua client SDK: tạo token, gọi `whoami`, thu hồi, gọi lại bị 401
+- [x] Câu hỏi mở 1 của plan (thử Claude Code thật sớm trên bench) theo câu trả lời của người dùng — không có trả lời, lấy mặc định: không thử sớm
 
 ## Phần 2: Đợt 1 — kho media, chat
 
-- [ ] **T5: Vé tải lên, tải về và `shapes.py` (logic thuần)** (S)
+- [x] **T5: Vé tải lên, tải về và `shapes.py` (logic thuần)** (S) — b6843c5
   - Acceptance:
     - `tickets.issue_upload(user_id)` (10 phút) và `tickets.issue_download(user_id, media_id)` (15 phút); `tickets.read(raw, kind)`
       từ chối vé hết hạn, sai chữ ký, sửa một ký tự, sai loại;
@@ -95,7 +97,7 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
   - Files: `app/modules/mcp/{tickets,shapes}.py`, `tests/unit/mcp/{test_tickets,test_shapes}.py`
   - Dependencies: không (làm song song với T2–T4 được)
 
-- [ ] **T6: Tool kho media và hai đường tải lên, tải về bằng vé** (M)
+- [x] **T6: Tool kho media và hai đường tải lên, tải về bằng vé** (M) — 6724f7e
   - Acceptance:
     - `search_media`, `list_media_types`, `get_media`, `create_upload_link`, `get_download_link` đúng bảng ở spec (quyền,
       `read_only`, phân trang 50, `has_more`);
@@ -110,7 +112,7 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
     `tests/integration/mcp/test_media_tools.py`, `tests/integration/mcp/test_links.py`
   - Dependencies: T3, T5
 
-- [ ] **T7: Tool chat** (M)
+- [x] **T7: Tool chat** (M) — 0573977
   - Acceptance:
     - `list_conversations`, `create_conversation`, `get_messages` chỉ thấy hội thoại của chính người dùng; id của người khác ra "Không
       tìm thấy hội thoại";
@@ -125,13 +127,13 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
 
 ### Checkpoint 2: Đợt 1
 
-- [ ] Gate xanh
-- [ ] Qua client SDK: tải ảnh bằng vé, tạo hội thoại, gửi tin kèm ảnh, `wait_for_messages` thấy tin nhận do test thêm, lấy link tải về
-- [ ] Người chỉ có `chat.use` + `media.*` + `mcp.use` chỉ thấy tool media, chat và `whoami`
+- [x] Gate xanh
+- [x] Qua client SDK: tải ảnh bằng vé, tạo hội thoại, gửi tin kèm ảnh, `wait_for_messages` thấy tin nhận do test thêm, lấy link tải về
+- [x] Người chỉ có `chat.use` + `media.*` + `mcp.use` chỉ thấy tool media, chat và `whoami`
 
 ## Phần 3: Đợt 2 — tra cứu, trình duyệt
 
-- [ ] **T8: Tool tra cứu và test chống lộ bí mật** (M)
+- [x] **T8: Tool tra cứu và test chống lộ bí mật** (M) — 9f04065
   - Acceptance:
     - `list_profiles`, `list_proxies`, `list_gmail_accounts`, `get_xpath`, `list_xpaths` đúng bảng ở spec, dùng các bộ lọc có sẵn
       (`ProfileFilter`, `ProxyFilter`, `GmailFilter`, `XPathFilter`);
@@ -144,7 +146,7 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
     `tests/integration/mcp/test_inventory_tools.py`, `tests/integration/mcp/test_no_secrets.py`
   - Dependencies: T7
 
-- [ ] **T9: Tool trình duyệt** (S)
+- [x] **T9: Tool trình duyệt** (S) — 6debfe4
   - Acceptance:
     - `browser_status`, `open_browser`, `close_browser` (quyền `browser.run`) gọi `browser_runtime.service` như nút Mở/Tắt, gồm cả
       kiểm tra proxy, tài nguyên và profile bị chặn; lỗi ra đúng câu của runtime;
@@ -155,12 +157,12 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
 
 ### Checkpoint 3: Đợt 2
 
-- [ ] Gate xanh; test chống lộ bí mật xanh
-- [ ] Người thiếu `profiles.view`, `proxies.view`, `gmail.view`, `xpaths.view`, `browser.run` không thấy tool tương ứng
+- [x] Gate xanh; test chống lộ bí mật xanh
+- [x] Người thiếu `profiles.view`, `proxies.view`, `gmail.view`, `xpaths.view`, `browser.run` không thấy tool tương ứng
 
 ## Phần 4: Đợt 3 — Muse
 
-- [ ] **T10: Tool Muse** (M)
+- [x] **T10: Tool Muse** (M) — 13cab69
   - Acceptance:
     - `list_muse_gmails` dùng `muse_bridge.service.choices`, trả `gmail_id`, email, nhãn trạng thái, có đang hết lượt không. Không có
       cookie hay mật khẩu;
@@ -176,7 +178,7 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
     `tests/integration/mcp/test_muse_tools.py`
   - Dependencies: T7
 
-- [ ] **T11: Lời dẫn cho Claude (`instructions`)** (S)
+- [x] **T11: Lời dẫn cho Claude (`instructions`)** (S) — efa202c
   - Acceptance:
     - đoạn `instructions` (khoảng 1.500 ký tự, tiếng Việt) tả sáu bước của spec; client SDK nhận được nó lúc `initialize`;
     - test kiểm mọi tên tool nhắc tới trong lời dẫn đều có trong registry, để đổi tên tool không làm lời dẫn sai.
@@ -186,12 +188,12 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
 
 ### Checkpoint 4: Đủ tool
 
-- [ ] Gate xanh, coverage ≥ 80%
-- [ ] `tools/list` của admin có đủ 23 tool của spec
+- [x] Gate xanh, coverage ≥ 80%
+- [x] `tools/list` của admin có đủ 23 tool của spec
 
 ## Phần 5: Hoàn thiện
 
-- [ ] **T12: Tài liệu** (S)
+- [x] **T12: Tài liệu** (S) — commit tài liệu
   - Acceptance:
     - `docs/mcp.md`: cách tạo token; lệnh nối Claude Code (localhost và IP trong mạng nội bộ); đoạn `claude_desktop_config.json` dùng
       `mcp-remote`; bảng tool; Claude không thấy gì; cách thu hồi;
@@ -201,7 +203,7 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
   - Files: `docs/mcp.md`, `README.md`, `.env.example`, `SPEC-mcp.md`, `CAPABILITY-MAP.md`
   - Dependencies: T4, T9, T11
 
-- [ ] **T13: E2e `e2e/test_mcp.py`** (S)
+- [x] **T13: E2e `e2e/test_mcp.py`** (S) — commit e2e, chạy ở T14
   - Acceptance:
     - Playwright đăng nhập admin, tạo token ở `/account`, đọc token một lần;
     - client SDK gọi `http://localhost:8000/mcp`: `whoami`; tạo hội thoại; tải một ảnh mẫu bằng vé (`httpx2`); `send_message` kèm ảnh;

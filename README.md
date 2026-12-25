@@ -279,6 +279,19 @@ trên màn hình ảo, không mở cổng ra máy, app gọi qua `http://tool-mu
 - **Gate của `tool-muse`:** `uv run --directory tools/tool-muse pytest` và
   `uv run --directory tools/tool-muse ruff check .` (project uv riêng, ruff của repo bỏ qua thư mục này).
 
+## Claude (MCP)
+
+App là một MCP server ở `/mcp` (D33, `SPEC-mcp.md`). Claude Code nối vào để làm việc thay bạn: tải ảnh lên kho, gửi prompt
+tạo video Muse, chờ video rồi tải về, xem profile, proxy, Gmail. Hướng dẫn đầy đủ: [`docs/mcp.md`](docs/mcp.md).
+
+- **Nối:** cần quyền `mcp.use` (mặc định chỉ Quản trị viên). Ở `/account`, khối **Kết nối Claude (MCP)**, tạo token rồi dán
+  lệnh hiện ra (`claude mcp add --transport http support-creatives …/mcp --header "Authorization: Bearer scm_…"`) vào
+  terminal. Token chỉ hiện một lần, hết hạn sau `SC_MCP_TOKEN_DAYS` (90) ngày; khóa tài khoản hay đặt lại mật khẩu thì xóa
+  token.
+- **Quyền:** Claude làm việc với đúng quyền của bạn và chỉ thấy tool bạn có quyền. Không có tool xóa. Bí mật (mật khẩu
+  Gmail, 2FA, cookie, mật khẩu proxy, fingerprint) không bao giờ đi qua MCP.
+- **Tệp:** Claude tải lên và tải về bằng link ngắn hạn và `curl`; token không nằm trong lệnh `curl`.
+
 ## Kiểm tra (gate)
 
 Phải xanh trước mỗi commit:

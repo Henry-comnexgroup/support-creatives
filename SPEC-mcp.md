@@ -85,7 +85,8 @@ Bảng `mcp_tokens` (migration `0014_mcp`):
 |---|---|
 | `id` | |
 | `user_id` | Khóa ngoại tới `users`, `CASCADE` |
-| `label` | Tối đa 60 ký tự, không trùng trong các token của cùng một người |
+| `label` | Tối đa 60 ký tự, không trùng trong các token của cùng một người (không phân biệt hoa thường) |
+| `label_key` | Nhãn viết thường, để kiểm trùng (thêm lúc làm) |
 | `token_hash` | SHA-256 của token, duy nhất |
 | `prefix` | 8 ký tự đầu (`scm_ab12`) để người dùng nhận ra token |
 | `created_at`, `last_used_at`, `expires_at` | Giờ UTC; `last_used_at` ghi tối đa một lần mỗi phút như phiên |
@@ -126,7 +127,7 @@ Bảng `mcp_tokens` (migration `0014_mcp`):
 - Lỗi nghiệp vụ của service (ví dụ `MessageError`, `ChatNotFoundError`) thành kết quả lỗi (`isError`) với nguyên câu tiếng Việt của
   service. Lỗi lạ thành "Lỗi máy chủ, xem log của app"; exception được ghi vào log.
 - Kết quả là JSON có cấu trúc, kèm một dòng tóm tắt bằng chữ.
-- Danh sách phân trang 50 dòng; có `page` và `has_more`.
+- Danh sách phân trang theo trang của module: 50 dòng, riêng kho media 60 tệp như lưới `/media`; có `page` và `has_more`.
 - Giờ dạng ISO 8601 theo giờ Việt Nam (`+07:00`).
 - Gắn annotation MCP: `readOnlyHint` cho tool chỉ đọc; `openWorldHint` cho tool gửi việc ra Muse (tốn lượt thật).
 
@@ -144,7 +145,7 @@ Bảng `mcp_tokens` (migration `0014_mcp`):
 | `create_conversation(title?)` | `chat.use` | Như nút tạo hội thoại; không có tên thì hệ thống đặt "Hội thoại N" |
 | `get_messages(conversation_id, after_id?, limit?)` | `chat.use` | Tin của hội thoại: chiều, chữ, `media_ids`, trạng thái (`saved` / `sending` / `sent` / `failed`), lỗi, ghi chú gửi |
 | `send_message(conversation_id, text, media_ids?)` | `chat.use`, thêm `media.upload` khi có tệp | Như bấm Gửi trên `/chat`: gọi `chat.service.send_message` rồi `deliver` như route chat. Hội thoại đã chọn Gmail Muse thì tin đi Muse |
-| `wait_for_messages(conversation_id, after_id, timeout_sec=120)` | `chat.use` | Chờ tới khi có tin mới sau `after_id`, hoặc một tin gửi đổi trạng thái hay ghi chú. `timeout_sec` tối đa 300. Hết giờ thì trả danh sách rỗng kèm trạng thái các tin đang gửi, để Claude gọi lại |
+| `wait_for_messages(conversation_id, after_id, timeout_sec=120)` | `chat.use` | Chờ tới khi có tin mới sau `after_id`, hoặc một tin đang gửi có kết quả (`sent`, `failed`). Ghi chú tiến độ không làm tool trả sớm (tránh Claude gọi lại mỗi 5 giây); nó nằm trong `pending`. Tin `after_id` đã xong từ trước thì trả ngay. `timeout_sec` tối đa 300. Hết giờ thì trả danh sách rỗng kèm `pending`, để Claude gọi lại |
 
 ### Đợt 2: tra cứu, trình duyệt
 
@@ -153,7 +154,7 @@ Bảng `mcp_tokens` (migration `0014_mcp`):
 | `list_profiles(query?, page?)` | `profiles.view` | Tên, hệ điều hành, proxy (tên, trạng thái), email các Gmail, trạng thái trình duyệt, ghi chú. Không có fingerprint |
 | `list_proxies(query?, status?, country?, page?)` | `proxies.view` | Tên, loại, host, cổng, trạng thái, IP ra, quốc gia, độ trễ, số profile dùng. Không có tên đăng nhập, không có mật khẩu |
 | `list_gmail_accounts(query?, status?, page?)` | `gmail.view` | Email, trạng thái, profile, có 2FA hay không. Không có mật khẩu, khóa 2FA, mã dự phòng, email hay số điện thoại khôi phục |
-| `get_xpath(code)`, `list_xpaths(group?, page?)` | `xpaths.view` | Mã, nhóm, mô tả, giá trị |
+| `get_xpath(code)`, `list_xpaths(group?, query?, page?)` | `xpaths.view` | Mã, nhóm, mô tả, giá trị, lúc sửa |
 | `browser_status(profile_ids?)` | `browser.run` | Trình duyệt của profile đang mở, đang mở dở hay tắt, kèm lỗi lần mở cuối |
 | `open_browser(profile_id)`, `close_browser(profile_id)` | `browser.run` | Như nút Mở, Tắt trên `/profiles` (cùng kiểm tra proxy, tài nguyên) |
 
@@ -323,6 +324,22 @@ Theo `SPEC-core.md` (pytest, TDD, gate xanh trước mỗi commit, coverage ≥ 
 7. Đợt 3: Claude gửi được một việc video qua `generate_video`, thấy được lỗi hết lượt như dưới tin chat; khi có Gmail còn lượt thì
    lấy được link tải video.
 8. Gate xanh (ruff, pytest, coverage ≥ 80%), e2e `e2e/test_mcp.py` xanh trên bench, README và `docs/mcp.md` có hướng dẫn nối.
+
+## Khác với bản duyệt (ghi lúc làm, 2026-12-26)
+
+- `mcp_tokens.label_key` để kiểm trùng nhãn không phân biệt hoa thường.
+- `wait_for_messages`: ghi chú tiến độ không làm tool trả sớm; tin đang chờ đã xong từ trước thì trả ngay (xem bảng đợt 1).
+- Kho media phân trang 60 như lưới `/media`; các danh sách khác 50.
+- `retry_message` cần thêm `chat.use`, như `generate_video`.
+- `list_gmail_accounts` có thêm `status_label`; `get_xpath` có thêm `updated_at`.
+- Câu lỗi của tool tới Claude có tiền tố của SDK: "Error executing tool <tên>: <câu tiếng Việt>".
+- Vé tải lên nhận `?type_id=` trên link; loại chỉ được gắn khi người dùng có `media.manage`, như ở `/media`.
+- Thêm hai hàm đọc nhỏ vào module khác: `profiles.service.profile_names_of_gmail` (tên profile giữ từng Gmail) và
+  `xpaths.service.find_by_code`.
+- `identity` có ba chỗ gắn mới cho module khác: `register_bearer_path`, `register_public_prefix`
+  (`middleware.py`), `register_account_section` (`routes_account.py`); `sessions.register_revoke_all_hook`; `main.py` có
+  `app.state.lifespan_contexts`.
+- Hướng dẫn cho người dùng: `docs/mcp.md`.
 
 ## Câu hỏi đã chốt (2026-12-25)
 
