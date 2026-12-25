@@ -6,6 +6,7 @@ một cầu nối 127.0.0.1:1081 (tools/socks_bridge.py) → mọi nick chung m�
 của nick: bộ chạy mở cầu nối 127.0.0.1:1082, 1083… (không mật khẩu) → đúng cổng đó, mỗi nick một IP. Cầu nối sống cùng tiến trình
 bộ chạy (tắt bộ chạy là tắt hết, bật lại tự mở lại theo accounts.json), không để lại tiến trình mồ côi.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -25,7 +26,7 @@ def parse_line(s: str) -> dict:
     m = re.match(r"^(socks5h?|socks|http|https)://", s, re.I)
     if m:
         scheme = "http" if m.group(1).lower().startswith("http") else "socks5"
-        s = s[m.end():]
+        s = s[m.end() :]
     user = pw = ""
     if "@" in s:
         cred, s = s.rsplit("@", 1)
@@ -91,8 +92,8 @@ class BridgePool:
     def __init__(self, log=print) -> None:
         self.log = log
         self.loop = asyncio.new_event_loop()
-        self.servers: dict = {}   # port → (server, upstream dict)
-        self.errors: dict = {}    # port → lỗi upstream gần nhất (sai mật khẩu, cổng chết…)
+        self.servers: dict = {}  # port → (server, upstream dict)
+        self.errors: dict = {}  # port → lỗi upstream gần nhất (sai mật khẩu, cổng chết…)
         threading.Thread(target=self.loop.run_forever, name="bridges", daemon=True).start()
 
     def _call(self, coro, timeout: float = 15):

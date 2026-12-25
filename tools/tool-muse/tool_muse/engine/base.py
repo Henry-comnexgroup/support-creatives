@@ -1,5 +1,6 @@
 # Từ TOOL-MUSE (gói MUSE-VIDEO-JELLY, 25/12/2026), backend/engines/base.py — chép nguyên văn; phần sửa nằm ở các commit sau.
 """Giao diện engine. Engine thật kế thừa lớp này và ghi đè các hàm cần thiết."""
+
 from __future__ import annotations
 
 
@@ -42,7 +43,7 @@ class Engine:
                 continue
             except QuotaExceeded as e:
                 error(tid, str(e), "quota")
-                for rest in tasks[i + 1:]:  # tài khoản đã hết lượt → phần còn lại của lô xoay sang tài khoản khác
+                for rest in tasks[i + 1 :]:  # tài khoản đã hết lượt → phần còn lại của lô xoay sang tài khoản khác
                     if not cancels[rest["id"]].is_set():
                         error(rest["id"], str(e), "quota")
                 return

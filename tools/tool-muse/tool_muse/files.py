@@ -1,5 +1,6 @@
 # Từ TOOL-MUSE (gói MUSE-VIDEO-JELLY, 25/12/2026), backend/media.py — chỉ giữ phần engine Muse dùng.
 """Thư mục dữ liệu, tên tệp an toàn, đo video bằng ffprobe (không bắt buộc)."""
+
 from __future__ import annotations
 
 import json
@@ -79,8 +80,13 @@ def duration_of(ffmpeg: str, path: str) -> float:
     if not probe or not os.path.exists(path):
         return 0.0
     try:
-        out = subprocess.run([probe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
-                             capture_output=True, text=True, timeout=30, creationflags=CREATE_NO_WINDOW)
+        out = subprocess.run(
+            [probe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            creationflags=CREATE_NO_WINDOW,
+        )
         return float((out.stdout or "0").strip() or 0)
     except Exception:  # noqa: BLE001
         return 0.0
@@ -93,8 +99,13 @@ def _probe_video(ffmpeg: str, path: str) -> tuple:
     dur = 0.0
     if probe:
         try:
-            out = subprocess.run([probe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,duration",
-                                  "-of", "json", path], capture_output=True, text=True, timeout=30, creationflags=CREATE_NO_WINDOW)
+            out = subprocess.run(
+                [probe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,duration", "-of", "json", path],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                creationflags=CREATE_NO_WINDOW,
+            )
             st = (json.loads(out.stdout or "{}").get("streams") or [{}])[0]
             w, h = int(st.get("width") or 0), int(st.get("height") or 0)
             dur = float(st.get("duration") or 0)

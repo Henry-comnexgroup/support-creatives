@@ -1,4 +1,4 @@
-# Từ TOOL-MUSE (gói MUSE-VIDEO-JELLY, 25/12/2026), backend/engines/dola.py (chỉ các khối muse.py dùng) — chép nguyên văn; phần sửa nằm ở các commit sau.
+# Từ TOOL-MUSE (gói MUSE-VIDEO-JELLY, 25/12/2026), backend/engines/dola.py — chỉ các khối muse.py dùng.
 """Các hàm và hằng engine Muse lấy từ engine Dola của TOOL-MUSE (engine Dola không đưa vào tool-muse)."""
 
 from __future__ import annotations
@@ -10,16 +10,23 @@ import re
 
 from .. import files as media
 
-
 # --- dola.py dòng 122–129: BROWSER_AUTO, BROWSER_LABEL, BROWSER_PATHS
 BROWSER_AUTO = ("chrome", "msedge", "chromium")
 BROWSER_LABEL = {"chrome": "Chrome", "msedge": "Edge", "chromium": "Chromium"}
 BROWSER_PATHS = {
-    "chrome": [("ProgramFiles", r"Google\Chrome\Application\chrome.exe"), ("ProgramFiles(x86)", r"Google\Chrome\Application\chrome.exe"),
-               ("LOCALAPPDATA", r"Google\Chrome\Application\chrome.exe"), ("", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
-               ("", "/opt/google/chrome/chrome")],  # tool-muse: Google Chrome cho Linux (image tool-muse)
-    "msedge": [("ProgramFiles(x86)", r"Microsoft\Edge\Application\msedge.exe"), ("ProgramFiles", r"Microsoft\Edge\Application\msedge.exe"),
-               ("LOCALAPPDATA", r"Microsoft\Edge\Application\msedge.exe"), ("", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge")],
+    "chrome": [
+        ("ProgramFiles", r"Google\Chrome\Application\chrome.exe"),
+        ("ProgramFiles(x86)", r"Google\Chrome\Application\chrome.exe"),
+        ("LOCALAPPDATA", r"Google\Chrome\Application\chrome.exe"),
+        ("", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+        ("", "/opt/google/chrome/chrome"),
+    ],  # tool-muse: Google Chrome cho Linux (image tool-muse)
+    "msedge": [
+        ("ProgramFiles(x86)", r"Microsoft\Edge\Application\msedge.exe"),
+        ("ProgramFiles", r"Microsoft\Edge\Application\msedge.exe"),
+        ("LOCALAPPDATA", r"Microsoft\Edge\Application\msedge.exe"),
+        ("", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"),
+    ],
 }
 
 
@@ -48,7 +55,7 @@ def _webrtc_guard(profile_dir: str) -> None:
     thiết lập trong hồ sơ (Default/Preferences → webrtc.ip_handling_policy) thì chặn hẳn. Ghi lúc Chrome chưa mở hồ sơ."""
     path = os.path.join(profile_dir, "Default", "Preferences")
     try:
-        with open(path, "r", encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:
             prefs = json.load(fh)
     except (OSError, ValueError):
         prefs = {}
@@ -64,7 +71,6 @@ def _webrtc_guard(profile_dir: str) -> None:
     os.replace(tmp, path)
 
 
-
 # --- dola.py dòng 560–563: _nav_err
 def _nav_err(e) -> bool:
     """Lỗi do trang tự tải lại / chuyển trang đúng lúc đang đọc trang."""
@@ -76,6 +82,7 @@ def _nav_err(e) -> bool:
 class RotateAccount(RuntimeError):
     """Lỗi của riêng tài khoản này (captcha không ai giải, không vào được chế độ Pro) — chưa gửi / chưa tốn điểm:
     hàng đợi chuyển VIDEO sang tài khoản chưa thử."""
+
     kind = "rotate"
 
 
@@ -83,20 +90,23 @@ class RotateAccount(RuntimeError):
 class LoggedOut(RotateAccount):
     """Dola báo chưa đăng nhập (cookie hết hạn / Dola đăng xuất phiên giữa chừng): hàng đợi đánh dấu tài khoản "Die", bỏ qua tới khi
     dán cookie mới (hoặc Kiểm tra lại thấy sống) và chuyển VIDEO sang tài khoản khác."""
+
     kind = "logout"
 
 
 # --- dola.py dòng 620–622: BadInput
 class BadInput(RuntimeError):
     """Lỗi của chính câu lệnh / tệp (ảnh không đọc được, thiếu file skill) — đổi tài khoản không giúp gì."""
+
     kind = "input"
 
 
 # --- dola.py dòng 636–639: _closed_err
 def _closed_err(e) -> bool:
     """Lỗi Playwright vì cửa sổ / trình duyệt đã bị đóng (người dùng bấm X lúc đang xem lô)."""
-    return type(e).__name__ == "TargetClosedError" or bool(re.search(
-        r"has been closed|Target closed|Browser closed|browser has disconnected|Connection closed|Target crashed", str(e), re.I))
+    return type(e).__name__ == "TargetClosedError" or bool(
+        re.search(r"has been closed|Target closed|Browser closed|browser has disconnected|Connection closed|Target crashed", str(e), re.I)
+    )
 
 
 # --- dola.py dòng 658–679: _clean_paste, _csv_json
@@ -153,7 +163,6 @@ def _video_base(task: dict, settings: dict, prompt: str) -> str:
     return f"{folder}-{tag}" if tag else folder
 
 
-
 # --- dola.py dòng 2004–2018: DolaEngine._materialize
 def _materialize(src: str, tmpdir: str, i: int) -> str:
     """Ảnh tham chiếu (data URL hoặc đường dẫn) → file trên máy để đính kèm."""
@@ -174,7 +183,7 @@ def _materialize(src: str, tmpdir: str, i: int) -> str:
 # --- tool-muse: thay phần dò tiến trình bằng PowerShell / ctypes của bản Windows
 def profile_pids(profile_dir: str, proc_root: str = "/proc") -> list:
     """Mã tiến trình đang mở hồ sơ Chrome này (dòng lệnh có --user-data-dir=<hồ sơ>). Không có /proc (Windows) → []."""
-    want = "--user-data-dir=" + os.path.normpath(profile_dir)
+    want = os.path.normpath(profile_dir)
     try:
         names = os.listdir(proc_root)
     except OSError:
@@ -187,8 +196,9 @@ def profile_pids(profile_dir: str, proc_root: str = "/proc") -> list:
             with open(os.path.join(proc_root, name, "cmdline"), "rb") as fh:
                 args = fh.read().decode("utf-8", "replace").split("\0")
         except OSError:
-            continue
-        if any(os.path.normpath(a.split("=", 1)[1]) == os.path.normpath(profile_dir) for a in args if a.startswith("--user-data-dir=")) or want in args:
+            continue  # tiến trình vừa thoát, hoặc không đọc được
+        dirs = [a.split("=", 1)[1] for a in args if a.startswith("--user-data-dir=")]
+        if any(os.path.normpath(d) == want for d in dirs):
             pids.append(int(name))
     return pids
 

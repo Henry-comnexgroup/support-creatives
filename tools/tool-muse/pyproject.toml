@@ -22,12 +22,20 @@ package = false
 [tool.ruff]
 line-length = 150
 target-version = "py312"
+# runner.py vẫn là bản chép nguyên văn cho tới khi M4 viết lại (tasks/muse-video-todo.md); bỏ dòng này ở M4.
+extend-exclude = ["tool_muse/runner.py"]
 
 [tool.ruff.lint]
-select = ["E", "W", "F", "I", "B", "UP", "SIM", "S", "N", "RUF"]
+# Luật của repo gốc, thêm BLE: code TOOL-MUSE đã đánh dấu từng chỗ bắt mọi lỗi bằng "noqa: BLE001".
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "S", "N", "RUF", "BLE"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]
+# Tệp lấy từ TOOL-MUSE giữ kiểu viết gốc: try/except bỏ qua có ghi chú lý do, chữ tiếng Việt có "–" "×",
+# sha1 chỉ làm dấu (không bảo mật), ffprobe gọi bằng đường dẫn tìm được. Code mới không được bỏ qua các luật này.
+"tool_muse/{engine/muse.py,engine/browser.py,engine/base.py,bridges.py,files.py,proxycheck.py}" = [
+    "S110", "S112", "SIM105", "RUF001", "RUF002", "RUF003", "S324", "S603", "S607", "E731", "N818",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
