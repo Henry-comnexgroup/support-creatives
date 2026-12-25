@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from app.modules.sniffing import filesize
 from tests.integration.browser_runtime.test_routes import profile, settled
 from tests.integration.sniffing.conftest import wait_until
-from tests.integration.sniffing.test_service import fetch
+from tests.integration.sniffing.test_service import context_closed, fetch
 from tests.support.browser import FakeLauncher
 
 HX = {"HX-Request": "true"}
@@ -96,6 +96,7 @@ def test_closing_the_browser_while_recording_asks_first_and_ends_the_recording(
 
     client.post(f"/browser/{pid}/close", headers=HX)
     launcher.handles[0].simulate_closed()
+    context_closed(ready, launcher)
     wait_until(lambda: "Đã lưu" in client.get(f"/sniff/{pid}/cell", headers=HX).text)
     assert f"/sniff/{pid}/start" not in client.get(f"/sniff/{pid}/cell", headers=HX).text
 

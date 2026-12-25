@@ -244,3 +244,25 @@ def test_stop_survives_a_closed_context(tmp_path):
         return s
 
     assert _lines(run(go()))[-1]["reason"] == "browser-closed"
+
+
+def test_a_failed_start_closes_the_file_and_detaches(tmp_path):
+    class Refuses(FakeContext):
+        def on(self, event, handler):
+            if event == "requestfailed":
+                raise RuntimeError("no")
+            super().on(event, handler)
+
+    async def go():
+        ctx, s = Refuses(), _session(tmp_path)
+        try:
+            await s.start(ctx)
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("start should fail")
+        assert ctx.listener_count() == 0 and not s.stats.recording
+        return s
+
+    s = run(go())
+    s.path.unlink()  # a file still open would make this fail on Windows

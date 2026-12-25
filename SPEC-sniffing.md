@@ -107,11 +107,9 @@ Route của module:
 
 ## Kiến trúc
 
-- **Móc vào trình duyệt đang chạy qua một cửa hẹp trong browser-runtime.** Sniffing cần `BrowserContext` của profile, mà
-  `Handle` hiện chỉ có `close/screenshot/on_closed/current_page_info`. Đề xuất thêm vào `BrowserRuntime`:
-  `run_on_handle(profile_id, call)` (chạy `call(handle)` trên vòng lặp của runtime, ném `NotRunningError` nếu chưa chạy) và
-  `run_async(coro)`. Sniffing gắn listener qua `run_on_handle`, và nghe `handle.on_closed` để chốt file. Khi D20 được duyệt thì
-  đổi sang hook của D20 (Câu hỏi 1). Sniffing không đụng `Handle` hay Playwright trực tiếp ngoài hook đó.
+- **Móc vào trình duyệt đang chạy bằng hook D20** (`BrowserRuntime.submit_on(profile_id, action)`): `action(context)` chạy
+  trên vòng lặp của runtime, gắn các listener rồi trả về. Sniffing nghe sự kiện `close` của chính context để chốt file khi
+  trình duyệt đóng (người dùng tắt, cửa sổ đóng, app tắt). Sniffing không đụng `Handle` hay sửa `runtime.py`.
 - **Chạy trên vòng lặp asyncio của runtime** (luồng riêng đã có). Bộ nghe sự kiện chỉ đẩy việc vào hàng đợi; một task ghi
   file tuần tự đọc hàng đợi, nên request nhiều không làm chậm trang. Hàng đợi đầy (`SC_SNIFF_QUEUE_MAX`) thì bỏ entry mới và đếm
   vào `dropped` ở dòng `end`, không làm trình duyệt đứng.

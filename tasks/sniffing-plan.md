@@ -22,7 +22,7 @@ T1 và T2 độc lập, làm song song được. T7 cần T4 (không cần UI) n
 
 ## Quyết định kiến trúc
 
-- **Hook (Câu 1):** D20 chưa được duyệt và nằm ở worktree khác (`D:\support-creatives-runtime-d20`, không ghi vào). T4 thêm một hàm
+- **Hook (Câu 1):** D20 chưa được duyệt và nằm ở worktree khác (`D:\support-creatives-runtime-d20`, không ghi vào). (đã đổi sau khi D20 vào `main`: dùng `submit_on`, không thêm gì vào runtime). Bản đầu T4 thêm một hàm
   tối thiểu vào `BrowserRuntime`: `attach(profile_id, hook)` chạy `hook(context)` trên vòng lặp runtime, nhận lại `detach`, gọi
   `detach` khi trình duyệt đóng. Khi D20 vào thì đổi sang hook của D20 (chỉ sửa `service.py` của sniffing). **Rủi ro xung đột:** cả
   hai cùng sửa `runtime.py`; T4 giữ thay đổi nhỏ và cô lập để dễ rebase.

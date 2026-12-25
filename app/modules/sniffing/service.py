@@ -49,6 +49,7 @@ class SniffManager:
         self._lock = threading.Lock()
         self._sessions: dict[int, SniffSession] = {}
         self._loops: dict[int, asyncio.AbstractEventLoop] = {}  # the runtime loop each runs on
+        self._stopping: set[asyncio.Future[None]] = set()
         self._closers: dict[int, tuple[Any, Any]] = {}  # (context, its close listener)
         self._last: dict[int, SniffInfo] = {}
 
@@ -130,7 +131,9 @@ class SniffManager:
 
         # The browser closed (by us or by the user): close the file with what was recorded.
         def on_close(*_: Any) -> None:
-            asyncio.ensure_future(session.stop("browser-closed"))
+            task = asyncio.ensure_future(session.stop("browser-closed"))
+            self._stopping.add(task)
+            task.add_done_callback(self._stopping.discard)
 
         context.on("close", on_close)
         with self._lock:

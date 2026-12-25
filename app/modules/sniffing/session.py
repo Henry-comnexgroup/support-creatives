@@ -109,10 +109,17 @@ class SniffSession:
             "requestfailed": self._on_failed,
             "page": self._watch_page,  # Firefox reports WebSockets per page, not on the context
         }
-        for name, handler in self._handlers.items():
-            context.on(name, handler)
-        for page in list(getattr(context, "pages", [])):
-            self._watch_page(page)
+        try:
+            for name, handler in self._handlers.items():
+                context.on(name, handler)
+            for page in list(getattr(context, "pages", [])):
+                self._watch_page(page)
+        except BaseException:  # leave nothing open: the caller deletes the file
+            self._detach()
+            self._writer.cancel()
+            self._file.close()
+            self.stats.recording = False
+            raise
 
     async def stop(self, reason: str = "user") -> None:
         """Stop recording and close the file. Safe to call more than once."""
