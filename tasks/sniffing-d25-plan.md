@@ -84,7 +84,7 @@ Task 11 và 12 không phụ thuộc nhau. Làm tuần tự trong một session v
 
 ### Phase B: Thấy được trong app
 - [x] Task 11: Panel "Các lần sniff" hiện số frame WS (store, routes, `_files.html`)
-- [ ] Task 12: Ô "Sniff" hiện số frame, nút "Bắt đầu Sniff" gợi ý tải lại trang
+- [x] Task 12: Ô "Sniff" hiện số frame, nút "Bắt đầu Sniff" gợi ý tải lại trang
 - [ ] Task 13: README
 
 ### Checkpoint B

@@ -7,7 +7,8 @@
 {% if info and info.recording %}
 {{ icon_button("square", "Dừng Sniff " ~ p.name, "danger", attrs={"hx-post": "/sniff/%d/stop" % p.id, "hx-target": "#sniff-cell-%d" % p.id, "hx-swap": "outerHTML"}) }}
 {% elif st and st.state == "running" %}
-{{ icon_button("circle-dot", "Bắt đầu Sniff " ~ p.name, attrs={"hx-post": "/sniff/%d/start" % p.id, "hx-target": "#sniff-cell-%d" % p.id, "hx-swap": "outerHTML"}) }}
+{# D25: a WebSocket opened before the start is not reported, hence the hint #}
+{{ icon_button("circle-dot", "Bắt đầu Sniff " ~ p.name ~ ". WebSocket đã mở trước khi bấm sẽ không ghi được, bấm xong hãy tải lại trang (F5).", attrs={"hx-post": "/sniff/%d/start" % p.id, "hx-target": "#sniff-cell-%d" % p.id, "hx-swap": "outerHTML"}) }}
 {% endif %}
 {% endif %}
 {% if can("sniffing.download") %}

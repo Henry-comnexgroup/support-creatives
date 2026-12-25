@@ -156,15 +156,15 @@ Thêm vào `tests/linux/test_sniffing.py`:
 
 **Acceptance criteria:**
 
-- [ ] Session đang ghi có 340 frame: ô hiện "… request · 340 frame WS · …". Có 0 frame: không có chữ "frame WS". Trạng thái
+- [x] Session đang ghi có 340 frame: ô hiện "… request · 340 frame WS · …". Có 0 frame: không có chữ "frame WS". Trạng thái
   "Đã lưu" cũng vậy.
-- [ ] Nút "Bắt đầu Sniff" có câu gợi ý F5 trong `title` và `aria-label`. Vẫn không có nút khi trình duyệt chưa chạy hoặc khi
+- [x] Nút "Bắt đầu Sniff" có câu gợi ý F5 trong `title` và `aria-label`. Vẫn không có nút khi trình duyệt chưa chạy hoặc khi
   thiếu `sniffing.run`.
 
 **Verification:**
 
-- [ ] `uv run pytest tests/integration/sniffing -q -p no:cacheprovider` xanh
-- [ ] Gate xanh
+- [x] `uv run pytest tests/integration/sniffing -q -p no:cacheprovider` xanh
+- [x] Gate xanh
 
 **Dependencies:** Task 9
 

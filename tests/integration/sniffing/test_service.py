@@ -11,7 +11,7 @@ from app.modules.browser_runtime.runtime import PreparedOpen
 from app.modules.sniffing import service, store
 from tests.integration.sniffing.conftest import wait_until
 from tests.support.browser import FakeLauncher
-from tests.unit.sniffing.fakes import FakeRequest, FakeResponse
+from tests.unit.sniffing.fakes import FakeRequest, FakeResponse, FakeWebSocket
 
 ACTOR = "admin@x.local"
 
@@ -53,6 +53,20 @@ def fetch(app: FastAPI, launcher: FakeLauncher, url: str) -> None:
 
     async def emit() -> None:
         context.simple(request, FakeResponse(request, 200, {"Content-Type": "text/plain"}, b"hi"))
+
+    on_runtime_loop(app, emit())
+
+
+def websocket_frames(app: FastAPI, launcher: FakeLauncher, count: int) -> None:
+    """A tab opened while recording opens a WebSocket that receives `count` frames."""
+    context = launcher.handles[0].context
+
+    async def emit() -> None:
+        page = context.new_page()
+        sock = FakeWebSocket()
+        page.emit("websocket", sock)
+        for i in range(count):
+            sock.emit("framereceived", f"m{i}")
 
     on_runtime_loop(app, emit())
 
@@ -167,3 +181,15 @@ def test_start_again_forgets_the_last_result(runtime_app: FastAPI) -> None:
 def test_manager_is_created_once_and_hook_registered_once(runtime_app: FastAPI) -> None:
     assert service.manager_of(runtime_app) is service.manager_of(runtime_app)
     assert runtime_app.state.shutdown_hooks.count(service.manager_of(runtime_app).shutdown) == 1
+
+
+def test_info_counts_websocket_frames(runtime_app: FastAPI, launcher: FakeLauncher) -> None:
+    open_browser(runtime_app)
+    manager = service.manager_of(runtime_app)
+    manager.start(1, "shop-a", ACTOR)
+    assert manager.info(1).ws_frames == 0
+    websocket_frames(runtime_app, launcher, 3)
+    wait_until(lambda: manager.info(1).ws_frames == 3)
+    done = manager.stop(1)
+    assert (done.entries, done.ws_frames) == (1, 3)  # the WebSocket's open line, then its frames
+    assert lines(runtime_app, done.name)[-1]["ws_frames"] == 3
