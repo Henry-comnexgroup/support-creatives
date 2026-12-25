@@ -1,6 +1,6 @@
-# Todo: browser-runtime D21 (support-creatives)
+# Todo: browser-runtime D23 (support-creatives)
 
-Plan: `tasks/runtime-d21-plan.md`. Lệnh chung như `tasks/runtime-d20-todo.md` (gate, `var/commit.sh`, test Linux).
+Plan: `tasks/runtime-d23-plan.md`. Lệnh chung như `tasks/runtime-d20-todo.md` (gate, `var/commit.sh`, test Linux).
 
 ### Task 18: `socks5_auth_script` và gắn vào launcher
 

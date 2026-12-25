@@ -390,7 +390,7 @@ def test_closing_while_an_action_waits_on_a_page_gives_profile_closed(tmp_path: 
             runtime.shutdown(timeout_each=10)
 
 
-# ----- D21: SOCKS5 with a password, and the proxy path really taken -----
+# ----- D23: SOCKS5 with a password, and the proxy path really taken -----
 
 # Firefox does not send loopback traffic to a proxy unless told to; without this the page loads
 # directly and a proxy test proves nothing.

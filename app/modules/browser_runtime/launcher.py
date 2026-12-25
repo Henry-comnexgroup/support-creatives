@@ -58,7 +58,7 @@ class Launcher(Protocol):
 
 
 def socks5_auth_script(proxy: dict | None) -> str | None:
-    """The init script that hands a SOCKS5 proxy's login to Juggler (D21), or None.
+    """The init script that hands a SOCKS5 proxy's login to Juggler (D23), or None.
 
     Firefox through Playwright never sends a SOCKS5 username/password by itself. Juggler takes
     them from a `camoufoxProxyAuth:` init script (and drops it, so no page sees it); Camoucat adds

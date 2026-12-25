@@ -1,7 +1,7 @@
-# Implementation Plan: browser-runtime D21 (support-creatives)
+# Implementation Plan: browser-runtime D23 (support-creatives)
 
-Spec: `SPEC-browser-runtime.md` → "Sửa đổi D21" (đã duyệt 2026-12-25). Task: `tasks/runtime-d21-todo.md`. Nhánh
-`feat/browser-runtime-d21` (worktree `D:\support-creatives-runtime-d20`), xếp chồng lên D20 `31fb34e`. Bạn duyệt spec và ba
+Spec: `SPEC-browser-runtime.md` → "Sửa đổi D23" (đã duyệt 2026-12-25). Task: `tasks/runtime-d23-todo.md`. Nhánh
+`feat/browser-runtime-d23` (worktree `D:\support-creatives-runtime-d20`), xếp chồng lên D20 `31fb34e`. Bạn duyệt spec và ba
 bước (launcher + unit, test Linux + README, bench) trong cùng câu trả lời.
 
 ## Overview

@@ -3,12 +3,14 @@
 Module id: `browser-runtime` (xem `CAPABILITY-MAP.md`, D1, D2, D6, D8). Phụ thuộc: `profiles` (qua đó `proxies`).
 Trạng thái: **đã duyệt 2026-12-25** (D19). Câu hỏi 2 đổi theo ý bạn: profile chưa gán proxy vẫn mở được, bằng IP của máy.
 Sửa đổi **D20** duyệt cùng ngày: mặc định có cửa sổ, chỗ gắn cho module sau (`submit_on`), nút Mở/Tắt chỉ có icon.
-Sửa đổi **D21** duyệt cùng ngày (mục ngay dưới): proxy SOCKS5 có mật khẩu dùng được trong trình duyệt.
+Sửa đổi **D23** duyệt cùng ngày (mục ngay dưới): proxy SOCKS5 có mật khẩu dùng được trong trình duyệt.
 
 Quy ước chung theo `SPEC-core.md`; quyền theo `SPEC-identity.md`. Profile, fingerprint, thư mục dữ liệu theo
 `SPEC-profiles.md`. Spec này chỉ ghi phần riêng của `browser-runtime`.
 
-## Sửa đổi D21 (2026-12-25, đã duyệt): proxy SOCKS5 có mật khẩu
+## Sửa đổi D23 (2026-12-25, đã duyệt): proxy SOCKS5 có mật khẩu
+
+Lúc duyệt gọi là D21; đổi sang D23 vì `main` đã có D21 (sniffing, và media cũng dùng D21) và `chat` dùng D22.
 
 ### Vấn đề (đã kiểm chứng trên bench 2026-12-25)
 
@@ -41,12 +43,12 @@ app, nên bạn chọn dùng cơ chế có sẵn thay cho cầu nối:
   `window.camoufoxProxyAuth` là `undefined` trong trang.
 - Không đổi: phép kiểm tra proxy trước khi mở, `geoip`, giao diện, quyền, database.
 
-### D21 — sửa ở đâu
+### D23 — sửa ở đâu
 
 `app/modules/browser_runtime/launcher.py` (một hàm thuần `socks5_auth_script(proxy)` và lời gọi `add_init_script`), test unit
 và `tests/linux/test_browser_runtime.py`, README mục "Trình duyệt" một dòng.
 
-### D21 — Testing
+### D23 — Testing
 
 - **Unit:** `socks5_auth_script`: `socks5` có tên/mật khẩu → script có nhãn `camoufoxProxyAuth:` và đúng host, cổng;
   `socks5` không mật khẩu, `http`, `https`, không proxy → `None`. Lỗi mở không lộ mật khẩu (như cũ).
@@ -57,13 +59,13 @@ và `tests/linux/test_browser_runtime.py`, README mục "Trình duyệt" một d
   - Proxy HTTP có mật khẩu: trang tải được và proxy giả ghi nhận request. Nếu hỏng thì báo bạn trước khi sửa.
 - **Bench:** mở profile "test", vào https://api.ipify.org thấy IP của proxy, không phải IP máy (bạn kiểm tay).
 
-### D21 — Boundaries
+### D23 — Boundaries
 
 - **Luôn làm:** chỉ gắn script cho proxy `socks5` có mật khẩu; không ghi mật khẩu vào log hay vào câu báo lỗi.
 - **Hỏi trước:** nâng bản Camoucat; thêm thư viện proxy.
 - **Không bao giờ:** để trình duyệt đi thẳng khi proxy lỗi; để script mật khẩu tới trang web.
 
-### D21 — Success Criteria
+### D23 — Success Criteria
 
 1. Profile "test" trên bench vào được mọi trang; https://api.ipify.org hiện IP của proxy, không phải IP máy.
 2. Test unit và Linux ở trên xanh; test đối chứng chứng minh trang đi qua proxy.

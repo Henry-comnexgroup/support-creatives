@@ -1,4 +1,4 @@
-"""D21: a SOCKS5 proxy with a password reaches the browser through Camoucat's init-script auth."""
+"""D23: a SOCKS5 proxy with a password reaches the browser through Camoucat's init-script auth."""
 
 import asyncio
 import json
