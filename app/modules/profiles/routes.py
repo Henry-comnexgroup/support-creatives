@@ -13,7 +13,12 @@ from app.modules.identity.models import User
 from app.modules.profiles import fingerprint, service
 from app.modules.profiles.models import OS_LABELS, OSES, Profile
 from app.modules.profiles.permissions import PROFILES_MANAGE, PROFILES_VIEW
-from app.modules.profiles.service import ProfileFilter, ProfileForm, ProfileFormError
+from app.modules.profiles.service import (
+    ProfileActionError,
+    ProfileFilter,
+    ProfileForm,
+    ProfileFormError,
+)
 from app.modules.proxies import service as proxy_service
 from app.modules.proxies.models import Proxy
 from app.pagination import parse_page
@@ -156,17 +161,20 @@ def create(
     return _done(f"Đã thêm profile {profile.name}.")
 
 
-@router.get("/{profile_id:int}/edit", response_class=HTMLResponse)
-def edit_panel(request: Request, db: DbSession, _user: CanManage, profile_id: int) -> HTMLResponse:
-    profile = _get(db, profile_id)
-    form = ProfileForm(
+def _form_of(profile: Profile) -> ProfileForm:
+    return ProfileForm(
         profile.name,
         profile.os,
         profile.proxy_id,
         service.profile_gmail_ids(profile),
         profile.notes,
     )
-    return _panel(request, db, form, profile=profile)
+
+
+@router.get("/{profile_id:int}/edit", response_class=HTMLResponse)
+def edit_panel(request: Request, db: DbSession, _user: CanManage, profile_id: int) -> HTMLResponse:
+    profile = _get(db, profile_id)
+    return _panel(request, db, _form_of(profile), profile=profile)
 
 
 @router.post("/{profile_id:int}", response_class=HTMLResponse)
@@ -221,3 +229,92 @@ def gmail_options(
     hidden = service.taken_gmail_ids(db, profile) | frozenset(gmail_ids or [])
     page = gmail_service.list_accounts(db, gmail_service.GmailFilter(q=q, exclude_ids=hidden))
     return render(request, "profiles/_gmail_options.html", accounts=page.items[:OPTION_LIMIT])
+
+
+# ---------- regenerate, clone, delete ----------
+
+
+def _refused(message: str) -> Response:
+    return hx_toast(Response(status_code=409), message, "error")
+
+
+def _fingerprint_box(
+    request: Request, profile: Profile, *, error: str = "", status_code: int = 200
+) -> HTMLResponse:
+    return render(
+        request,
+        "profiles/_fingerprint.html",
+        status_code=status_code,
+        profile=profile,
+        fp=fingerprint.summarize(fingerprint.unpack(profile.fingerprint)),
+        os_options=OS_OPTIONS[1:],
+        regen_error=error,
+    )
+
+
+@router.post("/{profile_id:int}/regenerate", response_class=HTMLResponse)
+def regenerate(
+    request: Request, db: DbSession, _user: CanManage, profile_id: int, os: FormStr = ""
+) -> Response:
+    """Swap only the fingerprint block, so what was typed in the rest of the panel stays."""
+    profile = _get(db, profile_id)
+    try:
+        service.regenerate_fingerprint(db, profile, os, _generator(request))
+    except ProfileFormError as error:
+        return _fingerprint_box(request, profile, error=error.errors["os"], status_code=422)
+    except ProfileActionError as error:
+        return _refused(error.message)
+    return hx_toast(
+        _fingerprint_box(request, profile),
+        f"Đã tạo lại fingerprint của {profile.name}.",
+        extra=CHANGED,
+    )
+
+
+@router.post("/{profile_id:int}/clone", response_class=HTMLResponse)
+def clone(request: Request, db: DbSession, user: CanManage, profile_id: int) -> Response:
+    original = _get(db, profile_id)
+    try:
+        copy = service.clone_profile(
+            db, request.app.state.settings, user, original, _generator(request)
+        )
+    except ProfileFormError as error:
+        return _refused(next(iter(error.errors.values())))
+    # the answer is the copy's edit panel: the row asks for it with hx-target="#panel-body"
+    return hx_toast(
+        _panel(request, db, _form_of(copy), profile=copy),
+        f"Đã nhân bản thành {copy.name}.",
+        extra=CHANGED,
+    )
+
+
+@router.post("/{profile_id:int}/delete")
+def delete(request: Request, db: DbSession, _user: CanManage, profile_id: int) -> Response:
+    profile = _get(db, profile_id)
+    name = profile.name
+    try:
+        warning = service.delete_profile(db, request.app.state.settings, profile)
+    except ProfileActionError as error:
+        return _refused(error.message)
+    if warning:
+        return _done(warning, "error", close_panel=False)
+    return _done(f"Đã xóa profile {name}.", close_panel=False)
+
+
+@router.post("/bulk-delete")
+def bulk_delete(request: Request, db: DbSession, _user: CanManage, ids: IdList = None) -> Response:
+    if not ids:
+        return hx_toast(Response(status_code=422), "Chưa chọn profile nào.", "error")
+    result = service.delete_many(db, request.app.state.settings, ids)
+    message = (
+        f"Đã xóa {result.deleted} profile." if result.deleted else "Không xóa được profile nào."
+    )
+    if result.skipped:
+        message += f" Bỏ qua {result.skipped} profile đang mở trình duyệt."
+    if result.warnings:
+        message += (
+            f" {result.warnings} profile đã xóa nhưng chưa xóa được thư mục dữ liệu;"
+            " xóa thủ công trên máy chủ."
+        )
+    failed = result.deleted == 0 or result.warnings > 0
+    return _done(message, "error" if failed else "success", close_panel=False)

@@ -1,5 +1,6 @@
 {% from "_macros.html" import table, empty_row, pagination %}
-{% set columns = ["Profile", "Fingerprint", "Proxy", "Gmail", "Mở gần nhất"] %}
+{% set columns = [("", "pick")] if can("profiles.manage") else [] %}
+{% for name in ["Profile", "Fingerprint", "Proxy", "Gmail", "Mở gần nhất"] %}{% set _ = columns.append(name) %}{% endfor %}
 {% for ext in extensions %}{% set _ = columns.append(ext.header) %}{% endfor %}
 {% set _ = columns.append(("", "act")) %}
 <p class="tbl-meta" data-total="{{ page.total }}">{{ page.total }} profile</p>

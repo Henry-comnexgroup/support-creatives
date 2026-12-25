@@ -167,7 +167,9 @@ def test_the_edit_panel_shows_the_choices_and_the_read_only_fingerprint(
     html = unescape(client.get(f"/profiles/{profile_id}/edit", headers=HX).text)
 
     assert "Sửa profile Máy 1" in html
-    assert 'name="os"' not in html and "Windows" in html  # shown, not editable
+    # shown, not editable: only the "Tạo lại fingerprint" block has a system choice
+    assert 'id="f-os"' not in html and "Windows" in html
+    assert html.count('name="os"') == 1 and html.index('id="regen-os"') > html.index('id="fp-box"')
     assert "Proxy VN" in html and "dang.dung@gmail.com" in html and "ghi chú" in html
     assert "fake windows #1" in html  # the user agent
     assert SAMPLE["navigator"]["platform"] in html

@@ -199,8 +199,13 @@ register_row_extension(
 )
 ```
 
-Mỗi phần gắn thêm là một template Jinja được `_row.html` của profiles `include`. Chưa có `browser-runtime` thì bảng không có
-cột đó.
+Mỗi phần gắn thêm là một template Jinja do profiles `include`. Chưa có `browser-runtime` thì bảng không có cột đó.
+
+- `cell`: nội dung một ô; profiles tự bọc trong `<td>` và đặt cột theo thứ tự đăng ký. Nhận biến `row` (`ProfileRow`:
+  `profile`, `proxy`, `emails`).
+- `actions`: các nút, được `include` trong ô thao tác của dòng, trước nút sửa/nhân bản/xóa. Nhận biến `row`.
+- `bulk`: các nút trong thanh "Chọn nhiều dòng" (form `#profile-bulk`, chỉ hiện với `profiles.manage`). Không nhận `row`;
+  nút lấy các dòng đã chọn qua ô tick `name="ids"` có `form="profile-bulk"` (đặt `hx-post` trên nút, không đặt trên form).
 
 ## Tech Stack bổ sung
 

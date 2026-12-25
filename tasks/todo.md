@@ -217,10 +217,10 @@ bằng bàn phím, nếu cần), `tests/integration/profiles/test_edit.py`
 
 **Acceptance criteria:**
 
-- [ ] Tạo lại → khối fingerprint trong panel đổi; bảng làm mới.
-- [ ] Nhân bản → bảng có "(bản sao)", panel sửa của bản sao mở ra.
-- [ ] Xóa một và xóa nhiều → dòng mất, thư mục mất; guard thử (đăng ký trong test) chặn được cả hai.
-- [ ] Chỉ có `profiles.view` → 403 ở cả ba.
+- [x] Tạo lại → khối fingerprint trong panel đổi; bảng làm mới.
+- [x] Nhân bản → bảng có "(bản sao)", panel sửa của bản sao mở ra.
+- [x] Xóa một và xóa nhiều → dòng mất, thư mục mất; guard thử (đăng ký trong test) chặn được cả hai.
+- [x] Chỉ có `profiles.view` → 403 ở cả ba.
 
 **Verification:** `uv run pytest tests/integration/profiles/test_actions.py`, gate xanh.
 

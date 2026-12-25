@@ -48,20 +48,7 @@
 
     {{ field("notes", "Ghi chú", value=form.notes, type="textarea", error=errors.notes) }}
 
-    {% if profile %}
-    <section class="fp-box" aria-labelledby="fp-title">
-      <h3 id="fp-title">Fingerprint</h3>
-      <dl class="fp-list">
-        <dt>User agent</dt><dd><code>{{ fp.user_agent or "—" }}</code></dd>
-        <dt>Nền tảng</dt><dd>{{ fp.platform or "—" }}</dd>
-        <dt>Màn hình</dt><dd>{% if fp.screen_width and fp.screen_height %}{{ fp.screen_width }}×{{ fp.screen_height }}{% else %}—{% endif %}</dd>
-        <dt>Số nhân CPU</dt><dd>{{ fp.cpu_cores or "—" }}</dd>
-        <dt>GPU</dt><dd>{{ fp.gpu_renderer or "—" }}</dd>
-        <dt>Sinh lúc</dt><dd>{{ profile.fingerprint_created_at | dt }}</dd>
-      </dl>
-      <p class="help">Fingerprint được sinh một lần và giữ nguyên ở mọi lần mở.</p>
-    </section>
-    {% endif %}
+    {% if profile %}{% include "profiles/_fingerprint.html" %}{% endif %}
   </div>
   <div class="panel-f">
     {{ button("Hủy", attrs={"data-panel-close": ""}) }}
