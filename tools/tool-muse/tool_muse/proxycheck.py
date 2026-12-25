@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import time
 
+import httpx2
+
 IP_URL = "https://api.ipify.org?format=json"
 GEO_URL = "http://ip-api.com/json/{ip}?fields=countryCode"
 TIMEOUT = 8
@@ -11,8 +13,6 @@ TIMEOUT = 8
 
 def proxy_url(p: dict, hide_pass: bool = False) -> str:
     scheme = (p.get("scheme") or "http").lower()
-    if scheme == "socks5":
-        scheme = "socks5h"  # phân giải DNS phía proxy
     auth = ""
     if p.get("user"):
         auth = f"{p['user']}:{'***' if hide_pass else (p.get('pass') or '')}@"
@@ -20,15 +20,12 @@ def proxy_url(p: dict, hide_pass: bool = False) -> str:
 
 
 def check(p: dict) -> dict:
-    try:
-        import requests  # noqa: WPS433
-    except ImportError:
-        return {"alive": False, "ms": 0, "error": "Thiếu thư viện requests (pip install requests[socks])."}
+    """tool-muse: httpx2[socks] (thư viện app dùng) thay cho requests[socks] của bản gốc."""
     url = proxy_url(p)
-    proxies = {"http": url, "https": url}
     t0 = time.perf_counter()
     try:
-        r = requests.get(IP_URL, proxies=proxies, timeout=TIMEOUT)
+        with httpx2.Client(proxy=url, timeout=TIMEOUT, trust_env=False) as client:
+            r = client.get(IP_URL)
         r.raise_for_status()
         ms = round((time.perf_counter() - t0) * 1000)
         ip = (r.json() or {}).get("ip", "")
@@ -36,8 +33,8 @@ def check(p: dict) -> dict:
         return {"alive": False, "ms": 0, "error": _short(e)}
     country = ""
     try:
-        g = requests.get(GEO_URL.format(ip=ip), timeout=4)
-        country = (g.json() or {}).get("countryCode", "") if g.ok else ""
+        g = httpx2.get(GEO_URL.format(ip=ip), timeout=4, trust_env=False)
+        country = (g.json() or {}).get("countryCode", "") if g.is_success else ""
     except Exception:  # noqa: BLE001
         pass
     return {"alive": True, "ms": ms, "ip": ip, "country": country}
@@ -50,8 +47,6 @@ def _short(e: Exception) -> str:
         return "Không kết nối được tới proxy (hết thời gian chờ)."
     if "407" in s:
         return "Proxy từ chối xác thực (sai user/mật khẩu)."
-    if "socks" in low and "missing" in low:
-        return "Thiếu PySocks cho proxy SOCKS (pip install requests[socks])."
     if "connection refused" in low or "actively refused" in low:
         return "Proxy từ chối kết nối (sai host/cổng hoặc đã tắt)."
     if "remotedisconnected" in low or "connection aborted" in low or "remote end closed" in low:

@@ -29,23 +29,23 @@ import base64
 import hashlib
 import json
 import os
-import subprocess
 import re
+import signal
 import tempfile
 import threading
 import time
 
 from playwright.sync_api import sync_playwright
 
-from .. import media
+from .. import files as media
+from ..files import data_dir, profiles_dir
 from ..proxycheck import check as proxy_check
-from ..state import data_dir, profiles_dir
-from . import dola as _d
+from . import browser as _d
 from .base import Cancelled, Engine, QuotaExceeded
-from .dola import BROWSER_LABEL, BadInput, LoggedOut, RotateAccount, _closed_err, find_browser
+from .browser import BROWSER_LABEL, BadInput, LoggedOut, RotateAccount, _closed_err, find_browser
 
 # Nhật ký engine Muse (28/10: tool đóng gói không có console → không biết lô kẹt ở đâu): ghi thêm ra tệp, xoay ở 2 MB
-LOG_PATH = os.path.join(os.environ.get("APPDATA") or tempfile.gettempdir(), "SeedanceStudio", "logs", "muse.log")
+LOG_PATH = os.path.join(data_dir(), "logs", "muse.log")  # tool-muse: thư mục dữ liệu của tool-muse (TOOL_MUSE_DATA_DIR)
 
 
 def _dbg(*a) -> None:
@@ -62,18 +62,12 @@ def _dbg(*a) -> None:
 # ------------------------------------------------------------------ HẰNG SỐ
 HOME_URL = "https://muse.ai/"
 THREAD_NEW_URL = "https://muse.ai/thread/new"              # "New side chat": hội thoại trống, cùng ô soạn / ô chọn tệp (đo 20/10)
-LIBRARY_MEDIA_URL = "https://muse.ai/library/media"        # Library → Media: mọi video / ảnh đã tạo của tài khoản (đo 21/10: 74 thẻ)
-MEDIA_CARD = '[data-testid^="hatch-library-media-card-"]'   # thẻ = nút; data-testid = hex của đường dẫn /workspace/imagine_media/<tên>.mp4
-MEDIA_CARD_PREFIX = "hatch-library-media-card-"
-PULL_MAX_DEFAULT = 50                                      # mỗi lần Kéo từ tài khoản: tối đa N video (mỗi video ~25 giây nạp + tải)
-PULLED_BOOK = "muse-pulled.json"                           # sổ tên tệp đã tải (lô + kéo về) trong thư mục dữ liệu — không kéo trùng
 SESSION_URL = "https://muse.ai/api/session?vm_state=live"   # 200 = còn đăng nhập · 401 = hết phiên
 COMPOSER = 'textarea[aria-label="Message"]'
 SEND_BTN = 'button[aria-label="Send"]'
 STOP_BTN = '[data-testid="hatch-composer-stop-button"]'
 FILE_INPUT = "input[type=file]"                               # đo 20/10: có sẵn trong trang, nhận nhiều ảnh (multiple)
 VIDEO_CARD = '[data-testid="hatch-chat-attachment-presentation-video"]'
-IMAGE_CARD = '[data-testid="hatch-chat-attachment-presentation-image"]'
 APPROVAL = '[aria-label^="Approval request"]'
 STATUS_PANEL = '[data-testid="hatch-status-panel-sliding-surface"]'
 APPROVE_ALWAYS = "Always allow this site"
@@ -89,7 +83,7 @@ WATCHDOG_SEC = 5 * 60            # 28/10: 10 phút — mỗi lần Chrome kẹt 
 VISIT_TABS = 3                   # số tab dò kết quả trong lô (config.json → museVisitTabs): 26/10 một tab dò 80 thread → mỗi thread vài chục phút mới
 MAX_VISIT_TABS = 8               # được ghé lại, video xong từ lâu mà giao diện vẫn "Đang render"
 STEAL_AFTER_SEC = 60             # lô chờ khoá tài khoản quá N giây mới xét "chủ khoá còn sống không" (28/10: 75 video chờ khoá #16 hơn 1 giờ)
-OWNER_LABEL = {"batch": "lô khác đang chạy", "open_browser": "cửa sổ Mở trình duyệt đang mở", "check": "đang kiểm phiên", "pull": "đang kéo video về",
+OWNER_LABEL = {"batch": "lô khác đang chạy", "check": "đang kiểm phiên",
                "image": "đang tạo ảnh", "reclaim": "đang lấy lại video", "recover": "đang kiểm tra tiến trình"}
 APPROVE_MAX = 4                  # hộp xin phép bấm tới N lần mà không đóng → thôi chờ ở tab đó / báo lỗi (trước: chờ vô hạn)
 # MỘT tab cho mỗi tài khoản: gửi hết rồi đi thăm lần lượt. Mỗi tab muse.ai là một kết nối websocket tới máy ảo của tài khoản —
@@ -100,8 +94,6 @@ VISIT_MEDIA_SEC = 60             # thẻ video đã có mà blob chưa về → 
 IDLE_SETTLE_SEC = 45             # agent đã dừng mà chưa thấy thẻ → ở lại tab thêm (thẻ hiện ~20 s sau chữ trả lời) rồi mới tính một lần "im"
 VISIT_GAP_SEC = 20               # gửi xong / thăm xong ít nhất N giây mới thăm lại
 NOT_STARTED_SEC = 10 * 60        # gửi rồi mà thread chưa hề bận sau N giây → gửi lại brief một lần (máy ảo thức dậy có khi >5 phút)
-LIVE_TTL = 25                    # "Xem trực tiếp": giao diện hỏi một lần → engine chụp ảnh tab đang chạy thêm N giây rồi thôi
-LIVE_EVERY = 1.0                 # chụp cách nhau ≥ N giây (đo 21/10: Chrome ngoài màn hình chụp JPEG 1280×900 ~27 KB trong 40 ms)
 WARMING_RE = re.compile(r"warming|starting|connecting|reconnect", re.I)   # máy ảo chưa kết nối → trạng thái trong tab không tin được
 NOT_FOUND_RE = re.compile(r"video not found|media not found|failed to load", re.I)  # thẻ video chưa tải được (kết nối máy ảo chưa sẵn)
 IDLE_CONFIRM = 3                 # agent "hết bận" liên tiếp N lần đo (cách nhau poll giây) mới tin là xong lượt
@@ -151,7 +143,6 @@ def framing_reply(text: str) -> str:
 TOOLFAIL_RE = re.compile(r"upstream error|\b50[234]\b|failed (after|with|upstream)|came back unavailable|generator (failed|error)|"
                          r"couldn['’]t (deliver|generate|create|make)|no video (file )?was (created|produced)|haven['’]t retried|"
                          r"didn['’]t (go|come) through|won['’]t repeat|did ?n['’]?t (go|come) through", re.I)
-NUDGE_IMAGE_TEXT = "Do not ask questions and do not reply with text only. Generate THIS image now and send the image file here:"
 AFTER_CARD_MAX_SEC = 8 * 60      # đã có thẻ video mà agent vẫn chạy (nối dài / kiểm tra) quá lâu → lấy thẻ mới nhất
 EXPECT_SEC = {5: 70, 10: 80, 15: 180, 20: 240, 30: 360}   # thời gian render ước lượng theo thời lượng (để vẽ tiến độ)
 QUOTA_RE = re.compile(r"(daily|usage|generation|video)\s+limit|limit (has been |was )?reached|reached (your|the) (daily|limit)|"
@@ -174,12 +165,7 @@ VIDEO_TEMPLATE = ("Generate a video: duration {dur} seconds, aspect ratio {ratio
                   "decide every open detail yourself and keep the brief. If the video tool fails or returns an error, retry it "
                   "immediately (up to 3 more times, simplifying the prompt slightly if needed) until a video exists. "
                   "Do not answer with text only. Your reply must be the final video file posted here.\nVideo brief: {prompt}")
-IMAGE_TEMPLATE = ("Generate {count} image{s}, aspect ratio {ratio}{orient}. Do not ask questions and do not answer with text only: "
-                  "generate now and send the image file{s} here.\nImage brief: {prompt}")
 ORIENT = {"9:16": " (vertical portrait)", "16:9": " (horizontal landscape)", "1:1": " (square)", "3:4": " (portrait)", "4:3": " (landscape)"}
-FRAMES_NOTE = (" Image 1 is the FIRST frame and Image 2 is the LAST frame of the video: start exactly on Image 1 and end exactly "
-               "on Image 2, keep the same people, products, colors and setting.")
-EXTEND_NOTE = " Image 1 is the last frame of the previous shot: start exactly on Image 1 and continue the same scene."
 REFS_NOTE_LEGACY = " Use the attached images as references ({list}). Keep the same people, products, colors and setting as in the images."
 REFS_NOTE = REFS_NOTE_LEGACY + "{rules}"
 # Quy tắc bám ảnh tham chiếu — 21/10: Muse làm SAI sản phẩm dù đã kèm ảnh (agent viết prompt cho công cụ video mà không tả kỹ sản phẩm,
@@ -249,41 +235,8 @@ BLOB_CHUNK_JS = r"""([start, len]) => { const b = window.__sspBuf.subarray(start
 BLOB_FREE_JS = "() => { delete window.__sspBuf; }"
 BLOB_CHUNK = 4 << 20
 # Library → Media: danh sách thẻ → {id (hex), path, name}
-LIB_LIST_JS = r"""() => Array.from(document.querySelectorAll('[data-testid^="hatch-library-media-card-"]')).map((c) => {
-  const hex = c.getAttribute('data-testid').slice('hatch-library-media-card-'.length);
-  let path = ''; try { path = decodeURIComponent(hex.replace(/../g, (h) => '%' + h)); } catch (e) { path = hex; }
-  return { id: hex, path, name: path.split('/').pop() };
-})"""
 # Trình xem media đang mở (dialog): video đã nạp chưa, kích thước, thời lượng, tên tệp hiện trên tiêu đề
-LIB_VIEWER_JS = r"""() => { const d = Array.from(document.querySelectorAll('[role="dialog"]')).find((x) => x.getClientRects().length);
-  if (!d) return null; const v = d.querySelector('video');
-  return { video: !!v, w: v ? v.videoWidth : 0, h: v ? v.videoHeight : 0, dur: v ? (v.duration || 0) : 0,
-           btns: Array.from(d.querySelectorAll('button')).map((b) => (b.getAttribute('aria-label') || b.textContent || '').trim()).filter(Boolean),
-           text: (d.innerText || '').replace(/\s+/g, ' ').slice(0, 200) }; }"""
 
-_PULLED_LOCK = threading.Lock()
-
-
-def _pulled() -> set:
-    try:
-        with open(os.path.join(data_dir(), PULLED_BOOK), "r", encoding="utf-8") as fh:
-            return set(json.load(fh) or [])
-    except (OSError, ValueError):
-        return set()
-
-
-def _pulled_add(name: str) -> None:
-    """Ghi tên tệp Muse đã tải (từ lô hoặc kéo về) để Kéo từ tài khoản bỏ qua."""
-    if not name:
-        return
-    with _PULLED_LOCK:
-        names = _pulled()
-        names.add(name)
-        try:
-            with open(os.path.join(data_dir(), PULLED_BOOK), "w", encoding="utf-8") as fh:
-                json.dump(sorted(names), fh, ensure_ascii=False)
-        except OSError as e:
-            _dbg("muse: không ghi được sổ đã tải:", e)
 
 
 class Refused(RuntimeError):
@@ -327,17 +280,10 @@ def _recheck_error(msg: str) -> RuntimeError:
 
 
 def _profile_alive(profile_dir: str) -> bool:
-    """Còn tiến trình Chrome / Edge nào mở hồ sơ này không (Windows; không rõ → True để không lấy khoá bừa)."""
-    if os.name != "nt" or not profile_dir:
+    """Còn tiến trình Chrome nào mở hồ sơ này không. tool-muse: dò /proc thay cho PowerShell của bản Windows."""
+    if not profile_dir:
         return True
-    ps = ("(Get-CimInstance Win32_Process -Filter \"Name='chrome.exe' OR Name='msedge.exe'\" | "
-          "Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:SSP_PROF) } | Measure-Object).Count")
-    try:
-        out = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=40,
-                             env={**os.environ, "SSP_PROF": os.path.normpath(profile_dir)}, creationflags=0x08000000).stdout
-        return int((out or "0").strip() or 0) > 0
-    except Exception:  # noqa: BLE001
-        return True
+    return bool(_d.profile_pids(profile_dir))
 
 
 TAB_MB = 350                     # RAM ước tính cho một trang muse.ai (đo 28/10: ~10,7 MB JS, heap 50–80 MB, cộng video + DOM)
@@ -345,22 +291,8 @@ RAM_RESERVE_MB = 1500            # chừa lại cho máy (giao diện tool, trì
 
 
 def _avail_mb() -> int:
-    """RAM trống (MB) — Windows GlobalMemoryStatusEx; không đo được → 4096."""
-    if os.name != "nt":
-        return 4096
-    try:
-        import ctypes
-
-        class _MS(ctypes.Structure):
-            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong), ("ullTotalPhys", ctypes.c_ulonglong),
-                        ("ullAvailPhys", ctypes.c_ulonglong), ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
-                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong), ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
-        m = _MS()
-        m.dwLength = ctypes.sizeof(_MS)
-        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
-        return int(m.ullAvailPhys // 1048576)
-    except Exception:  # noqa: BLE001
-        return 4096
+    """RAM trống (MB). tool-muse: đọc /proc/meminfo (MemAvailable); không đo được → 4096 như bản gốc."""
+    return _d.avail_mb(4096)
 
 
 def _crash_err(e) -> bool:
@@ -369,19 +301,16 @@ def _crash_err(e) -> bool:
 
 
 def _kill_profile_browser(profile_dir: str) -> int:
-    """Đóng mọi tiến trình Chrome / Edge đang mở hồ sơ này (--user-data-dir=<hồ sơ>) → số tiến trình đã đóng. Windows."""
-    if os.name != "nt" or not profile_dir:
+    """Đóng mọi tiến trình Chrome đang mở hồ sơ này (--user-data-dir=<hồ sơ>) → số tiến trình đã đóng. tool-muse: dò /proc."""
+    if not profile_dir:
         return 0
-    ps = ("Get-CimInstance Win32_Process -Filter \"Name='chrome.exe' OR Name='msedge.exe'\" | "
-          "Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:SSP_PROF) } | "
-          "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $_.ProcessId }")
-    try:
-        out = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=40,
-                             env={**os.environ, "SSP_PROF": os.path.normpath(profile_dir)}, creationflags=0x08000000).stdout
-    except Exception as e:  # noqa: BLE001
-        _dbg("muse: đóng Chrome của hồ sơ lỗi:", str(e)[:100])
-        return 0
-    n = len([x for x in out.split() if x.isdigit()])
+    n = 0
+    for pid in _d.profile_pids(profile_dir):
+        try:
+            os.kill(pid, signal.SIGKILL)
+            n += 1
+        except OSError:
+            pass
     _dbg("muse: đã đóng", n, "tiến trình Chrome của", profile_dir)
     return n
 
@@ -465,8 +394,6 @@ class MuseEngine(Engine):
         self.browser, self.browser_path = find_browser(cfg.get("browser") or "auto")
         self._locks: dict = {}
         self._locks_guard = threading.Lock()
-        self._live: dict = {}            # hồ sơ → {"want": hạn chụp, "shot": JPEG, "at", "stage", "url"} cho bảng Xem trực tiếp
-        self._live_lock = threading.Lock()
         self._beats: dict = {}            # hồ sơ tài khoản → thời điểm engine đo trang lần cuối (watchdog)
         self._owners: dict = {}           # hồ sơ tài khoản → {"kind", "at"}: ai đang giữ khoá (lô / cửa sổ mở tay / kiểm phiên…)
         self._tl = threading.local()      # .key = hồ sơ tài khoản của lô đang chạy trên luồng này
@@ -485,38 +412,6 @@ class MuseEngine(Engine):
         self.refresh_note()
 
     # ------------------------------------------------------------ xem trực tiếp (ảnh chụp tab đang chạy lô)
-    def _snap(self, key: str, page, stage: str = "") -> None:
-        """Luồng lô gọi mỗi vòng: giao diện đang xem (peek trong LIVE_TTL giây) thì chụp JPEG tab hiện tại."""
-        if not key:
-            return
-        with self._live_lock:
-            st = self._live.get(key)
-            if not st or time.time() > st.get("want", 0) or time.time() - st.get("at", 0) < LIVE_EVERY:
-                return
-        try:
-            img = page.screenshot(type="jpeg", quality=55)
-            url = page.url
-        except Exception as e:  # noqa: BLE001
-            _dbg("muse: chụp ảnh xem trực tiếp lỗi:", str(e)[:80])
-            return
-        with self._live_lock:
-            st = self._live.get(key)
-            if st is not None:
-                st.update(shot=img, at=time.time(), stage=stage, url=url)
-
-    def peek(self, account: dict) -> dict:
-        """Giao diện hỏi ảnh mới nhất của trình duyệt đang chạy lô trên tài khoản → {"running", "image" (data URL), "at", "stage", "url"}.
-        Hỏi là bật chụp thêm LIVE_TTL giây; không hỏi nữa thì ngừng chụp (không tốn công khi không ai xem)."""
-        key = self._profile(account)
-        running = self._lock_for(account).locked()
-        with self._live_lock:
-            st = self._live.setdefault(key, {})
-            st["want"] = time.time() + LIVE_TTL
-            shot, at, stage, url = st.get("shot"), st.get("at", 0.0), st.get("stage", ""), st.get("url", "")
-        if not running:
-            return {"running": False, "message": "Tài khoản này không chạy lô — bấm Mở trình duyệt để mở cửa sổ thật."}
-        return {"running": True, "image": ("data:image/jpeg;base64," + base64.b64encode(shot).decode()) if shot else "",
-                "at": at, "stage": stage, "url": url}
 
     def refresh_note(self) -> None:
         hidden = "chạy ẩn (cửa sổ ngoài màn hình)" if self.hidden_mode == "offscreen" else "trình duyệt ẩn"
@@ -558,18 +453,10 @@ class MuseEngine(Engine):
             kwargs["proxy"] = {"server": f"{scheme}://{proxy['host']}:{proxy['port']}"}
             if proxy.get("user"):
                 kwargs["proxy"].update({"username": proxy["user"], "password": proxy.get("pass") or ""})
-        if offscreen:
-            try:
-                _d._remember_user_window()
-            except Exception:  # noqa: BLE001
-                pass
+        if proxy.get("host"):
+            _d._webrtc_guard(prof)  # tool-muse: WebRTC không đi đường ngoài proxy (lộ IP máy chủ)
         ctx = p.chromium.launch_persistent_context(**kwargs)
         ctx._ssp_profile = prof
-        if offscreen:
-            try:
-                _d._hide_offscreen_windows()
-            except Exception as e:  # noqa: BLE001
-                _dbg("muse: không ẩn được cửa sổ:", e)
         self._load_cookies(ctx, account)
         return ctx
 
@@ -662,26 +549,6 @@ class MuseEngine(Engine):
                     self._owners.pop(key, None)
                     self._beats.pop(key, None)
 
-    def _open_for_read(self, p, account: dict, lock, kind: str):
-        """Dò / lấy lại video (chỉ đọc): LUÔN trình duyệt tạm chỉ có cookie — không giữ khoá hồ sơ nên không chặn lô (28/10: sweep dò hàng
-        chục thread giữ khoá cả giờ → lô chờ). Cookie đã lưu hết hạn mà hồ sơ đang rảnh → mở hồ sơ (cookie trong hồ sơ có thể còn sống)
-        với khoá; hồ sơ bận → LoggedOut. → (ctx, page, light)."""
-        try:
-            ctx, page = self._open_light(p, account)
-            return ctx, page, True
-        except LoggedOut:
-            if not lock.acquire(blocking=False):
-                raise
-            key = self._profile(account)
-            self._own(key, kind)
-            try:
-                ctx, page = self._open(p, account)
-            except Exception:
-                self._disown(key)
-                lock.release()
-                raise
-            return ctx, page, False
-
     def _beat(self) -> None:
         """Nhịp sống của lô trên luồng hiện tại (khoá = hồ sơ tài khoản) — luồng canh (watchdog) đọc để biết engine còn chạy."""
         key = getattr(self._tl, "key", "")
@@ -727,10 +594,6 @@ class MuseEngine(Engine):
         if not st.get("hasComposer"):
             ctx.close()
             raise RuntimeError("Không thấy ô soạn tin trên muse.ai — trang chưa tải xong (mạng / proxy chậm) hoặc đã đổi giao diện (xem COMPOSER).")
-        try:
-            _d._give_back_focus()
-        except Exception:  # noqa: BLE001
-            pass
         return ctx, page
 
     def _fresh_thread(self, page, on_progress=None) -> bool:
@@ -754,54 +617,6 @@ class MuseEngine(Engine):
             if _closed_err(e):
                 raise
         return False
-
-    def _open_light(self, p, account: dict):
-        """Trình duyệt TẠM không hồ sơ, chỉ nạp cookie của tài khoản (headless, một tab) — dò / lấy lại video khi hồ sơ Chrome của
-        tài khoản đang bận chạy lô. 26/10: bấm Tạo lại / Kiểm tra tiến trình lúc lô đang chạy → trước đây báo "đang chạy lô", giữ
-        20 phút rồi gửi lại → tạo trùng dù thread đã có video. → (ctx, page); đóng bằng _close_ctx."""
-        cookies = parse_cookies(account.get("cookies") or "")
-        if not cookies:
-            raise LoggedOut("Tài khoản không có cookie muse.ai — dán cookie mới cho tài khoản này.")
-        kwargs = dict(headless=True, args=["--disable-blink-features=AutomationControlled", "--no-default-browser-check", "--mute-audio"])
-        if self.browser_path:
-            kwargs["executable_path"] = self.browser_path
-        proxy = account.get("proxy") or {}
-        if proxy.get("host"):
-            scheme = "socks5" if str(proxy.get("scheme", "http")).startswith("socks") else "http"
-            kwargs["proxy"] = {"server": f"{scheme}://{proxy['host']}:{proxy['port']}"}
-            if proxy.get("user"):
-                kwargs["proxy"].update({"username": proxy["user"], "password": proxy.get("pass") or ""})
-        browser = p.chromium.launch(**kwargs)
-        ctx = browser.new_context(locale="en-US", accept_downloads=True, viewport={"width": 1280, "height": 900})
-        ctx._ssp_browser = browser
-        ctx.add_cookies(cookies)
-        page = ctx.new_page()
-        try:
-            page.goto(HOME_URL, wait_until="domcontentloaded", timeout=60000)
-            st = self._wait_page(page, 45000)
-        except Exception as e:  # noqa: BLE001
-            if _closed_err(e):
-                raise
-            self._close_ctx(ctx)
-            raise RuntimeError(f"Không mở được muse.ai bằng trình duyệt tạm ({str(e).splitlines()[0][:90]}).")
-        if st.get("login") and not st.get("hasComposer"):
-            self._close_ctx(ctx)
-            raise LoggedOut("Tài khoản chưa đăng nhập trên muse.ai (DIE) — phiên đã hết hạn, dán cookie mới cho tài khoản này.")
-        return ctx, page
-
-    @staticmethod
-    def _close_ctx(ctx) -> None:
-        """Đóng ngữ cảnh (và trình duyệt tạm nếu là _open_light)."""
-        try:
-            ctx.close()
-        except Exception:  # noqa: BLE001
-            pass
-        b = getattr(ctx, "_ssp_browser", None)
-        if b is not None:
-            try:
-                b.close()
-            except Exception:  # noqa: BLE001
-                pass
 
     def _new_tab(self, ctx):
         """Tab phụ (gửi tin / thăm lại thread): mở trang chủ để có phiên sẵn, chưa vào thread nào."""
@@ -920,74 +735,6 @@ class MuseEngine(Engine):
         except Exception:  # noqa: BLE001
             pass
 
-    def _step(self, job: _Job):
-        """Một lần đo tab của job → danh sách thẻ mới (src không nằm trong baseline) khi xong; None khi còn chờ.
-        Ném Cancelled / LoggedOut / QuotaExceeded / Refused / RuntimeError như chạy tuần tự."""
-        page = job.page
-        if job.cancel is not None and job.cancel.is_set():
-            self._stop(page)
-            raise Cancelled()
-        st = self._state(page, job.marker)
-        if st.get("login") and not st.get("hasComposer"):
-            raise LoggedOut("Muse đã đăng xuất tài khoản này giữa chừng (DIE) — dán cookie mới cho tài khoản này.")
-        key = "videos" if job.want == "video" else "images"
-        mine = [c for c in st.get(key) or [] if c.get("src") and c["src"] not in job.baseline
-                and (st.get("userIdx", -1) < 0 or c.get("idx", -1) > st.get("userIdx", -1))]
-        cards = [c for c in mine if job.want == "image" or c.get("dur", 0) > 0]
-        loading = len(cards) < len(mine)  # thẻ đã có nhưng dữ liệu video (blob) chưa về — mở lại thread cũ mất ~25 giây
-        if st.get("approval"):
-            if self._approve(page, st, job.on_progress):
-                job.idle_n = 0
-                return None
-        if cards and not job.first_card_at:
-            job.first_card_at = time.time()
-        busy = bool(st.get("busy"))
-        if busy:
-            job.was_busy = True
-            job.idle_at = 0.0
-        job.idle_n = 0 if busy or st.get("approval") or (loading and not cards) else job.idle_n + 1
-        if loading and not cards:
-            job.on_progress(86, "Đang nạp video")
-        if cards and (job.idle_n >= IDLE_CONFIRM or time.time() - job.first_card_at > AFTER_CARD_MAX_SEC):
-            return cards
-        if not cards and job.idle_n >= IDLE_CONFIRM:
-            reply = st.get("reply") or ""
-            if QUOTA_RE.search(reply):
-                raise QuotaExceeded("Muse báo hết lượt tạo: " + reply.strip().replace("\n", " ")[:600])
-            if REFUSAL_RE.search(reply):
-                raise Refused("Muse từ chối nội dung: " + reply.strip().replace("\n", " ")[:160])
-            if job.was_busy and not job.idle_at:
-                job.idle_at = time.time()
-            # Nhắc lại (một lần, gửi NGUYÊN brief): agent chưa hề bận sau START_GRACE_SEC (tin không tới / máy ảo không thức),
-            # hoặc đã làm xong lượt mà không có thẻ quá IDLE_NUDGE_SEC
-            stalled = (not job.was_busy and time.time() - job.t0 > START_GRACE_SEC) or (job.idle_at and time.time() - job.idle_at > IDLE_NUDGE_SEC)
-            if stalled and not job.nudged_at:
-                _dbg("muse: agent dừng mà chưa có thẻ → gửi lại brief:", reply[:120])
-                job.on_progress(None, "Muse chưa trả thẻ — gửi lại brief")
-                self._send(page, job.nudge, self._marker(job.nudge))
-                job.nudged_at = time.time()
-                job.was_busy, job.idle_at, job.idle_n = False, 0.0, 0
-                return None
-            if stalled and job.nudged_at:
-                raise RuntimeError("Muse trả lời mà không có " + ("video" if job.want == "video" else "ảnh") + ": "
-                                   + (reply.strip().replace("\n", " ")[:200] or "(không có chữ)"))
-        elapsed = time.time() - job.t0
-        if elapsed > job.max_wait:
-            self._stop(page)
-            raise RuntimeError(f"Quá {int(job.max_wait // 60)} phút Muse chưa trả {'video' if job.want == 'video' else 'ảnh'} — bấm Tạo lại.")
-        status = str(st.get("status") or "").strip()
-        stage = "Đang render" + (f" · {status}" if status and not re.search(r"^connected$|^muse$", status, re.I) else "")
-        job.on_progress(10 + 75 * min(1.0, elapsed / max(30.0, job.expect_sec)), stage)
-        return None
-
-    def _wait_result(self, job: _Job, poll: float) -> list:
-        """Chờ (tuần tự) tới khi job có thẻ → danh sách thẻ mới."""
-        while True:
-            cards = self._step(job)
-            if cards is not None:
-                return cards
-            job.page.wait_for_timeout(int(poll * 1000))
-
     # ------------------------------------------------------------ tải về
     def _blob_to_file(self, page, src: str, path: str) -> str:
         info = page.evaluate(BLOB_LOAD_JS, src)
@@ -1017,10 +764,6 @@ class MuseEngine(Engine):
             self._beat()
             if os.path.getsize(path) < 10_000:
                 raise RuntimeError("tệp tải về quá nhỏ")
-            try:
-                _pulled_add(dl.value.suggested_filename)  # Kéo từ tài khoản (Library) sẽ bỏ qua video này
-            except Exception:  # noqa: BLE001
-                pass
             return
         except Exception as e:  # noqa: BLE001
             _dbg("muse: tải qua nút Download lỗi → đọc blob trong trang:", str(e)[:120])
@@ -1044,11 +787,6 @@ class MuseEngine(Engine):
     def _ref_plan(self, task: dict) -> tuple:
         """Ảnh tham chiếu của task → (nguồn ảnh, tên từng ảnh, ghi chú chế độ) — chưa ghi tệp. Nối dài: nguồn = "" (ffmpeg lấy sau)."""
         refs = task.get("refs") or {}
-        mode = task.get("mode") or "text"
-        if mode == "frames":
-            return [refs.get("first"), refs.get("last")], ["first frame", "last frame"], FRAMES_NOTE
-        if mode == "extend":
-            return [""], ["last frame of previous shot"], EXTEND_NOTE
         imgs = refs.get("images") if isinstance(refs.get("images"), list) else ([refs.get("image")] if refs.get("image") else [])
         srcs = [x for x in imgs if x][:MAX_REF_IMAGES]
         nm = refs.get("names") if isinstance(refs.get("names"), list) else []
@@ -1071,7 +809,7 @@ class MuseEngine(Engine):
         out = [self._brief_marker(text)]
         if out[0] != self._marker(text):  # mẫu tuỳ chỉnh không có "Video brief:" → thêm cả tin (và bản ghi chú cũ) như trước 2.2.15
             return out
-        if note and (task.get("mode") or "text") not in ("frames", "extend"):
+        if note:
             legacy = REFS_NOTE_LEGACY.format(list="; ".join(f"Image {k} = {(n or '').lstrip('@') or 'reference ' + str(k)}"
                                                            for k, n in enumerate(names, 1)))
             m2 = self._marker(self._compose(task, names, legacy))
@@ -1093,15 +831,7 @@ class MuseEngine(Engine):
         srcs, names, note = self._ref_plan(task)
         sub = os.path.join(tmpdir, media.slug(str(task.get("id") or "t"), 24))
         os.makedirs(sub, exist_ok=True)
-        if (task.get("mode") or "text") == "extend":
-            ff = settings.get("ffmpeg") or ""
-            src_video = task.get("extendSourceFile") or ""
-            if not (ff and src_video and os.path.isfile(src_video)):
-                raise BadInput("Nối dài cần ffmpeg và tệp video gốc trên máy.")
-            out = os.path.join(sub, "last-frame.jpg")
-            media.last_frame(ff, src_video, out)
-            srcs = [out]
-        files = [_d.DolaEngine._materialize(src, sub, i + 1) for i, src in enumerate([s for s in srcs if s])]
+        files = [_d._materialize(src, sub, i + 1) for i, src in enumerate([s for s in srcs if s])]
         return files, names, note
 
     def _compose(self, task: dict, names: list, note: str) -> str:
@@ -1198,8 +928,6 @@ class MuseEngine(Engine):
         finally:
             stop.set()
             self._disown(live_key)
-            with self._live_lock:
-                self._live.pop(live_key, None)
             _dbg("muse: lô kết thúc trên", account.get("name"))
             try:
                 lock.release()
@@ -1332,7 +1060,6 @@ class MuseEngine(Engine):
                             continue
                         if handle(e, tid):
                             return
-                    self._snap(live_key, tabs[0]["page"], "Vừa gửi câu lệnh")
                     continue
                 # 2) thăm thread: mỗi tab một thread, đo một lần rồi quyết định ở lại / rời đi
                 acted = False
@@ -1391,10 +1118,7 @@ class MuseEngine(Engine):
                         release(tab)
                         fresh_page(tab)
                         acted = True
-                    else:
-                        self._snap(live_key, tab["page"], f"Đang xem thread của: {str(job.task.get('prompt') or '')[:60]}")
                 if not acted:
-                    self._snap(live_key, tabs[0]["page"], f"{len(inflight)} video đang chờ Muse")
                     try:
                         tabs[0]["page"].wait_for_timeout(int(poll * 1000))
                     except Exception as e:  # noqa: BLE001
@@ -1548,20 +1272,7 @@ class MuseEngine(Engine):
             _dbg("muse: thread cũ không dùng được → gửi chat mới:", rc)
         if not self.side_chat:
             self._wait_idle(page, cancel, 10 * 60, lambda _p, s=None: on_progress(3, s))
-        follow = str(task.get("followConv") or "")
-        followed = False
-        if follow and self.side_chat:  # 04/12: gửi clip tiếp theo VÀO thread của clip trước (giữ giọng / nhân vật), không mở chat mới
-            try:
-                page.goto(follow, wait_until="domcontentloaded", timeout=60000)
-                st_f = self._wait_page(page, 45000)
-                followed = bool(st_f.get("hasComposer")) and not st_f.get("login") and not st_f.get("busy")
-            except Exception as e:  # noqa: BLE001
-                if _closed_err(e):
-                    raise
-                _dbg("muse: mở thread để nối tiếp lỗi:", str(e)[:120])
-            _dbg("muse: nối tiếp trong thread", follow, "→", "OK" if followed else "không được, mở chat mới")
-        if not followed:
-            self._fresh_thread(page)
+        self._fresh_thread(page)
         files, names, note = self._ref_files(task, tmpdir, settings)
         text = self._compose(task, names, note)
         marker = self._brief_marker(text)
@@ -1654,7 +1365,7 @@ class MuseEngine(Engine):
         on_progress(88, "Đang lấy link")
         out_dir = task.get("outDir") or settings.get("videoDir") or media.app_dir()
         os.makedirs(out_dir, exist_ok=True)
-        base = _d.DolaEngine._video_base(task, settings, prompt)
+        base = _d._video_base(task, settings, prompt)
         fname = f"{base}-{time.strftime('%Y%m%d-%H%M%S')}.mp4"
         path = os.path.join(out_dir, fname)
         try:
@@ -1667,7 +1378,6 @@ class MuseEngine(Engine):
                 pass
             raise
         ff = settings.get("ffmpeg") or ""
-        thumb = media.video_thumb(ff, path, task.get("ratio") or "9:16", prompt)
         w, h, dur = int(card.get("w") or 0), int(card.get("h") or 0), float(card.get("dur") or 0)
         if not (w and h and dur):  # thẻ chưa nạp xong trong trang (tải qua nút Download) → đo từ tệp
             try:
@@ -1676,7 +1386,7 @@ class MuseEngine(Engine):
             except Exception:  # noqa: BLE001
                 pass
         on_progress(100, "Xong")
-        return {"file": fname, "path": path, "sizeMb": media.file_size_mb(path), "thumb": thumb, "url": "",
+        return {"file": fname, "path": path, "sizeMb": media.file_size_mb(path), "url": "",
                 "duration": round(dur, 2) or None, "width": w or None, "height": h or None,
                 "conv": job.conv, "n": 1}
 
@@ -1704,244 +1414,9 @@ class MuseEngine(Engine):
             page.wait_for_timeout(2000)
             st = self._state(page, marker)
 
-    def reclaim(self, task, account, settings):
-        """Mở lại đúng thread đã lưu của task (không gửi tin mới): video đã có → tải về; agent còn chạy → chờ như lúc tạo."""
-        conv = self._conv_of(task)
-        if not conv:
-            raise RuntimeError("Task chưa có id hội thoại Muse (tin chưa gửi được) — bấm Tạo lại.")
-        max_wait = max(60.0, float(settings.get("maxWaitMin") or 20) * 60)
-        poll = max(1.0, float(settings.get("pollMs") or 3000) / 1000)
-        lock = self._lock_for(account)
-        light = True  # luôn trình duyệt tạm (không giữ khoá hồ sơ → không chặn lô); cookie hết hạn + hồ sơ rảnh → mở hồ sơ
-        try:
-            with sync_playwright() as p:
-                ctx, page, light = self._open_for_read(p, account, lock, "reclaim")
-                try:
-                    page.goto(conv, wait_until="domcontentloaded", timeout=60000)
-                    if not self._wait_page(page, 45000).get("hasComposer"):
-                        raise RuntimeError("Không mở được hội thoại Muse đã lưu của task.")
-                    cards, st, _pending, marker = self._find_msg(page, task)
-                    if st.get("userIdx", -1) < 0:
-                        raise RuntimeError("Hội thoại đã lưu không có câu lệnh của task này (câu lệnh đã đổi?) — bấm Tạo lại.")
-                    noop = lambda _p, _s=None, _m=None: None
-                    job = _Job(page, marker, set(), None, max_wait, noop, "video", EXPECT_SEC.get(int(task.get("duration") or 10), 120), "")
-                    job.task, job.conv = task, conv
-                    job.nudged_at = time.time()  # chỉ đọc: agent dừng mà không có thẻ → báo lỗi, KHÔNG gửi lại brief
-                    job.was_busy = True
-                    if not cards:
-                        cards = self._wait_result(job, poll)
-                    return self._finish(job, settings, cards)
-                finally:
-                    self._close_ctx(ctx)
-        finally:
-            if not light:
-                self._disown(self._profile(account))
-                lock.release()
-
-    def recover(self, account, items, settings):
-        """Dò các thread đã lưu của nhiều task trên MỘT tài khoản (chỉ đọc, không gửi tin) → {"found": {id: kết quả},
-        "working": [id — agent còn chạy], "read": [id đã đọc], "busy": [id — tài khoản đang chạy lô, dò lại sau]}."""
-        want = [it for it in items or [] if self._conv_of(it)]
-        if not want:
-            return {"found": {}, "working": [], "read": []}
-        lock = self._lock_for(account)
-        light = True  # luôn trình duyệt tạm (không giữ khoá hồ sơ → lô không phải chờ sweep dò hàng chục thread)
-        found: dict = {}
-        working: list = []
-        read: list = []
-        try:
-            with sync_playwright() as p:
-                ctx, page, light = self._open_for_read(p, account, lock, "recover")
-                try:
-                    noop = lambda _p, _s=None, _m=None: None
-                    for it in want:
-                        tid = it.get("id")
-                        conv = self._conv_of(it)
-                        try:
-                            page.goto(conv, wait_until="domcontentloaded", timeout=60000)
-                            if not self._wait_page(page, 45000).get("hasComposer"):
-                                continue
-                            cards, st, pending, marker = self._find_msg(page, it)
-                            if st.get("userIdx", -1) < 0:
-                                read.append(tid)  # thread không có tin của task (câu lệnh đã đổi) → hàng đợi gửi lại như thường
-                                continue
-                            if st.get("approval"):
-                                self._approve(page, st)
-                            if cards and not st.get("busy"):
-                                job = _Job(page, marker, set(), None, 60, noop, "video", 60, "")
-                                job.task, job.conv = it, conv
-                                try:
-                                    found[tid] = self._finish(job, settings, cards)
-                                    read.append(tid)
-                                except Exception as e:  # noqa: BLE001
-                                    if _closed_err(e):
-                                        raise
-                                    _dbg("muse: dò thread", conv, "— có thẻ mà chưa tải được:", str(e)[:100])
-                                    working.append(tid)  # video có đó, chưa tải được (blob / mạng) → dò lại sau, KHÔNG gửi lại
-                            elif st.get("busy") or st.get("approval") or cards or pending:
-                                working.append(tid)  # agent còn chạy / video đang nạp → dò lại sau, không gửi lại
-                            else:
-                                read.append(tid)
-                        except Exception as e:  # noqa: BLE001
-                            if _closed_err(e):
-                                raise
-                            _dbg("muse: dò thread", conv, "lỗi:", str(e)[:120])
-                finally:
-                    self._close_ctx(ctx)
-        finally:
-            if not light:
-                self._disown(self._profile(account))
-                lock.release()
-        return {"found": found, "working": working, "read": read}
-
     # ------------------------------------------------------------ ảnh
-    def generate_images(self, prompt, ratio, count, settings, account=None):
-        if not account:
-            raise RuntimeError("Tạo ảnh Meta Muse cần chọn một tài khoản Muse sẵn sàng.")
-        count = max(1, min(4, int(count or 1)))
-        ratio = ratio or "9:16"
-        text = IMAGE_TEMPLATE.format(count=count, s="s" if count > 1 else "", ratio=ratio, orient=ORIENT.get(ratio, ""), prompt=prompt)
-        marker = self._marker(text)
-        max_wait = max(60.0, float(settings.get("maxWaitMin") or 20) * 60)
-        poll = max(1.0, float(settings.get("pollMs") or 3000) / 1000)
-        lock = self._lock_for(account)
-        if not lock.acquire(timeout=120):
-            raise RuntimeError("Tài khoản Muse đang bận chạy lô — thử lại sau.")
-        self._own(self._profile(account), "image")
-        try:
-            with sync_playwright() as p:
-                ctx, page = self._open(p, account)
-                try:
-                    noop = lambda _p, _s=None, _m=None: None
-                    self._wait_idle(page, None, 10 * 60)
-                    self._fresh_thread(page)
-                    baseline = {c["src"] for c in self._state(page).get("images") or [] if c.get("src")}
-                    self._send(page, text, marker)
-                    job = _Job(page, marker, baseline, None, max_wait, noop, "image", 60 + 30 * count, NUDGE_IMAGE_TEXT + "\n" + text)
-                    cards = self._wait_result(job, poll)
-                    dest = os.path.join(settings.get("videoDir") or media.app_dir(), "Anh")
-                    os.makedirs(dest, exist_ok=True)
-                    out = []
-                    ff = settings.get("ffmpeg") or ""
-                    for i, c in enumerate(cards[-count:]):
-                        tmp = os.path.join(dest, f".muse-{int(time.time())}-{i}")
-                        ctype = self._blob_to_file(page, c["src"], tmp)
-                        ext = ".png" if "png" in ctype else ".jpg" if "jpe" in ctype else ".webp"
-                        path = os.path.join(dest, f"{media.slug(prompt)}-{time.strftime('%Y%m%d-%H%M%S')}-{i + 1}{ext}")
-                        os.replace(tmp, path)
-                        out.append({"src": media.image_data_url(ff, path), "path": path, "quality": "Muse"})
-                    return out
-                finally:
-                    try:
-                        ctx.close()
-                    except Exception:  # noqa: BLE001
-                        pass
-        finally:
-            self._disown(self._profile(account))
-            lock.release()
 
     # ------------------------------------------------------------ kéo video từ Library của tài khoản
-    def pull_from_accounts(self, accounts, settings):
-        """Library → Media của từng tài khoản Muse: tải mọi video (.mp4) chưa có trong sổ đã tải → kho video (thư mục
-        "Kéo từ tài khoản\\<tài khoản>"). Chỉ đọc + tải, không gửi tin. Tài khoản đang chạy lô thì bỏ qua lần này."""
-        out: list = []
-        errors: list = []
-        for acc in accounts or []:
-            if str(acc.get("provider") or "dola") != "muse":
-                continue
-            try:
-                out += self._pull_one(acc, settings)
-            except Exception as e:  # noqa: BLE001
-                errors.append(f"{acc.get('name') or 'Tài khoản'}: {str(e).splitlines()[0][:120]}")
-        if errors and not out:
-            raise RuntimeError(" · ".join(errors))
-        return out
-
-    def _pull_one(self, account: dict, settings: dict) -> list:
-        lock = self._lock_for(account)
-        if not lock.acquire(blocking=False):
-            _dbg("muse: tài khoản đang chạy lô — không kéo lúc này:", account.get("name"))
-            return []
-        self._own(self._profile(account), "pull")
-        try:
-            limit = int(settings.get("musePullMax") or PULL_MAX_DEFAULT)
-            name = account.get("name") or "Tài khoản"
-            dest = os.path.join(settings.get("videoDir") or media.app_dir(), "Kéo từ tài khoản", media.safe_name(name, 60))
-            ff = settings.get("ffmpeg") or ""
-            got: list = []
-            with sync_playwright() as p:
-                ctx, page = self._open(p, account)
-                try:
-                    page.goto(LIBRARY_MEDIA_URL, wait_until="domcontentloaded", timeout=60000)
-                    t0 = time.time()
-                    items: list = []
-                    while time.time() - t0 < 30:
-                        items = page.evaluate(LIB_LIST_JS) or []
-                        if items:
-                            break
-                        page.wait_for_timeout(1000)
-                    done_names = _pulled()
-                    todo = [it for it in items if str(it.get("name") or "").lower().endswith(".mp4") and it["name"] not in done_names][:limit]
-                    _dbg("muse: Library có", len(items), "thẻ,", len(todo), "video chưa tải")
-                    if todo:
-                        os.makedirs(dest, exist_ok=True)
-                    for it in todo:
-                        try:
-                            r = self._pull_card(page, it, dest, ff, name)
-                            if r:
-                                got.append(r)
-                                _pulled_add(it["name"])
-                        except Exception as e:  # noqa: BLE001
-                            if _closed_err(e):
-                                raise
-                            _dbg("muse: kéo", it.get("name"), "lỗi:", str(e)[:120])
-                        try:  # đóng trình xem nếu còn mở
-                            page.keyboard.press("Escape")
-                            page.wait_for_timeout(400)
-                        except Exception:  # noqa: BLE001
-                            pass
-                finally:
-                    try:
-                        ctx.close()
-                    except Exception:  # noqa: BLE001
-                        pass
-            return got
-        finally:
-            self._disown(self._profile(account))
-            lock.release()
-
-    def _pull_card(self, page, it: dict, dest: str, ff: str, account_name: str):
-        """Mở một thẻ trong Library → chờ video nạp → bấm Download → kết quả cho kho video | None."""
-        card = page.locator(f'[data-testid="{MEDIA_CARD_PREFIX}{it["id"]}"]').first
-        card.scroll_into_view_if_needed(timeout=10000)
-        card.click(timeout=10000)
-        t0 = time.time()
-        vw: dict = {}
-        while time.time() - t0 < VISIT_MEDIA_SEC:
-            vw = page.evaluate(LIB_VIEWER_JS) or {}
-            if vw.get("video") and vw.get("dur", 0) > 0:
-                break
-            page.wait_for_timeout(1500)
-        if not (vw.get("video") and vw.get("dur", 0) > 0):
-            _dbg("muse: trình xem chưa nạp video:", it.get("name"))
-            return None
-        if "Download" not in (vw.get("btns") or []):
-            return None
-        fname = media.safe_name(str(it["name"]), 120) or f"muse-{int(time.time())}.mp4"
-        path = os.path.join(dest, fname)
-        if os.path.exists(path):
-            path = os.path.join(dest, f"{os.path.splitext(fname)[0]}-{time.strftime('%H%M%S')}.mp4")
-        with page.expect_download(timeout=90000) as dl:
-            page.get_by_role("dialog").get_by_role("button", name="Download", exact=True).first.click(timeout=5000)
-        dl.value.save_as(path)
-        if os.path.getsize(path) < 10_000:
-            raise RuntimeError("tệp tải về quá nhỏ")
-        w, h, dur = int(vw.get("w") or 0), int(vw.get("h") or 0), float(vw.get("dur") or 0)
-        ratio = "9:16" if h > w else "16:9" if w > h else "1:1"
-        label = re.sub(r"^media-generation-|-\d+-[0-9a-f]{8}-[0-9a-f-]{27}\.mp4$|\.mp4$", "", it["name"]).replace("-", " ").strip() or it["name"]
-        return {"prompt": f"{label} (Muse · {account_name})", "ratio": ratio, "file": os.path.basename(path), "path": path,
-                "sizeMb": media.file_size_mb(path), "thumb": media.video_thumb(ff, path, ratio, it["name"]), "accountName": account_name,
-                "duration": round(dur, 2), "model": "Meta Muse"}
 
     # ------------------------------------------------------------ tài khoản
     @staticmethod
@@ -1997,96 +1472,3 @@ class MuseEngine(Engine):
         if st == "out":
             return {"status": "die", "message": "Tài khoản chưa đăng nhập trên muse.ai (DIE) — cookie đã hết hạn, dán cookie mới cho tài khoản này."}
         return {"status": "ready", "message": ""}
-
-    def refresh_session(self, account):
-        st = self._login_check(account)
-        if st == "busy":
-            raise RuntimeError("Tài khoản đang chạy lô — làm mới phiên sau khi lô xong.")
-        if st == "out":
-            raise LoggedOut("Tài khoản chưa đăng nhập trên muse.ai (DIE) — cookie đã hết hạn, dán cookie mới cho tài khoản này.")
-        return True
-
-    def login_muse(self, email: str = ""):
-        """Mở cửa sổ muse.ai để người dùng tự đăng nhập (email / SĐT + mã OTP). Xong → lưu cookie + hồ sơ Chrome theo email."""
-        email = (email or "").strip()
-        account = {"email": email or f"muse-{int(time.time())}", "id": "login-muse"}
-        with sync_playwright() as p:
-            ctx = self._launch(p, account, headless=False)
-            try:
-                page = ctx.pages[0] if ctx.pages else ctx.new_page()
-                page.goto(HOME_URL, wait_until="domcontentloaded", timeout=60000)
-                t0 = time.time()
-                while time.time() - t0 < LOGIN_WAIT_SEC:
-                    if page.is_closed():
-                        raise RuntimeError("Cửa sổ đăng nhập đã bị đóng trước khi hoàn tất.")
-                    try:
-                        st = self._state(page)
-                        if st.get("hasComposer") and not st.get("login"):
-                            break
-                    except Exception as e:  # noqa: BLE001
-                        if _closed_err(e):
-                            raise RuntimeError("Cửa sổ đăng nhập đã bị đóng trước khi hoàn tất.") from None
-                    time.sleep(1)
-                else:
-                    raise RuntimeError("Quá 5 phút chưa thấy đăng nhập xong.")
-                page.wait_for_timeout(2000)
-                cookies = [c for c in ctx.cookies() if _is_muse_domain(c.get("domain", ""))]
-                name = email.split("@")[0] if "@" in email else (email or f"Muse {time.strftime('%H:%M')}")
-                return {"name": name, "email": account["email"], "cookies": json.dumps(cookies, ensure_ascii=False)}
-            finally:
-                try:
-                    ctx.close()
-                except Exception:  # noqa: BLE001
-                    pass
-
-    def open_browser(self, account, notify=None):
-        lock = self._lock_for(account)
-        name = account.get("name") or "Tài khoản"
-        if not lock.acquire(blocking=False):
-            return {"ok": False, "message": f"{name} đang chạy lô — hồ sơ Chrome đang được dùng, chờ lô xong rồi mở lại."}
-        ob_tok = self._own(self._profile(account), "open_browser", tl=False)  # lô chờ sẽ báo "đóng cửa sổ Mở trình duyệt để lô chạy"
-        try:
-            self._proxy_ok(account)
-        except RuntimeError as e:
-            self._disown(self._profile(account), ob_tok)
-            lock.release()
-            return {"ok": False, "message": f"{name}: {e}"}
-        state = {"done": threading.Event(), "res": None}
-
-        def run():
-            try:
-                with sync_playwright() as p:
-                    ctx = self._launch(p, account, headless=False)
-                    try:
-                        page = ctx.pages[0] if ctx.pages else ctx.new_page()
-                        try:
-                            page.goto(HOME_URL, wait_until="domcontentloaded", timeout=60000)
-                        except Exception as e:  # noqa: BLE001
-                            if _closed_err(e):
-                                return
-                            state["res"] = {"ok": False, "message": f"{name}: không mở được muse.ai ({str(e).splitlines()[0][:90]}). Cửa sổ vẫn mở để bạn xem."}
-                            state["done"].set()
-                            ctx.wait_for_event("close", timeout=0)
-                            return
-                        state["res"] = {"ok": True, "message": f"Đã mở trình duyệt Muse của {name}."}
-                        state["done"].set()
-                        ctx.wait_for_event("close", timeout=0)
-                    finally:
-                        try:
-                            ctx.close()
-                        except Exception:  # noqa: BLE001
-                            pass
-            except Exception as e:  # noqa: BLE001
-                state["res"] = {"ok": False, "message": f"Không mở được trình duyệt Muse của {name}: {str(e).splitlines()[0][:120]}"}
-            finally:
-                state["done"].set()
-                self._disown(self._profile(account), ob_tok)
-                lock.release()
-
-        threading.Thread(target=run, name="muse-browser", daemon=True).start()
-        if state["done"].wait(20) and state["res"]:
-            return state["res"]
-        return {"ok": True, "message": f"Đang mở trình duyệt Muse của {name} — trang đang tải."}
-
-    def logout(self):
-        return {"ok": False, "message": "Tài khoản Muse nằm trên máy — không có phiên máy chủ để đăng xuất."}
