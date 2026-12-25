@@ -69,3 +69,20 @@ def test_row_open_and_close_are_icons_with_a_hover_title(
     assert_icon_only(
         button(page, f'//button[@hx-get="/browser/{pid}/screen"]'), "Xem màn hình Máy 7"
     )
+
+
+def test_the_polling_cell_targets_itself_not_the_inherited_table(
+    ready: FastAPI, client: TestClient
+) -> None:
+    """#profiles-table declares hx-target="this"; a child without its own hx-target inherits it,
+    and its outerHTML swap then replaces the whole table (found on the bench, 2026-12-25)."""
+    launcher = ready.state.browser_launcher_factory()
+    launcher.delay = 2  # stay "Đang mở…" long enough to render the polling cell
+    pid = profile(ready, "Máy 9")
+    service.open_profile(ready, pid, "an")
+    page = client.get("/profiles").text
+
+    polling = button(page, f'//*[@id="browser-cell-{pid}"]')
+    assert polling.get("hx-trigger") == "every 2s"
+    assert polling.get("hx-target") == "this"
+    assert html.fromstring(page).xpath('//*[@id="profiles-table"]')[0].get("hx-target") == "this"
