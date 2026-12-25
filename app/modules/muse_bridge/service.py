@@ -1,10 +1,12 @@
 """muse-bridge: which Gmail a conversation sends to Muse with (B6), sending and tracking (B7-B9)."""
 
 import logging
+import tempfile
 from dataclasses import dataclass
 from datetime import datetime
 
 from fastapi import FastAPI
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.crypto import Cipher
@@ -12,6 +14,7 @@ from app.modules.browser_runtime.launcher import LaunchError
 from app.modules.browser_runtime.runtime import ProfileClosed, ProfileNotRunning
 from app.modules.chat import service as chat_service
 from app.modules.chat.models import Message
+from app.modules.gmail_accounts import service as gmail_service
 from app.modules.identity import clock
 from app.modules.media import service as media_service
 from app.modules.muse_bridge import errors, payload
@@ -274,3 +277,149 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
             job.runner_job_id, job.status = runner_id, "queued"
             db.commit()
         chat_service.set_delivery(db, message_id, "sending", note="Đã gửi tool-muse")
+
+
+# ---------- tracking (B8) ----------
+
+OPEN = ("queued", "running")
+VIDEO_TEXT = "Video Muse · {duration} giây · {email}"
+CANCELLED = "Việc bị hủy trên tool-muse."
+LOST = "tool-muse không còn việc này (dữ liệu của tool-muse đã mất?)."
+
+
+def _email(db: Session, gmail_id: int | None) -> str:
+    account = gmail_service.get_account(db, gmail_id) if gmail_id is not None else None
+    return account.email if account is not None else "Gmail đã xóa"
+
+
+def _note(view: dict) -> str:
+    stage = str(view.get("stage") or "").strip() or (
+        "Đang chờ tới lượt" if view.get("status") == "queued" else "Đang tạo video"
+    )
+    progress = view.get("progress")
+    return f"{stage} · {int(progress)}%" if progress else stage
+
+
+def _deliver_video(app: FastAPI, job_id: int, view: dict, client: ToolMuseClient) -> None:
+    """The video is ready: into the media store, as an incoming message, the outgoing one "sent"."""
+    with app.state.sessionmaker() as db:
+        job = db.get(MuseJob, job_id)
+        message = db.get(Message, job.message_id) if job and job.message_id else None
+        if job is None or message is None:
+            return
+        conversation_id, message_id, runner_id = (
+            message.conversation_id,
+            message.id,
+            job.runner_job_id,
+        )
+        email = _email(db, job.gmail_account_id)
+    with tempfile.TemporaryFile() as out:
+        client.download(runner_id, out)
+        out.seek(0)
+        with app.state.sessionmaker() as db:
+            stored = media_service.store_file(
+                db,
+                app.state.settings,
+                out,
+                f"muse-{conversation_id}-{message_id}.mp4",
+                source="incoming",
+            )
+            duration = round(float(view.get("duration") or payload.DURATION))
+            chat_service.add_incoming(
+                db,
+                conversation_id,
+                body=VIDEO_TEXT.format(duration=duration, email=email),
+                media_ids=[stored.item.id],
+                external_id=f"{runner_id}-video",  # the outgoing message holds runner_id itself
+            )
+            chat_service.set_delivery(db, message_id, "sent", external_id=runner_id)
+            job = db.get(MuseJob, job_id)
+            job.status, job.video_media_id, job.thread_url = (
+                "done",
+                stored.item.id,
+                str(view.get("thread") or "")[:300],
+            )
+            db.commit()
+    client.ack(runner_id)
+
+
+def _clean_orphan(job: MuseJob, view: dict | None, client: ToolMuseClient) -> bool:
+    """A job whose conversation was deleted: cancel it on tool-muse, clean it up once it stopped.
+    True when the row can go."""
+    status = (view or {}).get("status")
+    if view is None:
+        return True
+    if status in OPEN:
+        client.cancel(job.runner_job_id)
+        return False
+    client.ack(job.runner_job_id)
+    return True
+
+
+def track(app: FastAPI, client: ToolMuseClient) -> None:
+    """One look at every open job on tool-muse (the tracker thread calls this every few seconds)."""
+    with app.state.sessionmaker() as db:
+        open_jobs = list(
+            db.scalars(
+                select(MuseJob).where(MuseJob.status.in_(OPEN), MuseJob.runner_job_id.is_not(None))
+            )
+        )
+        rows = [
+            (job.id, job.runner_job_id, job.message_id, job.gmail_account_id) for job in open_jobs
+        ]
+    if not rows:
+        return
+    try:
+        views = {view["id"]: view for view in client.jobs([runner for _, runner, _, _ in rows])}
+    except ToolMuseError as error:  # tool-muse restarting: look again next round
+        logger.warning("muse-bridge: tool-muse unreachable while tracking: %s", error)
+        return
+    for job_id, runner_id, message_id, gmail_id in rows:
+        view = views.get(runner_id)
+        try:
+            _track_one(app, client, job_id, message_id, gmail_id, view)
+        except ToolMuseError as error:
+            logger.warning("muse-bridge: job %s not updated this round: %s", job_id, error)
+
+
+def _track_one(
+    app: FastAPI,
+    client: ToolMuseClient,
+    job_id: int,
+    message_id: int | None,
+    gmail_id: int | None,
+    view: dict | None,
+) -> None:
+    if message_id is None:  # the conversation was deleted (D28)
+        with app.state.sessionmaker() as db:
+            job = db.get(MuseJob, job_id)
+            if job is not None and _clean_orphan(job, view, client):
+                db.delete(job)
+                db.commit()
+        return
+    if view is None:
+        fail(app, job_id, _other(LOST))
+        return
+    status = view.get("status")
+    if status in OPEN:
+        with app.state.sessionmaker() as db:
+            job = db.get(MuseJob, job_id)
+            job.status, job.thread_url = status, str(view.get("thread") or job.thread_url)[:300]
+            db.commit()
+            message = db.get(Message, message_id)
+            note = _note(view)
+            if (
+                message is not None
+                and message.status == "sending"
+                and message.delivery_note != note
+            ):
+                chat_service.set_delivery(db, message_id, "sending", note=note)
+        return
+    if status == "done":
+        _deliver_video(app, job_id, view, client)
+        return
+    with app.state.sessionmaker() as db:
+        email = _email(db, gmail_id)
+    failure = _other(CANCELLED) if status == "cancelled" else errors.classify(view, email)
+    fail(app, job_id, failure)
+    client.ack(view["id"])

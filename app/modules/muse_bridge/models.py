@@ -56,7 +56,11 @@ class MuseJob(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    message_id: Mapped[int] = mapped_column(ForeignKey("chat_messages.id", ondelete="CASCADE"))
+    # SET NULL: a conversation deleted while its video is made leaves the job, so the worker can
+    # still cancel / clean it up on tool-muse, then delete the row (D28)
+    message_id: Mapped[int | None] = mapped_column(
+        ForeignKey("chat_messages.id", ondelete="SET NULL")
+    )
     gmail_account_id: Mapped[int | None] = mapped_column(
         ForeignKey("gmail_accounts.id", ondelete="SET NULL")
     )

@@ -31,7 +31,7 @@ def test_defaults(app: FastAPI, db: Session) -> None:
     assert message.delivery_note is None
 
 
-def test_deleting_the_conversation_deletes_its_muse_rows(app: FastAPI, db: Session) -> None:
+def test_deleting_the_conversation_keeps_its_jobs_for_cleanup(app: FastAPI, db: Session) -> None:
     owner = member(app)
     conversation = add_conversation(db, owner)
     message = add_message(db, conversation)
@@ -42,7 +42,9 @@ def test_deleting_the_conversation_deletes_its_muse_rows(app: FastAPI, db: Sessi
     db.expire_all()
 
     assert db.scalars(select(MuseConversation)).all() == []
-    assert db.scalars(select(MuseJob)).all() == []
+    assert (
+        db.scalars(select(MuseJob)).one().message_id is None
+    )  # the worker cleans tool-muse, then the row
 
 
 def test_deleting_the_gmail_keeps_the_rows_without_it(app: FastAPI, db: Session) -> None:

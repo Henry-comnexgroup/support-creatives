@@ -41,6 +41,14 @@ class Worker:
         finally:
             client.close()
 
+    def track_now(self) -> None:
+        """One tracking round, in this thread."""
+        client = self.client()
+        try:
+            service.track(self.app, client)
+        finally:
+            client.close()
+
     def drain(self) -> None:
         """Send everything queued, in this thread."""
         while True:
@@ -56,7 +64,8 @@ class Worker:
         if self._threads:
             return
         self._threads = [
-            threading.Thread(target=self._send_loop, name="muse-bridge-send", daemon=True)
+            threading.Thread(target=self._send_loop, name="muse-bridge-send", daemon=True),
+            threading.Thread(target=self._track_loop, name="muse-bridge-track", daemon=True),
         ]
         for thread in self._threads:
             thread.start()
@@ -74,6 +83,14 @@ class Worker:
                 self.send_one(message_id)
             except Exception:  # send() reports under the message; this only keeps the thread alive
                 logger.exception("muse-bridge: sending message %s failed", message_id)
+
+    def _track_loop(self) -> None:
+        """Every SC_TOOL_MUSE_POLL_SECONDS; after a restart it picks up the jobs still open."""
+        while not self._stop.wait(self.app.state.settings.tool_muse_poll_seconds):
+            try:
+                self.track_now()
+            except Exception:  # one bad round must not end tracking
+                logger.exception("muse-bridge: tracking round failed")
 
 
 def worker_of(app: FastAPI) -> Worker:

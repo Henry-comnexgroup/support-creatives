@@ -46,7 +46,7 @@ def upgrade() -> None:
     op.create_table(
         "muse_jobs",
         sa.Column("id", sa.Integer(), nullable=False),
-        sa.Column("message_id", sa.Integer(), nullable=False),
+        sa.Column("message_id", sa.Integer(), nullable=True),
         sa.Column("gmail_account_id", sa.Integer(), nullable=True),
         sa.Column("runner_job_id", sa.String(length=40), nullable=True),
         sa.Column("status", sa.String(length=10), nullable=False),
@@ -68,7 +68,7 @@ def upgrade() -> None:
             ["message_id"],
             ["chat_messages.id"],
             name=op.f("fk_muse_jobs_message_id_chat_messages"),
-            ondelete="CASCADE",
+            ondelete="SET NULL",
         ),
         sa.ForeignKeyConstraint(
             ["gmail_account_id"],
