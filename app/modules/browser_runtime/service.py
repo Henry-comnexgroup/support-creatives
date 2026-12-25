@@ -136,7 +136,7 @@ def _start_login(app: FastAPI, profile_id: int) -> None:
     """Log a Gmail in once the browser runs. Its own thread: waiting would block the loop, and a
     failed login must never fail the open."""
     # imported here: login imports this module
-    from app.modules.login import service as login
+    from app.modules.muse_login import service as login
 
     threading.Thread(
         target=login.run_after_open,

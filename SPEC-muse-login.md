@@ -274,7 +274,8 @@ def reset_agent(app: FastAPI, gmail_id: int, on_stage: StageFn | None = None) ->
         _stage(on_stage, f"Đang reset agent Muse của {account.email}")
         with _profile_open(app, account.profile_id):  # mở nếu chưa chạy, tự mở thì tự đóng
             action = partial(actions.reset, xpaths, account, MUSE_URL)
-            return browser.runtime_of(app).submit_on(account.profile_id, action, timeout=90).result()
+            runtime = browser.runtime_of(app)
+            return runtime.submit_on(account.profile_id, action, timeout=90).result()
 ```
 
 Còn `actions.py` chỉ có `await`, và mỗi bước đọc giống quy trình người dùng viết:
