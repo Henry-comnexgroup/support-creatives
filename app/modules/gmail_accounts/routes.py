@@ -524,6 +524,10 @@ async def import_submit(
             parse_many(text)  # only the line limit can refuse the whole paste
         except AccountLineError as error:
             return refuse(str(error))
+    else:
+        fields = [name for ext in active for name in ext.import_input_fields]
+        if not any(str(values.get(name, "")).strip() for name in fields):
+            return refuse(EMPTY_BOXES if fields else EMPTY_PASTE)
 
     prepared: dict[int, Any] = {}
     ext_errors: dict[str, str] = {}
@@ -539,9 +543,6 @@ async def import_submit(
             prepared[index] = value
     if ext_errors:
         return refuse(None, ext_errors)
-    if not text.strip() and not prepared:
-        takes_more = any(ext.prepare_import is not None for ext in active)
-        return refuse(EMPTY_BOXES if takes_more else EMPTY_PASTE)
 
     def run() -> ImportResult:
         result = ImportResult()

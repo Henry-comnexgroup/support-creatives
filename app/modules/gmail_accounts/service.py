@@ -198,11 +198,13 @@ class AccountExtension:
     # new accounts' ids; it returns lines for the result panel (runs in the threadpool)
     import_template: str = ""
     after_import: AfterImport | None = None
-    # D35, a box of its own beside the Gmail box (template gets `ext_values`, `ext_errors`):
-    # `prepare_import` reads it before any account is saved and returns None when it is empty;
-    # ExtFormError refuses the paste with nothing saved. A value it returns reaches
-    # `after_import` as `ctx.prepared` and `import_result_template` as `info`.
+    # D35, a box of its own beside the Gmail box (template gets `ext_values`, `ext_errors`), named
+    # by `import_input_fields` so a paste with every box empty is refused before anything runs.
+    # `prepare_import` reads it before any account is saved (ExtFormError refuses the paste with
+    # nothing saved). A value it returns, even for an empty box, reaches `after_import` as
+    # `ctx.prepared` and `import_result_template` as `info`; None shows no part.
     import_input_template: str = ""
+    import_input_fields: tuple[str, ...] = ()
     prepare_import: PrepareImport | None = None
     import_result_template: str = ""
     # deleting (holders of its manage permission): its plan for each account, and a sentence

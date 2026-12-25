@@ -102,8 +102,9 @@ proxy cho các Gmail mới theo thứ tự dòng (giả định 3), proxy sống
 - **Proxy:** thêm mới, trùng (đã kiểm lại), dòng lỗi; trong số proxy vừa kiểm: sống N, lỗi M.
 - **Gmail:** thêm mới (kèm trạng thái đã đặt), trùng (bỏ qua), dòng lỗi.
 - **Profile:** tạo N; M profile chưa có proxy (hết proxy sống), kèm câu hướng dẫn của D34.
-- **Bảng chia proxy** (200 dòng đầu, còn lại ghi "… và N tài khoản khác, xem cột Profile ở bảng Gmail"): email → proxy (tên hoặc
-  `host:cổng`, nước), proxy vừa dán có nhãn "mới", Gmail không có proxy ghi "Chưa có proxy".
+- **Bảng chia proxy** (cả khi ô Proxy để trống): email → proxy (tên hoặc `host:cổng`, nước), proxy vừa dán có nhãn "mới", Gmail
+  không có proxy ghi "Chưa có proxy". Chỉ có các Gmail được tạo profile: D34 giới hạn 100 profile mỗi lần nhập (người dùng chọn
+  2026-12-26), nên bảng tối đa 100 dòng; Gmail còn lại có câu hướng dẫn của D34 (thay cho mức cắt 200 dòng của bản nháp).
 - Dòng lỗi chỉ hiện số dòng kèm email (ô Gmail) hoặc `host:cổng` (ô Proxy) khi đọc được; **không bao giờ** hiện mật khẩu Gmail hay
   mật khẩu proxy.
 

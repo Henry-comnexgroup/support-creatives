@@ -223,18 +223,20 @@ vẫn được nhập.
 
 ### Task 8: `profiles`: bảng email → proxy; luồng đủ của Success Criteria 2
 
-**Mô tả:** `create_for_gmails` (D34) trả thêm `(gmail_id, proxy_id | None)` theo thứ tự (nếu D34 chưa trả). `after_import` đưa danh
-sách này cùng `prepared.new_ids` vào `info`. `_gmail_import_result.html` thêm bảng: email → proxy (tên hoặc `host:cổng`, nước), nhãn
-"mới", "Chưa có proxy"; 200 dòng đầu rồi "… và N tài khoản khác, xem cột Profile ở bảng Gmail". Email và proxy lấy bằng
-`get_accounts`/`get_proxies`, mỗi thứ một truy vấn.
+**Mô tả:** `create_for_gmails` (D34) đã trả `Made(gmail_id, email, proxy_id)` theo thứ tự. `after_import` đưa danh sách này và nhãn
+proxy (`get_proxies`, một truy vấn) vào giá trị `prepare_import` đã trả. `_gmail_import_result.html` thêm bảng: email → proxy (tên hoặc
+`host:cổng`, nước), nhãn "mới", "Chưa có proxy". Bảng tối đa 100 dòng vì D34 giới hạn 100 profile mỗi lần nhập (chốt lúc làm, thay
+mức cắt 200 dòng). Phần gắn khai báo `import_input_fields` để route từ chối "cả hai ô trống" trước `prepare_import`, nhờ vậy bảng
+hiện cả khi ô Proxy trống.
 
 **Acceptance criteria:**
 
-- [ ] Success Criteria 2 của spec: kho có A ("Hoạt động", 1 Gmail), B ("Lỗi"); dán C, D sống (`127.0.0.1:<cổng>:u:p`, máy chủ thử có
+- [x] Success Criteria 2 của spec: kho có A ("Hoạt động", 1 Gmail), B ("Lỗi"); dán C, D sống (`127.0.0.1:<cổng>:u:p`, máy chủ thử có
       xác thực), E `http://127.0.0.1:<cổng đóng>`, 5 dòng Gmail → C, D "Hoạt động", E "Lỗi"; 5 Gmail "Đang dùng"; Gmail 1–2 nhận C,
       D; Gmail 3–5 mỗi proxy A, C, D thêm một; B, E không nhận; bảng kết quả ghi đúng từng email → proxy.
-- [ ] Không có proxy sống → mọi dòng "Chưa có proxy", có câu cảnh báo của D34.
-- [ ] 201 Gmail → bảng 200 dòng và dòng "… và 1 tài khoản khác"; phản hồi không chứa mật khẩu Gmail hay proxy (Success Criteria 6).
+- [x] Không có proxy sống → mọi dòng "Chưa có proxy", có câu cảnh báo của D34.
+- [x] Bảng hiện cả khi ô Proxy trống (giới hạn 100 dòng là của D34, đã có test ở D34); phản hồi không chứa mật khẩu Gmail hay proxy
+      (Success Criteria 6).
 
 **Verification:** `uv run pytest tests/integration/profiles/test_gmail_import_proxies.py -q`; gate xanh.
 
@@ -249,8 +251,9 @@ sách này cùng `prepared.new_ids` vào `info`. `_gmail_import_result.html` th�
 
 ### Checkpoint 3: sau Task 5–8
 
-- [ ] Gate xanh; bộ test trên image Linux xanh (lệnh "Test Linux" ở đầu file)
-- [ ] Success Criteria 1–6 của spec có test integration tương ứng
+- [x] Gate xanh (1665 passed). Bộ test trên image Linux **bỏ qua** (2026-12-26): ổ D còn 2,4 GB, như lựa chọn của người dùng cho
+      D34 ở Checkpoint 3; D35 không chạm code chỉ chạy trên Linux. Chạy lại khi ổ D có chỗ.
+- [x] Success Criteria 1–6 của spec có test integration tương ứng
 
 ---
 

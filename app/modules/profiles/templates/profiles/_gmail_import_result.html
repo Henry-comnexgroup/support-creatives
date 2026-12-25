@@ -1,5 +1,6 @@
-{#- D35: what happened to the pasted proxies (`info` is a PastedProxies). Never a password: bad lines show their number and at most host:port. -#}
+{#- D35: what happened to the pasted proxies, then which proxy each new account got (`info` is a PastedProxies). Never a password: bad lines show their number and at most host:port. -#}
 {% set p = info.proxies %}
+{% if p %}
 <section class="panel-section" data-import-proxies>
   <h3>Proxy</h3>
   <dl class="kv-list import-summary">
@@ -17,3 +18,16 @@
   {% if info.errors | length > 200 %}<p class="muted">… và {{ info.errors | length - 200 }} dòng lỗi khác.</p>{% endif %}
   {% endif %}
 </section>
+{% endif %}
+{% if info.made %}
+{#- at most IMPORT_PROFILE_LIMIT rows (D34): the accounts over it are in a note above -#}
+<section class="panel-section" data-import-assigned>
+  <h3>Proxy của từng Gmail</h3>
+  <ul class="import-errors">
+    {% for m in info.made %}
+    <li data-assigned-email="{{ m.email }}" data-assigned-proxy="{{ m.proxy_id or '' }}"><code>{{ m.email }}</code> →
+      {% if m.proxy_id %}{{ info.proxy_labels.get(m.proxy_id, m.proxy_id) }}{% if info.is_new(m.proxy_id) %} <span class="muted">(mới)</span>{% endif %}{% else %}<span class="muted">Chưa có proxy</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}

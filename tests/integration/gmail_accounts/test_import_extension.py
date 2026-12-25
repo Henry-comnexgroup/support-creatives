@@ -73,6 +73,7 @@ def fake_box(app: FastAPI, tmp_path: Path) -> Iterator[FakeBox]:
             view_permission="gmail.reveal",
             manage_permission="gmail.reveal",
             import_input_template="fake_box/_input.html",
+            import_input_fields=("fake_box",),
             prepare_import=found.prepare_import,
             after_import=found.after_import,
             import_result_template="fake_box/_result.html",
@@ -133,6 +134,7 @@ def test_both_boxes_empty_asks_for_a_line_of_either(client: TestClient, fake_box
 
     assert response.status_code == 422
     assert "Dán ít nhất một dòng proxy hoặc Gmail." in response.text
+    assert fake_box.accounts_at_prepare == []  # refused before any extension runs
 
 
 def test_a_wrong_gmail_box_stops_before_the_extension(

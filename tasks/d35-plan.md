@@ -98,8 +98,11 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
 - Template `_gmail_import_result.html` (mới):
   - khối Proxy: thêm, trùng, lỗi, sống, chết;
   - khối Profile: ghi chú của D34;
-  - bảng email → proxy: 200 dòng đầu, nhãn "mới" khi `proxy_id in new_ids`, "Chưa có proxy".
-  Lấy email và nhãn proxy bằng `get_accounts` / `get_proxies`, mỗi thứ một truy vấn.
+  - bảng email → proxy: tối đa 100 dòng (giới hạn 100 profile mỗi lần nhập của D34), nhãn "mới" khi `proxy_id in new_ids`,
+    "Chưa có proxy"; hiện cả khi ô Proxy trống.
+  `Made` của D34 đã có email; nhãn proxy lấy bằng `get_proxies`, một truy vấn.
+- Chốt ở Task 8: phần gắn khai báo tên ô của nó (`import_input_fields`), route từ chối "cả hai ô trống" **trước** khi gọi
+  `prepare_import`; nhờ vậy `prepare_import` của `profiles` trả giá trị cả khi ô Proxy trống, để bảng vẫn hiện.
 - Ô Proxy là một template riêng (`import_input_template`) để panel đặt nó cạnh ô Gmail (Task 9); ô "Tạo profile" của D34 vẫn ở
   `import_template`.
 
@@ -133,11 +136,11 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
 - [x] Task 5: Ô "Trạng thái của tài khoản mới" (mặc định Đang dùng) và chữ hướng dẫn dấu cách
 - [x] Task 6: Chỗ gắn `prepare_import`, `after_import(prepared)`, `import_result_template`; route nhập thành async
 - [x] Task 7: `profiles`: ô Proxy trong panel nhập, kết quả phần Proxy
-- [ ] Task 8: `profiles`: bảng email → proxy; luồng đủ của Success Criteria 2
+- [x] Task 8: `profiles`: bảng email → proxy; luồng đủ của Success Criteria 2
 
 ### Checkpoint 3: sau Task 5–8
 
-- [ ] Gate xanh; bộ test trên image Linux xanh; Success Criteria 1–6 của spec có test integration tương ứng
+- [x] Gate xanh; Success Criteria 1–6 của spec có test integration tương ứng. Image Linux bỏ qua vì ổ D còn 2,4 GB (như D34)
 
 ### Phase 4: giao diện, tài liệu, bench
 

@@ -279,8 +279,13 @@ def after_import(ctx: ExtContext, added_ids: list[int], values: FormValues) -> l
     chosen, rest = added_ids[:limit], added_ids[limit:]
     with ctx.state.sessionmaker() as db:
         result = autosetup.create_for_gmails(db, ctx.state.settings, ctx.actor, chosen, generator)
-    if isinstance(ctx.prepared, PastedProxies):
-        ctx.prepared.made = result.made  # D35: the result panel shows which proxy each one got
+        if isinstance(ctx.prepared, PastedProxies):  # D35: which proxy each one got
+            ctx.prepared.made = result.made
+            used = {made.proxy_id for made in result.made if made.proxy_id is not None}
+            ctx.prepared.proxy_labels = {
+                proxy.id: " · ".join(filter(None, [proxy.label, proxy.country_code]))
+                for proxy in proxy_service.get_proxies(db, used).values()
+            }
     line = f"Tạo {len(result.made)} profile"
     if result.without_proxy:
         line += f"; {result.without_proxy} profile chưa có proxy (hết proxy sống)"
@@ -299,22 +304,28 @@ def after_import(ctx: ExtContext, added_ids: list[int], values: FormValues) -> l
 
 @dataclass(slots=True)
 class PastedProxies:
-    """What the proxy box of the import panel did; after_import adds what each account got."""
+    """What the proxy box of the import panel did (None: left empty); after_import adds which
+    proxy each new account got, for the result panel."""
 
-    proxies: proxy_service.ImportResult
-    errors: list[tuple[int, str, str]]  # (line no, host:port or "", reason): never a password
+    proxies: proxy_service.ImportResult | None = None
+    errors: list[tuple[int, str, str]] = field(default_factory=list)  # never a password
     made: list[autosetup.Made] = field(default_factory=list)
+    proxy_labels: dict[int, str] = field(default_factory=dict)  # proxy id -> "host:port · US"
+
+    def is_new(self, proxy_id: int | None) -> bool:
+        return self.proxies is not None and proxy_id in self.proxies.new_ids
 
 
 BAD_HOST = "Host không hợp lệ"
 
 
-async def prepare_import(ctx: ExtContext, values: FormValues) -> PastedProxies | None:
+async def prepare_import(ctx: ExtContext, values: FormValues) -> PastedProxies:
     """Store and check the pasted proxies before any account is saved, so the live ones are
-    handed out to the new accounts (D35). None when the box is empty."""
+    handed out to the new accounts (D35). An empty box still gets the table of which proxy each
+    new account got."""
     text = str(values.get("proxy_text", ""))
     if not text.strip():
-        return None
+        return PastedProxies()
     if PROXIES_MANAGE not in ctx.permissions:
         raise HTTPException(status_code=403)  # the box is not offered without it
     try:
@@ -360,6 +371,7 @@ EXTENSION = AccountExtension(
     import_template="profiles/_gmail_import_option.html",
     after_import=after_import,
     import_input_template="profiles/_gmail_import_proxies.html",
+    import_input_fields=("proxy_text",),
     prepare_import=prepare_import,
     import_result_template="profiles/_gmail_import_result.html",
     before_delete=before_delete,
