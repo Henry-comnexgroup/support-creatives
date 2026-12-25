@@ -86,6 +86,7 @@ def test_genkeys_prints_keys_that_settings_accept(capsys: pytest.CaptureFixture[
     )
 
     assert settings.secret_key == lines["SC_SECRET_KEY"]
+    assert len(lines["SC_TOOL_MUSE_TOKEN"]) >= 16  # tool-muse đòi ít nhất 16 ký tự
 
 
 def test_check_reports_problems_and_exit_code(capsys: pytest.CaptureFixture[str]) -> None:
