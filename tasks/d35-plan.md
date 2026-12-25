@@ -132,7 +132,7 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
 
 - [x] Task 5: Ô "Trạng thái của tài khoản mới" (mặc định Đang dùng) và chữ hướng dẫn dấu cách
 - [x] Task 6: Chỗ gắn `prepare_import`, `after_import(prepared)`, `import_result_template`; route nhập thành async
-- [ ] Task 7: `profiles`: ô Proxy trong panel nhập, kết quả phần Proxy
+- [x] Task 7: `profiles`: ô Proxy trong panel nhập, kết quả phần Proxy
 - [ ] Task 8: `profiles`: bảng email → proxy; luồng đủ của Success Criteria 2
 
 ### Checkpoint 3: sau Task 5–8

@@ -1,0 +1,19 @@
+{#- D35: what happened to the pasted proxies (`info` is a PastedProxies). Never a password: bad lines show their number and at most host:port. -#}
+{% set p = info.proxies %}
+<section class="panel-section" data-import-proxies>
+  <h3>Proxy</h3>
+  <dl class="kv-list import-summary">
+    <dt>Thêm mới</dt><dd data-proxies-added="{{ p.added }}"><b>{{ p.added }}</b></dd>
+    <dt>Đã có, kiểm lại</dt><dd data-proxies-duplicates="{{ p.duplicates }}">{{ p.duplicates }}</dd>
+    <dt>Kiểm tra</dt><dd data-proxies-alive="{{ p.alive }}" data-proxies-dead="{{ p.dead }}">{{ p.alive }} sống · {{ p.dead }} lỗi</dd>
+    <dt>Dòng lỗi</dt><dd>{{ info.errors | length }}</dd>
+  </dl>
+  {% if info.errors %}
+  <ul class="import-errors">
+    {% for number, label, reason in info.errors[:200] %}
+    <li><b>Dòng {{ number }}:</b>{% if label %} <code>{{ label }}</code>{% endif %} <span class="muted">{{ reason }}</span></li>
+    {% endfor %}
+  </ul>
+  {% if info.errors | length > 200 %}<p class="muted">… và {{ info.errors | length - 200 }} dòng lỗi khác.</p>{% endif %}
+  {% endif %}
+</section>

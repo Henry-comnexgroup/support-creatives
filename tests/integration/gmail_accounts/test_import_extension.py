@@ -164,8 +164,11 @@ def test_without_the_permission_there_is_no_box_and_it_is_never_read(
     assert "data-fake-result" not in response.text
 
 
-def test_without_any_extension_the_old_empty_message_stays(client: TestClient) -> None:
-    response = client.post("/gmail/import", data={"text": " "})
+def test_without_any_extension_the_old_empty_message_stays(
+    client_with: Callable[..., TestClient],
+) -> None:
+    # gmail.manage alone: no extension (profiles needs profiles.manage) takes a box of its own
+    response = client_with("gmail.view", "gmail.manage").post("/gmail/import", data={"text": " "})
 
     assert response.status_code == 422
     assert "Dán ít nhất một dòng email|mật khẩu." in response.text

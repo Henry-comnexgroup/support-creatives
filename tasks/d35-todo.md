@@ -204,10 +204,10 @@ vẫn được nhập.
 
 **Acceptance criteria:**
 
-- [ ] Chỉ ô Proxy (2 dòng) → 2 proxy thêm và kiểm, 0 Gmail, kết quả có khối Proxy.
-- [ ] Không có `proxies.manage` → không có ô Proxy; gửi `proxy_text` có chữ → 403, không có proxy hay Gmail mới; không có
+- [x] Chỉ ô Proxy (2 dòng) → 2 proxy thêm và kiểm, 0 Gmail, kết quả có khối Proxy.
+- [x] Không có `proxies.manage` → không có ô Proxy; gửi `proxy_text` có chữ → 403, không có proxy hay Gmail mới; không có
       `profiles.manage` → không có ô Proxy, nhập Gmail vẫn được (Success Criteria 5).
-- [ ] Ô Proxy quá 5.000 dòng → 422, không lưu gì; phản hồi không chứa mật khẩu proxy nào (kể cả dòng lỗi).
+- [x] Ô Proxy quá 5.000 dòng → 422, không lưu gì; phản hồi không chứa mật khẩu proxy nào (kể cả dòng lỗi).
 
 **Verification:** `uv run pytest tests/integration/profiles/test_gmail_import_proxies.py -q`; gate xanh.
 
