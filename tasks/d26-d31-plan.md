@@ -129,7 +129,7 @@ ngẫu nhiên ở `127.0.0.1`, không Docker, không cổng công khai; Chromium
 
 ### Phase 3: D28 — xóa hội thoại
 
-- [ ] Task 5: `delete_conversation` và `POST /chat/{id}/delete`
+- [x] Task 5: `delete_conversation` và `POST /chat/{id}/delete`
 - [ ] Task 6: Nút xóa ở đầu khung và ở cột hội thoại; tab khác gặp hội thoại đã xóa
 
 ### Checkpoint 3: D28

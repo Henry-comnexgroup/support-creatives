@@ -147,10 +147,10 @@ và vẫn là của người đó, không thì về `/chat`.
 
 **Acceptance criteria:**
 
-- [ ] Xóa hội thoại của mình có 3 tin, 2 tin kèm tệp → 303; hội thoại, tin, `chat_message_media` của nó không còn; `media_items` và tệp
+- [x] Xóa hội thoại của mình có 3 tin, 2 tin kèm tệp → 303; hội thoại, tin, `chat_message_media` của nó không còn; `media_items` và tệp
   trên volume còn nguyên; hội thoại khác không đổi.
-- [ ] Hội thoại của người khác hoặc không có → 404; không có `chat.use` → 403; thiếu CSRF → 403.
-- [ ] Sau khi xóa: tạo hội thoại cùng tên được; `GET /chat/{id}/messages?after=0` và `POST /chat/{id}/messages` → 404;
+- [x] Hội thoại của người khác hoặc không có → 404; không có `chat.use` → 403; thiếu CSRF → 403.
+- [x] Sau khi xóa: tạo hội thoại cùng tên được; `GET /chat/{id}/messages?after=0` và `POST /chat/{id}/messages` → 404;
   `set_delivery` với tin đã xóa → `ChatNotFoundError`; đích chuyển hướng đúng theo `current`.
 
 **Verification:** `uv run pytest tests/integration/chat/test_delete.py -q`; gate xanh.
