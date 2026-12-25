@@ -69,13 +69,13 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
 
 - Ô "Trạng thái của tài khoản mới" là của `gmail-accounts`: `import_accounts(db, cipher, text, status="active")`; giá trị lạ → 422
   ở panel (không âm thầm đổi).
-- Hai thay đổi trong `AccountExtension` (D34):
-  - thêm `prepare_import(ctx, form) -> Awaitable[Any | None]`, chạy **trước** khi lưu Gmail; trả `None` khi phần của nó trống;
+- Thay đổi trong `AccountExtension` (D34), chốt ở Task 6 sau khi đọc code D34 thật, **không đổi chữ ký** `after_import` của D34:
+  - thêm `prepare_import(ctx, values) -> Awaitable[Any | None]`, chạy **trước** khi lưu Gmail; trả `None` khi phần của nó trống;
     ném `ExtFormError` (422, chưa lưu gì) hoặc lỗi 403;
-  - `after_import` nhận thêm `prepared`; thêm `import_result_template` (rỗng thì hiện ghi chú như D34) render với `info` là giá trị
-    `after_import` trả về.
-  Nếu D34 đã đặt `after_import` trả `list[str]`, Task 6 đổi thành `ImportExtResult(notes, data)` và sửa phần gắn của D34 cùng
-  commit.
+  - thêm `import_input_template` (ô của phần gắn, nhận `ext_values`, `ext_errors`);
+  - thêm `import_result_template`, render với `info` là giá trị `prepare_import` trả về (`ImportResult.sections`);
+  - `ExtContext.prepared`: route đưa giá trị `prepare_import` của phần gắn đó vào `ctx` khi gọi `after_import`; `after_import` được
+    thêm vào chính đối tượng đó những gì phần kết quả cần (bảng email → proxy ở Task 8).
 - Thứ tự trong route `POST /gmail/import` (thành `async def`):
   1. đọc trạng thái;
   2. `parse_many` ô Gmail (quá 5.000 dòng → 422);
@@ -131,7 +131,7 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
 ### Phase 3: panel nhập (cần D34 Task 11–12)
 
 - [x] Task 5: Ô "Trạng thái của tài khoản mới" (mặc định Đang dùng) và chữ hướng dẫn dấu cách
-- [ ] Task 6: Chỗ gắn `prepare_import`, `after_import(prepared)`, `import_result_template`; route nhập thành async
+- [x] Task 6: Chỗ gắn `prepare_import`, `after_import(prepared)`, `import_result_template`; route nhập thành async
 - [ ] Task 7: `profiles`: ô Proxy trong panel nhập, kết quả phần Proxy
 - [ ] Task 8: `profiles`: bảng email → proxy; luồng đủ của Success Criteria 2
 

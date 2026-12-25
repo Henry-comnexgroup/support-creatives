@@ -13,7 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.db import DbSession
 from app.modules.gmail_accounts.models import STATUS_LABELS, STATUSES, GmailAccount
-from app.modules.gmail_accounts.parsing import AccountLineError
+from app.modules.gmail_accounts.parsing import AccountLineError, parse_many
 from app.modules.gmail_accounts.permissions import GMAIL_MANAGE, GMAIL_REVEAL, GMAIL_VIEW
 from app.modules.gmail_accounts.service import (
     IMPORT_STATUS,
@@ -470,8 +470,10 @@ def _import_panel(
     status_code: int = 200,
     ext_values: Mapping[str, Any] | None = None,
     status: str = IMPORT_STATUS,
+    ext_errors: Mapping[str, str] | None = None,
 ) -> HTMLResponse:
     permissions = _permissions(request)
+    active = [ext for ext in extensions() if ext.manage_permission in permissions]
     return render(
         request,
         "gmail/_import_panel.html",
@@ -480,11 +482,9 @@ def _import_panel(
         error=error,
         status=status,
         status_options=STATUS_OPTIONS[1:],
-        ext_imports=[
-            ext
-            for ext in extensions()
-            if ext.import_template and ext.manage_permission in permissions
-        ],
+        ext_inputs=[ext for ext in active if ext.import_input_template],
+        ext_errors=ext_errors if ext_errors is not None else {},
+        ext_imports=[ext for ext in active if ext.import_template],
         ext_values=ext_values if ext_values is not None else {},
     )
 
@@ -494,44 +494,84 @@ def import_panel(request: Request, _user: CanManage) -> HTMLResponse:
     return _import_panel(request, "", None)
 
 
+EMPTY_PASTE = "Dán ít nhất một dòng email|mật khẩu."
+EMPTY_BOXES = "Dán ít nhất một dòng proxy hoặc Gmail."  # D35: an extension's box counts too
+
+
 @router.post("/import", response_class=HTMLResponse)
 async def import_submit(
     request: Request, user: CanManage, text: FormStr = "", status: FormStr = IMPORT_STATUS
 ) -> Response:
-    """Add the pasted accounts with the chosen status (D35), then let each extension act on the
-    new ones (D34)."""
+    """Add the pasted accounts with the chosen status, then let each extension act on the new ones.
+
+    In order (D35): the Gmail box and the status are checked; each extension reads its own box
+    (`prepare_import`, before any account is saved: profiles stores and checks the pasted proxies
+    there); the accounts are saved; `after_import` (D34) gets the new ones.
+    """
     state = request.app.state
     raw = await request.form()
     values = {key: value for key, value in raw.items() if key != "text"}
-    if not text.strip():
-        return _import_panel(
-            request, text, "Dán ít nhất một dòng email|mật khẩu.", 422, values, status
-        )
     ctx = ExtContext(state=state, actor=user, permissions=_permissions(request))
+    active = [ext for ext in extensions() if ext.manage_permission in ctx.permissions]
 
-    def run() -> ImportResult | str:
-        with state.sessionmaker() as db:
-            try:
+    def refuse(message: str | None, ext_errors: Mapping[str, str] | None = None) -> HTMLResponse:
+        return _import_panel(request, text, message, 422, values, status, ext_errors)
+
+    if status not in STATUSES:
+        return refuse("Trạng thái không hợp lệ.")
+    if text.strip():
+        try:
+            parse_many(text)  # only the line limit can refuse the whole paste
+        except AccountLineError as error:
+            return refuse(str(error))
+
+    prepared: dict[int, Any] = {}
+    ext_errors: dict[str, str] = {}
+    for index, ext in enumerate(active):
+        if ext.prepare_import is None:
+            continue
+        try:
+            value = await ext.prepare_import(ctx, values)
+        except ExtFormError as error:
+            ext_errors |= error.errors
+            continue
+        if value is not None:
+            prepared[index] = value
+    if ext_errors:
+        return refuse(None, ext_errors)
+    if not text.strip() and not prepared:
+        takes_more = any(ext.prepare_import is not None for ext in active)
+        return refuse(EMPTY_BOXES if takes_more else EMPTY_PASTE)
+
+    def run() -> ImportResult:
+        result = ImportResult()
+        if text.strip():
+            with state.sessionmaker() as db:
                 result = import_accounts(db, state.cipher, text, status)
-            except (AccountLineError, GmailActionError) as error:
-                return error.message if isinstance(error, GmailActionError) else str(error)
         if result.added_ids:
-            for ext in extensions():
-                if ext.after_import is None or ext.manage_permission not in ctx.permissions:
+            for index, ext in enumerate(active):
+                if ext.after_import is None:
                     continue
+                ext_ctx = replace(ctx, prepared=prepared.get(index))
                 try:
-                    result.notes.extend(ext.after_import(ctx, result.added_ids, values))
+                    result.notes.extend(ext.after_import(ext_ctx, result.added_ids, values))
                 except Exception:  # the accounts are saved; say the rest did not finish
                     logger.exception("An extension failed after importing Gmail accounts")
                     result.notes.append(EXT_FAILED.text)
+        result.sections = [
+            (ext.import_result_template, prepared[index])
+            for index, ext in enumerate(active)
+            if index in prepared and ext.import_result_template
+        ]
         return result
 
     found = await run_in_threadpool(run)
-    if isinstance(found, str):
-        return _import_panel(request, text, found, 422, values, status)
     response = render(request, "gmail/_import_result.html", result=found)
-    message = f"Đã thêm {found.added} tài khoản."
-    return hx_toast(response, message, "success" if found.added else "info", extra=CHANGED)
+    if text.strip():
+        message, tone = f"Đã thêm {found.added} tài khoản.", "success" if found.added else "info"
+    else:
+        message, tone = "Đã nhập xong.", "success"
+    return hx_toast(response, message, tone, extra=CHANGED)
 
 
 # ---------- several rows at once ----------

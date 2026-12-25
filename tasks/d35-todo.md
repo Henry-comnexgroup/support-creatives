@@ -162,21 +162,20 @@ Form thêm một Gmail không đổi.
 **Mô tả:** Đọc `AccountExtension` của D34 thật rồi thêm:
 
 - `prepare_import` (async, trước khi lưu Gmail; `None` khi phần của nó trống; `ExtFormError` → 422; 403 đi thẳng);
-- tham số `prepared` cho `after_import`;
+- `ExtContext.prepared` để `after_import` nhận giá trị đó (chốt lúc làm: không đổi chữ ký `after_import` của D34);
 - `import_input_template` (ô nhập đặt cạnh ô Gmail);
-- `import_result_template` (render với `info` = giá trị `after_import` trả).
+- `import_result_template` (render với `info` = giá trị `prepare_import` trả; `after_import` được thêm vào đó).
 
 `POST /gmail/import` thành `async def` theo thứ tự ở plan (trạng thái → đọc ô Gmail → `prepare_import` → kiểm "cả hai trống" → lưu
-Gmail trong threadpool → `after_import`). Nếu `after_import` của D34 trả `list[str]` thì đổi sang `ImportExtResult(notes, data)` và sửa
-phần gắn của `profiles` cùng commit.
+Gmail trong threadpool → `after_import`). `after_import` của D34 vẫn trả `list[str]`, phần gắn của `profiles` không phải sửa.
 
 **Acceptance criteria:**
 
-- [ ] Phần gắn giả: `prepare_import` chạy trước khi có Gmail trong database; `ExtFormError` → 422 và không có Gmail; giá trị trả về
+- [x] Phần gắn giả: `prepare_import` chạy trước khi có Gmail trong database; `ExtFormError` → 422 và không có Gmail; giá trị trả về
       tới đúng `after_import`; `import_result_template` hiện trong bảng kết quả.
-- [ ] Ô Gmail trống, `prepare_import` trả `None` → 422 "Dán ít nhất một dòng proxy hoặc Gmail."; ô Gmail trống, `prepare_import` có
+- [x] Ô Gmail trống, `prepare_import` trả `None` → 422 "Dán ít nhất một dòng proxy hoặc Gmail."; ô Gmail trống, `prepare_import` có
       dữ liệu → 200, 0 Gmail; không có phần gắn → câu 422 cũ.
-- [ ] Người không có `manage_permission` của phần gắn → `prepare_import` không chạy; test nhập của D34 xanh.
+- [x] Người không có `manage_permission` của phần gắn → `prepare_import` không chạy; test nhập của D34 xanh.
 
 **Verification:** `uv run pytest tests/integration/gmail_accounts tests/integration/profiles -q`; gate xanh.
 

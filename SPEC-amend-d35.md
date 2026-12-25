@@ -117,10 +117,11 @@ Ranh giới giữ như D34: `gmail-accounts` không import `profiles` hay `proxi
 @dataclass(frozen=True, slots=True)
 class AccountExtension:
     ...
-    prepare_import: Callable[[ExtContext, FormData], Awaitable[Any]] | None = None
+    import_input_template: str = ""  # ô của phần gắn, cạnh ô Gmail
+    prepare_import: Callable[[ExtContext, FormValues], Awaitable[Any]] | None = None
     # đọc và kiểm tra phần của nó (ô Proxy); ném ExtFormError để trả 422 mà chưa lưu gì;
-    # giá trị trả về được đưa lại cho after_import
-    after_import: Callable[[ExtContext, list[int], FormData, Any], list[str]]   # D34, thêm tham số `prepared`
+    # giá trị trả về tới after_import (D34, chữ ký giữ nguyên) qua ctx.prepared
+    import_result_template: str = ""  # phần kết quả, nhận giá trị đó làm `info`
 
 def import_accounts(db, cipher, text, status="active") -> ImportResult: ...   # trạng thái do panel chọn
 
@@ -154,7 +155,7 @@ SC_BASE_URL=http://localhost:8000 uv run pytest e2e/test_gmail.py   # e2e trên 
 
 ```
 app/modules/gmail_accounts/parsing.py         → dấu cách làm dấu ngăn
-app/modules/gmail_accounts/service.py         → import_accounts(status=...), prepare_import, after_import nhận `prepared`
+app/modules/gmail_accounts/service.py         → import_accounts(status=...), prepare_import, ExtContext.prepared
 app/modules/gmail_accounts/routes.py          → đọc trạng thái, gọi prepare_import (route nhập thành async)
 app/modules/gmail_accounts/templates/gmail/{_import_panel,_import_result}.html
 app/modules/proxies/service.py                → import_and_check (chuyển _resolve_auto từ routes sang, lưu kết quả kiểm)

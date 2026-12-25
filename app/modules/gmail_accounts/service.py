@@ -75,6 +75,8 @@ class ImportResult:
     errors: list[tuple[int, str, str]] = field(default_factory=list)
     added_ids: list[int] = field(default_factory=list)  # the new accounts, in line order
     notes: list[str] = field(default_factory=list)  # what extensions did with them (D34)
+    # (template, its extension's prepared value): extensions' parts of the result panel (D35)
+    sections: list[tuple[str, Any]] = field(default_factory=list)
 
 
 # ---------- usage by other modules ----------
@@ -136,6 +138,7 @@ class ExtContext:
     state: Any
     actor: User
     permissions: frozenset[str]
+    prepared: Any = None  # D35: what this extension's prepare_import returned, for after_import
 
 
 class ExtFormError(Exception):
@@ -164,6 +167,7 @@ FormValues = Mapping[str, Any]
 Prepare = Callable[[ExtContext, FormValues], Awaitable[Any]]
 AfterCreate = Callable[[ExtContext, CreatedAccount, Any], Awaitable[list[ExtNote]]]
 AfterImport = Callable[[ExtContext, list[int], FormValues], list[str]]
+PrepareImport = Callable[[ExtContext, FormValues], Awaitable[Any]]
 BeforeDelete = Callable[[ExtContext, Session, GmailAccount], DeletePlan]
 
 
@@ -194,6 +198,13 @@ class AccountExtension:
     # new accounts' ids; it returns lines for the result panel (runs in the threadpool)
     import_template: str = ""
     after_import: AfterImport | None = None
+    # D35, a box of its own beside the Gmail box (template gets `ext_values`, `ext_errors`):
+    # `prepare_import` reads it before any account is saved and returns None when it is empty;
+    # ExtFormError refuses the paste with nothing saved. A value it returns reaches
+    # `after_import` as `ctx.prepared` and `import_result_template` as `info`.
+    import_input_template: str = ""
+    prepare_import: PrepareImport | None = None
+    import_result_template: str = ""
     # deleting (holders of its manage permission): its plan for each account, and a sentence
     # added to the bulk delete confirmation
     before_delete: BeforeDelete | None = None
