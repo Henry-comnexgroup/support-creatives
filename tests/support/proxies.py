@@ -98,7 +98,9 @@ def _relay(a: socket.socket, b: socket.socket) -> None:
     other.join(timeout=5)
 
 
-def _socks_handler(credentials: tuple[str, str] | None) -> type[socketserver.BaseRequestHandler]:
+def _socks_handler(
+    credentials: tuple[str, str] | None, seen: list[str] | None = None
+) -> type[socketserver.BaseRequestHandler]:
     class Handler(socketserver.BaseRequestHandler):
         def _read(self, n: int) -> bytes:
             data = b""
@@ -139,6 +141,8 @@ def _socks_handler(credentials: tuple[str, str] | None) -> type[socketserver.Bas
             else:
                 host = socket.inet_ntop(socket.AF_INET6, self._read(16))
             (port,) = struct.unpack("!H", self._read(2))
+            if seen is not None:  # how the client named the target: domain (atyp 3) or address
+                seen.append(f"{'domain' if atyp == 3 else 'address'} {host}:{port}")
             if command != 1:
                 self.request.sendall(b"\x05\x07\x00\x01" + b"\x00" * 6)
                 return
@@ -188,8 +192,11 @@ def http_proxy(
 
 def socks5_proxy(
     credentials: tuple[str, str] | None = None,
+    seen: list[str] | None = None,
 ) -> contextlib.AbstractContextManager[int]:
-    return _serving(_ThreadingTCP(("127.0.0.1", 0), _socks_handler(credentials)))
+    """A SOCKS5 proxy (CONNECT only); `credentials` makes it require that login (RFC 1929).
+    `seen` collects each CONNECT target as "domain host:port" or "address ip:port"."""
+    return _serving(_ThreadingTCP(("127.0.0.1", 0), _socks_handler(credentials, seen)))
 
 
 @contextlib.contextmanager

@@ -57,6 +57,20 @@ class Launcher(Protocol):
     async def launch(self, options: dict) -> Handle: ...
 
 
+def socks5_auth_script(proxy: dict | None) -> str | None:
+    """The init script that hands a SOCKS5 proxy's login to Juggler (D23), or None.
+
+    Firefox through Playwright never sends a SOCKS5 username/password by itself. Juggler takes
+    them from a `camoufoxProxyAuth:` init script (and drops it, so no page sees it); Camoucat adds
+    that script for new_context() only, not for the persistent context this app opens.
+    None for any other proxy (http, https, SOCKS5 without a login) or no proxy.
+    """
+    from camoucore.camoucat.ip import proxy_auth_init_script, socks5_auth
+
+    _bare, auth = socks5_auth(proxy or None)
+    return proxy_auth_init_script(auth) if auth else None
+
+
 class ContextHandle:
     """A `Handle` over a Playwright `BrowserContext`.
 
@@ -145,6 +159,7 @@ class CamoucatLauncher:
             raise LaunchError("Trình duyệt chưa sẵn sàng (launcher chưa start)")
         proxy = options.get("proxy") or {}
         secrets = [str(proxy.get("username") or ""), str(proxy.get("password") or "")]
+        auth_script = socks5_auth_script(proxy)
         try:
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter("always")
@@ -155,4 +170,13 @@ class CamoucatLauncher:
         for item in caught:
             if issubclass(item.category, LeakWarning):
                 logger.warning("Camoucat LeakWarning: %s", item.message)
+        if auth_script is not None:
+            try:
+                await context.add_init_script(script=auth_script)
+            except Exception as error:
+                with contextlib.suppress(Exception):
+                    await context.close()
+                raise LaunchError(
+                    f"Không gắn được mật khẩu cho proxy SOCKS5: {error}", secrets=secrets
+                ) from None
         return ContextHandle(context)
