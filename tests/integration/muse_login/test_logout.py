@@ -37,7 +37,7 @@ def test_logout_drops_the_cookies_and_closes_what_it_opened(
 
     service.logout(muse_app, muse.gmail_id, on_stage=stages.append)
 
-    assert logged_in.clicks() == ["settings.settings", "logout.logout"]
+    assert logged_in.clicks() == ["settings.settings", "settings.menu_settings", "logout.logout"]
     assert stages == ["Đang đăng xuất Muse của a@gmail.com"]
     saved = row(muse_app, muse.gmail_id)
     assert saved is not None and (saved.state, saved.cookies, saved.cookies_at) == (

@@ -257,8 +257,9 @@ Module `muse-login` (D32, `SPEC-muse-login.md`) giữ phiên muse.ai của từn
   `login.button_continue`, `login.use_password`, `input.password`, `login.password_confirm`, `login.error_login`, rồi lưu cookie
   đã mã hóa (bảng `muse_accounts`). Đã đăng nhập sẵn thì chỉ lưu cookie mới. Đăng nhập lỗi không làm hỏng việc mở.
 - **Đăng xuất và reset agent** là hàm để luồng tự động gọi sau này, chưa có nút. Cả hai chỉ chạy khi trình duyệt đang đăng nhập
-  Muse, theo các mã `settings.settings`, `logout.logout`, `settings.data_controls`, `settings.reset_muse`,
-  `settings.input_agent_name`, `settings.button_reset`. Không thấy phần tử thì lỗi nêu mã XPath, để sửa giá trị ở trang XPath.
+  Muse, theo các mã `settings.settings`, `settings.menu_settings`, `logout.logout`, `settings.data_controls`,
+  `settings.reset_muse`, `settings.input_agent_name`, `settings.button_reset`. Không thấy phần tử thì lỗi nêu mã XPath, để sửa
+  giá trị ở trang XPath.
 - **Thử trên bench** (profile của Gmail phải đang tắt trên trang profile):
 
   ```
