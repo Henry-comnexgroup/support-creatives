@@ -85,7 +85,7 @@ Một session làm tuần tự, không cần worker.
 
 ### Phase B: Chỗ gắn cho module sau
 
-- [ ] Task 13: `Handle.context`, `FakeContext`/`FakePage`, `submit_on`, `ProfileNotRunning`/`ProfileClosed`
+- [x] Task 13: `Handle.context`, `FakeContext`/`FakePage`, `submit_on`, `ProfileNotRunning`/`ProfileClosed`
 - [ ] Task 14: `wait_running`
 - [ ] Task 15: Test Linux: `submit_on` đọc tiêu đề trang tạm bằng Camoucat thật
 

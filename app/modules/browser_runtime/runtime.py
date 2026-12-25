@@ -2,6 +2,9 @@
 
 Routes (and `service`) call the thread-safe methods; everything that touches a `Handle` runs on the
 runtime's own asyncio loop. Options (which hold the proxy password) are never logged.
+
+Later modules run their own work on a running browser with `submit_on` (D20): one action at a time
+per profile, cancelled when the browser closes.
 """
 
 import asyncio
@@ -41,6 +44,22 @@ class RunState:
 
 Prepare = Callable[[], Awaitable[PreparedOpen]]
 OnOpened = Callable[[], Awaitable[None]]
+
+
+class ProfileNotRunning(Exception):  # noqa: N818 - the name the spec gives the contract
+    """The profile has no running browser (never opened, still opening, failed or closed)."""
+
+    def __init__(self, profile_id: int) -> None:
+        super().__init__(f"Trình duyệt của profile {profile_id} không chạy")
+        self.profile_id = profile_id
+
+
+class ProfileClosed(Exception):  # noqa: N818 - the name the spec gives the contract
+    """The browser closed (Tắt, its window, app shutdown) while the action ran or waited."""
+
+    def __init__(self, profile_id: int) -> None:
+        super().__init__(f"Trình duyệt của profile {profile_id} đã tắt khi việc đang chạy")
+        self.profile_id = profile_id
 
 
 def _now() -> datetime:
@@ -91,6 +110,10 @@ class BrowserRuntime:
         self._semaphore = asyncio.Semaphore(1)  # replaced inside the loop thread by _startup
         self._accepting = False
         self._close_timeout = 10.0
+        # Loop thread only: actions per profile, their locks, the ones a close cancelled.
+        self._action_tasks: dict[int, set[asyncio.Task]] = {}
+        self._action_locks: dict[int, asyncio.Lock] = {}
+        self._closing_actions: set[asyncio.Task] = set()
 
     # ----- life cycle -----
 
@@ -141,6 +164,7 @@ class BrowserRuntime:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        await asyncio.gather(*(self._cancel_actions(pid) for pid in list(self._action_tasks)))
         with self._lock:
             handles = list(self._handles.items())
         await asyncio.gather(*(self._close_handle(pid, h, timeout_each) for pid, h in handles))
@@ -257,6 +281,9 @@ class BrowserRuntime:
             logger.warning("Browser of profile %s was closed from its window", profile_id)
         else:
             logger.warning("Browser of profile %s stopped unexpectedly", profile_id)
+        loop = self._loop
+        if loop is not None:  # may be called from any thread
+            asyncio.run_coroutine_threadsafe(self._cancel_actions(profile_id), loop)
 
     # ----- close -----
 
@@ -271,6 +298,7 @@ class BrowserRuntime:
         return True
 
     async def _close_and_forget(self, profile_id: int, handle: Handle) -> None:
+        await self._cancel_actions(profile_id)
         await self._close_handle(profile_id, handle, self._close_timeout)
         with self._lock:
             if self._handles.get(profile_id) is handle:
@@ -286,6 +314,70 @@ class BrowserRuntime:
             )
         except Exception:
             logger.exception("Closing browser of profile %s failed", profile_id)
+
+    # ----- actions of other modules (D20) -----
+
+    def submit_on[T](
+        self, profile_id: int, action: Callable[[Any], Awaitable[T]], timeout: float = 120
+    ) -> Future[T]:
+        """Run `action(context)` on the running browser of `profile_id`; the result comes back
+        through the returned Future.
+
+        One action at a time per profile (the wait counts towards `timeout`). Past `timeout`:
+        `TimeoutError`, the browser stays open. The browser closing: `ProfileClosed`.
+        Raises `ProfileNotRunning` at once when the profile has no running browser.
+        """
+        handle = self._running_handle(profile_id)
+        if handle is None or self._loop is None or not self._accepting:
+            raise ProfileNotRunning(profile_id)
+        return self._submit(self._run_action(profile_id, handle, action, timeout))
+
+    async def _run_action[T](
+        self,
+        profile_id: int,
+        handle: Handle,
+        action: Callable[[Any], Awaitable[T]],
+        timeout: float,
+    ) -> T:
+        task = asyncio.current_task()
+        if task is None:  # pragma: no cover - run_coroutine_threadsafe always wraps it in a task
+            raise RuntimeError("an action must run inside a task")
+        self._action_tasks.setdefault(profile_id, set()).add(task)
+        try:
+            async with asyncio.timeout(timeout):
+                lock = self._action_locks.setdefault(profile_id, asyncio.Lock())
+                async with lock:
+                    if self._running_handle(profile_id) is not handle:
+                        raise ProfileClosed(profile_id)
+                    return await action(handle.context)
+        except asyncio.CancelledError:
+            if task in self._closing_actions:
+                raise ProfileClosed(profile_id) from None
+            raise
+        except (TimeoutError, ProfileClosed):
+            raise
+        except Exception as error:
+            if self._running_handle(profile_id) is not handle:  # it failed because the browser went
+                raise ProfileClosed(profile_id) from error
+            logger.exception("Action on browser of profile %s failed", profile_id)
+            raise
+        finally:
+            tasks = self._action_tasks.get(profile_id)
+            if tasks is not None:
+                tasks.discard(task)
+                if not tasks:
+                    del self._action_tasks[profile_id]
+            self._closing_actions.discard(task)
+
+    async def _cancel_actions(self, profile_id: int) -> None:
+        """Cancel the running and waiting actions of a profile and wait for them to stop."""
+        tasks = set(self._action_tasks.get(profile_id, ()))
+        for task in tasks:
+            self._closing_actions.add(task)
+            task.cancel()
+        if tasks:
+            await asyncio.wait(tasks, timeout=self._close_timeout)
+        self._action_locks.pop(profile_id, None)
 
     # ----- queries -----
 

@@ -21,6 +21,56 @@ class FakeLaunchSpec:
     proxy: dict | None = None
 
 
+class FakeLocator:
+    """What `page.locator(selector)` returns: records clicks and fills on its page, no DOM."""
+
+    def __init__(self, page: "FakePage", selector: str) -> None:
+        self.page = page
+        self.selector = selector
+
+    async def click(self, **_: object) -> None:
+        self.page.actions.append(("click", self.selector, None))
+
+    async def fill(self, value: str, **_: object) -> None:
+        self.page.actions.append(("fill", self.selector, value))
+
+
+class FakePage:
+    """A tab: `goto` records the url and waits `context.goto_delay`; titles come from context."""
+
+    def __init__(self, context: "FakeContext") -> None:
+        self.context = context
+        self.url = "about:blank"
+        self.visited: list[str] = []
+        self.actions: list[tuple[str, str, str | None]] = []
+
+    async def goto(self, url: str, **_: object) -> None:
+        self.url = url
+        self.visited.append(url)
+        if self.context.goto_delay:
+            await asyncio.sleep(self.context.goto_delay)
+
+    async def title(self) -> str:
+        return self.context.titles.get(self.url, "")
+
+    def locator(self, selector: str) -> FakeLocator:
+        return FakeLocator(self, selector)
+
+
+class FakeContext:
+    """The part of Playwright's `BrowserContext` that browser modules use in tests (D20)."""
+
+    def __init__(self, titles: dict[str, str] | None = None, goto_delay: float = 0) -> None:
+        self.titles = dict(titles or {})
+        self.goto_delay = goto_delay
+        self.pages: list[FakePage] = [FakePage(self)]  # a new browser opens with one blank tab
+
+    async def new_page(self) -> FakePage:
+        page = FakePage(self)
+        self.pages.append(page)
+        return page
+
+
 class FakeHandle:
     def __init__(
         self,
@@ -29,7 +79,9 @@ class FakeHandle:
         title: str = "",
         hang_on_close: bool = False,
         launcher: "FakeLauncher | None" = None,
+        context: FakeContext | None = None,
     ) -> None:
+        self.context = context if context is not None else FakeContext()
         self.url = url
         self.title = title
         self.hang_on_close = hang_on_close
@@ -80,7 +132,11 @@ class FakeLauncher:
         failures: dict[int, Exception] | None = None,
         fail_when: Callable[[dict], Exception | None] | None = None,
         hang_on_close: bool = False,
+        titles: dict[str, str] | None = None,
+        goto_delay: float = 0,
     ) -> None:
+        self.titles = titles or {}
+        self.goto_delay = goto_delay
         self.delay = delay
         self.failures = failures or {}
         self.fail_when = fail_when
@@ -117,7 +173,11 @@ class FakeLauncher:
             )
             if error is not None:
                 raise error
-            handle = FakeHandle(hang_on_close=self.hang_on_close, launcher=self)
+            handle = FakeHandle(
+                hang_on_close=self.hang_on_close,
+                launcher=self,
+                context=FakeContext(self.titles, self.goto_delay),
+            )
             self.handles.append(handle)
             self.running += 1
             return handle

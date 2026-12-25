@@ -33,6 +33,9 @@ class LaunchError(Exception):
 class Handle(Protocol):
     """One open browser."""
 
+    context: Any
+    """Playwright's `BrowserContext` of this browser; `submit_on` hands it to actions (D20)."""
+
     async def close(self) -> None: ...
 
     async def screenshot(self) -> bytes: ...

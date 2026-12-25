@@ -16,6 +16,8 @@ from app.modules.browser_runtime import resources
 from app.modules.browser_runtime.launcher import Launcher, LaunchError
 from app.modules.browser_runtime.options import camoucat_options
 from app.modules.browser_runtime.runtime import BrowserRuntime, PreparedOpen
+from app.modules.browser_runtime.runtime import ProfileClosed as ProfileClosed  # for modules (D20)
+from app.modules.browser_runtime.runtime import ProfileNotRunning as ProfileNotRunning
 from app.modules.profiles import service as profiles
 from app.modules.proxies import service as proxies
 from app.modules.proxies.checker import CheckResult, check

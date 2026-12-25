@@ -110,15 +110,15 @@ một dòng.
 
 **Acceptance criteria:**
 
-- [ ] `action` nhận đúng context của profile và kết quả về qua `Future.result()`.
-- [ ] Profile chưa mở, đang mở, hay "Không mở được" → `ProfileNotRunning` ngay, không có task nào được tạo.
-- [ ] Hai `action` cùng profile: cái thứ hai chỉ bắt đầu sau khi cái đầu xong. Hai profile khác nhau: chạy chồng lên nhau.
-- [ ] `action` treo quá `timeout` → `TimeoutError`; profile vẫn "Đang chạy"; `action` tiếp theo chạy được.
-- [ ] Tắt khi `action` đang chạy, và khi `action` đang chờ khóa → cả hai nhận `ProfileClosed`; `Handle.close` chỉ chạy sau khi
+- [x] `action` nhận đúng context của profile và kết quả về qua `Future.result()`.
+- [x] Profile chưa mở, đang mở, hay "Không mở được" → `ProfileNotRunning` ngay, không có task nào được tạo.
+- [x] Hai `action` cùng profile: cái thứ hai chỉ bắt đầu sau khi cái đầu xong. Hai profile khác nhau: chạy chồng lên nhau.
+- [x] `action` treo quá `timeout` → `TimeoutError`; profile vẫn "Đang chạy"; `action` tiếp theo chạy được.
+- [x] Tắt khi `action` đang chạy, và khi `action` đang chờ khóa → cả hai nhận `ProfileClosed`; `Handle.close` chỉ chạy sau khi
   `action` đã hủy.
-- [ ] Người dùng đóng cửa sổ (`simulate_closed`) khi `action` đang chạy → `ProfileClosed`.
-- [ ] `action` raise `ValueError` → `Future` báo `ValueError`, log có id profile, profile vẫn "Đang chạy".
-- [ ] `shutdown` khi có `action` treo → `action` bị hủy, mọi trình duyệt giả được đóng, không treo quá `timeout_each`.
+- [x] Người dùng đóng cửa sổ (`simulate_closed`) khi `action` đang chạy → `ProfileClosed`.
+- [x] `action` raise `ValueError` → `Future` báo `ValueError`, log có id profile, profile vẫn "Đang chạy".
+- [x] `shutdown` khi có `action` treo → `action` bị hủy, mọi trình duyệt giả được đóng, không treo quá `timeout_each`.
 
 **Verification:** `uv run pytest tests/unit/browser_runtime/test_runtime_actions.py`, gate xanh.
 
