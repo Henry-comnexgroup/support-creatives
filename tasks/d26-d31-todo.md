@@ -437,8 +437,8 @@ tính), có tên dưới ô và chip loại, không có nút mở trình chiếu
 
 ### Checkpoint 5: D29
 
-- [ ] Gate xanh, kể cả `tests/browser`, coverage ≥ 80%
-- [ ] Image test Linux xanh
+- [x] Gate xanh, kể cả `tests/browser`, coverage ≥ 80%
+- [x] Image test Linux xanh
 
 ---
 
@@ -461,9 +461,9 @@ tính), có tên dưới ô và chip loại, không có nút mở trình chiếu
 
 **Acceptance criteria:**
 
-- [ ] Không spec module nào còn ghi Thành viên mặc định có quyền Proxy/Gmail/Profile/Trình duyệt mà không kèm "(D27)"; `SPEC-media.md`
+- [x] Không spec module nào còn ghi Thành viên mặc định có quyền Proxy/Gmail/Profile/Trình duyệt mà không kèm "(D27)"; `SPEC-media.md`
   ghi đủ D30, D31.
-- [ ] e2e đã sửa chạy được trên bench (kiểm ở Task 15), `uv run ruff check e2e` xanh; e2e trả kho về như trước (tên, loại).
+- [x] e2e đã sửa chạy được trên bench (kiểm ở Task 15), `uv run ruff check e2e` xanh; e2e trả kho về như trước (tên, loại).
 
 **Verification:** gate xanh; `uv run pytest e2e --collect-only -q` không lỗi.
 

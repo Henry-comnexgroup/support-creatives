@@ -4,6 +4,11 @@ Module id: `media` (xem `CAPABILITY-MAP.md`, D24). Phụ thuộc: `identity`. Mo
 Trạng thái: **đã duyệt** ngày 2026-12-25 (D24; số D21 đã thuộc sniffing): bản đồ module, Q1–Q6 theo đề xuất, giả định 4 và 6 theo câu trả lời của người
 dùng, hai câu hỏi mở theo đề xuất.
 
+Sửa đổi (`SPEC-amend-d26-d31.md`, đã duyệt 2026-12-25): **D26** bỏ dòng nhắc dưới tiêu đề, số liệu sang hàng lọc; **D29**
+modal "Thêm ảnh, video" là thành phần dùng chung của media (`Media.openPicker`, `GET /media/picker`); **D30** loại do người
+dùng gắn (bảng `media_types`, mỗi tệp tối đa một loại) và lọc theo loại, nguồn; **D31** tên tệp luôn hiện dưới ô, đổi được
+(cột `name`, `original_name` giữ tên lúc tải lên, tải về theo `name`), quyền `media.manage`. Migration `0011`.
+
 Quy ước chung theo `SPEC-core.md`; quyền, đăng nhập, CSRF theo `SPEC-identity.md`. Spec này chỉ ghi phần riêng của `media`.
 
 ## Objective
@@ -67,7 +72,7 @@ Một kho chung giữ mọi ảnh và video app nhận được: người dùng 
 7. **Xem được trong trình duyệt:** ảnh JPEG, PNG, GIF, WebP, BMP, AVIF; video MP4, WebM, MOV (khi trình duyệt phát được). Video
    phát qua HTTP Range nên tua được. Định dạng khác chỉ tải về.
 8. **Kho dùng chung** (Q2): ai có `media.view` thấy mọi tệp trong kho, kể cả tệp gửi trong hội thoại riêng của người khác.
-   Trang kho ghi rõ điều này dưới tiêu đề.
+   Trang kho ghi rõ điều này dưới tiêu đề (bỏ từ D26).
 9. **Không xóa** (Q5). Khi làm xóa ở bản sau thì chỉ xóa được tệp chưa nằm trong tin nhắn nào (hàm đếm do `chat` đăng ký, như
    `proxies` và `gmail-accounts` đang làm).
 10. **Tên gốc:**
@@ -83,6 +88,7 @@ Một kho chung giữ mọi ảnh và video app nhận được: người dùng 
 |---|---|---|
 | `media.view` | Xem trang kho, ảnh đại diện, mở xem và tải tệp gốc | `member` (và `admin`) |
 | `media.upload` | Tải tệp lên kho, gửi ảnh đại diện | `member` (và `admin`) |
+| `media.manage` | (D31) Đổi tên tệp, gắn loại cho tệp, thêm/sửa/xóa loại | `member` (và `admin`) |
 
 ## Dữ liệu (migration `00NN_media`)
 
@@ -154,8 +160,9 @@ Trang gọi tự quyết kích thước ô; macro chỉ lo nội dung.
 
 Menu "Kho media" trong nhóm chính (`order=50`, sau "Chat"; icon `image` thêm mới), cần `media.view`.
 
-- **Đầu trang:** tiêu đề, "1.234 tệp · 12,3 GB", dòng nhắc "Kho dùng chung: ai có quyền xem kho đều thấy các tệp này."
-- **Lọc:** nhóm nút Tất cả / Ảnh / Video; ô tìm theo tên gốc (không dấu, không phân biệt hoa thường); mới nhất trước.
+- **Đầu trang:** tiêu đề; nút "Loại" (D30, cần `media.manage`). Số liệu "1.234 tệp · 12,3 GB" nằm ở hàng lọc (D26).
+- **Lọc:** nhóm nút Tất cả / Ảnh / Video; (D30) ô chọn Loại và Nguồn; ô tìm theo tên (không dấu, không phân biệt hoa thường;
+  từ D31 là tên hiện tại); mới nhất trước.
 - **Lưới:** ô vuông khoảng 160 px, tự giãn theo bề rộng; 60 ô mỗi trang, phân trang như các bảng khác.
 - **Mỗi ô:** `media_thumb`; rê chuột thấy tên gốc và dung lượng.
 - **Bấm ô:** trình chiếu trên toàn bộ kết quả của bộ lọc (không chỉ trang đang xem).

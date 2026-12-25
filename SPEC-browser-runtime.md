@@ -166,7 +166,7 @@ chạy (cần khi chạy ngầm, hoặc khi mở app từ máy khác).
     - e2e trên bench bật cửa sổ thật trên màn hình trong lúc chạy, vài giây mỗi profile.
 11. **Đổi proxy hay Gmail của profile đang chạy** thì có hiệu lực ở lần mở sau. Xóa profile đang chạy và "Tạo lại
     fingerprint" khi đang chạy đều bị chặn, qua `register_delete_guard` của profiles.
-12. **Quyền:** `browser.run` (mở, tắt, xem màn hình); nhóm `member` mặc định có. Không có quyền này thì vẫn thấy cột trạng
+12. **Quyền:** `browser.run` (mở, tắt, xem màn hình); nhóm `member` mặc định có (đến D27; từ D27, `SPEC-amend-d26-d31.md`, không cấp mặc định cho ai). Không có quyền này thì vẫn thấy cột trạng
     thái, nhưng không có nút.
 13. **Chỗ gắn cho module sau** (D20): module khác chạy việc trên trình duyệt đang mở qua `submit_on` (xem "Hợp đồng cho
     module khác"). `browser-runtime` không tự thao tác trên trang nào, và không thêm quyền cho việc này: module gọi
@@ -177,7 +177,7 @@ chạy (cần khi chạy ngầm, hoặc khi mở app từ máy khác).
 
 | Mã | Ý nghĩa | Mặc định |
 |---|---|---|
-| `browser.run` | Mở, tắt trình duyệt của profile, xem màn hình | `member` (và `admin`) |
+| `browser.run` | Mở, tắt trình duyệt của profile, xem màn hình | không ai (D27, trước đó `member`) (và `admin`) |
 
 ## Dữ liệu
 

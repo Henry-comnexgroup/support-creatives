@@ -5,7 +5,9 @@ Trạng thái:
 - **D26–D29 đã duyệt** ngày 2026-12-25: câu 6 theo câu trả lời của người dùng (một modal chung), các câu 1–5, 7, 8 theo đề xuất.
 - **D30–D31 đã duyệt** ngày 2026-12-25 (bổ sung theo yêu cầu thứ 5 của người dùng cùng ngày), câu 9–13 theo đề xuất. D30–D31 thêm quyền `media.manage` cho Thành
   viên và thêm phần lọc, gắn loại vào modal của D29; các chỗ đó có ghi "(D30)", "(D31)".
- Plan: `tasks/d26-d31-plan.md`. Nhánh `vu-diep/remove-description-fix-user`, cắt từ `origin/main` (`e3e7c46`).
+- **Code xong** Task 1–14 (gate xanh), chờ soát trên bench (Task 15).
+
+Plan: `tasks/d26-d31-plan.md`. Nhánh `vu-diep/remove-description-fix-user`, cắt từ `origin/main` (`e3e7c46`).
 
 Năm yêu cầu của người dùng ngày 2026-12-25:
 

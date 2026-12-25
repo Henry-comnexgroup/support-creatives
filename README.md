@@ -38,8 +38,8 @@ uv run python -m app.tools.genkeys      # dán hai dòng in ra vào .env
 ## Profile
 
 Mỗi profile là một "máy" riêng: **fingerprint cố định**, một thư mục dữ liệu riêng, tối đa một proxy và nhiều Gmail.
-Trang `/profiles` (mục đầu của menu; vào trang chủ thì được chuyển sang đây). Hai quyền `profiles.view` và `profiles.manage`,
-nhóm Thành viên có cả hai theo mặc định.
+Trang `/profiles` (mục đầu của menu; người có quyền xem profile vào trang chủ thì được chuyển sang đây). Hai quyền
+`profiles.view` và `profiles.manage`; từ D27 nhóm Thành viên không có theo mặc định (admin cấp qua nhóm quyền).
 
 - **Thêm profile:** tên (duy nhất, không phân biệt hoa thường), hệ điều hành (Windows, macOS, Linux), proxy, Gmail, ghi chú.
   - Ô chọn proxy tìm theo tên, host, IP ra hoặc quốc gia (tối đa 20 kết quả); có "Không dùng proxy". Chọn proxy đang lỗi thì
@@ -90,8 +90,8 @@ chứa nguyên văn cookie, token, `Authorization` và body của các request (
 
 ## Proxy
 
-- Trang `/proxies` (quyền `proxies.view`; thêm, sửa, nhập, kiểm tra cần `proxies.manage`). Nhóm Thành viên có cả hai
-  quyền theo mặc định.
+- Trang `/proxies` (quyền `proxies.view`; thêm, sửa, nhập, kiểm tra cần `proxies.manage`). Từ D27 nhóm Thành viên không
+  có theo mặc định.
 - **Nhập danh sách:** dán mỗi dòng một proxy, tối đa 5.000 dòng. Nhận các dạng `host:port`, `host:port:user:pass`,
   `user:pass@host:port` và `scheme://user:pass@host:port`.
 - **Kiểm tra:** gửi một request qua proxy tới `SC_PROXY_CHECK_URL` (mặc định `https://api.ipify.org?format=json`) để lấy
@@ -105,7 +105,7 @@ chứa nguyên văn cookie, token, `Authorization` và body của các request (
 
 Kho tài khoản Gmail, chỉ để lưu trữ: app không tự đăng nhập hay kiểm tra tài khoản.
 
-- Trang `/gmail`. Ba quyền riêng, nhóm Thành viên có cả ba theo mặc định:
+- Trang `/gmail`. Ba quyền riêng (từ D27 nhóm Thành viên không có theo mặc định):
   - `gmail.view`: xem danh sách (không thấy mật khẩu);
   - `gmail.manage`: thêm, sửa, xóa, nhập, đổi trạng thái;
   - `gmail.reveal`: xem mật khẩu, mã 2FA, mã dự phòng.
@@ -205,17 +205,27 @@ xem màn hình; không có quyền này vẫn thấy cột trạng thái nhưng 
 
 Màn hình chat kiểu trợ lý: tin gửi bên phải, tin nhận bên trái, chữ kèm ảnh và video. **v1 chưa nối với bên nào**: bấm Gửi
 chỉ lưu tin. Module gửi/nhận gắn sau qua hợp đồng trong [`SPEC-chat.md`](SPEC-chat.md) (`register_outgoing_handler`,
-`add_incoming`, `set_delivery`). Quyền: `chat.use`, `media.view`, `media.upload`; nhóm Thành viên có cả ba theo mặc định.
+`add_incoming`, `set_delivery`). Quyền: `chat.use`, `media.view`, `media.upload`, `media.manage`; nhóm Thành viên có cả bốn
+theo mặc định, và từ D27 chỉ có bốn quyền này (Chat và Kho media; migration `0010` đặt lại nhóm trên database đang chạy).
 
 - **Hội thoại** (`/chat`) là riêng từng người, kể cả admin cũng không xem được của người khác. Hệ thống đặt tên "Hội thoại N"
   lúc tạo; bấm vào tên (hoặc nút bút) để đổi. Tên không trùng trong danh sách của một người (không phân biệt hoa thường).
-- **Gửi:** Enter gửi, Shift+Enter xuống dòng. Đính kèm bằng nút "+", dán (Ctrl+V) hoặc kéo thả vào khung chat; chỉ nhận ảnh và
-  video, tối đa 10 tệp một tin. Tệp được tải lên kho ngay khi chọn, có thanh tiến trình; còn tệp đang tải thì chưa gửi được.
+  Xóa hội thoại bằng nút thùng rác ở đầu khung hoặc ở dòng của cột hội thoại (hỏi xác nhận; xóa hẳn mọi tin, ảnh và video vẫn
+  ở trong kho).
+- **Gửi:** Enter gửi, Shift+Enter xuống dòng. Chỉ nhận ảnh và video, tối đa 10 tệp một tin; còn tệp đang tải thì chưa gửi được.
+  - Nút "+" mở modal "Thêm ảnh, video": phía trên chọn từ máy, dán hoặc kéo thả (tệp tải lên kho ngay, hiện ở đầu, chọn sẵn,
+    gắn được loại); phía dưới là kho media để chọn lại tệp đã có (lọc kiểu, loại, nguồn, tìm theo tên), không tải lên lại.
+  - Dán (Ctrl+V) vào ô chữ hoặc kéo thả vào khung chat vẫn đính kèm thẳng.
 - **Xem:** trong khung chat chỉ có ảnh đại diện (video có thời lượng ở góc). Bấm vào thì mở trình chiếu mọi ảnh/video của hội
   thoại: ← → để lướt, Esc để đóng, nút Tải về, và "Đưa vào tin nhắn" để gắn tệp đang xem vào tin mới mà không tải lên lại.
   Rê chuột lên ảnh trong khung chat cũng có nút tải về.
-- **Kho media** (`/media`) dùng chung: ai có `media.view` thấy mọi tệp. Lọc ảnh/video, tìm theo tên không dấu, 60 ô mỗi trang,
-  trình chiếu đi qua mọi kết quả lọc. v1 không xóa tệp.
+- **Kho media** (`/media`) dùng chung: ai có `media.view` thấy mọi tệp. Lọc ảnh/video, theo loại và nguồn, tìm theo tên không
+  dấu, 60 ô mỗi trang, tên tệp hiện dưới mỗi ô, trình chiếu đi qua mọi kết quả lọc. v1 không xóa tệp.
+  - **Loại** (D30, quyền `media.manage`): nút "Loại" mở panel thêm, đổi tên, xóa loại (tệp của loại bị xóa thành Chưa phân
+    loại). Gắn loại cho tệp trong trình chiếu, hoặc lúc tải lên trong modal của chat. Mỗi tệp tối đa một loại.
+  - **Nguồn:** Tải lên, Dán, Nhận về, Mẫu: app tự biết, không gắn tay.
+  - **Đổi tên** (D31, `media.manage`): bấm tên trong trình chiếu; chỉ đổi phần tên, giữ đuôi; tải về dùng tên mới; tên lúc tải
+    lên vẫn được giữ và hiện trong dòng thông tin.
   - Tệp giữ nguyên bản gốc, không giới hạn dung lượng, nằm ở `<SC_DATA_DIR>/media/originals/`; thông tin ở bảng `media_items`.
     Cùng nội dung chỉ lưu một bản (SHA-256). App nhận biết ảnh/video theo nội dung tệp, không theo đuôi tên; SVG bị từ chối.
   - Ảnh đại diện do trình duyệt tạo khi tải lên (hoặc lần đầu có người xem tệp nhận từ nơi khác). Định dạng trình duyệt không

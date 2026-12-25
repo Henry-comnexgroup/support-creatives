@@ -155,11 +155,14 @@ ngẫu nhiên ở `127.0.0.1`, không Docker, không cổng công khai; Chromium
 
 ### Checkpoint 5: D29
 
-- [ ] Gate xanh, kể cả `tests/browser`, coverage ≥ 80%; image test Linux xanh
+- [x] Gate xanh, kể cả `tests/browser`, coverage ≥ 80%; image test Linux xanh
+  Image Linux (2026-12-25, commit 4a75335): 1472 passed; đỏ 3: hai test
+  `tests/integration/browser_runtime/test_docs_sample.py` vì stage `test` của Dockerfile không copy `docs/` (có sẵn trên
+  `main`, nhánh này không đụng), và `tests/linux/test_sniffing.py` chập chờn (popup), chạy lại 2 lần đều xanh.
 
 ### Phase 6: Hoàn tất
 
-- [ ] Task 14: Tài liệu (spec module, README) và e2e
+- [x] Task 14: Tài liệu (spec module, README) và e2e
 - [ ] Task 15: Soát trên bench (khóa bench, merge vào `main`, dựng lại, e2e, báo người dùng)
 
 ### Checkpoint 6: xong

@@ -22,7 +22,7 @@ def test_shell_uses_the_demo_tokens_and_bundled_font(page: Page, base_url: str) 
     hosts: set[str] = set()
     page.on("request", lambda request: hosts.add(urlsplit(request.url).netloc))
 
-    page.goto(f"{base_url}/profiles")  # the home page sends admins and members here
+    page.goto(f"{base_url}/profiles")  # the home page sends whoever may see profiles here
     page.wait_for_function("document.fonts.status === 'loaded'")
 
     expect(page.locator(".sb-logo")).to_have_text("SC")

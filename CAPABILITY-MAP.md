@@ -96,4 +96,4 @@ Nhánh riêng: `identity` → `media` → `chat` (không phụ thuộc `profiles
 | `SPEC-sniffing.md` | Đã duyệt 2026-12-25 (D21); plan `tasks/sniffing-plan.md`; code xong T1–T7, đang T8 (nhánh `feat/sniffing`, xếp chồng lên `feat/browser-runtime`) |
 | `SPEC-media.md` | Đã duyệt 2026-12-25 (D24); code xong (Task 1–8, nhánh `feat/media`), chờ soát trên bench cùng chat; plan `tasks/media-chat-plan.md` |
 | `SPEC-chat.md` | Đã duyệt 2026-12-25 (D22); code xong (Task 9–16, nhánh `feat/chat` xếp chồng lên `feat/media`), chờ soát trên bench |
-| `SPEC-amend-d26-d31.md` | Sửa đổi D26–D31 (bỏ mô tả dưới tiêu đề, quyền Thành viên, xóa hội thoại, modal thêm ảnh/video, phân loại và đổi tên tệp trong kho): đã duyệt 2026-12-25; plan `tasks/d26-d31-plan.md` (nhánh `vu-diep/remove-description-fix-user`) |
+| `SPEC-amend-d26-d31.md` | Sửa đổi D26–D31 (bỏ mô tả dưới tiêu đề, quyền Thành viên, xóa hội thoại, modal thêm ảnh/video, phân loại và đổi tên tệp trong kho): đã duyệt 2026-12-25; code xong (Task 1–14), chờ soát trên bench; plan `tasks/d26-d31-plan.md` (nhánh `vu-diep/remove-description-fix-user`, migration `0010`, `0011`) |
