@@ -2,6 +2,7 @@
 
 Module id: `browser-runtime` (xem `CAPABILITY-MAP.md`, D1, D2, D6, D8). Phụ thuộc: `profiles` (qua đó `proxies`).
 Trạng thái: **đã duyệt 2026-12-25** (D19). Câu hỏi 2 đổi theo ý bạn: profile chưa gán proxy vẫn mở được, bằng IP của máy.
+Sửa đổi **D20** duyệt cùng ngày: mặc định có cửa sổ, chỗ gắn cho module sau (`submit_on`), nút Mở/Tắt chỉ có icon.
 
 Quy ước chung theo `SPEC-core.md`; quyền theo `SPEC-identity.md`. Profile, fingerprint, thư mục dữ liệu theo
 `SPEC-profiles.md`. Spec này chỉ ghi phần riêng của `browser-runtime`.
@@ -13,16 +14,21 @@ Từ bảng profile, bấm "Mở" để chạy một trình duyệt Camoucat c�
 - trình duyệt dùng đúng fingerprint và thư mục dữ liệu của profile, nên cookie và đăng nhập còn lại giữa các lần mở;
 - profile có proxy thì luôn đi qua proxy đó (D8), proxy không dùng được thì không mở; profile chưa gán proxy thì mở bằng
   IP của máy (D19);
-- chạy thật thì trình duyệt chạy ngầm (headless). Bật một biến môi trường thì có cửa sổ trên màn hình của máy chạy Docker
-  (D2, không dùng noVNC);
+- mặc định trình duyệt có cửa sổ trên màn hình của máy chạy Docker, để bạn nhìn thấy (D20, không dùng noVNC). Máy không có
+  màn hình (máy chủ) đặt một biến môi trường để chạy ngầm (headless);
+- module làm sau chạy được việc của nó trên trình duyệt đang mở của một profile, qua `submit_on` (D20);
 - không giới hạn số trình duyệt mở cùng lúc; máy thiếu tài nguyên thì từ chối mở và nói rõ thiếu gì (D6).
 
 **Người dùng (có quyền):** mở, tắt một hoặc nhiều profile; xem profile nào đang chạy; xem ảnh màn hình của trình duyệt đang
-chạy ngầm.
+chạy (cần khi chạy ngầm, hoặc khi mở app từ máy khác).
+
+**Module khác (code):** chạy việc trên trình duyệt của một profile đang mở (D20).
 
 **Ngoài phạm vi v1:**
 
-- tự động hóa (đăng nhập Gmail, điền form): D7, để module sau; module đó sẽ dùng `get_xpath` và trình duyệt do module này mở
+- thao tác trên một trang web cụ thể: để các module sau; chúng dùng `get_xpath` và `submit_on` theo
+  `docs/browser-modules.md`
+- giao diện chạy việc, hàng đợi việc lưu database, chọn có cửa sổ hay chạy ngầm theo từng lần bấm (D20)
 - điều khiển trình duyệt từ xa qua web (noVNC, stream màn hình): D2
 - hẹn giờ tự tắt, tự mở lại khi trình duyệt chết
 - giới hạn số trình duyệt theo người dùng
@@ -78,19 +84,30 @@ chạy ngầm.
    - nút "Chụp lại" để chụp ảnh mới;
    - ảnh chụp lúc bấm, trả thẳng về trình duyệt của người xem, không lưu.
 
-   Chạy ngầm thì đây là cách duy nhất để thấy trình duyệt đang ở đâu. Xem câu hỏi 1.
-10. **Chế độ có cửa sổ** bật bằng `SC_BROWSER_HEADED=1`.
+   Khi chạy ngầm, hoặc khi mở app từ máy khác, đây là cách duy nhất để thấy trình duyệt đang ở đâu.
+10. **Chế độ có cửa sổ là mặc định** (D20): `SC_BROWSER_HEADED` mặc định `1`; đặt `0` thì chạy ngầm.
     - Cửa sổ hiện trên màn hình của **máy chạy Docker**, qua WSLg của Docker Desktop. Đã thử ngày 2026-12-25 trên máy này:
-      mở được có cửa sổ, chụp được màn hình.
+      mở được có cửa sổ, chụp được màn hình, fingerprint giống lúc chạy ngầm.
     - Ai mở app từ máy khác trong mạng nội bộ thì không thấy cửa sổ đó, chỉ dùng được "Xem màn hình".
-    - `compose.yaml` thêm một volume
-      `${SC_X11_SOCKET_DIR:-./var/no-x11}:/tmp/.X11-unix` (socket X của WSLg). Biến `DISPLAY` lấy từ `.env`.
-    - Mặc định tắt, nên bench và máy chủ vẫn chạy ngầm. Không thêm file compose (D2, `SPEC-core.md` → Docker).
-    - Bật mà không có màn hình thì mở thất bại, báo "Đã bật chế độ có cửa sổ nhưng container không có màn hình (DISPLAY)".
+    - `compose.yaml` có một volume `${SC_X11_SOCKET_DIR:-./var/no-x11}:/tmp/.X11-unix` (socket X của WSLg); `DISPLAY` lấy
+      từ `.env`. Không thêm file compose, không thêm cổng (D2, `SPEC-core.md` → Docker).
+    - `.env.example` ghi sẵn bộ giá trị cho WSLg: `SC_BROWSER_HEADED=1`,
+      `SC_X11_SOCKET_DIR=/run/desktop/mnt/host/wslg/.X11-unix`, `DISPLAY=:0`. `.env` của bench có đúng ba dòng này.
+    - Trước khi mở có cửa sổ, kiểm tra có `DISPLAY`, và với màn hình cục bộ (`:0`, `:0.0`, `unix:0`) thì kiểm tra cả socket
+      `/tmp/.X11-unix/X<số>`. `DISPLAY` dạng `máy:số` (qua mạng) thì không kiểm tra socket.
+    - Thiếu màn hình thì **không mở** và không tự chuyển sang chạy ngầm (D20-1), báo "Chưa có màn hình cho chế độ có cửa sổ.
+      Cấu hình WSLg theo README, hoặc đặt SC_BROWSER_HEADED=0 để chạy ngầm." Lúc khởi động, app ghi một cảnh báo nếu gặp cấu
+      hình này.
+    - Máy chủ chạy thật (không có màn hình) và image test đặt `SC_BROWSER_HEADED=0`; README ghi rõ.
+    - e2e trên bench bật cửa sổ thật trên màn hình trong lúc chạy, vài giây mỗi profile.
 11. **Đổi proxy hay Gmail của profile đang chạy** thì có hiệu lực ở lần mở sau. Xóa profile đang chạy và "Tạo lại
     fingerprint" khi đang chạy đều bị chặn, qua `register_delete_guard` của profiles.
 12. **Quyền:** `browser.run` (mở, tắt, xem màn hình); nhóm `member` mặc định có. Không có quyền này thì vẫn thấy cột trạng
     thái, nhưng không có nút.
+13. **Chỗ gắn cho module sau** (D20): module khác chạy việc trên trình duyệt đang mở qua `submit_on` (xem "Hợp đồng cho
+    module khác"). `browser-runtime` không tự thao tác trên trang nào, và không thêm quyền cho việc này: module gọi
+    `submit_on` tự kiểm tra quyền của nó. Cách viết một module như vậy nằm ở `docs/browser-modules.md`. Không tạo sẵn thư
+    mục module rỗng trong `app/modules/` (D20-2).
 
 ## Quyền
 
@@ -112,10 +129,15 @@ Qua `register_row_extension` của profiles:
   - "Đang mở…" hoặc "Đang tắt…" (vàng)
   - "Không mở được" (đỏ), rê chuột xem lý do
   - "—" khi đang tắt
-- **Nút ở mỗi dòng** (`browser.run`): "Mở" (icon `play`), "Tắt" (icon `square`), "Xem màn hình" (icon `eye`), hiện theo
-  trạng thái.
-- **Thanh chọn nhiều:** "Mở đã chọn", "Tắt đã chọn". Mở nhiều thì từng profile vẫn qua đủ các bước kiểm tra. Dòng nào
-  không mở được thì báo lý do ở chính dòng đó.
+- **Nút chỉ có icon, rê chuột mới hiện chữ** (D20, bạn yêu cầu 2026-12-25): không có chữ trên nút; chữ nằm trong `title`
+  (hiện khi rê chuột) và `aria-label`, qua macro `icon_button` có sẵn.
+- **Nút ở mỗi dòng** (`browser.run`), hiện theo trạng thái:
+  - icon `play`, title "Mở trình duyệt <tên profile>"
+  - icon `square`, title "Tắt trình duyệt <tên profile>"
+  - icon `eye`, title "Xem màn hình <tên profile>"
+- **Thanh chọn nhiều:** icon `play`, title "Mở trình duyệt các profile đã chọn"; icon `square`, title "Tắt trình duyệt các
+  profile đã chọn". Mở nhiều thì từng profile vẫn qua đủ các bước kiểm tra. Dòng nào không mở được thì báo lý do ở chính
+  dòng đó.
 - **Tiêu đề trang:** "N trình duyệt đang chạy".
 - **Hỏi lại tự động:** dòng ở trạng thái "Đang mở…" hoặc "Đang tắt…" tự làm mới mỗi 2 giây; trạng thái ổn định thì thôi hỏi.
 
@@ -142,14 +164,39 @@ Route của module:
 ## Hợp đồng cho module khác
 
 ```python
-from app.modules.browser_runtime.service import runtime_of
+from app.modules.browser_runtime.service import ProfileClosed, ProfileNotRunning, runtime_of
 
 runtime = runtime_of(app)
 runtime.status(profile_id)  # RunState | None
 runtime.running_ids()  # set[int]
+
+# D20: chạy việc trên trình duyệt đang mở
+state = runtime.wait_running(profile_id, timeout=90)  # RunState; mở lỗi thì raise kèm lý do
+future = runtime.submit_on(profile_id, read_title, timeout=120)  # concurrent.futures.Future[str]
+title = future.result()
+
+
+async def read_title(context: BrowserContext) -> str:
+    page = context.pages[-1] if context.pages else await context.new_page()
+    await page.goto("https://example.com")
+    return await page.title()
 ```
 
-Module tự động hóa sau này sẽ cần lấy `BrowserContext` của profile đang chạy. Hàm đó viết khi có module ấy.
+Quy tắc của `submit_on` và `wait_running` (D20):
+
+- `action` chạy trên luồng trình duyệt của runtime (cùng vòng lặp asyncio với Playwright) và nhận `BrowserContext` của
+  profile. Kết quả hoặc lỗi trả về qua `Future`.
+- Profile chưa chạy thì `submit_on` raise `ProfileNotRunning` ngay, không tự mở. Module sau tự gọi `service.open_profile`
+  (đủ các bước kiểm tra tài nguyên, proxy) rồi `wait_running`.
+- `wait_running` trả `RunState` khi profile "Đang chạy"; profile chuyển sang "Không mở được" thì raise `LaunchError` kèm lý
+  do; không có trạng thái nào (chưa ai bấm mở) thì raise `ProfileNotRunning`; quá giờ thì `TimeoutError`.
+- Mỗi profile chạy một `action` tại một thời điểm; `action` thứ hai chờ đến lượt, không chen vào cùng tab. Các profile khác
+  nhau chạy song song. Thời gian chờ đến lượt tính vào `timeout`.
+- Quá `timeout` giây: `action` bị hủy, `Future` báo `TimeoutError`, trình duyệt vẫn mở.
+- Bấm "Tắt" hoặc đóng cửa sổ khi `action` đang chạy hay đang chờ: `action` bị hủy, `Future` báo `ProfileClosed`.
+- App tắt: hủy các `action` đang chạy và đang chờ, rồi mới đóng trình duyệt.
+- Lỗi trong `action` được ghi log (không kèm tham số của `action`) và không làm trình duyệt đóng.
+- `Handle` có thêm thuộc tính `context` (`BrowserContext` của Playwright; launcher giả trả context giả).
 
 ## Tech Stack bổ sung
 
@@ -162,7 +209,7 @@ Không thêm thư viện:
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
-| `SC_BROWSER_HEADED` | `0` | `1`: trình duyệt có cửa sổ (cần `DISPLAY` và socket X) |
+| `SC_BROWSER_HEADED` | `1` (D20) | `1`: trình duyệt có cửa sổ (cần `DISPLAY` và socket X); `0`: chạy ngầm |
 | `SC_BROWSER_MIN_FREE_DISK_MB` | `1024` | Dung lượng trống tối thiểu ở ổ chứa `SC_DATA_DIR` |
 | `SC_BROWSER_MIN_FREE_SHM_MB` | `256` | `/dev/shm` trống tối thiểu |
 | `SC_BROWSER_LAUNCH_CONCURRENCY` | `3` | Số lần mở chạy cùng lúc |
@@ -179,20 +226,26 @@ app/modules/browser_runtime/
   resources.py         → ổ đĩa, /dev/shm; câu báo thiếu tiếng Việt
   options.py           → camoucat_options(spec, exit_ip, settings)
   launcher.py          → Launcher thật (camoucat.async_api) và giao diện cho launcher giả
-  runtime.py           → luồng nền, trạng thái từng profile, mở/tắt, giới hạn số lần mở cùng lúc, đóng khi app tắt
-  service.py           → runtime_of, các bước mở: tài nguyên → proxy (hoặc IP máy) → mở → mark_opened
+  runtime.py           → luồng nền, trạng thái từng profile, mở/tắt, giới hạn số lần mở cùng lúc, đóng khi app tắt,
+                         submit_on/wait_running và khóa theo profile (D20)
+  service.py           → runtime_of, các bước mở: tài nguyên → proxy (hoặc IP máy) → mở → mark_opened;
+                         xuất ProfileNotRunning, ProfileClosed
   routes.py
   templates/runtime/   → ô trạng thái, nút, thanh chọn nhiều, panel xem màn hình
 tests/unit/browser_runtime/, tests/integration/browser_runtime/, tests/linux/test_browser_runtime.py
+tests/support/browser.py → launcher giả; D20 thêm FakeContext/FakePage cho module sau viết test không cần Camoucat
+docs/browser-modules.md  → D20: cách viết một module dùng trình duyệt, kèm module mẫu
 e2e/test_browser_runtime.py
 ```
 
 Sửa ở chỗ khác:
 
+- `app/config.py`: `browser_headed` mặc định `True` (D20);
 - `compose.yaml`: một volume cho socket X (giả định 10);
 - `proxies.checker.check`: nhận thêm `proxy_url=None`, nghĩa là kết nối thẳng (để tra IP máy, giả định 3). Chỉ thêm, không
   đổi hành vi cũ;
-- `.env.example`, `README.md`: các biến mới, cách bật chế độ có cửa sổ trên Windows.
+- `.env.example`, `README.md`: các biến mới, cách bật chế độ có cửa sổ trên Windows; D20: bộ giá trị WSLg ghi sẵn, máy
+  chủ không màn hình đặt `SC_BROWSER_HEADED=0`.
 
 ## Testing Strategy
 
@@ -202,12 +255,23 @@ Sửa ở chỗ khác:
     fingerprint và `user_data_dir` đúng
   - trạng thái: mở → đang chạy → tắt; mở lần hai bị từ chối; lỗi giữ lý do; giới hạn số lần mở cùng lúc; trình duyệt tự đóng
     thì rời danh sách
+  - D20, cấu hình: mặc định `browser_headed` là `True`; `SC_BROWSER_HEADED=0` thì chạy ngầm
+  - D20, màn hình: có cửa sổ mà thiếu `DISPLAY`, hoặc `DISPLAY=:0` mà thiếu socket `X0` → lỗi với câu mới, launcher không
+    được gọi; `DISPLAY` dạng `máy:0` không kiểm tra socket; cảnh báo lúc khởi động
+  - D20, `submit_on` (launcher giả, context giả): chạy `action` với đúng context; chưa chạy → `ProfileNotRunning`; hai
+    `action` cùng profile chạy lần lượt, khác profile chạy song song; quá `timeout` → `TimeoutError` và profile vẫn "Đang
+    chạy"; tắt khi đang chạy hoặc đang chờ → `ProfileClosed`; lỗi trong `action` → `Future` báo lỗi, profile vẫn chạy; app
+    tắt → `action` bị hủy trước khi đóng trình duyệt
+  - D20, `wait_running`: trả `RunState`; mở lỗi → `LaunchError` kèm lý do; chưa ai mở → `ProfileNotRunning`; quá giờ →
+    `TimeoutError`
+  - D20, tài liệu: đoạn module mẫu trong `docs/browser-modules.md` chạy được với launcher giả
 - **Integration** (launcher giả):
   - route mở và tắt, hỏi lại trạng thái, mở nhiều, tắt nhiều
   - proxy lỗi → không gọi launcher, proxy được cập nhật sang `error`
   - chưa có proxy → tra IP máy rồi mở, không đụng kho proxy; tra lỗi → từ chối; thiếu tài nguyên → từ chối kèm số liệu
   - xóa profile đang chạy và "Tạo lại fingerprint" khi đang chạy đều bị chặn
   - quyền `browser.run`: không có thì không có nút, các route trả 403
+  - D20: các nút Mở, Tắt (ở dòng và ở thanh chọn nhiều) không có chữ, có `title` và `aria-label` đúng câu
   - app tắt thì mọi trình duyệt giả được đóng
 - **Linux** (image test, Camoucat thật, `--network none`, dùng proxy tạm và server tạm sẵn có trong `tests/support`):
   - mở profile qua proxy HTTP tạm: proxy ghi nhận request, server đích nhận request đi qua proxy
@@ -215,13 +279,15 @@ Sửa ở chỗ khác:
   - proxy chết: không mở, và server đích không nhận request nào
   - không proxy: `SC_PROXY_CHECK_URL` trỏ vào server IP tạm, trình duyệt mở và nạp được trang của server tạm đi thẳng
   - chụp màn hình ra PNG hợp lệ
+  - D20: mở profile (chạy ngầm), `submit_on` một `action` vào trang của server tạm, đọc đúng tiêu đề
 - **e2e trên bench:**
   - e2e chạy một proxy HTTP tạm trên máy Windows; bench gọi tới nó qua `host.docker.internal`
   - tạo profile gán proxy đó, bấm "Mở", chờ "Đang chạy", "Xem màn hình" thấy ảnh, bấm "Tắt"
   - proxy hỏng: "Không mở được" kèm lý do
   - profile không proxy: "Mở" → "Đang chạy · IP máy" → "Tắt"
   - tự dọn dữ liệu e2e
-- **Kiểm tra tay chế độ có cửa sổ** trên máy này (WSLg), ghi kết quả và ảnh vào báo cáo bench.
+- **Kiểm tra tay chế độ có cửa sổ** trên máy này (WSLg), ghi kết quả và ảnh vào báo cáo bench: bench để mặc định, bấm
+  "Mở" thì cửa sổ hiện; bấm X thì cột về "—"; mở lại thì cookie còn; rê chuột vào nút thấy chữ.
 - **Coverage:** giữ ngưỡng 80%. Phần chỉ chạy trên Linux được tính khi chạy trong image test.
 
 ## Boundaries (thêm cho browser-runtime)
@@ -231,15 +297,21 @@ Sửa ở chỗ khác:
   - `telemetry=False`
   - đóng trình duyệt cho sạch khi app tắt
   - ghi log lý do mở thất bại, nhưng không ghi mật khẩu proxy
+  - kiểm tra màn hình trước khi mở có cửa sổ (D20)
+  - hủy `action` đang chạy trước khi đóng trình duyệt (D20)
 - **Hỏi trước:**
   - thêm giới hạn số trình duyệt
   - thêm cổng, service hay file compose
   - tự động thao tác trên trang web
+  - thêm giao diện chạy việc, hay thêm quyền cho `submit_on` (D20)
 - **Không bao giờ:**
   - mở trình duyệt bằng kết nối thẳng khi profile có proxy (D8)
   - bật telemetry
   - lưu ảnh chụp màn hình xuống đĩa
   - đưa mật khẩu proxy vào log, vào trang hay vào thông báo lỗi
+  - viết thao tác cho một trang web cụ thể bên trong `browser-runtime` (D20)
+  - cho hai `action` chạy cùng lúc trên một profile (D20)
+  - thiếu màn hình mà tự chuyển sang chạy ngầm (D20-1)
 
 ## Success Criteria
 
@@ -256,11 +328,16 @@ Sửa ở chỗ khác:
    song song, cả 5 cuối cùng đều chạy.
 7. Xóa profile đang chạy bị chặn; tắt xong thì xóa được.
 8. "Xem màn hình" của profile đang chạy ngầm trả ảnh PNG của tab hiện tại.
-9. `SC_BROWSER_HEADED=1` với socket WSLg: cửa sổ hiện trên màn hình máy này, fingerprint (màn hình 1920×1080 trở xuống)
-   giống lúc chạy ngầm.
+9. Có cửa sổ là mặc định (D20): bench chỉ có ba dòng WSLg trong `.env`, bấm "Mở" ở `/profiles` thì cửa sổ Camoucat hiện
+   trên màn hình máy này và dòng thành "Đang chạy" trong vòng 60 giây; fingerprint (màn hình 1920×1080 trở xuống) giống
+   lúc chạy ngầm. Đóng cửa sổ bằng X thì dòng về "—". Không có màn hình: "Không mở được" kèm câu hướng dẫn, log có cảnh
+   báo lúc khởi động. `SC_BROWSER_HEADED=0`: chạy ngầm như trước.
 10. Dừng app (`docker compose stop`) thì mọi trình duyệt được đóng; mở lại profile, cookie vẫn còn.
 11. Người không có `browser.run` không thấy nút Mở/Tắt và bị 403 ở các route.
-12. Gate xanh, coverage ≥ 80%; test Linux xanh; e2e đủ các module xanh trên bench.
+12. Nút Mở, Tắt (ở dòng và ở thanh chọn nhiều) chỉ có icon; rê chuột thấy chữ (D20).
+13. `submit_on` và `wait_running` qua đủ các test ở trên; test Linux đọc đúng tiêu đề trang tạm qua `submit_on` (D20).
+14. `docs/browser-modules.md` có module mẫu, và test chạy đoạn mẫu xanh (D20).
+15. Gate xanh, coverage ≥ 80%; test Linux xanh; e2e đủ các module xanh trên bench.
 
 ## Sửa đổi 2026-12-25 (2)
 
@@ -274,7 +351,7 @@ Hai quyết định của bạn sau khi Task 5 đo RAM và thấy image thiếu 
 ## Quyết định đã chốt (2026-12-25, D19)
 
 1. **Ai thao tác trên trình duyệt:** mặc định chạy ngầm, có "Xem màn hình". Bật `SC_BROWSER_HEADED=1` thì có cửa sổ trên
-   máy chạy Docker (WSLg) để bạn tự thao tác, ví dụ đăng nhập Gmail bằng tay.
+   máy chạy Docker (WSLg) để bạn tự thao tác, ví dụ đăng nhập Gmail bằng tay. **D20 đổi mặc định thành có cửa sổ.**
 2. **Profile chưa có proxy:** vẫn mở được, bằng IP của máy (giả định 3). Bạn đổi so với đề xuất ban đầu. Profile có proxy
    mà proxy lỗi thì vẫn không mở.
 3. **Ảnh canvas:** giữ mặc định của Camoucat (ngẫu nhiên mỗi lần mở khi hệ điều hành giả khác máy thật).
@@ -283,3 +360,14 @@ Hai quyết định của bạn sau khi Task 5 đo RAM và thấy image thiếu 
    - RAM: không có ngưỡng (bạn chốt 2026-12-25 sau khi Task 5 đo được 0,8–1,4 GB một trình duyệt); thiếu RAM thì báo
      lỗi; Task 9 ghi số đo vào README.
 5. **"Mở đã chọn" và "Tắt đã chọn":** có trong v1.
+
+## Quyết định đã chốt (2026-12-25, D20)
+
+Bạn yêu cầu và duyệt cùng ngày, chọn các đề xuất mặc định:
+
+1. **Mặc định có cửa sổ** (`SC_BROWSER_HEADED=1`); máy không có màn hình đặt `0`.
+2. **D20-1:** thiếu màn hình thì từ chối mở và báo cách sửa, không tự chuyển sang chạy ngầm.
+3. **D20-2:** "không gian code" là `submit_on`/`wait_running`, context giả cho test, và `docs/browser-modules.md` có module
+   mẫu. Không tạo module khung rỗng trong `app/modules/`.
+4. **D20-3:** không có nút "Mở ngầm"; một biến môi trường cho cả app.
+5. **Nút Mở, Tắt chỉ có icon**, rê chuột mới hiện chữ (`title`), cả ở dòng lẫn ở thanh chọn nhiều.
