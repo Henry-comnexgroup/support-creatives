@@ -1,0 +1,12 @@
+{# Buttons of a profile row (browser.run only). Needs `p`, `request`, `can`; `oob` re-sends them with a cell update. #}
+{% from "_macros.html" import icon_button %}
+{% set st = browser_state(request, p.id) %}
+<span class="browser-actions" id="browser-actions-{{ p.id }}"{% if oob %} hx-swap-oob="true"{% endif %}>
+{% if can("browser.run") %}
+{% if st and st.state == "running" %}
+{{ icon_button("square", "Tắt trình duyệt " ~ p.name, attrs={"hx-post": "/browser/%d/close" % p.id, "hx-target": "#browser-cell-%d" % p.id, "hx-swap": "outerHTML"}) }}
+{% elif not st or st.state == "failed" %}
+{{ icon_button("play", "Mở trình duyệt " ~ p.name, attrs={"hx-post": "/browser/%d/open" % p.id, "hx-target": "#browser-cell-%d" % p.id, "hx-swap": "outerHTML"}) }}
+{% endif %}
+{% endif %}
+</span>

@@ -88,7 +88,7 @@ migration. `profiles` do session khác làm trên `feat/profiles`. Runtime rebas
 
 ### Phase 3: Giao diện
 
-- [ ] Task 6: Cột trạng thái, nút Mở/Tắt, mở nhiều/tắt nhiều, số đang chạy, hỏi lại tự động
+- [x] Task 6: Cột trạng thái, nút Mở/Tắt, mở nhiều/tắt nhiều, số đang chạy, hỏi lại tự động
 - [x] Task 7: Chế độ có cửa sổ (compose, `.env.example`), thử tay qua WSLg
 - [ ] Task 8: Panel xem màn hình
 

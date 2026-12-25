@@ -25,6 +25,7 @@ NO_REAL_IP = "Không mở trình duyệt để tránh lộ IP thật."
 PROFILE_GONE = "Profile không còn"
 _BUSY_STATES = ("starting", "running", "stopping")
 _create_lock = threading.Lock()
+_extension_registered = False
 
 
 def _default_launcher() -> Launcher:
@@ -153,3 +154,23 @@ def register_guard(app: FastAPI) -> None:
             unregister()
 
     app.state.shutdown_hooks.append(remove_guard)
+
+
+# ----- profile table column -----
+
+
+def register_row_extension_once() -> None:
+    """Add the "Trình duyệt" column. The templates hold no state, so one registration per process
+    serves every app (a test run creates many; each would otherwise add another column)."""
+    global _extension_registered
+    if _extension_registered:
+        return
+    profiles.register_row_extension(
+        profiles.RowExtension(
+            header="Trình duyệt",
+            cell="runtime/_cell.html",
+            actions="runtime/_actions.html",
+            bulk="runtime/_bulk.html",
+        )
+    )
+    _extension_registered = True

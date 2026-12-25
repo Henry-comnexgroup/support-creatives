@@ -191,11 +191,11 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Bấm "Mở" → ô hiện "Đang mở…" có `hx-trigger="every 2s"`; khi `running` thì ô hiện "Đang chạy", không còn `hx-trigger`.
-- [ ] "Không mở được" có `title` chứa lý do.
-- [ ] Profile không proxy đang chạy → ô ghi "Đang chạy · IP máy".
-- [ ] Mở nhiều 3 profile → cả 3 vào hàng đợi; tắt nhiều → cả 3 tắt.
-- [ ] Không có `browser.run` → không có nút, mọi POST trả 403; vẫn thấy cột trạng thái.
+- [x] Bấm "Mở" → ô hiện "Đang mở…" có `hx-trigger="every 2s"`; khi `running` thì ô hiện "Đang chạy", không còn `hx-trigger`.
+- [x] "Không mở được" có `title` chứa lý do.
+- [x] Profile không proxy đang chạy → ô ghi "Đang chạy · IP máy".
+- [x] Mở nhiều 3 profile → cả 3 vào hàng đợi; tắt nhiều → cả 3 tắt.
+- [x] Không có `browser.run` → không có nút, mọi POST trả 403; vẫn thấy cột trạng thái.
 
 **Verification:** `uv run pytest tests/integration/browser_runtime/test_routes.py`, gate xanh.
 
