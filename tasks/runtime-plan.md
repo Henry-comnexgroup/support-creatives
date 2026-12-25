@@ -76,7 +76,7 @@ migration. `profiles` do session khác làm trên `feat/profiles`. Runtime rebas
 
 ### Checkpoint 1
 
-- [ ] Gate xanh
+- [x] Gate xanh
 
 ### Phase 2: Trình duyệt thật
 
@@ -84,7 +84,7 @@ migration. `profiles` do session khác làm trên `feat/profiles`. Runtime rebas
 
 ### Checkpoint 2
 
-- [ ] Gate xanh; test Linux xanh
+- [x] Gate xanh; test Linux xanh
 
 ### Phase 3: Giao diện
 

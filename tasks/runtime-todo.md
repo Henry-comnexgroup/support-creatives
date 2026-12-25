@@ -135,7 +135,7 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 ### Checkpoint 1
 
-- [ ] Gate xanh.
+- [x] Gate xanh.
 
 ---
 
@@ -172,7 +172,7 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 ### Checkpoint 2
 
-- [ ] Gate xanh; test Linux xanh.
+- [x] Gate xanh; test Linux xanh.
 
 ---
 
