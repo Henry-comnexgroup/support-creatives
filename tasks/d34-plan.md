@@ -121,7 +121,7 @@ Một PR từ nhánh này vào `origin/main` khi xong (push chỉ khi người d
 
 ### Phase 4: tài liệu, e2e, bench
 
-- [ ] Task 15: Tài liệu và e2e
+- [x] Task 15: Tài liệu và e2e
 - [ ] Task 16: Soát trên bench
 
 ### Checkpoint cuối

@@ -120,6 +120,16 @@ Kho tài khoản Gmail, chỉ để lưu trữ: app không tự đăng nhập ha
 - Bốn trạng thái đặt bằng tay: Chưa dùng, Đang dùng, Cần xác minh, Bị khóa. Chọn nhiều dòng để đổi trạng thái hoặc xóa.
 - Mật khẩu, khóa 2FA và mã dự phòng được mã hóa khi lưu bằng `SC_ENCRYPTION_KEY`. Mất khóa này thì không giải mã lại được,
   nên sao lưu cùng `.env`.
+- **Thêm Gmail là xong (D34)**, cho người có thêm `profiles.manage`: chỉ gõ email + mật khẩu rồi "Thêm tài khoản" là có một
+  profile riêng (tên = email, Windows, chỉ giữ Gmail đó) gắn proxy "Sống" đang ít profile dùng nhất, dùng được ngay trong
+  chat. Phần "Profile và proxy" của form cho chọn: tự chọn (mặc định, kiểm sống 3 proxy đầu, bỏ proxy Việt Nam), chọn trong
+  kho, dán proxy mới (cần `proxies.manage`, proxy mới vào kho), hoặc không gắn. Các ô khác nằm trong "Thông tin khác".
+  - Không có proxy sống thì profile chưa có proxy, thông báo nói cách sửa; bấm "Gắn proxy" ở cột Profile khi đã có proxy sống.
+  - Gmail đã có mà chưa có profile: nút "Tạo profile" ở cột Profile, hoặc lọc "Profile: Chưa có", chọn nhiều rồi "Tạo
+    profile đã chọn".
+  - Nhập danh sách cũng tự tạo profile, chia đều proxy sống, tối đa 100 profile mỗi lần nhập (khoảng 20 giây vì mỗi
+    fingerprint Camoucat mất khoảng 180 ms).
+  - Xóa Gmail xóa luôn profile chỉ giữ Gmail đó (cả thư mục dữ liệu và cookie); profile dùng chung hoặc đang mở thì từ chối.
 
 ## XPath
 

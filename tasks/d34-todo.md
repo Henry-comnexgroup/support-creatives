@@ -405,8 +405,8 @@ kiểm bằng `git diff origin/main main -- README.md`), `CAPABILITY-MAP.md` (d�
 
 **Acceptance criteria:**
 
-- [ ] Ba spec và README ghi đúng hành vi đã làm; dòng D34 cập nhật trạng thái.
-- [ ] e2e mới chạy được trên app không có Muse (bỏ qua bước bộ chọn) và trên bench có Muse.
+- [x] Ba spec và README ghi đúng hành vi đã làm; dòng D34 cập nhật trạng thái.
+- [x] e2e mới chạy được trên app không có Muse (bỏ qua bước bộ chọn) và trên bench có Muse.
 
 **Verification:** `uv run ruff check e2e && uv run ruff format --check e2e`; gate xanh; e2e chạy ở Task 16.
 
