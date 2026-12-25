@@ -192,7 +192,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 
 ### Checkpoint 2
 
-- [ ] Gate xanh, coverage ≥ 80%; `uv run alembic heads` ra một head; diff không có bí mật hay email, IP của bench
+- [x] (`0fe3f26`: 1824 passed, coverage 97,54%; tool-muse 107 passed; `alembic heads` = `0015`) Gate xanh, coverage ≥ 80%; `uv run alembic heads` ra một head; diff không có bí mật hay email, IP của bench
 
 ## Phần 3: tài liệu và bench
 

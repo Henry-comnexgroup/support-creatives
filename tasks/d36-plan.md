@@ -105,7 +105,7 @@ task phải qua gate (khoảng 10 phút) trước khi commit.
 
 ### Checkpoint 2: sau T4–T10
 
-- [ ] Gate xanh, coverage ≥ 80%; `uv run alembic heads` ra một head
+- [x] Gate xanh, coverage ≥ 80%; `uv run alembic heads` ra một head
 - [ ] Không có email, IP hay cookie của bench trong diff (repo public)
 
 ### Phần 3: tài liệu và bench
