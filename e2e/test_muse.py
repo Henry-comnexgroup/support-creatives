@@ -27,6 +27,8 @@ def test_the_picker_lists_gmails_and_an_unbound_conversation_only_saves(
     gmail = picker.get_by_label("Gmail Muse")
     expect(gmail.locator("option").first).to_have_text("Không gửi Muse")
     expect(picker.get_by_label("Khung video")).to_have_value("9:16")
+    for text in gmail.locator("option[disabled]").all_inner_texts():
+        assert " — " in text, text  # a Gmail that cannot be used says why
 
     page.locator("#composer textarea").fill("chỉ lưu, không gửi Muse")
     page.locator("#composer textarea").press("Enter")
