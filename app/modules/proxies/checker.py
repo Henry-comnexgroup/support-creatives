@@ -8,6 +8,7 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Protocol
+from urllib.parse import quote
 
 import httpx2
 
@@ -149,3 +150,51 @@ async def run_checks(
         await asyncio.gather(*(one(proxy_id, url) for proxy_id, url in items))
     finally:
         run.finished = True
+
+
+# ---------- guess the proxy type ----------
+
+AUTO = "auto"
+DETECT_ORDER = ("socks5", "http", "https")  # first one that works wins
+NOT_DETECTED = "Không nhận diện được loại proxy (đã thử socks5, http, https)."
+
+
+def endpoint_url(scheme: str, host: str, port: int, username: str, password: str) -> str:
+    auth = f"{quote(username, safe='')}:{quote(password, safe='')}@" if username else ""
+    return f"{scheme}://{auth}{host}:{port}"
+
+
+async def detect_scheme(
+    host: str,
+    port: int,
+    username: str,
+    password: str,
+    *,
+    url: str,
+    timeout: float,
+    geoip: CountryLookup | None,
+    schemes: tuple[str, ...] = DETECT_ORDER,
+) -> tuple[str | None, CheckResult]:
+    """Try every type at once; the first working one (in DETECT_ORDER) wins.
+
+    Returns (scheme, its check result), or (None, the most telling failure) when none works.
+    A wrong login (407) beats "cannot connect" in the failure: it says the type is probably right.
+    """
+    results = await asyncio.gather(
+        *(
+            check(
+                endpoint_url(scheme, host, port, username, password),
+                url=url,
+                timeout=timeout,
+                geoip=geoip,
+            )
+            for scheme in schemes
+        )
+    )
+    for scheme, result in zip(schemes, results, strict=True):
+        if result.ok:
+            return scheme, result
+    for result in results:
+        if result.error in (BAD_LOGIN_HTTP, BAD_LOGIN_SOCKS):
+            return None, result
+    return None, _failed(NOT_DETECTED)
