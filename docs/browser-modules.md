@@ -40,6 +40,13 @@ Thêm module vào `MODULES` trong `app/modules/__init__.py`, **sau** `browser_ru
 
 Không có quyền riêng cho `submit_on`: module tự khai báo và tự kiểm tra quyền của nó.
 
+## Chạy việc sau khi người dùng mở profile
+
+`browser.register_after_open(hook)`: `hook(app, profile_id)` chạy trong một luồng riêng ngay sau khi **người** bấm Mở hoặc "Mở
+đã chọn" (lệnh mở có `actor`). Module tự mở profile (`actor=None`) thì không có hook nào chạy. Hook tự chờ `wait_running` nếu cần,
+không được raise (lỗi chỉ ghi log, việc mở không bao giờ hỏng vì hook). Hook nhận `app`, nên đăng ký một lần mỗi tiến trình là
+đủ cho mọi app. Ví dụ: `muse-login` đăng nhập muse.ai cho Gmail của profile và lưu cookie (`SPEC-muse-login.md`, giả định 6).
+
 ## XPath
 
 Lấy giá trị theo mã bằng `get_xpath(db, mã)` (xem README → XPath), rồi dùng `page.locator("xpath=" + giá trị)`. Mã thiếu thì
