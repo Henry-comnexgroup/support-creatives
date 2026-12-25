@@ -58,11 +58,11 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Có proxy → `proxy` đúng dạng Playwright và `geoip` là IP ra; luôn có `telemetry=False`.
-- [ ] Không proxy (`spec.proxy is None`) → không có khóa `proxy`, `geoip` là IP máy được truyền vào.
-- [ ] `browser_headed=False` → `headless=True`; `True` + có `DISPLAY` → `headless=False`; `True` + không `DISPLAY` → lỗi.
-- [ ] `fingerprint` là đúng dict của `spec` (cùng đối tượng giá trị, không sinh mới).
-- [ ] Mật khẩu proxy không xuất hiện trong `repr` của lỗi hay log của `options`.
+- [x] Có proxy → `proxy` đúng dạng Playwright và `geoip` là IP ra; luôn có `telemetry=False`.
+- [x] Không proxy (`spec.proxy is None`) → không có khóa `proxy`, `geoip` là IP máy được truyền vào.
+- [x] `browser_headed=False` → `headless=True`; `True` + có `DISPLAY` → `headless=False`; `True` + không `DISPLAY` → lỗi.
+- [x] `fingerprint` là đúng dict của `spec` (cùng đối tượng giá trị, không sinh mới).
+- [x] Mật khẩu proxy không xuất hiện trong `repr` của lỗi hay log của `options`.
 
 **Verification:** `uv run pytest tests/unit/browser_runtime/test_options.py`, gate xanh.
 
