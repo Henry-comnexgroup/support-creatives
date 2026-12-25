@@ -323,9 +323,11 @@ rồi bỏ khóa.
 
 **Acceptance criteria:**
 
-- [ ] e2e xanh trên bench; không có mật khẩu Gmail hay proxy trong log app của lượt nhập.
+- [x] e2e xanh trên bench; không có mật khẩu Gmail hay proxy trong log app của lượt nhập. (2026-12-26: merge `d4a6afb` không xung
+      đột; test các module liên quan trên code bench 1342 passed; app dựng lại, healthy; e2e 44 passed, 1 skipped, với
+      `SC_E2E_ADMIN_PASSWORD` ghi đè như ghi chú bench; log app không có mật khẩu)
 - [ ] Người dùng dán danh sách thật trên bench và thấy proxy được chia đúng luật; Gmail mới hiện trong bộ chọn Gmail Muse.
-- [ ] Khóa bench đã bỏ; chưa push, chưa PR khi người dùng chưa đồng ý.
+- [x] Khóa bench đã bỏ; chưa push, chưa PR khi người dùng chưa đồng ý.
 
 **Verification:** e2e xanh; người dùng xác nhận trên bench.
 
