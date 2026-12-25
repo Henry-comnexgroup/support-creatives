@@ -233,5 +233,5 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 ### Checkpoint cuối
 
-- [ ] Bạn đồng ý sau khi soát bench.
-- [ ] Push `feat/xpaths` và mở PR (nhánh đích `feat/gmail-accounts`) khi bạn bảo.
+- [x] Bạn đồng ý sau khi soát bench.
+- [x] Push `feat/xpaths` và mở PR (nhánh đích `feat/gmail-accounts`) khi bạn bảo.

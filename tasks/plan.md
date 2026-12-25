@@ -1,7 +1,7 @@
 # Implementation Plan: xpaths (support-creatives)
 
 Spec: `SPEC-xpaths.md` (đã duyệt 2026-12-25). Bản đồ: `CAPABILITY-MAP.md` (D17). Chi tiết từng task: `tasks/todo.md`.
-Plan cũ: `tasks/archive/`. Trạng thái: **code xong, đang ở bench chờ bạn soát** (chưa push).
+Plan cũ: `tasks/archive/`. Trạng thái: **code xong, đã duyệt ở bench, PR #5 đã mở**.
 
 ## Overview
 
@@ -70,7 +70,7 @@ Làm trong worktree `D:\support-creatives-xpaths`, nhánh `feat/xpaths`, xếp c
 ### Checkpoint cuối
 
 - [x] Đủ 8 tiêu chí trong `SPEC-xpaths.md` → Success Criteria
-- [ ] Bạn soát bench rồi mới push và mở PR
+- [x] Bạn soát bench rồi mới push và mở PR
 
 ## Risks and Mitigations
 
