@@ -26,6 +26,7 @@
 </form>
 {% if warning %}<p class="muse-warn" role="alert">{{ warning }}</p>
 {% elif current and current.resting %}<p class="muse-warn">{{ current.account.email }} đang {{ current.label }}: gửi sẽ báo lỗi ngay.</p>
-{% elif not choices %}<p class="muse-warn">Chưa có Gmail nào dùng được cho Muse: cần Gmail "Chưa dùng" hoặc "Đang dùng", nằm một mình trong một profile có proxy{% if unusable %}; lý do của từng Gmail ghi trong ô chọn{% endif %}.</p>{% endif %}
+{% elif not choices and unusable %}<p class="muse-warn">Chưa có Gmail nào dùng được cho Muse; lý do ghi trong ô chọn.</p>
+{% elif not choices %}<p class="muse-warn">Chưa có Gmail nào dùng được cho Muse: cần Gmail "Chưa dùng" hoặc "Đang dùng", một mình trong một profile có proxy.</p>{% endif %}
 {% if polling %}<div hidden hx-get="/muse/conversations/{{ conversation.id }}/picker" hx-trigger="every 2s" hx-target="#muse-tool"></div>{% endif %}
 {% endif %}
