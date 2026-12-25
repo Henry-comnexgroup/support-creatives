@@ -1,5 +1,6 @@
 """/gmail: the list (gmail.view); add, edit, import, delete (gmail.manage); secrets (reveal)."""
 
+import logging
 from collections.abc import Mapping
 from dataclasses import replace
 from typing import Annotated, Any
@@ -7,6 +8,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.db import DbSession
 from app.modules.gmail_accounts.models import STATUS_LABELS, STATUSES, GmailAccount
@@ -14,6 +16,10 @@ from app.modules.gmail_accounts.parsing import AccountLineError
 from app.modules.gmail_accounts.permissions import GMAIL_MANAGE, GMAIL_REVEAL, GMAIL_VIEW
 from app.modules.gmail_accounts.service import (
     AccountExtension,
+    CreatedAccount,
+    ExtContext,
+    ExtFormError,
+    ExtNote,
     GmailActionError,
     GmailFilter,
     GmailForm,
@@ -29,6 +35,7 @@ from app.modules.gmail_accounts.service import (
     reveal,
     set_status_many,
     update_account,
+    validate_new,
 )
 from app.modules.identity.deps import require
 from app.modules.identity.models import User
@@ -36,6 +43,7 @@ from app.pagination import parse_page
 from app.web.render import render
 from app.web.toast import hx_toast
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/gmail", include_in_schema=False)
 CanView = Annotated[User, Depends(require(GMAIL_VIEW))]
 CanManage = Annotated[User, Depends(require(GMAIL_MANAGE))]
@@ -47,6 +55,9 @@ STATUS_OPTIONS = [("", "Tất cả"), *((s, STATUS_LABELS[s]) for s in STATUSES)
 TOTP_OPTIONS = [("", "Tất cả"), ("yes", "Có 2FA"), ("no", "Chưa có 2FA")]
 HELD_OPTIONS = [("", "Tất cả"), ("has", "Có"), ("none", "Chưa có")]
 HELD_VALUES = ("has", "none")
+EXT_FAILED = ExtNote(
+    "Chưa làm xong việc sau khi thêm tài khoản, xem log của máy chủ.", warning=True
+)
 
 
 def _permissions(request: Request) -> frozenset[str]:
@@ -150,8 +161,16 @@ def _panel(
     *,
     account: GmailAccount | None = None,
     errors: dict[str, str] | None = None,
+    ext_values: Mapping[str, Any] | None = None,
     status_code: int = 200,
 ) -> HTMLResponse:
+    """The add or edit panel; adding also shows the extensions' form parts (D34)."""
+    permissions = _permissions(request)
+    ext_forms = [
+        ext
+        for ext in extensions()
+        if account is None and ext.form_template and ext.manage_permission in permissions
+    ]
     return render(
         request,
         "gmail/_panel.html",
@@ -159,6 +178,9 @@ def _panel(
         form=form,
         account=account,
         errors=errors or {},
+        ext_forms=ext_forms,
+        ext_values=ext_values if ext_values is not None else {},
+        ext_errors=errors or {},
         status_options=STATUS_OPTIONS[1:],
     )
 
@@ -211,11 +233,22 @@ def new_panel(request: Request, _user: CanManage) -> HTMLResponse:
     return _panel(request, GmailForm())
 
 
+# fields of the add form that are never sent back into the panel
+SECRET_FIELDS = frozenset({"password", "totp_secret", "backup_codes"})
+
+
+def _notes_message(email: str, notes: list[ExtNote]) -> tuple[str, str]:
+    """'Đã thêm tài khoản a@… · profile “a@…” · proxy US 1.2.3.4.' then the warnings."""
+    plain = "".join(f" · {note.text}" for note in notes if not note.warning)
+    warnings = "".join(f" {note.text}" for note in notes if note.warning)
+    tone = "info" if warnings else "success"
+    return f"Đã thêm tài khoản {email}{plain}.{warnings}", tone
+
+
 @router.post("", response_class=HTMLResponse)
-def create(
+async def create(
     request: Request,
-    db: DbSession,
-    _user: CanManage,
+    user: CanManage,
     email: FormStr = "",
     password: FormStr = "",
     recovery_email: FormStr = "",
@@ -227,6 +260,12 @@ def create(
     clear_totp: FormStr = "",
     clear_backup_codes: FormStr = "",
 ) -> Response:
+    """Check everything (the account, then each extension's part), save, then let them act.
+
+    Nothing is saved while any part is wrong; an extension failing after the save keeps the
+    account and says so in the toast.
+    """
+    state = request.app.state
     form = _form(
         email,
         password,
@@ -239,12 +278,56 @@ def create(
         clear_totp,
         clear_backup_codes,
     )
-    try:
-        account = create_account(db, request.app.state.cipher, form)
-    except GmailFormError as error:
+    raw = await request.form()
+    values = {key: value for key, value in raw.items() if key not in SECRET_FIELDS}
+    ctx = ExtContext(state=state, actor=user, permissions=_permissions(request))
+    active = [ext for ext in extensions() if ext.manage_permission in ctx.permissions]
+
+    def check_account() -> dict[str, str]:
+        with state.sessionmaker() as db:
+            try:
+                validate_new(db, state.cipher, form)
+            except GmailFormError as error:
+                return error.errors
+            return {}
+
+    errors = await run_in_threadpool(check_account)
+    prepared: dict[int, Any] = {}
+    for index, ext in enumerate(active):
+        if ext.prepare is None:
+            continue
+        try:
+            prepared[index] = await ext.prepare(ctx, values)
+        except ExtFormError as error:
+            errors = {**error.errors, **errors}
+    if errors:
         _forget_secrets(form)
-        return _panel(request, form, errors=error.errors, status_code=422)
-    return _done(f"Đã thêm tài khoản {account.email}.")
+        return _panel(request, form, errors=errors, ext_values=values, status_code=422)
+
+    def save() -> CreatedAccount | dict[str, str]:
+        with state.sessionmaker() as db:
+            try:
+                account = create_account(db, state.cipher, form)
+            except GmailFormError as error:  # someone added the same email meanwhile
+                return error.errors
+            return CreatedAccount(account.id, account.email)
+
+    saved = await run_in_threadpool(save)
+    if isinstance(saved, dict):
+        _forget_secrets(form)
+        return _panel(request, form, errors=saved, ext_values=values, status_code=422)
+    notes_found: list[ExtNote] = []
+    for index, ext in enumerate(active):
+        if ext.after_create is None:
+            continue
+        try:
+            notes_found.extend(await ext.after_create(ctx, saved, prepared.get(index)))
+        except Exception:  # the account is saved; say the rest did not finish
+            logger.exception("An extension failed after adding Gmail %s", saved.id)
+            notes_found.append(EXT_FAILED)
+    message, tone = _notes_message(saved.email, notes_found)
+    extra = {**CHANGED, "sc:panel-close": True}
+    return hx_toast(Response(headers={"HX-Reswap": "none"}), message, tone, extra=extra)
 
 
 @router.get("/{account_id:int}/edit", response_class=HTMLResponse)

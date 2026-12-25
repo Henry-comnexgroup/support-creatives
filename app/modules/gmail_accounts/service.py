@@ -2,7 +2,7 @@
 
 import contextlib
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -13,6 +13,7 @@ from app.crypto import Cipher
 from app.modules.gmail_accounts import totp
 from app.modules.gmail_accounts.models import STATUSES, GmailAccount
 from app.modules.gmail_accounts.parsing import MAX_PASSWORD, parse_many, valid_email
+from app.modules.identity.models import User
 from app.pagination import Page, paginate
 from app.text import search_key
 
@@ -98,6 +99,42 @@ class RowInfo:
 
 
 @dataclass(frozen=True, slots=True)
+class ExtContext:
+    """Who asks, for an extension's hooks: `state` is app.state (sessionmaker, settings...)."""
+
+    state: Any
+    actor: User
+    permissions: frozenset[str]
+
+
+class ExtFormError(Exception):
+    """An extension's form part is wrong: field name -> message shown under it."""
+
+    def __init__(self, errors: dict[str, str]) -> None:
+        super().__init__(", ".join(errors))
+        self.errors = errors
+
+
+@dataclass(frozen=True, slots=True)
+class ExtNote:
+    """One part of the toast after adding an account; a warning turns the toast to "info"."""
+
+    text: str
+    warning: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class CreatedAccount:
+    id: int
+    email: str
+
+
+FormValues = Mapping[str, Any]
+Prepare = Callable[[ExtContext, FormValues], Awaitable[Any]]
+AfterCreate = Callable[[ExtContext, CreatedAccount, Any], Awaitable[list[ExtNote]]]
+
+
+@dataclass(frozen=True, slots=True)
 class AccountExtension:
     """What another module adds to the Gmail pages (profiles: its column and buttons).
 
@@ -115,6 +152,11 @@ class AccountExtension:
     filter_param: str = ""
     filter_label: str = ""
     held_ids: Callable[[Session], frozenset[int]] | None = None
+    # the add panel: its own fields (template gets `ext_values`, `ext_errors`), checked by
+    # `prepare` before the account is saved (raise ExtFormError), then `after_create`
+    form_template: str = ""
+    prepare: Prepare | None = None
+    after_create: AfterCreate | None = None
 
 
 _extensions: list[AccountExtension] = []
@@ -238,6 +280,11 @@ def _clean(
     if errors:
         raise GmailFormError(errors)
     return values
+
+
+def validate_new(db: Session, cipher: Cipher, form: GmailForm) -> None:
+    """Raise GmailFormError as create_account would, without saving anything."""
+    _clean(db, cipher, form, None)
 
 
 def create_account(db: Session, cipher: Cipher, form: GmailForm) -> GmailAccount:

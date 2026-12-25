@@ -4,6 +4,7 @@ A fake extension stands in for profiles, so these tests need nothing outside gma
 Its templates live in a folder added to the app's loader by the fixture.
 """
 
+import json
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,14 @@ from jinja2 import FileSystemLoader
 from sqlalchemy.orm import Session
 
 from app.modules.gmail_accounts import service
-from app.modules.gmail_accounts.service import AccountExtension, RowInfo
+from app.modules.gmail_accounts.service import (
+    AccountExtension,
+    CreatedAccount,
+    ExtContext,
+    ExtFormError,
+    ExtNote,
+    RowInfo,
+)
 from tests.integration.gmail_accounts.conftest import add_account
 
 FAKE_TEMPLATES = {
@@ -210,3 +218,128 @@ def test_without_the_permission_the_filter_is_ignored(
     page = viewer.get("/gmail?held=has").text
     assert '<select name="held"' not in page
     assert sorted(_emails(page)) == ["a@gmail.com", "b@gmail.com"]
+
+
+# ---------- the add form ----------
+
+FORM_TEMPLATE = (
+    '<div data-fake-form>{{ ext_values.get("fake_field", "") }}'
+    '{% if ext_errors.fake_field %}<p class="err">{{ ext_errors.fake_field }}</p>{% endif %}</div>'
+)
+
+
+class FakeForm:
+    """An extension with a form part: refuses "xấu", notes what it did after the account."""
+
+    def __init__(self) -> None:
+        self.prepared: list[str] = []
+        self.created: list[tuple[str, Any]] = []
+        self.fail_after = False
+
+    async def prepare(self, _ctx: ExtContext, data: Any) -> Any:
+        value = str(data.get("fake_field", ""))
+        self.prepared.append(value)
+        if value == "xấu":
+            raise ExtFormError({"fake_field": "Giá trị giả không hợp lệ."})
+        return value.upper()
+
+    async def after_create(self, _ctx: ExtContext, account: CreatedAccount, prepared: Any) -> Any:
+        if self.fail_after:
+            raise RuntimeError("broke")
+        self.created.append((account.email, prepared))
+        return [ExtNote(f"giả {prepared}"), ExtNote("Cảnh báo giả.", warning=True)]
+
+
+@pytest.fixture
+def fake_form(app: FastAPI, tmp_path: Path) -> Iterator[FakeForm]:
+    folder = tmp_path / "fake_form"
+    (folder / "fake_form").mkdir(parents=True)
+    (folder / "fake_form" / "_form.html").write_text(FORM_TEMPLATE, encoding="utf-8")
+    app.state.templates.env.loader.loaders.append(FileSystemLoader(folder))
+    found = FakeForm()
+    unregister = service.register_extension(
+        AccountExtension(
+            view_permission="gmail.reveal",
+            manage_permission="gmail.reveal",
+            form_template="fake_form/_form.html",
+            prepare=found.prepare,
+            after_create=found.after_create,
+        )
+    )
+    yield found
+    unregister()
+
+
+def _toast(response: Any) -> dict[str, Any]:
+    return json.loads(response.headers["HX-Trigger"])["sc:toast"]
+
+
+def _new(**fields: str) -> dict[str, str]:
+    return {"email": "a@gmail.com", "password": "mat-khau-1", "status": "new"} | fields
+
+
+def test_the_add_panel_has_the_form_part(client: TestClient, fake_form: FakeForm) -> None:
+    assert "data-fake-form" in client.get("/gmail/new").text
+
+
+def test_the_edit_panel_has_no_form_part(
+    app: FastAPI, client: TestClient, fake_form: FakeForm
+) -> None:
+    account_id = add_account(app, "a@gmail.com")
+    assert "data-fake-form" not in client.get(f"/gmail/{account_id}/edit").text
+
+
+def test_a_refused_form_part_saves_nothing(
+    app: FastAPI, client: TestClient, fake_form: FakeForm
+) -> None:
+    response = client.post("/gmail", data=_new(fake_field="xấu"))
+    assert response.status_code == 422
+    assert "Giá trị giả không hợp lệ." in response.text
+    assert ">xấu<" in response.text  # its own value comes back
+    assert 'value="mat-khau-1"' not in response.text
+    assert fake_form.created == []
+    with app.state.sessionmaker() as db:
+        assert service.list_accounts(db, service.GmailFilter()).total == 0
+
+
+def test_both_errors_show_at_once(client: TestClient, fake_form: FakeForm) -> None:
+    response = client.post("/gmail", data=_new(email="khong-hop-le", fake_field="xấu"))
+    assert response.status_code == 422
+    assert "Email không hợp lệ." in response.text
+    assert "Giá trị giả không hợp lệ." in response.text
+
+
+def test_notes_from_after_create_join_the_toast(client: TestClient, fake_form: FakeForm) -> None:
+    response = client.post("/gmail", data=_new(fake_field="tốt"))
+    assert response.status_code == 200
+    assert fake_form.created == [("a@gmail.com", "TỐT")]
+    assert _toast(response) == {
+        "message": "Đã thêm tài khoản a@gmail.com · giả TỐT. Cảnh báo giả.",
+        "tone": "info",
+    }
+
+
+def test_a_broken_after_create_keeps_the_account(
+    app: FastAPI, client: TestClient, fake_form: FakeForm
+) -> None:
+    fake_form.fail_after = True
+    response = client.post("/gmail", data=_new())
+    assert response.status_code == 200
+    toast = _toast(response)
+    assert toast["tone"] == "info"
+    assert toast["message"].startswith("Đã thêm tài khoản a@gmail.com.")
+    assert "xem log" in toast["message"]
+    with app.state.sessionmaker() as db:
+        assert service.list_accounts(db, service.GmailFilter()).total == 1
+
+
+def test_without_the_permission_the_form_part_is_skipped(
+    client_with: Callable[..., TestClient], fake_form: FakeForm
+) -> None:
+    manager = client_with("gmail.view", "gmail.manage")
+    assert "data-fake-form" not in manager.get("/gmail/new").text
+    response = manager.post("/gmail", data=_new(fake_field="xấu"))
+    assert response.status_code == 200
+    assert _toast(response)["message"] == "Đã thêm tài khoản a@gmail.com."
+    assert fake_form.prepared == []
+    assert fake_form.created == []

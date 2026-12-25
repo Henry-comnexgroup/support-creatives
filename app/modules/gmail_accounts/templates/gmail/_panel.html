@@ -5,6 +5,7 @@
   <div class="panel-b">
     {{ field("email", "Email", value=form.email, required=True, error=errors.email, placeholder="ten@gmail.com", autocomplete="off", attrs={"autofocus": True}) }}
     {{ field("password", "Mật khẩu", type="password", required=not account, error=errors.password, help=(saved_secret(True) if account else None), autocomplete="new-password") }}
+    {% for ext in ext_forms %}{% include ext.form_template %}{% endfor %}
     <div class="form-row even">
       {{ field("recovery_email", "Email khôi phục", value=form.recovery_email, error=errors.recovery_email, autocomplete="off") }}
       {{ field("recovery_phone", "Số điện thoại khôi phục", value=form.recovery_phone, error=errors.recovery_phone, autocomplete="off") }}

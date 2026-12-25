@@ -195,11 +195,11 @@ toast gộp ghi chú. `GET /gmail/new` render `form_template` khi người gọi
 
 **Acceptance criteria:**
 
-- [ ] Phần gắn giả: `prepare` ném lỗi → 422, lỗi hiện dưới ô của phần gắn, không có Gmail; Gmail sai email và phần gắn sai cùng lúc
+- [x] Phần gắn giả: `prepare` ném lỗi → 422, lỗi hiện dưới ô của phần gắn, không có Gmail; Gmail sai email và phần gắn sai cùng lúc
       → cả hai lỗi cùng hiện.
-- [ ] `after_create` trả ghi chú → toast "Đã thêm tài khoản a@… · <ghi chú>"; `after_create` ném lỗi → Gmail vẫn còn, toast cảnh báo.
-- [ ] Người không có `manage_permission` → panel không có phần gắn, `prepare`/`after_create` không bị gọi.
-- [ ] Mọi test cũ của form Gmail xanh không sửa kỳ vọng.
+- [x] `after_create` trả ghi chú → toast "Đã thêm tài khoản a@… · <ghi chú>"; `after_create` ném lỗi → Gmail vẫn còn, toast cảnh báo.
+- [x] Người không có `manage_permission` → panel không có phần gắn, `prepare`/`after_create` không bị gọi.
+- [x] Mọi test cũ của form Gmail xanh không sửa kỳ vọng.
 
 **Verification:** `uv run pytest tests/integration/gmail_accounts -q`; gate xanh.
 
