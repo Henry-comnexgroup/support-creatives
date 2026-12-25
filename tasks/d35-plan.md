@@ -147,7 +147,7 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
 ### Phase 4: giao diện, tài liệu, bench
 
 - [x] Task 9: Hai ô cạnh nhau, xếp dọc khi hẹp; nút "Nhập" đang chạy; test trình duyệt
-- [ ] Task 10: Tài liệu và e2e
+- [x] Task 10: Tài liệu và e2e
 - [ ] Task 11: Soát trên bench
 
 ### Checkpoint cuối

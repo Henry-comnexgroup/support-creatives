@@ -267,3 +267,46 @@ def test_adding_a_gmail_makes_its_profile_and_deleting_it_removes_both(
     )
     page.goto(f"{base_url}/profiles?q=e2e-{t}")
     expect(page.locator(f'tr[data-profile-row="{email}"]')).to_have_count(0)
+
+
+def test_pasting_proxies_beside_gmails_hands_out_only_live_ones(page: Page, base_url: str) -> None:
+    """D35 (SPEC-amend-d35, criteria 1, 2, 7): proxies and accounts in one paste. A dead proxy is
+    stored as Lỗi and never handed out; the accounts start as Đang dùng, each with its profile."""
+    t = tag()
+    emails = [f"e2e-{t}-{n}@example.com" for n in (1, 2)]
+    open_gmail(page, base_url)
+    page.click("#import-gmail")
+    page.fill("#panel #f-proxy-text", f"http://e2e-{t}:p@127.0.0.1:9")  # nothing listens there
+    page.fill("#panel #f-text", "\n".join(f"{email}  p#{n}" for n, email in enumerate(emails)))
+    page.locator("#panel").get_by_role("button", name="Nhập", exact=True).click()
+
+    expect(page.locator("[data-import-proxies]")).to_be_visible(timeout=60_000)
+    expect(page.locator("[data-proxies-dead]")).to_have_attribute("data-proxies-dead", "1")
+    assert "p#0" not in page.locator("#panel").inner_text()
+    for email in emails:
+        given = page.locator(f'[data-assigned-email="{email}"]')
+        expect(given).to_have_count(1)
+        expect(given).not_to_have_text(re.compile(r"127\.0\.0\.1:9\b"))  # a live one, or none
+    page.locator("#panel").get_by_role("button", name="Xong").click()
+
+    open_gmail(page, base_url, f"e2e-{t}")
+    expect(page.locator("#gmail-table .pill", has_text="Đang dùng")).to_have_count(2)
+
+    # On a bench with Muse the new accounts are in the chat picker. Never pick one: picking
+    # starts a real muse.ai login.
+    new_conversation(page, base_url, f"e2e-{t} d35")
+    if page.locator("#muse-tool").count():
+        picker = page.locator("#muse-tool .muse-picker")
+        expect(picker).to_be_visible(timeout=20_000)
+        for email in emails:
+            options = picker.get_by_label("Gmail Muse").locator("option", has_text=email)
+            expect(options).to_have_count(1)
+    delete_open_conversation(page)
+
+    delete_rows_matching(page, base_url, f"e2e-{t}")  # the accounts and their own profiles
+    page.goto(f"{base_url}/proxies?q=127.0.0.1")
+    dead = page.locator('tr[data-proxy-row="127.0.0.1"]', has_text=f"e2e-{t}")
+    expect(dead).to_contain_text("Lỗi")
+    dead.get_by_role("button", name="Xóa 127.0.0.1:9").click()
+    page.locator("#confirm-dialog").get_by_role("button", name="Xóa").click()
+    expect(dead).to_have_count(0)

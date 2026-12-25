@@ -300,9 +300,9 @@ Kịch bản e2e trong `e2e/test_gmail.py`:
 
 **Acceptance criteria:**
 
-- [ ] Bốn tài liệu ghi đúng D35, trỏ về `SPEC-amend-d35.md`.
-- [ ] e2e tự bỏ qua phần bộ chọn Muse khi app không có Muse (chạy được cả trên app không có Muse).
-- [ ] Gate xanh (e2e không nằm trong gate, chạy ở Task 11).
+- [x] Bốn tài liệu ghi đúng D35, trỏ về `SPEC-amend-d35.md`.
+- [x] e2e tự bỏ qua phần bộ chọn Muse khi app không có Muse (chạy được cả trên app không có Muse). Chạy thật ở Task 11.
+- [x] Gate xanh (e2e không nằm trong gate, chạy ở Task 11).
 
 **Verification:** gate xanh; đọc lại diff tài liệu.
 
