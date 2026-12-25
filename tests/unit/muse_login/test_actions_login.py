@@ -3,6 +3,7 @@
 import asyncio
 
 import pytest
+from playwright.async_api import Error as PlaywrightError
 
 from app.modules.muse_login import actions
 from app.modules.muse_login.errors import LoginFailed
@@ -96,3 +97,11 @@ def test_the_session_check_gives_up_when_the_tab_never_answers() -> None:
 
 def test_the_plan_never_shows_the_password() -> None:
     assert "mat-khau-1" not in repr(plan())
+
+
+def test_the_error_check_ignores_a_tab_between_two_pages() -> None:
+    class Navigating:
+        async def is_visible(self) -> bool:
+            raise PlaywrightError("Execution context was destroyed (navigation)")
+
+    assert asyncio.run(actions._error_text(Navigating())) is None

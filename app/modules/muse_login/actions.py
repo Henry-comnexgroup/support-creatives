@@ -140,6 +140,16 @@ async def _fill(page: Any, plan: LoginPlan) -> None:
     await (await visible(page, xpaths, "login.password_confirm", timing, LoginFailed)).click()
 
 
+async def _error_text(error: Any) -> str | None:
+    """The login error the page shows, or None (also while the tab is between two pages)."""
+    try:
+        if await error.is_visible():
+            return (await error.inner_text()).strip() or "Muse báo lỗi đăng nhập"
+    except PlaywrightError:
+        return None
+    return None
+
+
 async def _wait_logged_in(page: Any, plan: LoginPlan) -> None:
     """Until the session turns 200; the page's error message ends the wait at once."""
     timing = plan.timing
@@ -147,9 +157,8 @@ async def _wait_logged_in(page: Any, plan: LoginPlan) -> None:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timing.login
     while True:
-        if await error.is_visible():
-            text = (await error.inner_text()).strip()
-            raise LoginFailed(text or "Muse báo lỗi đăng nhập")
+        if (text := await _error_text(error)) is not None:
+            raise LoginFailed(text)
         if await _status(page) == 200:
             return
         if loop.time() >= deadline:

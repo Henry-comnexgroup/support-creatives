@@ -3,7 +3,7 @@
 Plan: `tasks/muse-login-plan.md`. Spec: `SPEC-muse-login.md`.
 Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check . ; uv run pytest --cov`.
 
-- [ ] **T0: Đưa nhánh lên `origin/main` và commit spec** (XS)
+- [x] **T0: Đưa nhánh lên `origin/main` và commit spec** (XS)
   - Acceptance: nhánh `vu-diep/select-gmail-per-chat` chứa `origin/main` mới nhất; một commit docs gồm `CAPABILITY-MAP.md`,
     3 spec Muse và plan/todo này; `CAPABILITY-MAP.md` có cả D26–D31 của `origin/main` lẫn mục D32.
   - Verify: `git merge-base --is-ancestor origin/main HEAD`; `git log --oneline origin/main..HEAD` chỉ có commit docs;
@@ -11,7 +11,7 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
   - Files: `CAPABILITY-MAP.md`, `SPEC-muse-login.md`, `SPEC-tool-muse.md`, `SPEC-muse-bridge.md`, `tasks/muse-login-*.md`
   - Dependencies: không
 
-- [ ] **T1: Khung module và bảng `muse_accounts`** (M)
+- [x] **T1: Khung module và bảng `muse_accounts`** (M)
   - Acceptance:
     - `git mv app/modules/login app/modules/muse_login`; `register(app)` nạp model; module nằm trong `MODULES` ngay sau
       `browser_runtime`;
@@ -22,7 +22,7 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
     `app/modules/browser_runtime/service.py` (đường import trong `_start_login`), `tests/integration/muse_login/test_models.py`
   - Dependencies: T0
 
-- [ ] **T2: Logic thuần: điều kiện Gmail, cookie, nhãn trạng thái** (M)
+- [x] **T2: Logic thuần: điều kiện Gmail, cookie, nhãn trạng thái** (M)
   - Acceptance:
     - `eligibility`: "Chưa dùng"/"Đang dùng" được; "Cần xác minh"/"Bị khóa" không; không thuộc profile; profile có 2 Gmail; profile
       chưa có proxy; proxy dùng chung vẫn được. Mỗi trường hợp có đúng câu lý do của spec;
@@ -33,7 +33,7 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
   - Files: `app/modules/muse_login/{eligibility,cookies}.py`, `tests/unit/muse_login/{test_eligibility,test_cookies}.py`
   - Dependencies: T0 (song song với T1)
 
-- [ ] **T3: Trang muse.ai giả và action đăng nhập** (M)
+- [x] **T3: Trang muse.ai giả và action đăng nhập** (M)
   - Acceptance:
     - `tests/support/muse_browser.py`: context/page/locator giả cắm qua `FakeLauncher(context_factory=...)`: `evaluate` trả mã
       `/api/session` theo kịch bản (kể cả lỗi "context destroyed"), `cookies()`, chữ, hiện sau N lần kiểm, hết khóa sau N lần
@@ -46,7 +46,7 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
   - Files: `app/modules/muse_login/actions.py`, `tests/support/muse_browser.py`, `tests/unit/muse_login/test_actions_login.py`
   - Dependencies: T2
 
-- [ ] **T4: Service đăng nhập: `ensure_cookies`** (M)
+- [x] **T4: Service đăng nhập: `ensure_cookies`** (M)
   - Acceptance:
     - success criteria 1–5 với launcher giả: lưu cookie mã hóa (`live`); `live` thì trả ngay, không mở trình duyệt; sau
       `mark_expired` thì đăng nhập lại; mật khẩu sai → `login_failed`; không đủ điều kiện → `NotEligible`;
@@ -58,7 +58,7 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
   - Files: `app/modules/muse_login/service.py`, `tests/integration/muse_login/{conftest,test_ensure_cookies}.py`
   - Dependencies: T1, T3
 
-- [ ] **T5: `_start_login` và `start_login`** (M)
+- [x] **T5: `_start_login` và `start_login`** (M)
   - Acceptance:
     - `browser_runtime`: `register_after_open(hook)`; `open_profile` gọi `_start_login` chỉ khi lệnh mở được nhận **và** có
       `actor`; `_start_login` chạy các hook trong luồng `login-<id>`; không còn import `muse_login`;
@@ -74,9 +74,9 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
   - Dependencies: T4
 
 ### Checkpoint 1: sau T1–T5
-- [ ] Gate xanh, coverage ≥ 80%; success criteria 1–6 có test và xanh
+- [x] Gate xanh, coverage ≥ 80%; success criteria 1–6 có test và xanh (1586 passed, 96,6%)
 
-- [ ] **T6: Đăng xuất** (S)
+- [x] **T6: Đăng xuất** (S)
   - Acceptance:
     - `actions.logout`: tab mới (đóng trong `finally`) → kiểm phiên → `settings.settings` → chờ `logout.logout` → bấm → chờ tối
       đa 15 giây cho phiên hết 200;
@@ -89,7 +89,7 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
     `tests/integration/muse_login/test_logout.py`
   - Dependencies: T5
 
-- [ ] **T7: Reset agent** (M)
+- [x] **T7: Reset agent** (M)
   - Acceptance:
     - `agent_name_from`: "Reset Muse" → "Muse"; "  Reset  Jelly Bean " → "Jelly Bean"; "Reset", "Delete Muse", "reset Muse" → lỗi;
     - `actions.reset`: Settings → Data controls → đọc chữ của `settings.reset_muse` (phần tử đầu) → bấm → điền tên vào
@@ -102,14 +102,14 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
     `tests/integration/muse_login/test_reset.py`
   - Dependencies: T6
 
-- [ ] **T8: Lệnh dev `app.tools.muse` và README** (S)
+- [x] **T8: Lệnh dev `app.tools.muse` và README** (S)
   - Acceptance: `login|logout|reset --email`; in từng bước và kết quả (trạng thái, tên agent); lỗi thì in lý do và thoát mã 1;
     email không có → báo rõ; không in cookie hay mật khẩu; README có mục Muse ghi ba lệnh và điều kiện "profile phải đang tắt".
-  - Verify: `uv run pytest tests/unit/muse_login/test_tool.py -q` (service được thay bằng hàm giả)
+  - Verify: `uv run pytest tests/integration/muse_login/test_tool.py -q` (chạy thật trên launcher giả, cần database nên nằm ở integration)
   - Files: `app/tools/muse.py`, `README.md`, `tests/unit/muse_login/test_tool.py`
   - Dependencies: T7
 
-- [ ] **T9: Test Linux với Camoucat thật** (M)
+- [x] **T9: Test Linux với Camoucat thật** (M)
   - Acceptance: server tạm trên `127.0.0.1` có trang giả với form đăng nhập (đúng các `data-pel-click`), Settings → Log out,
     Settings → Data controls → "Reset Muse" → hộp xác nhận (nút Reset khóa tới khi tên khớp; có hai nút cùng khớp XPath hiện tại),
     và `/api/session` trả 200 hoặc 401 theo cookie. Cả ba action chạy đúng trên Camoucat thật; `fetch` trong tab trả đúng mã.
@@ -119,7 +119,7 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
   - Dependencies: T7 (song song với T8)
 
 ### Checkpoint 2: sau T6–T9
-- [ ] Gate và test Linux xanh; success criteria 1–10 có test; mọi thay đổi đã commit
+- [x] Gate và test Linux xanh; success criteria 1–10 có test; mọi thay đổi đã commit (gate 1590 passed, 97,7%; Linux 14 passed)
 
 - [ ] **T10: Soát trên bench** (theo luật một bench của người dùng)
   - Trước khi làm: hỏi bạn dùng Gmail thật nào (reset xóa agent của Gmail đó, đăng xuất làm mất phiên của nó).

@@ -1,0 +1,80 @@
+"""Log a Gmail in to Muse, log it out, or reset its Muse agent (for checks on the bench).
+
+    docker compose exec app python -m app.tools.muse login  --email a@gmail.com
+    docker compose exec app python -m app.tools.muse logout --email a@gmail.com
+    docker compose exec app python -m app.tools.muse reset  --email a@gmail.com
+
+Runs in its own process with its own browser runtime, so the Gmail's profile must be closed on the
+profile page (Camoucat cannot open a data folder another browser is using; the open then fails with
+that reason). Prints each step and the outcome; never prints cookies or passwords.
+"""
+
+import argparse
+import sys
+
+from fastapi import FastAPI
+from sqlalchemy import func, select
+
+from app.modules.browser_runtime.launcher import LaunchError
+from app.modules.browser_runtime.runtime import ProfileClosed, ProfileNotRunning
+from app.modules.gmail_accounts.models import GmailAccount
+from app.modules.muse_login import service
+from app.modules.muse_login.errors import MuseError
+from app.modules.xpaths.service import XPathNotFound
+
+ACTIONS = ("login", "logout", "reset")
+EXPECTED = (MuseError, XPathNotFound, LaunchError, ProfileClosed, ProfileNotRunning, TimeoutError)
+
+
+def _gmail_id(app: FastAPI, email: str) -> int | None:
+    with app.state.sessionmaker() as db:
+        stmt = select(GmailAccount.id).where(func.lower(GmailAccount.email) == email.lower())
+        return db.scalar(stmt)
+
+
+def run(app: FastAPI, action: str, gmail_id: int, email: str) -> str:
+    """Do `action` and say how it ended."""
+    if action == "login":
+        cookies = service.ensure_cookies(app, gmail_id, on_stage=print)
+        with app.state.sessionmaker() as db:
+            label = service.muse_account(db, app.state.cipher, gmail_id).state_label
+        return f"{email}: {label}, {len(cookies)} cookie đã lưu"
+    if action == "logout":
+        service.logout(app, gmail_id, on_stage=print)
+        return f"Đã đăng xuất Muse của {email}"
+    name = service.reset_agent(app, gmail_id, on_stage=print)
+    return f'Đã reset agent "{name}" của {email}'
+
+
+def main(argv: list[str] | None = None, *, app: FastAPI | None = None) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("action", choices=ACTIONS)
+    parser.add_argument("--email", required=True, help="the Gmail, as stored on the Gmail page")
+    args = parser.parse_args(argv)
+    email = args.email.strip()
+
+    own_app = app is None
+    if app is None:
+        from app.main import create_app  # here: building the app loads every module
+
+        app = create_app()
+    try:
+        gmail_id = _gmail_id(app, email)
+        if gmail_id is None:
+            print(f"Không tìm thấy Gmail: {email}", file=sys.stderr)
+            return 1
+        try:
+            print(run(app, args.action, gmail_id, email))
+        except EXPECTED as error:
+            print(f"Lỗi: {error}", file=sys.stderr)
+            return 1
+        return 0
+    finally:
+        if own_app:  # what the app's lifespan does at shutdown: stops the browser runtime
+            for hook in list(app.state.shutdown_hooks):
+                hook()
+            app.state.engine.dispose()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

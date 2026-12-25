@@ -239,6 +239,26 @@ theo mặc định, và từ D27 chỉ có bốn quyền này (Chat và Kho medi
 
 - Trang đang mở hỏi tin mới mỗi 5 giây. Trạng thái gửi đổi sau đó (ví dụ "Gửi lỗi") hiện khi mở lại hội thoại.
 
+## Muse: đăng nhập, đăng xuất, reset agent
+
+Module `muse-login` (D32, `SPEC-muse-login.md`) giữ phiên muse.ai của từng Gmail. Module không có màn hình.
+
+- **Gmail dùng được cho Muse:** trạng thái "Chưa dùng" hoặc "Đang dùng", thuộc một profile chỉ có Gmail đó, và profile có proxy
+  (dùng chung proxy được).
+- **Bấm Mở** một profile như vậy: sau "Đang chạy", trình duyệt tự đăng nhập muse.ai theo các mã XPath `input.input`,
+  `login.button_continue`, `login.use_password`, `input.password`, `login.password_confirm`, `login.error_login`, rồi lưu cookie
+  đã mã hóa (bảng `muse_accounts`). Đã đăng nhập sẵn thì chỉ lưu cookie mới. Đăng nhập lỗi không làm hỏng việc mở.
+- **Đăng xuất và reset agent** là hàm để luồng tự động gọi sau này, chưa có nút. Cả hai chỉ chạy khi trình duyệt đang đăng nhập
+  Muse, theo các mã `settings.settings`, `logout.logout`, `settings.data_controls`, `settings.reset_muse`,
+  `settings.input_agent_name`, `settings.button_reset`. Không thấy phần tử thì lỗi nêu mã XPath, để sửa giá trị ở trang XPath.
+- **Thử trên bench** (profile của Gmail phải đang tắt trên trang profile):
+
+  ```
+  docker compose exec app python -m app.tools.muse login  --email <gmail>
+  docker compose exec app python -m app.tools.muse logout --email <gmail>
+  docker compose exec app python -m app.tools.muse reset  --email <gmail>   # Muse xóa dữ liệu agent, không hoàn tác
+  ```
+
 ## Kiểm tra (gate)
 
 Phải xanh trước mỗi commit:
@@ -287,7 +307,7 @@ app/                 mã nguồn: main.py (create_app), config.py, db.py, crypto
                      pagination.py, text.py (search_key: tìm không dấu)
 app/web/             template, static (font, htmx, icon, css, js), render(), toast, trang lỗi, /_ui
 app/modules/         các module nghiệp vụ; identity: đăng nhập, phiên, tài khoản, nhóm quyền, quyền
-app/tools/           lệnh dòng lệnh: genkeys, reset_password
+app/tools/           lệnh dòng lệnh: genkeys, reset_password, chat_demo, muse (thử đăng nhập/đăng xuất/reset Muse)
 migrations/          Alembic
 tests/               unit, integration, linux (chạy trong container)
 e2e/                 Playwright, chạy với bench
