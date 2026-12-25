@@ -366,3 +366,4 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .fp-regen { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .fp-regen label { font-size: 13px; color: var(--t2); }
 .fp-regen select { width: auto; min-width: 120px; }
+.fp-box .help { margin: 8px 0 0; }

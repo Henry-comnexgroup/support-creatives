@@ -65,13 +65,18 @@
   document.addEventListener("sc:panel-close", () => setTimeout(closePanel, 0));
 
   // ---------- confirm dialog ----------
-  function askConfirm(message, okLabel) {
+  // tone "primary" is for confirmations that destroy nothing (clone); the default is red.
+  function askConfirm(message, okLabel, tone) {
     const dialog = $("#confirm-dialog");
     if (!dialog || typeof dialog.showModal !== "function") {
       return Promise.resolve(window.confirm(message));
     }
     $("#confirm-message").textContent = message;
-    $("#confirm-ok").textContent = okLabel || "Xóa";
+    const ok = $("#confirm-ok");
+    ok.textContent = okLabel || "Xóa";
+    ok.classList.toggle("primary", tone === "primary");
+    ok.classList.toggle("danger", tone !== "primary");
+    ok.classList.toggle("solid", tone !== "primary");
     dialog.returnValue = "";
     dialog.showModal();
     $("#confirm-ok").focus();
@@ -85,7 +90,8 @@
     if (!event.detail.question) return;
     event.preventDefault();
     const okLabel = event.detail.elt.getAttribute("data-confirm-ok");
-    askConfirm(event.detail.question, okLabel).then((ok) => {
+    const tone = event.detail.elt.getAttribute("data-confirm-tone");
+    askConfirm(event.detail.question, okLabel, tone).then((ok) => {
       if (ok) event.detail.issueRequest(true);
     });
   });
@@ -95,7 +101,7 @@
     const form = event.target.closest("form[data-confirm]");
     if (!form || form.dataset.confirmed === "1") return;
     event.preventDefault();
-    askConfirm(form.dataset.confirm, form.dataset.confirmOk).then((ok) => {
+    askConfirm(form.dataset.confirm, form.dataset.confirmOk, form.dataset.confirmTone).then((ok) => {
       if (!ok) return;
       form.dataset.confirmed = "1";
       form.requestSubmit(event.submitter || undefined);
