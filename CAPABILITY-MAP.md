@@ -179,6 +179,6 @@ Tạo video Muse từ chat qua `tool-muse`.
 | `SPEC-media.md` | Đã duyệt 2026-12-25 (D24); code xong (Task 1–8, nhánh `feat/media`), chờ soát trên bench cùng chat; plan `tasks/media-chat-plan.md` |
 | `SPEC-chat.md` | Đã duyệt 2026-12-25 (D22); code xong (Task 9–16, nhánh `feat/chat` xếp chồng lên `feat/media`), chờ soát trên bench |
 | `SPEC-amend-d26-d31.md` | Sửa đổi D26–D31 (bỏ mô tả dưới tiêu đề, quyền Thành viên, xóa hội thoại, modal thêm ảnh/video, phân loại và đổi tên tệp trong kho): đã duyệt 2026-12-25; code xong (Task 1–14), chờ soát trên bench; plan `tasks/d26-d31-plan.md` (nhánh `vu-diep/remove-description-fix-user`, migration `0010`, `0011`) |
-| `SPEC-muse-login.md` | Đã duyệt 2026-12-25 (D32): đăng nhập, `_start_login`, đăng xuất, reset agent; plan `tasks/muse-login-plan.md` |
+| `SPEC-muse-login.md` | Đã duyệt 2026-12-25 (D32); code xong T0–T10, đã soát trên bench 2026-12-25 (thêm bước `settings.menu_settings`); plan `tasks/muse-login-plan.md` |
 | `SPEC-tool-muse.md` | Đã duyệt 2026-12-25 (D32, bản 2: service Linux trong `compose.yaml` theo kết quả thử); plan `tasks/muse-video-plan.md` |
 | `SPEC-muse-bridge.md` | Đã duyệt 2026-12-25 (D32; chọn Gmail chưa có cookie sống thì đăng nhập ngay); plan `tasks/muse-video-plan.md` |
