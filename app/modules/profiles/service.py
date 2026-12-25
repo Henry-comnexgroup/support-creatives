@@ -502,3 +502,14 @@ def register_row_extension(extension: RowExtension) -> Callable[[], None]:
 
 def row_extensions() -> list[RowExtension]:
     return list(_row_extensions)
+
+
+# ---------- what the pickers offer ----------
+
+
+def taken_gmail_ids(db: Session, exclude_profile: int | None = None) -> frozenset[int]:
+    """Accounts held by a profile (other than `exclude_profile`): not on offer for another."""
+    stmt = select(ProfileGmailAccount.gmail_account_id)
+    if exclude_profile is not None:
+        stmt = stmt.where(ProfileGmailAccount.profile_id != exclude_profile)
+    return frozenset(db.scalars(stmt))

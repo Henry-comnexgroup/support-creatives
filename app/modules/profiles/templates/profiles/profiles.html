@@ -1,8 +1,11 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, search_box, select %}
+{% from "_macros.html" import page_header, search_box, select, button %}
 {% block title %}Profile{% endblock %}
 {% block content %}
 {% call page_header("Profile", "Mỗi profile là một máy riêng: fingerprint cố định, thư mục dữ liệu riêng, tối đa một proxy.") %}
+  {% if can("profiles.manage") %}
+  {{ button("Thêm profile", "primary", "plus", attrs={"hx-get": "/profiles/new", "hx-target": "#panel-body", "id": "add-profile"}) }}
+  {% endif %}
 {% endcall %}
 <form class="filters" id="profile-filters" action="/profiles" method="get" hx-get="/profiles" hx-target="#profiles-table" hx-push-url="true"
       hx-trigger="input changed delay:300ms from:find input[name=q], change from:find select">

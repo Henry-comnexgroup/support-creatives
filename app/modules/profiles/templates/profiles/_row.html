@@ -1,4 +1,4 @@
-{% from "_macros.html" import pill %}
+{% from "_macros.html" import pill, icon_button %}
 {% set p = row.profile %}
 {% set proxy_status = {"ok": ("Hoạt động", "green"), "error": ("Lỗi", "red"), "unchecked": ("Chưa kiểm tra", "gray")} %}
 <tr data-profile-row="{{ p.name }}" id="profile-{{ p.id }}">
@@ -21,5 +21,8 @@
   {% for ext in extensions %}<td>{% include ext.cell %}</td>{% endfor %}
   <td class="act">
     {% for ext in extensions %}{% if ext.actions %}{% include ext.actions %}{% endif %}{% endfor %}
+    {% if can("profiles.manage") %}
+    {{ icon_button("pencil", "Sửa " ~ p.name, attrs={"hx-get": "/profiles/%d/edit" % p.id, "hx-target": "#panel-body"}) }}
+    {% endif %}
   </td>
 </tr>

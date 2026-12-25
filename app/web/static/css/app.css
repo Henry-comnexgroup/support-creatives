@@ -341,3 +341,25 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .history-v { display: flex; align-items: flex-start; gap: 6px; }
 .history-v code { flex: 1; min-width: 0; margin: 0; padding: 7px 10px; background: var(--bg); border: 1px solid var(--ln); border-radius: var(--r-sm); font-size: 13px; color: var(--fg); word-break: break-all; white-space: pre-wrap; }
 .history-act { display: flex; justify-content: flex-end; }
+
+/* Profile panel: pickers for the proxy and the Gmail accounts, and the fingerprint box */
+.field .plain { margin: 0; font-size: 14px; color: var(--fg); }
+.field .help.warn { color: #92400E; }
+.picked { display: flex; align-items: center; min-height: 36px; padding: 7px 10px; border: 1px solid var(--ln); border-radius: var(--r-sm); background: var(--bg); font-size: 14px; }
+.picker-results { list-style: none; margin: 0; padding: 0; border: 1px solid var(--ln); border-radius: var(--r-sm); background: #fff; max-height: 220px; overflow: auto; }
+.picker-results:empty { display: none; }
+.picker-results .opt { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 10px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--fg); text-align: left; cursor: pointer; }
+.picker-results .opt:hover, .picker-results .opt:focus-visible { background: var(--hv); outline: none; }
+.picker-results .opt small { color: var(--fa); white-space: nowrap; }
+.picker-results .none { padding: 8px 10px; color: var(--fa); font-size: 13px; }
+.pick-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick-chips:empty { display: none; }
+.pick-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border-radius: var(--r-sm); background: var(--hv); font-size: 13px; color: var(--fg); }
+.pick-chip button { border: 0; background: none; padding: 0 4px; font-size: 16px; line-height: 1; color: var(--t2); cursor: pointer; }
+.pick-chip button:hover { color: var(--rd); }
+.fp-box { padding: 12px 14px; border: 1px solid var(--ln); border-radius: var(--r); background: var(--bg); }
+.fp-box h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--t2); }
+.fp-list { display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; margin: 0; font-size: 13px; }
+.fp-list dt { color: var(--fa); }
+.fp-list dd { margin: 0; min-width: 0; word-break: break-word; }
+.fp-list code { background: none; padding: 0; font-size: 12px; }

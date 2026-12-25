@@ -1,0 +1,71 @@
+{% from "_macros.html" import panel, field, button, note, pill %}
+{% call panel(("Sửa profile " ~ profile.name) if profile else "Thêm profile") %}
+<form class="panel-form" hx-post="{{ '/profiles/%d' % profile.id if profile else '/profiles' }}" hx-target="#panel-body">
+  <div class="panel-b">
+    {% if profile and open_reason %}
+    {{ note("Profile đang mở trình duyệt. Đổi proxy có hiệu lực ở lần mở sau.", "blue") }}
+    {% endif %}
+    {{ field("name", "Tên profile", value=form.name, required=True, error=errors.name, placeholder="Máy bán hàng 01", autocomplete="off", attrs={"autofocus": True}) }}
+    {% if profile %}
+    <div class="field">
+      <span class="label">Hệ điều hành</span>
+      <p class="plain">{{ profile.os_label }}</p>
+      <p class="help">Muốn đổi thì dùng "Tạo lại fingerprint".</p>
+    </div>
+    {% else %}
+    <div class="field{% if errors.os %} invalid{% endif %}">
+      <label for="f-os">Hệ điều hành</label>
+      <select id="f-os" name="os">
+        {% for value, label in os_options %}<option value="{{ value }}"{% if value == form.os %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      {% if errors.os %}<p class="err">{{ errors.os }}</p>{% else %}<p class="help">Không đổi được sau khi tạo; muốn đổi thì tạo lại fingerprint ở panel sửa.</p>{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="field{% if errors.proxy_id %} invalid{% endif %}" data-picker="proxy">
+      <label for="f-proxy-q">Proxy</label>
+      <input type="hidden" name="proxy_id" value="{{ form.proxy_id if form.proxy_id is not none else '' }}">
+      <div class="picked" data-picked>{{ chosen_proxy_text or "Không dùng proxy" }}</div>
+      <p class="help warn" data-picker-warn{% if not (chosen_proxy and chosen_proxy.status == "error") %} hidden{% endif %}>Proxy này đang lỗi ở lần kiểm tra gần nhất, trình duyệt sẽ không mở được qua nó cho tới khi proxy chạy lại.</p>
+      <input id="f-proxy-q" type="search" name="q" data-picker-search autocomplete="off" placeholder="Gõ để tìm theo tên, host, IP ra hoặc quốc gia"
+             hx-get="/profiles/_proxy-options" hx-trigger="input changed delay:250ms, focus" hx-target="next [data-picker-results]" hx-swap="innerHTML">
+      <ul class="picker-results" data-picker-results></ul>
+      {% if errors.proxy_id %}<p class="err">{{ errors.proxy_id }}</p>{% else %}<p class="help">Tối đa một proxy. Một proxy dùng chung được cho nhiều profile.</p>{% endif %}
+    </div>
+
+    <div class="field{% if errors.gmail_ids %} invalid{% endif %}" data-picker="gmail">
+      <label for="f-gmail-q">Gmail</label>
+      <div class="pick-chips" id="gmail-chosen" data-chosen>
+        {% for account in chosen_gmails %}
+        <span class="pick-chip" data-gmail-chip="{{ account.id }}"><input type="hidden" name="gmail_ids" value="{{ account.id }}"><span>{{ account.email }}</span><button type="button" data-pick-remove aria-label="Bỏ {{ account.email }}">×</button></span>
+        {% endfor %}
+      </div>
+      <input id="f-gmail-q" type="search" name="q" data-picker-search autocomplete="off" placeholder="Gõ để tìm tài khoản Gmail còn trống"
+             hx-get="/profiles/_gmail-options{% if profile %}?profile={{ profile.id }}{% endif %}" hx-trigger="input changed delay:250ms, focus" hx-include="#gmail-chosen" hx-target="next [data-picker-results]" hx-swap="innerHTML">
+      <ul class="picker-results" data-picker-results></ul>
+      {% if errors.gmail_ids %}<p class="err">{{ errors.gmail_ids }}</p>{% else %}<p class="help">Một Gmail chỉ thuộc một profile; danh sách chỉ hiện tài khoản chưa có chủ.</p>{% endif %}
+    </div>
+
+    {{ field("notes", "Ghi chú", value=form.notes, type="textarea", error=errors.notes) }}
+
+    {% if profile %}
+    <section class="fp-box" aria-labelledby="fp-title">
+      <h3 id="fp-title">Fingerprint</h3>
+      <dl class="fp-list">
+        <dt>User agent</dt><dd><code>{{ fp.user_agent or "—" }}</code></dd>
+        <dt>Nền tảng</dt><dd>{{ fp.platform or "—" }}</dd>
+        <dt>Màn hình</dt><dd>{% if fp.screen_width and fp.screen_height %}{{ fp.screen_width }}×{{ fp.screen_height }}{% else %}—{% endif %}</dd>
+        <dt>Số nhân CPU</dt><dd>{{ fp.cpu_cores or "—" }}</dd>
+        <dt>GPU</dt><dd>{{ fp.gpu_renderer or "—" }}</dd>
+        <dt>Sinh lúc</dt><dd>{{ profile.fingerprint_created_at | dt }}</dd>
+      </dl>
+      <p class="help">Fingerprint được sinh một lần và giữ nguyên ở mọi lần mở.</p>
+    </section>
+    {% endif %}
+  </div>
+  <div class="panel-f">
+    {{ button("Hủy", attrs={"data-panel-close": ""}) }}
+    {{ button("Lưu thay đổi" if profile else "Thêm profile", "primary", type="submit") }}
+  </div>
+</form>
+{% endcall %}

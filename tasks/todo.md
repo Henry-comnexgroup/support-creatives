@@ -191,11 +191,11 @@ tests/integration/identity/test_flow.py`, gate xanh. Hai file e2e sửa ở đâ
 
 **Acceptance criteria:**
 
-- [ ] Thêm profile có proxy và 2 Gmail → bảng hiện dòng mới.
-- [ ] Ô chọn Gmail không hiện Gmail của profile khác; POST thẳng id của Gmail đó → 422 kèm lỗi.
-- [ ] Ô chọn proxy tìm được theo IP ra; chọn "Không dùng proxy" → profile không có proxy.
-- [ ] Panel sửa hiện user agent, màn hình, số nhân, GPU.
-- [ ] Chỉ có `profiles.view` → 403 ở thêm, sửa và hai route tìm.
+- [x] Thêm profile có proxy và 2 Gmail → bảng hiện dòng mới.
+- [x] Ô chọn Gmail không hiện Gmail của profile khác; POST thẳng id của Gmail đó → 422 kèm lỗi.
+- [x] Ô chọn proxy tìm được theo IP ra; chọn "Không dùng proxy" → profile không có proxy.
+- [x] Panel sửa hiện user agent, màn hình, số nhân, GPU.
+- [x] Chỉ có `profiles.view` → 403 ở thêm, sửa và hai route tìm.
 
 **Verification:** `uv run pytest tests/integration/profiles/test_edit.py`, gate xanh.
 

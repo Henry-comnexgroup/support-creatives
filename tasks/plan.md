@@ -67,7 +67,7 @@ commit mới thì rebase lại, giữ bản của profiles cho `tasks/*` và g�
 ### Phase 2: Màn hình
 
 - [x] Task 5: `/profiles`: bảng, tìm, lọc, phân trang, menu, trang chủ chuyển hướng
-- [ ] Task 6: Panel thêm/sửa với ô chọn proxy, ô chọn Gmail, khối fingerprint
+- [x] Task 6: Panel thêm/sửa với ô chọn proxy, ô chọn Gmail, khối fingerprint
 - [ ] Task 7: Tạo lại fingerprint, nhân bản, xóa một và xóa nhiều
 
 ### Checkpoint 2
