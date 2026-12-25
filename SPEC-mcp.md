@@ -145,7 +145,7 @@ Bảng `mcp_tokens` (migration `0014_mcp`):
 | `create_conversation(title?)` | `chat.use` | Như nút tạo hội thoại; không có tên thì hệ thống đặt "Hội thoại N" |
 | `get_messages(conversation_id, after_id?, limit?)` | `chat.use` | Tin của hội thoại: chiều, chữ, `media_ids`, trạng thái (`saved` / `sending` / `sent` / `failed`), lỗi, ghi chú gửi |
 | `send_message(conversation_id, text, media_ids?)` | `chat.use`, thêm `media.upload` khi có tệp | Như bấm Gửi trên `/chat`: gọi `chat.service.send_message` rồi `deliver` như route chat. Hội thoại đã chọn Gmail Muse thì tin đi Muse |
-| `wait_for_messages(conversation_id, after_id, timeout_sec=120)` | `chat.use` | Chờ tới khi có tin mới sau `after_id`, hoặc một tin đang gửi có kết quả (`sent`, `failed`). Ghi chú tiến độ không làm tool trả sớm (tránh Claude gọi lại mỗi 5 giây); nó nằm trong `pending`. Tin `after_id` đã xong từ trước thì trả ngay. `timeout_sec` tối đa 300. Hết giờ thì trả danh sách rỗng kèm `pending`, để Claude gọi lại |
+| `wait_for_messages(conversation_id, after_id, timeout_sec=45)` | `chat.use` | Chờ tới khi có tin mới sau `after_id`, hoặc một tin đang gửi có kết quả (`sent`, `failed`). Ghi chú tiến độ không làm tool trả sớm (tránh Claude gọi lại mỗi 5 giây); nó nằm trong `pending`. Tin `after_id` đã xong từ trước thì trả ngay. `timeout_sec` tối đa 50, vì Claude Code ngắt lời gọi tool sau khoảng 60 giây (đo trên bench). Hết giờ thì trả danh sách rỗng kèm `pending`, để Claude gọi lại |
 
 ### Đợt 2: tra cứu, trình duyệt
 
@@ -328,7 +328,9 @@ Theo `SPEC-core.md` (pytest, TDD, gate xanh trước mỗi commit, coverage ≥ 
 ## Khác với bản duyệt (ghi lúc làm, 2026-12-26)
 
 - `mcp_tokens.label_key` để kiểm trùng nhãn không phân biệt hoa thường.
-- `wait_for_messages`: ghi chú tiến độ không làm tool trả sớm; tin đang chờ đã xong từ trước thì trả ngay (xem bảng đợt 1).
+- `wait_for_messages`: ghi chú tiến độ không làm tool trả sớm; tin đang chờ đã xong từ trước thì trả ngay; chờ mặc định 45
+  giây, tối đa 50 (bản duyệt: 120 và 300). Trên bench, Claude Code báo "The operation timed out." khi một tool chạy quá
+  khoảng 60 giây.
 - Kho media phân trang 60 như lưới `/media`; các danh sách khác 50.
 - `retry_message` cần thêm `chat.use`, như `generate_video`.
 - `list_gmail_accounts` có thêm `status_label`; `get_xpath` có thêm `updated_at`.
