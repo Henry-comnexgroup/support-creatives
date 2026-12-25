@@ -3,7 +3,7 @@
 import itertools
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -134,6 +134,15 @@ def get_profile(db: Session, profile_id: int) -> Profile | None:
 
 def profile_gmail_ids(profile: Profile) -> list[int]:
     return sorted(link.gmail_account_id for link in profile.gmail_links)
+
+
+def gmail_profiles(db: Session, account_ids: Iterable[int] | None = None) -> dict[int, Profile]:
+    """The profile holding each Gmail account (all accounts, or `account_ids`); unheld ones are
+    left out. muse-login reads it to apply its rule (one Gmail per profile, a proxy)."""
+    stmt = select(ProfileGmailAccount)
+    if account_ids is not None:
+        stmt = stmt.where(ProfileGmailAccount.gmail_account_id.in_(list(account_ids)))
+    return {link.gmail_account_id: link.profile for link in db.scalars(stmt)}
 
 
 # ---------- create / edit ----------
