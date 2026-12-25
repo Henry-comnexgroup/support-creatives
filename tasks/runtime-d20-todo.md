@@ -190,22 +190,22 @@ và đọc `title()`. Tắt profile.
 
   Kèm một module mẫu đầy đủ trong một khối ```` ```python ```` có dòng `# sample-module`: một hàm service mở trang và đọc
   tiêu đề qua `submit_on`.
-- `tests/unit/browser_runtime/test_docs_sample.py`: đọc khối `# sample-module` từ tài liệu, `exec`, chạy hàm mẫu với runtime
+- `tests/integration/browser_runtime/test_docs_sample.py`: đọc khối `# sample-module` từ tài liệu, `exec`, chạy hàm mẫu với runtime
   dùng launcher giả, kiểm tra tiêu đề trả về.
 - `README.md`: một mục ngắn ở cuối phần browser-runtime: mặc định có cửa sổ (ba dòng WSLg), máy chủ đặt
   `SC_BROWSER_HEADED=0`, viết module mới thì đọc `docs/browser-modules.md`. Không sửa các mục R9 viết.
 
 **Acceptance criteria:**
 
-- [ ] Test mẫu xanh; sửa tên hàm trong khối mẫu thì test đỏ (thử tay một lần).
-- [ ] `ruff format --check` xanh cho cả `docs/browser-modules.md` (ruff định dạng khối python trong `.md`).
-- [ ] README có mục D20, không trùng hay đè mục của Task 9.
+- [x] Test mẫu xanh; sửa tên hàm trong khối mẫu thì test đỏ (thử tay một lần).
+- [x] `ruff format --check` xanh cho cả `docs/browser-modules.md` (ruff định dạng khối python trong `.md`).
+- [x] README có mục D20, không trùng hay đè mục của Task 9.
 
-**Verification:** `uv run pytest tests/unit/browser_runtime/test_docs_sample.py`, gate xanh.
+**Verification:** `uv run pytest tests/integration/browser_runtime/test_docs_sample.py`, gate xanh.
 
 **Dependencies:** Task 13, 14.
 
-**Files:** `docs/browser-modules.md`, `tests/unit/browser_runtime/test_docs_sample.py`, `README.md`
+**Files:** `docs/browser-modules.md`, `tests/integration/browser_runtime/test_docs_sample.py`, `README.md`
 
 **Scope:** S
 

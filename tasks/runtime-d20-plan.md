@@ -96,7 +96,7 @@ Một session làm tuần tự, không cần worker.
 
 ### Phase C: Tài liệu
 
-- [ ] Task 16: `docs/browser-modules.md` có module mẫu, test chạy mẫu, mục D20 trong README
+- [x] Task 16: `docs/browser-modules.md` có module mẫu, test chạy mẫu, mục D20 trong README
 
 ### Checkpoint C
 

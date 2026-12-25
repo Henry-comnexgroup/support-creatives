@@ -213,6 +213,25 @@ migrations/          Alembic
 tests/               unit, integration, linux (chạy trong container)
 e2e/                 Playwright, chạy với bench
 docker/              entrypoint của container
+docs/                hướng dẫn cho dev: browser-modules.md (viết module dùng trình duyệt)
 ```
 
 Asset bên thứ ba và giấy phép: [`app/web/static/LICENSES.md`](app/web/static/LICENSES.md).
+
+## Trình duyệt có cửa sổ, và module dùng trình duyệt (D20)
+
+- **Mặc định có cửa sổ** (`SC_BROWSER_HEADED=1`): bấm "Mở" ở `/profiles` thì cửa sổ Camoucat hiện trên màn hình của máy chạy
+  Docker, qua WSLg của Docker Desktop. `.env` cần ba dòng (có sẵn trong `.env.example`), đổi xong thì dựng lại container:
+
+  ```
+  SC_BROWSER_HEADED=1
+  SC_X11_SOCKET_DIR=/run/desktop/mnt/host/wslg/.X11-unix
+  DISPLAY=:0
+  ```
+
+- **Thiếu màn hình** (`DISPLAY` trống, hoặc thiếu socket X trong `/tmp/.X11-unix`): lần mở báo "Chưa có màn hình cho chế độ
+  có cửa sổ…", và log có một cảnh báo lúc app khởi động. App không tự chuyển sang chạy ngầm.
+- **Máy không có màn hình** (máy chủ): đặt `SC_BROWSER_HEADED=0` để chạy ngầm; xem trình duyệt bằng "Xem màn hình".
+- Nút Mở, Tắt (ở mỗi dòng và ở thanh chọn nhiều) chỉ có icon; rê chuột để thấy chữ.
+- **Viết module chạy việc trên trình duyệt** của một profile (`submit_on`, `wait_running`, trình duyệt giả cho test, module
+  mẫu): xem [`docs/browser-modules.md`](docs/browser-modules.md).
