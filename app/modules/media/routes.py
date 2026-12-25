@@ -16,7 +16,7 @@ from app.db import DbSession
 from app.modules.identity.deps import require
 from app.modules.identity.models import User
 from app.modules.media import naming, service
-from app.modules.media.models import MediaItem
+from app.modules.media.models import MediaItem, MediaType
 from app.modules.media.permissions import MEDIA_MANAGE, MEDIA_UPLOAD, MEDIA_VIEW
 from app.pagination import parse_page
 from app.web.render import render
@@ -69,6 +69,13 @@ async def _read_limited(request: Request, limit: int) -> bytes | None:
     return bytes(data)
 
 
+def _upload_type(request: Request) -> int | None:
+    """The type an upload asks for (D30), only for someone who may give types; else none."""
+    raw = request.headers.get("x-media-type", "")
+    allowed = MEDIA_MANAGE in getattr(request.state, "permissions", frozenset())
+    return int(raw) if allowed and raw.isdigit() and len(raw) < 10 else None
+
+
 @router.post("/uploads")
 async def upload(request: Request, user: CanUpload, db: DbSession) -> JSONResponse:
     source = request.headers.get("x-media-source", "upload")
@@ -77,7 +84,9 @@ async def upload(request: Request, user: CanUpload, db: DbSession) -> JSONRespon
     name = unquote(request.headers.get("x-filename", ""))
     settings = request.app.state.settings
     try:
-        result = await service.store_upload(db, settings, request.stream(), name, source, user.id)
+        result = await service.store_upload(
+            db, settings, request.stream(), name, source, user.id, _upload_type(request)
+        )
     except service.NotMediaError as exc:
         return _error(415, str(exc))
     except service.DiskFullError as exc:
@@ -160,6 +169,64 @@ def rename(media_id: int, db: DbSession, _user: CanManage, name: FormStr = "") -
     return JSONResponse(service.viewer_entry(item))
 
 
+@router.post("/{media_id}/type")
+def give_type(
+    media_id: int, db: DbSession, _user: CanManage, type_id: FormStr = ""
+) -> JSONResponse:
+    """Give a file a type (D30); an empty `type_id` leaves it untyped."""
+    item = _item_or_404(db, media_id)
+    wanted = type_id.strip()
+    if wanted and not wanted.isdigit():
+        return _error(422, "Không tìm thấy loại")
+    try:
+        item = service.set_item_type(db, item, int(wanted) if wanted else None)
+    except service.MediaTypeNotFoundError as exc:
+        return _error(422, str(exc))
+    return JSONResponse(service.viewer_entry(item))
+
+
+# ---------- types (D30) ----------
+
+
+def _type_json(media_type: MediaType, count: int = 0) -> dict[str, object]:
+    return {"id": media_type.id, "name": media_type.name, "count": count}
+
+
+@router.get("/types")
+def types(db: DbSession, _user: CanView) -> JSONResponse:
+    return JSONResponse([_type_json(t, n) for t, n in service.list_types(db)])
+
+
+@router.post("/types")
+def create_type(db: DbSession, user: CanManage, name: FormStr = "") -> JSONResponse:
+    try:
+        media_type = service.create_type(db, name, user.id)
+    except (naming.TypeNameError, service.DuplicateTypeError) as exc:
+        return _error(422, str(exc))
+    return JSONResponse(_type_json(media_type), status_code=201)
+
+
+@router.post("/types/{type_id}")
+def rename_type(type_id: int, db: DbSession, _user: CanManage, name: FormStr = "") -> JSONResponse:
+    try:
+        media_type = service.rename_type(db, type_id, name)
+    except service.MediaTypeNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    except (naming.TypeNameError, service.DuplicateTypeError) as exc:
+        return _error(422, str(exc))
+    count = dict((t.id, n) for t, n in service.list_types(db)).get(media_type.id, 0)
+    return JSONResponse(_type_json(media_type, count))
+
+
+@router.post("/types/{type_id}/delete")
+def delete_type(type_id: int, db: DbSession, _user: CanManage) -> JSONResponse:
+    try:
+        name, count = service.delete_type(db, type_id)
+    except service.MediaTypeNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    return JSONResponse({"name": name, "count": count})
+
+
 @router.get("", response_class=HTMLResponse)
 def store_page(
     request: Request,
@@ -167,9 +234,11 @@ def store_page(
     _user: CanView,
     kind: str = "",
     q: str = "",
+    type: str = "",
+    source: str = "",
     page: str | None = None,
 ) -> HTMLResponse:
-    filters = service.MediaFilter.parse(kind, q)
+    filters = service.MediaFilter.parse(kind, q, type, source)
     result = service.list_media(db, filters, parse_page(page))
     context = {
         "page": result,
@@ -184,5 +253,8 @@ def store_page(
 
 
 @router.get("/entries")
-def store_entries(db: DbSession, _user: CanView, kind: str = "", q: str = "") -> JSONResponse:
-    return JSONResponse(service.filtered_entries(db, service.MediaFilter.parse(kind, q)))
+def store_entries(
+    db: DbSession, _user: CanView, kind: str = "", q: str = "", type: str = "", source: str = ""
+) -> JSONResponse:
+    filters = service.MediaFilter.parse(kind, q, type, source)
+    return JSONResponse(service.filtered_entries(db, filters))

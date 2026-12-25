@@ -248,11 +248,11 @@ test integration, `tests/integration/test_migrations.py`, `tests/integration/ide
 
 **Acceptance criteria:**
 
-- [ ] Tạo "Mẫu áo"; tạo " mẫu ÁO " → 422 "Đã có loại tên này"; đổi tên, xóa; xóa loại → tệp thành Chưa phân loại, tệp còn nguyên;
+- [x] Tạo "Mẫu áo"; tạo " mẫu ÁO " → 422 "Đã có loại tên này"; đổi tên, xóa; xóa loại → tệp thành Chưa phân loại, tệp còn nguyên;
   `GET /media/types` có số tệp đúng.
-- [ ] Gắn, bỏ loại một tệp; loại không có → 422; lọc `type=<id>`, `type=none`, `source=paste`, kết hợp `kind` và `q`: `/media` và
+- [x] Gắn, bỏ loại một tệp; loại không có → 422; lọc `type=<id>`, `type=none`, `source=paste`, kết hợp `kind` và `q`: `/media` và
   `/media/entries` cùng tập và cùng thứ tự; giá trị lọc lạ bị bỏ qua.
-- [ ] `X-Media-Type` gắn cho tệp mới và tệp cũ chưa có loại, không đổi loại của tệp cũ đã có loại; người không có `media.manage` gửi
+- [x] `X-Media-Type` gắn cho tệp mới và tệp cũ chưa có loại, không đổi loại của tệp cũ đã có loại; người không có `media.manage` gửi
   header → tải lên vẫn 201, không gắn loại. Mọi route sửa: không có `media.manage` → 403, thiếu CSRF → 403.
 
 **Verification:** `uv run pytest tests/unit/media/test_naming.py tests/integration/media/test_types.py -q`; gate xanh.
