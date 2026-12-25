@@ -28,7 +28,7 @@ Plan: `tasks/sniffing-plan.md`. Spec: `SPEC-sniffing.md`. Gate: `bash var/gate.s
 ### Checkpoint 1: sau T1–T3
 - [ ] Gate xanh; báo cáo spike đã đọc, spec cập nhật nếu spike đổi giả định (service worker, websocket)
 
-- [ ] **T4: Hook trong runtime + `service.py` + quyền** (M)
+- [x] **T4: Hook trong runtime + `service.py` + quyền** (M)
   - Acceptance: `BrowserRuntime.attach(profile_id, hook)` chạy hook trên vòng lặp runtime, gọi `detach` khi trình duyệt đóng hoặc app
     tắt; `sniffing.service.start/stop/status/running_ids`; từ chối khi trình duyệt chưa chạy hoặc đang ghi; quyền `sniffing.run`,
     `sniffing.download` (mặc định `admin`); `register(app)` được nạp; tắt trình duyệt khi đang ghi thì file có `end.reason = "browser-closed"`.

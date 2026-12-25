@@ -5,6 +5,7 @@ import base64
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 # A valid 1x1 PNG.
 PNG_1X1 = base64.b64decode(
@@ -79,7 +80,7 @@ class FakeHandle:
         title: str = "",
         hang_on_close: bool = False,
         launcher: "FakeLauncher | None" = None,
-        context: FakeContext | None = None,
+        context: Any = None,
     ) -> None:
         self.context = context if context is not None else FakeContext()
         self.url = url
@@ -134,7 +135,9 @@ class FakeLauncher:
         hang_on_close: bool = False,
         titles: dict[str, str] | None = None,
         goto_delay: float = 0,
+        context_factory: Callable[[], Any] | None = None,
     ) -> None:
+        self.context_factory = context_factory
         self.titles = titles or {}
         self.goto_delay = goto_delay
         self.delay = delay
@@ -176,7 +179,9 @@ class FakeLauncher:
             handle = FakeHandle(
                 hang_on_close=self.hang_on_close,
                 launcher=self,
-                context=FakeContext(self.titles, self.goto_delay),
+                context=self.context_factory()
+                if self.context_factory
+                else FakeContext(self.titles, self.goto_delay),
             )
             self.handles.append(handle)
             self.running += 1
