@@ -19,7 +19,7 @@ persistent context ngay sau khi mở, nên proxy SOCKS5 có mật khẩu dùng �
 
 ## Task List
 
-- [ ] Task 18: `socks5_auth_script` + gắn vào `CamoucatLauncher.launch` + unit
+- [x] Task 18: `socks5_auth_script` + gắn vào `CamoucatLauncher.launch` + unit
 - [ ] Task 19: Test Linux (SOCKS5 có mật khẩu, đối chứng, HTTP có mật khẩu) + README
 - [ ] Task 20: Bench: merge, dựng lại, thử proxy của profile "test", e2e, bạn soát
 

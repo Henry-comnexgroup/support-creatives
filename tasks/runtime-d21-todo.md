@@ -6,9 +6,9 @@ Plan: `tasks/runtime-d21-plan.md`. Lệnh chung như `tasks/runtime-d20-todo.md`
 
 **Acceptance criteria:**
 
-- [ ] `socks5` có tên/mật khẩu → script bắt đầu bằng `camoufoxProxyAuth:` với đúng host, cổng, tên, mật khẩu; `socks5` không
+- [x] `socks5` có tên/mật khẩu → script bắt đầu bằng `camoufoxProxyAuth:` với đúng host, cổng, tên, mật khẩu; `socks5` không
   mật khẩu, `http`, `https`, không proxy → `None`.
-- [ ] `CamoucatLauncher.launch` gọi `add_init_script` với script đó trước khi trả `ContextHandle`; lỗi ở bước này → đóng
+- [x] `CamoucatLauncher.launch` gọi `add_init_script` với script đó trước khi trả `ContextHandle`; lỗi ở bước này → đóng
   context, `LaunchError` không chứa mật khẩu.
 
 **Verification:** `uv run pytest tests/unit/browser_runtime/test_launcher_auth.py`, gate xanh.
