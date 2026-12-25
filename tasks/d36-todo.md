@@ -10,7 +10,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 
 ## Phần 0: Spike
 
-- [ ] **T1: Spike S5 trên bench** (S)
+- [x] **T1: Spike S5 trên bench** (S): kết quả ở `tasks/d36-spike.md`
   - Acceptance:
     - trả lời được ba câu, chạy trên nick `gmail-6` của tool-muse bench (đã hết lượt video):
       - (a) gửi `IMAGE_TEMPLATE` chỉ có chữ thì Muse có trả thẻ ảnh không;
@@ -47,7 +47,12 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
     - `GET /jobs/{id}/file` gửi tệp kết quả với `Content-Type` đúng (`video/mp4`, `image/webp`, `image/png`, `image/jpeg`).
       `GET /jobs/{id}/video` vẫn chạy như cũ cho việc video;
     - `ack` xóa tệp kết quả của cả hai loại;
-    - `start_batch` chuyển `kind` của việc vào task của engine (bỏ `"kind": "video"` cố định).
+    - `start_batch` chuyển `kind` của việc vào task của engine (bỏ `"kind": "video"` cố định);
+    - (theo S5) lượt ảnh tách khỏi lượt video:
+      - hết lượt video (`cool.kind == "quota"`) không chặn việc ảnh, cả ở `POST /jobs` (409) lẫn ở vòng xếp lượt;
+      - hết phiên (`logout`) vẫn chặn cả hai loại;
+      - việc ảnh hết lượt thì ghi `acc["imageCool"]` (cùng dạng `cool`), chỉ chặn việc ảnh;
+      - `GET /accounts/{id}` trả thêm `imageLimit`.
   - Verify: `uv run --directory tools/tool-muse pytest tests/test_server.py tests/test_runner.py -q`; gate tool-muse xanh
   - Files: `tools/tool-muse/tool_muse/runner.py`, `tools/tool-muse/tool_muse/server.py`, `tools/tool-muse/tests/test_server.py`,
     `tools/tool-muse/tests/test_runner.py`
@@ -55,6 +60,10 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 
 - [ ] **T3: Engine tạo ảnh** (M)
   - Acceptance:
+    - (theo S5) lấy ảnh đầy đủ: bấm `Open generated image …` của thẻ, lấy `<img>` lớn nhất trong `[role="dialog"]`, đọc blob,
+      rồi Escape. Không lấy được thì dùng ảnh của thẻ và ghi log;
+    - (theo S5) câu chặn an toàn ("blocked the request on its safety check", "safety check/filter") là `refusal`, và được xét
+      trước `TOOLFAIL_RE` trong `reply_kind`. Runner báo "Muse từ chối: bộ lọc an toàn chặn yêu cầu này." và không tạo lại;
     - `IMAGE_TEMPLATE` lấy từ bản gốc: "Generate 1 image, aspect ratio {ratio}{orient}. … Image brief: {prompt}". Có ảnh kèm thì
       thêm `REFS_NOTE` (nếu S5 (c) cho thấy Muse dùng được ảnh kèm). `_compose` chọn mẫu theo `task["kind"]`. `_brief_marker` tìm
       cả "Image brief:";
@@ -115,6 +124,9 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
       - `store_file(source="incoming")`;
       - `add_incoming(body="Ảnh Muse · 9:16 · <email>", external_id="<mã việc>-image")`;
       - `result_media_id`, tin gửi `sent`, `ack`;
+    - (theo S5) mốc hết lượt video của Gmail (`muse-login`) chỉ chặn tin Video trước khi gửi; tin Ảnh vẫn đi tool-muse. Việc ảnh
+      hết lượt thì tin `failed` với câu "lượt ảnh" và mốc tool-muse báo, **không** gọi `set_blocked`;
+    - từ chối (gồm câu chặn an toàn) hiện câu của tool-muse như D32;
     - app khởi động lại giữa chừng: `track` tải đúng loại theo `muse_jobs.kind`;
     - "Gửi lại" dùng loại đang chọn của hội thoại;
     - `errors`: việc ảnh hết lượt thì câu nói "lượt ảnh" (nếu S5 thấy Muse báo giới hạn ảnh riêng), không thì giữ câu D32.
@@ -138,6 +150,8 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
   - Acceptance:
     - L3: chữ trong ô chọn là "<email> · sẵn sàng", "<email> · hết lượt tới 02/01", "<email> · đang đăng nhập…". Câu đầy đủ nằm ở
       `title` của `option` và ở dòng cảnh báo như cũ;
+    - bộ chọn khi Loại = Ảnh và Gmail đang nghỉ video: dòng cảnh báo ghi "<email> hết lượt video tới <mốc>; tạo ảnh vẫn được", không
+      ghi "gửi sẽ báo lỗi ngay";
     - L4: khi báo hết lượt (tuần hoặc theo thời gian, cả 409 và chặn trước khi gửi), nếu ngoài Gmail của việc không còn Gmail nào
       dùng được thì phần cuối là "Không còn Gmail nào còn lượt: thêm Gmail ở trang Gmail, hoặc đợi tới <mốc>". Còn Gmail khác thì giữ
       câu D32;

@@ -71,13 +71,19 @@ sửa ảnh trong app; tự chuyển sang Gmail khác khi hết lượt.
 2. **Một tin loại Ảnh ra đúng 1 ảnh**, theo Khung đang chọn (9:16 / 16:9 / 1:1). Câu gửi Muse lấy theo `IMAGE_TEMPLATE` của bản gốc:
    "Generate 1 image, aspect ratio 9:16 (vertical portrait). Do not ask questions and do not answer with text only: generate now
    and send the image file here.\nImage brief: <chữ>".
-3. **Tin loại Ảnh cũng nhận 0–9 ảnh tham chiếu**, cùng luật với video, và kèm `REFS_NOTE` như video. Spike S5 sẽ kiểm Muse có dùng
-   ảnh kèm khi tạo ảnh không. Nếu không, tin loại Ảnh chỉ nhận chữ, và đính ảnh thì báo lỗi ngay.
+3. **Tin loại Ảnh cũng nhận 0–9 ảnh tham chiếu**, cùng luật với video, và kèm `REFS_NOTE` như video. S5 (2026-12-26) cho thấy Muse
+   dùng được ảnh kèm khi tạo ảnh. Riêng ảnh kèm có người mặc đồ lót thì bộ lọc an toàn của Muse chặn, kể cả ảnh do chính Muse tạo
+   (xem `tasks/d36-spike.md`).
 4. **Ảnh nhận về** lưu bằng `media.service.store_file(source="incoming")`, tên `muse-<mã hội thoại>-<mã tin>.<webp|png|jpg>` (định
    dạng theo `Content-Type` Muse trả). Tin nhận có chữ "Ảnh Muse · 9:16 · <email>", `external_id = "<mã việc>-image"`.
-5. **Lỗi của việc tạo ảnh** đi qua đúng bảng lỗi D32 (cookie hết hạn, hết lượt tuần, hết lượt theo thời gian, lỗi khác). Nếu S5 thấy
-   Muse báo giới hạn ảnh bằng câu khác, ta thêm câu đó vào bộ nhận biết quota, và câu báo nói "hết lượt ảnh" thay vì "hết lượt
-   video".
+5. **Lỗi của việc tạo ảnh** đi qua đúng bảng lỗi D32 (cookie hết hạn, hết lượt tuần, hết lượt theo thời gian, lỗi khác).
+   - S5 thấy lượt ảnh tách khỏi lượt video: nick hết lượt video vẫn tạo được ảnh. Vì vậy với việc ảnh, câu báo hết lượt nói "lượt
+     ảnh".
+   - Mốc nghỉ hết lượt **video** ở `muse-login` không chặn việc ảnh: gửi tin loại Ảnh bằng Gmail đang nghỉ video vẫn đi tool-muse.
+     Ở tool-muse, việc ảnh không bị chặn vì nick đang nghỉ (409); hết lượt ảnh thì báo theo việc đó.
+   - Chưa gặp câu giới hạn ảnh nào, nên chưa thêm mẫu quota mới.
+   - **Câu chặn an toàn** của Muse ("… blocked the request on its safety check …") tính là từ chối (`refusal`), không tự tạo lại.
+     Dưới tin ghi "Muse từ chối: bộ lọc an toàn chặn yêu cầu này. Đổi mô tả hoặc ảnh kèm rồi gửi lại." Áp dụng cho cả video.
 6. **"Dùng làm ảnh tham chiếu"**: nút hiện khi di chuột lên ảnh trong mọi tin (gửi hay nhận), cần `media.upload`, như "Đưa vào tin
    nhắn" của trình chiếu. Nút gắn tệp đã có trong kho vào ô nhập, không tải lại. Không tự gắn ảnh của tin trước.
 7. **Tin Muse loại Video không đính ảnh** vẫn gửi được (D32 giữ nguyên), nhưng ghi chú dưới tin ghi "Không kèm ảnh tham chiếu: Muse
@@ -87,12 +93,12 @@ sửa ảnh trong app; tự chuyển sang Gmail khác khi hết lượt.
 9. **L4:** nếu ngoài Gmail đang chọn không còn Gmail nào dùng được (không hết lượt, không mờ), câu hết lượt đổi phần cuối thành
    "Không còn Gmail nào còn lượt: thêm Gmail ở trang Gmail, hoặc đợi tới <mốc>", kèm link tới `/gmail` nếu người dùng có quyền
    xem trang đó.
-10. **Spike S5, làm trước khi code**, trên Gmail #6 (đã hết lượt video):
-    - Muse còn tạo ảnh được không, tức lượt ảnh có tách khỏi lượt video không;
-    - khi hết lượt ảnh thì Muse báo bằng câu nào;
-    - Muse có dùng ảnh kèm khi tạo ảnh không.
+10. **Spike S5 đã làm** (2026-12-26, `tasks/d36-spike.md`):
+    - tạo ảnh chỉ từ chữ chạy được trên Gmail #6 (đã hết lượt video), khoảng 16 giây;
+    - ảnh trong thẻ chỉ là bản xem trước 498×885. Bản đầy đủ 1152×2048 nằm trong hộp xem ảnh mở bằng nút "Open generated image",
+      nên tool-muse lấy ảnh từ hộp đó.
 
-    Nếu ảnh dùng chung lượt với video, D36 vẫn làm, nhưng bước kiểm thật phải chờ Gmail còn lượt (E1).
+    Bước 1 của người dùng kiểm thật được ngay. Bước 2 và 3 vẫn cần Gmail còn lượt video (E1).
 
 ## Thay đổi theo module
 

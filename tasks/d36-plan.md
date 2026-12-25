@@ -3,7 +3,7 @@
 Spec: `SPEC-amend-d36.md` (đã duyệt 2026-12-26). Task: `tasks/d36-todo.md`. Nhánh `vu-diep/muse-image`, cắt từ `vu-diep/mcp`
 (`92ff160`), worktree `orca/workspaces/support-creatives/muse-image`.
 
-Trạng thái: **chờ duyệt plan**.
+Trạng thái: **đã duyệt** ngày 2026-12-26 ("duyệt"). T1 xong (`tasks/d36-spike.md`).
 
 ## Tổng quan
 
@@ -77,7 +77,7 @@ task phải qua gate (khoảng 10 phút) trước khi commit.
 
 ### Phần 0: Spike
 
-- [ ] T1: Spike S5 trên bench: Muse có tạo ảnh trên Gmail #6 (đã hết lượt video) không, câu giới hạn ảnh, ảnh kèm khi tạo ảnh (S)
+- [x] T1: Spike S5 trên bench: Muse có tạo ảnh trên Gmail #6 (đã hết lượt video) không, câu giới hạn ảnh, ảnh kèm khi tạo ảnh (S)
 
 ### Checkpoint 0: sau T1
 
