@@ -16,6 +16,7 @@ from app.modules.gmail_accounts.models import STATUS_LABELS, STATUSES, GmailAcco
 from app.modules.gmail_accounts.parsing import AccountLineError
 from app.modules.gmail_accounts.permissions import GMAIL_MANAGE, GMAIL_REVEAL, GMAIL_VIEW
 from app.modules.gmail_accounts.service import (
+    IMPORT_STATUS,
     AccountExtension,
     CreatedAccount,
     DeletePlan,
@@ -468,6 +469,7 @@ def _import_panel(
     error: str | None,
     status_code: int = 200,
     ext_values: Mapping[str, Any] | None = None,
+    status: str = IMPORT_STATUS,
 ) -> HTMLResponse:
     permissions = _permissions(request)
     return render(
@@ -476,6 +478,8 @@ def _import_panel(
         status_code=status_code,
         text=text,
         error=error,
+        status=status,
+        status_options=STATUS_OPTIONS[1:],
         ext_imports=[
             ext
             for ext in extensions()
@@ -491,21 +495,26 @@ def import_panel(request: Request, _user: CanManage) -> HTMLResponse:
 
 
 @router.post("/import", response_class=HTMLResponse)
-async def import_submit(request: Request, user: CanManage, text: FormStr = "") -> Response:
-    """Add the pasted accounts, then let each extension act on the new ones (D34)."""
+async def import_submit(
+    request: Request, user: CanManage, text: FormStr = "", status: FormStr = IMPORT_STATUS
+) -> Response:
+    """Add the pasted accounts with the chosen status (D35), then let each extension act on the
+    new ones (D34)."""
     state = request.app.state
     raw = await request.form()
     values = {key: value for key, value in raw.items() if key != "text"}
     if not text.strip():
-        return _import_panel(request, text, "Dán ít nhất một dòng email|mật khẩu.", 422, values)
+        return _import_panel(
+            request, text, "Dán ít nhất một dòng email|mật khẩu.", 422, values, status
+        )
     ctx = ExtContext(state=state, actor=user, permissions=_permissions(request))
 
     def run() -> ImportResult | str:
         with state.sessionmaker() as db:
             try:
-                result = import_accounts(db, state.cipher, text)
-            except AccountLineError as error:
-                return str(error)
+                result = import_accounts(db, state.cipher, text, status)
+            except (AccountLineError, GmailActionError) as error:
+                return error.message if isinstance(error, GmailActionError) else str(error)
         if result.added_ids:
             for ext in extensions():
                 if ext.after_import is None or ext.manage_permission not in ctx.permissions:
@@ -519,7 +528,7 @@ async def import_submit(request: Request, user: CanManage, text: FormStr = "") -
 
     found = await run_in_threadpool(run)
     if isinstance(found, str):
-        return _import_panel(request, text, found, 422, values)
+        return _import_panel(request, text, found, 422, values, status)
     response = render(request, "gmail/_import_result.html", result=found)
     message = f"Đã thêm {found.added} tài khoản."
     return hx_toast(response, message, "success" if found.added else "info", extra=CHANGED)

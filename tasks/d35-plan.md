@@ -130,7 +130,7 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
 
 ### Phase 3: panel nhập (cần D34 Task 11–12)
 
-- [ ] Task 5: Ô "Trạng thái của tài khoản mới" (mặc định Đang dùng) và chữ hướng dẫn dấu cách
+- [x] Task 5: Ô "Trạng thái của tài khoản mới" (mặc định Đang dùng) và chữ hướng dẫn dấu cách
 - [ ] Task 6: Chỗ gắn `prepare_import`, `after_import(prepared)`, `import_result_template`; route nhập thành async
 - [ ] Task 7: `profiles`: ô Proxy trong panel nhập, kết quả phần Proxy
 - [ ] Task 8: `profiles`: bảng email → proxy; luồng đủ của Success Criteria 2

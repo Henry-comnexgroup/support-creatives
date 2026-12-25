@@ -300,11 +300,12 @@ def test_import_adds_skips_duplicates_and_reports_bad_lines(db: Session, cipher:
     assert added["co.san@gmail.com"] == "mat-khau-1"
 
 
-def test_import_encrypts_passwords_and_starts_as_new(db: Session, cipher: Cipher) -> None:
+def test_import_encrypts_passwords_and_starts_as_active(db: Session, cipher: Cipher) -> None:
     service.import_accounts(db, cipher, "a@gmail.com|dung-ma-hoa")
 
     account = db.scalars(select(GmailAccount)).one()
-    assert "dung-ma-hoa" not in account.password_encrypted and account.status == "new"
+    # D35: a pasted list starts as "Đang dùng" (D16 had "Chưa dùng")
+    assert "dung-ma-hoa" not in account.password_encrypted and account.status == "active"
 
 
 def test_import_over_the_line_limit_adds_nothing(db: Session, cipher: Cipher) -> None:

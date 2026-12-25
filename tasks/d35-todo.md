@@ -69,7 +69,7 @@ gọi hàm mới; phản hồi và template giữ như cũ.
 ### Checkpoint 1: sau Task 1–2
 
 - [x] Gate xanh
-- [ ] Nếu D34 chưa commit Task 1 và Task 9 thì theo dõi nhánh D34 rồi làm tiếp (câu hỏi 1 của plan, đã chốt)
+- [x] Nếu D34 chưa commit Task 1 và Task 9 thì theo dõi nhánh D34 rồi làm tiếp (câu hỏi 1 của plan, đã chốt)
 
 ---
 
@@ -127,7 +127,7 @@ code) đếm số `ProfileGmailAccount` của các profile dùng proxy đó thay
 ### Checkpoint 2: sau Task 3–4
 
 - [x] Gate xanh; test của D34 vẫn xanh
-- [ ] Nếu D34 chưa commit Task 11–12 thì theo dõi nhánh D34 rồi làm tiếp
+- [x] Nếu D34 chưa commit Task 11–12 thì theo dõi nhánh D34 rồi làm tiếp
 
 ---
 
@@ -141,10 +141,10 @@ Form thêm một Gmail không đổi.
 
 **Acceptance criteria:**
 
-- [ ] Nhập không chọn gì → mọi Gmail mới "Đang dùng"; chọn "Cần xác minh" → mọi Gmail mới "Cần xác minh"; Gmail trùng không đổi
+- [x] Nhập không chọn gì → mọi Gmail mới "Đang dùng"; chọn "Cần xác minh" → mọi Gmail mới "Cần xác minh"; Gmail trùng không đổi
       trạng thái.
-- [ ] `status=abc` → 422, không lưu gì.
-- [ ] Form "Thêm tài khoản" vẫn mặc định "Chưa dùng" (test cũ xanh).
+- [x] `status=abc` → 422, không lưu gì.
+- [x] Form "Thêm tài khoản" vẫn mặc định "Chưa dùng" (test cũ xanh).
 
 **Verification:** `uv run pytest tests/integration/gmail_accounts -q`; gate xanh.
 

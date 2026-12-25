@@ -375,9 +375,20 @@ def set_status_many(db: Session, ids: list[int], status: str) -> int:
     return len(accounts)
 
 
-def import_accounts(db: Session, cipher: Cipher, text: str) -> ImportResult:
-    """Add every readable line; emails already stored or repeated in the paste are only counted."""
-    parsed = parse_many(text)  # raises AccountLineError over the line limit
+IMPORT_STATUS = "active"  # D35: a pasted list is meant to be used, so "Đang dùng" by default
+
+
+def import_accounts(
+    db: Session, cipher: Cipher, text: str, status: str = IMPORT_STATUS
+) -> ImportResult:
+    """Add every readable line with `status`; emails already stored or repeated are only counted.
+
+    Raises AccountLineError over the line limit, GmailActionError for an unknown status (before
+    anything is added).
+    """
+    if status not in STATUSES:
+        raise GmailActionError("Trạng thái không hợp lệ.")
+    parsed = parse_many(text)
     result = ImportResult(errors=parsed.errors)
     wanted = {item.email for _number, item in parsed.items}
     seen = set(db.scalars(select(GmailAccount.email).where(GmailAccount.email.in_(wanted))))
@@ -387,7 +398,9 @@ def import_accounts(db: Session, cipher: Cipher, text: str) -> ImportResult:
             result.duplicates += 1
             continue
         seen.add(item.email)
-        account = GmailAccount(email=item.email, password_encrypted=cipher.encrypt(item.password))
+        account = GmailAccount(
+            email=item.email, password_encrypted=cipher.encrypt(item.password), status=status
+        )
         db.add(account)
         added.append(account)
         result.added += 1

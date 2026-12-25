@@ -5,10 +5,16 @@
     {% if error %}{{ note(error, "red") }}{% endif %}
     <div class="field">
       <label for="f-text">Danh sách tài khoản<span class="req" aria-hidden="true">*</span></label>
-      <textarea id="f-text" name="text" rows="12" class="mono" autofocus autocomplete="off" spellcheck="false" placeholder="ten.mot@gmail.com|mat-khau-1&#10;ten.hai@gmail.com:mat-khau-2&#10;ten.ba@gmail.com;mat-khau-3">{{ text }}</textarea>
+      <textarea id="f-text" name="text" rows="12" class="mono" autofocus autocomplete="off" spellcheck="false" placeholder="ten.mot@gmail.com|mat-khau-1&#10;ten.hai@gmail.com:mat-khau-2&#10;ten.ba@gmail.com  mat-khau-3">{{ text }}</textarea>
       <p class="help">Mỗi dòng một tài khoản dạng <code>email|mật khẩu</code>, tối đa 5.000 dòng. Dấu ngăn giữa email và mật khẩu có thể là
-        <code>|</code>, <code>:</code>, <code>;</code>, dấu phẩy hoặc tab; mật khẩu có chứa các ký tự này vẫn đúng. Email đã có thì bỏ qua,
-        không ghi đè. Email khôi phục và khóa 2FA thêm sau ở phần Sửa. Dòng trống và dòng bắt đầu bằng # được bỏ qua.</p>
+        <code>|</code>, <code>:</code>, <code>;</code>, dấu phẩy, tab hoặc dấu cách; mật khẩu có chứa các ký tự này vẫn đúng. Email đã có thì
+        bỏ qua, không ghi đè. Email khôi phục và khóa 2FA thêm sau ở phần Sửa. Dòng trống và dòng bắt đầu bằng # được bỏ qua.</p>
+    </div>
+    <div class="field">
+      <label for="f-import-status">Trạng thái của tài khoản mới</label>
+      <select id="f-import-status" name="status">
+        {% for value, label in status_options %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
     </div>
     {% for ext in ext_imports %}{% include ext.import_template %}{% endfor %}
   </div>
