@@ -12,7 +12,7 @@ làm song song ở nhánh bên dưới. Nhờ vậy, rebase runtime lên `feat/p
 Mở/tắt trình duyệt Camoucat theo profile ngay trên bảng `/profiles`:
 
 - luôn qua proxy, kiểm tra proxy ngay trước khi mở;
-- kiểm tra RAM, đĩa, `/dev/shm` trước khi mở;
+- kiểm tra đĩa, `/dev/shm` trước khi mở; thiếu RAM thì báo lỗi, không kiểm tra trước;
 - trạng thái tự làm mới; mở nhiều, tắt nhiều;
 - xem ảnh màn hình; chế độ có cửa sổ qua WSLg bằng biến môi trường.
 
@@ -92,6 +92,8 @@ migration. `profiles` do session khác làm trên `feat/profiles`. Runtime rebas
 - [x] Task 7: Chế độ có cửa sổ (compose, `.env.example`), thử tay qua WSLg
 - [x] Task 8: Panel xem màn hình
 
+- [ ] Task 10: Bỏ ngưỡng RAM, báo lỗi rõ khi thiếu RAM; thêm `libavcodec59` vào image (làm trước Task 9)
+
 ### Checkpoint 3
 
 - [ ] Gate xanh, coverage ≥ 80%; test Linux xanh
@@ -115,7 +117,7 @@ migration. `profiles` do session khác làm trên `feat/profiles`. Runtime rebas
 | Proxy HTTP không mang UDP (WebRTC, QUIC) | Thấp | Camoucat tự xử lý và cảnh báo `proxy_http_no_udp`; cảnh báo vào log; test Linux kiểm tra không có request đi thẳng |
 | Mở có cửa sổ không chạy trên máy khác (không có WSLg) | Thấp | Mặc định tắt; lỗi rõ ràng khi thiếu `DISPLAY`; README ghi cách bật trên Windows |
 | e2e cần proxy mà bench gọi tới được | Trung bình | Proxy tạm trên máy Windows mở `0.0.0.0` ở cổng ngẫu nhiên; bench gọi qua `host.docker.internal`; tắt khi xong |
-| Ngưỡng RAM mặc định không hợp với máy thật | Trung bình | Task 5 đo RAM một trình duyệt, Task 9 ghi vào README; đổi được bằng biến môi trường |
+| Thiếu RAM khi mở nhiều trình duyệt | Trung bình | Không có ngưỡng (bạn chốt); Task 10 báo lỗi rõ khi mở thất bại hoặc trình duyệt chạy ngầm bị dừng; Task 9 ghi số đo RAM vào README |
 | Phải chờ profiles (do session khác làm) ở R4, R6, R9 | Trung bình | R1–R3, R5, R7 không cần code profiles và làm trước; chờ thì lane runtime tạm nghỉ, không tự sửa nhánh profiles |
 | Coverage giảm vì phần chỉ chạy trên Linux | Thấp | `CamoucatLauncher` mỏng, logic nằm ở `runtime`/`service`, được test bằng launcher giả |
 

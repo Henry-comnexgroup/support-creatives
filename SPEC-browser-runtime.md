@@ -47,10 +47,10 @@ chạy ngầm.
    - Tra lỗi (máy không ra được Internet) thì không mở, báo "Không tra được IP của máy: <lý do>".
    - Ô trạng thái ghi "Đang chạy · IP máy", để không nhầm với profile có proxy.
    - Profile **có** proxy mà proxy lỗi thì không bao giờ chuyển sang IP máy (D8).
-4. **Kiểm tra tài nguyên trước mỗi lần mở (D6).** Thiếu một trong ba thứ dưới đây thì từ chối, báo số còn và số cần, ví dụ
-   "Máy còn 640 MB RAM trống, cần tối thiểu 1024 MB để mở thêm trình duyệt".
-   - **RAM trống** ≥ `SC_BROWSER_MIN_FREE_MB` (mặc định 1024). Lấy số nhỏ hơn giữa phần còn lại theo giới hạn cgroup của
-     container (nếu có giới hạn) và `MemAvailable` trong `/proc/meminfo`.
+4. **Kiểm tra tài nguyên trước mỗi lần mở (D6).** Thiếu một trong hai thứ dưới đây thì từ chối, báo số còn và số cần, ví dụ
+   "Ổ đĩa chứa dữ liệu còn 640 MB trống, cần tối thiểu 1024 MB để mở thêm trình duyệt".
+   - **RAM không kiểm tra trước** (bạn chốt 2026-12-25): dựa vào hạ tầng đang chạy. Thiếu RAM thì lần mở thất bại, hoặc
+     trình duyệt đang chạy ngầm bị dừng; cả hai đều báo lỗi rõ ở ô trạng thái (giả định 8).
    - **Ổ đĩa** chứa `SC_DATA_DIR` còn ≥ `SC_BROWSER_MIN_FREE_DISK_MB` (mặc định 1024).
    - **`/dev/shm`** còn ≥ `SC_BROWSER_MIN_FREE_SHM_MB` (mặc định 256). Compose đặt `shm_size: 1gb`, và mọi trình duyệt dùng
      chung phần này.
@@ -68,8 +68,11 @@ chạy ngầm.
    - App dùng đúng một tiến trình uvicorn, như hiện nay.
    - Lúc app tắt, nó đóng lần lượt từng trình duyệt, mỗi cái chờ tối đa 10 giây, để cookie kịp ghi xuống đĩa.
    - Container chết đột ngột thì trình duyệt chết theo (`init: true` dọn tiến trình con); lần sau mở lại bình thường.
-8. **Trình duyệt tự đóng** (người dùng bấm X ở chế độ có cửa sổ, hoặc trình duyệt bị crash): app nhận sự kiện đóng và bỏ
-   profile khỏi danh sách đang chạy. Crash thì ghi log mức cảnh báo.
+8. **Trình duyệt tự đóng:**
+   - chế độ có cửa sổ (người dùng có thể bấm X): bỏ profile khỏi danh sách đang chạy, ghi log;
+   - chạy ngầm (không ai bấm X được, nên đó là crash, kể cả bị hệ điều hành dừng vì hết RAM): chuyển "Không mở được" với
+     lý do "Trình duyệt dừng đột ngột. Có thể máy không đủ RAM.", ghi log mức cảnh báo;
+   - mở thất bại vì tiến trình trình duyệt bị dừng giữa chừng: lý do kèm "Có thể máy không đủ RAM."
 9. **Xem màn hình:**
    - nút "Xem màn hình" ở dòng đang chạy mở panel có ảnh chụp tab đang hiện, kèm địa chỉ và tiêu đề trang;
    - nút "Chụp lại" để chụp ảnh mới;
@@ -152,8 +155,6 @@ Module tự động hóa sau này sẽ cần lấy `BrowserContext` của profil
 
 Không thêm thư viện:
 
-- RAM đọc từ `/proc/meminfo` và cgroup (`/sys/fs/cgroup/memory.max`, `memory.current`); không phải Linux thì bỏ qua kiểm tra
-  RAM và ghi log;
 - ổ đĩa và `/dev/shm` đọc bằng `shutil.disk_usage`;
 - trình duyệt dùng `camoucat.async_api`.
 
@@ -162,7 +163,6 @@ Không thêm thư viện:
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `SC_BROWSER_HEADED` | `0` | `1`: trình duyệt có cửa sổ (cần `DISPLAY` và socket X) |
-| `SC_BROWSER_MIN_FREE_MB` | `1024` | RAM trống tối thiểu để mở thêm một trình duyệt |
 | `SC_BROWSER_MIN_FREE_DISK_MB` | `1024` | Dung lượng trống tối thiểu ở ổ chứa `SC_DATA_DIR` |
 | `SC_BROWSER_MIN_FREE_SHM_MB` | `256` | `/dev/shm` trống tối thiểu |
 | `SC_BROWSER_LAUNCH_CONCURRENCY` | `3` | Số lần mở chạy cùng lúc |
@@ -176,7 +176,7 @@ Không thêm thư viện:
 app/modules/browser_runtime/
   __init__.py          → register(app): route, quyền, gắn vào bảng profile, guard, đóng trình duyệt khi app tắt
   permissions.py       → browser.run
-  resources.py         → RAM (cgroup + /proc/meminfo), ổ đĩa, /dev/shm; câu báo thiếu tiếng Việt
+  resources.py         → ổ đĩa, /dev/shm; câu báo thiếu tiếng Việt
   options.py           → camoucat_options(spec, exit_ip, settings)
   launcher.py          → Launcher thật (camoucat.async_api) và giao diện cho launcher giả
   runtime.py           → luồng nền, trạng thái từng profile, mở/tắt, giới hạn số lần mở cùng lúc, đóng khi app tắt
@@ -197,7 +197,7 @@ Sửa ở chỗ khác:
 ## Testing Strategy
 
 - **Unit:**
-  - `resources`: đọc `/proc/meminfo` và cgroup từ file mẫu (giới hạn `max` và giới hạn có số); câu báo thiếu cho từng loại
+  - `resources`: đĩa và `/dev/shm` từ số giả; câu báo thiếu cho từng loại
   - `options`: có proxy → `proxy` và `geoip` đúng; không proxy → không có `proxy`, `geoip` là IP máy; `headless` theo `SC_BROWSER_HEADED`; luôn có `telemetry=False`;
     fingerprint và `user_data_dir` đúng
   - trạng thái: mở → đang chạy → tắt; mở lần hai bị từ chối; lỗi giữ lý do; giới hạn số lần mở cùng lúc; trình duyệt tự đóng
@@ -250,7 +250,8 @@ Sửa ở chỗ khác:
    thẳng ra ngoài.
 4. Profile chưa có proxy: mở bằng IP của máy, ô trạng thái ghi "IP máy", múi giờ theo IP máy. Máy không ra được Internet
    thì không mở, báo lý do.
-5. Đặt `SC_BROWSER_MIN_FREE_MB` cao hơn RAM trống: từ chối, báo số MB còn và cần.
+5. Đặt `SC_BROWSER_MIN_FREE_DISK_MB` cao hơn dung lượng trống: từ chối, báo số MB còn và cần. Trình duyệt chạy ngầm bị
+   dừng đột ngột: ô trạng thái báo "Trình duyệt dừng đột ngột. Có thể máy không đủ RAM."
 6. Bấm "Mở" lần hai khi đang mở: bị từ chối. Mở 5 profile cùng lúc: không quá `SC_BROWSER_LAUNCH_CONCURRENCY` lần mở chạy
    song song, cả 5 cuối cùng đều chạy.
 7. Xóa profile đang chạy bị chặn; tắt xong thì xóa được.
@@ -261,6 +262,15 @@ Sửa ở chỗ khác:
 11. Người không có `browser.run` không thấy nút Mở/Tắt và bị 403 ở các route.
 12. Gate xanh, coverage ≥ 80%; test Linux xanh; e2e đủ các module xanh trên bench.
 
+## Sửa đổi 2026-12-25 (2)
+
+Hai quyết định của bạn sau khi Task 5 đo RAM và thấy image thiếu thư viện mã hóa video:
+
+1. **Bỏ ngưỡng RAM** (`SC_BROWSER_MIN_FREE_MB` không còn). Dựa vào hạ tầng đang chạy; thiếu RAM thì báo lỗi rõ
+   (giả định 4 và 8). Ngưỡng đĩa và `/dev/shm` giữ nguyên.
+2. **Thêm `libavcodec59` vào image** (Debian bookworm). Nhờ đó Camoucat có bộ mã hóa H.264 như máy Windows thật và không còn
+   cảnh báo `no_h264_encoder`. Không đổi bản Camoucat hay base image.
+
 ## Quyết định đã chốt (2026-12-25, D19)
 
 1. **Ai thao tác trên trình duyệt:** mặc định chạy ngầm, có "Xem màn hình". Bật `SC_BROWSER_HEADED=1` thì có cửa sổ trên
@@ -269,7 +279,7 @@ Sửa ở chỗ khác:
    mà proxy lỗi thì vẫn không mở.
 3. **Ảnh canvas:** giữ mặc định của Camoucat (ngẫu nhiên mỗi lần mở khi hệ điều hành giả khác máy thật).
 4. **Ngưỡng tài nguyên:**
-   - RAM trống 1024 MB, đĩa 1024 MB, `/dev/shm` 256 MB, tối đa 3 lần mở cùng lúc;
-   - Task 5 đo RAM một trình duyệt, Task 9 ghi vào README;
-   - số đo cách xa ngưỡng thì báo bạn.
+   - đĩa 1024 MB, `/dev/shm` 256 MB, tối đa 3 lần mở cùng lúc;
+   - RAM: không có ngưỡng (bạn chốt 2026-12-25 sau khi Task 5 đo được 0,8–1,4 GB một trình duyệt); thiếu RAM thì báo
+     lỗi; Task 9 ghi số đo vào README.
 5. **"Mở đã chọn" và "Tắt đã chọn":** có trong v1.

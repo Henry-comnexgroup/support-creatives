@@ -255,6 +255,41 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Scope:** S
 
+### Task 10: Bỏ ngưỡng RAM; báo lỗi rõ khi thiếu RAM; `libavcodec59` trong image
+
+Làm trước Task 9. Bạn chốt ngày 2026-12-25, xem `SPEC-browser-runtime.md` → "Sửa đổi 2026-12-25 (2)".
+
+**Mô tả:**
+
+- Bỏ `browser_min_free_mb` / `SC_BROWSER_MIN_FREE_MB` (Settings, `.env.example`, test) và phần đọc RAM trong `resources.py`.
+  Giữ đĩa và `/dev/shm`.
+- Mở thất bại: lý do gốc (đã che mật khẩu) trong câu tiếng Việt; tiến trình bị dừng giữa chừng thì thêm "Có thể máy không đủ
+  RAM."
+- Chạy ngầm mà trình duyệt tự đóng → `failed` "Trình duyệt dừng đột ngột. Có thể máy không đủ RAM."; chế độ có cửa sổ giữ cách
+  cũ (rời danh sách).
+- `Dockerfile`: thêm `libavcodec59` vào `apt-get install` của stage `base`.
+- Test Linux: không còn `LeakWarning` `no_h264_encoder`; `VideoEncoder.isConfigSupported` với `avc1.42001E` trả
+  `supported: true`.
+
+**Acceptance criteria:**
+
+- [ ] Không còn `SC_BROWSER_MIN_FREE_MB` ở đâu trong code, test, `.env.example`; đặt biến đó cũng không làm gì.
+- [ ] Đĩa hoặc `/dev/shm` thiếu vẫn từ chối như cũ.
+- [ ] Launcher ném lỗi kiểu "browser has been closed" → `failed` có "Có thể máy không đủ RAM."
+- [ ] Chạy ngầm: `FakeHandle.simulate_closed()` → `failed` "Trình duyệt dừng đột ngột. Có thể máy không đủ RAM."; có cửa sổ
+      (`browser_headed=True`) → rời danh sách.
+- [ ] Test Linux xanh, gồm hai test H.264; báo dung lượng image trước và sau.
+
+**Verification:** gate xanh; lệnh test Linux ở đầu file.
+
+**Dependencies:** Task 8 (cùng worktree, làm sau)
+
+**Files:** `app/config.py`, `.env.example`, `app/modules/browser_runtime/{resources,runtime,service,launcher}.py`, `Dockerfile`,
+`tests/unit/browser_runtime/`, `tests/unit/test_config.py`, `tests/integration/browser_runtime/`,
+`tests/linux/test_browser_runtime.py`
+
+**Scope:** M
+
 ### Checkpoint 3
 
 - [ ] Gate xanh, coverage ≥ 80%; test Linux xanh.
@@ -291,7 +326,7 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Verification:** e2e xanh; bạn soát http://localhost:8000/profiles.
 
-**Dependencies:** Task 1–8; `profiles` đã lên bench (Task 8 của profiles xong).
+**Dependencies:** Task 1–8 và Task 10; `profiles` đã lên bench (Task 8 của profiles xong).
 
 **Files:** `e2e/test_browser_runtime.py`, `README.md`, `CAPABILITY-MAP.md` (trạng thái)
 
