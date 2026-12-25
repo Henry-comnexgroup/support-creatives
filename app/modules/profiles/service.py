@@ -1,15 +1,19 @@
 """Profiles: create, edit, delete, list; what other modules and the pages ask of them."""
 
+import itertools
 import logging
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.crypto import Cipher
 from app.modules.gmail_accounts import service as gmail_service
 from app.modules.gmail_accounts.models import GmailAccount
 from app.modules.identity import clock
@@ -381,3 +385,120 @@ def list_profiles(db: Session, filters: ProfileFilter, page: int = 1) -> Page:
         for p in profiles
     ]
     return Page(items=rows, total=result.total, number=result.number, per_page=result.per_page)
+
+
+# ---------- clone, regenerate ----------
+
+_COPY_SUFFIX = re.compile(r"\s*\(bản sao(?: \d+)?\)$")
+
+
+def _copy_name(db: Session, name: str) -> str:
+    """'<name> (bản sao)', then '(bản sao 2)', ... the first one not in use."""
+    base = _COPY_SUFFIX.sub("", name).strip()
+    for n in itertools.count(1):
+        suffix = " (bản sao)" if n == 1 else f" (bản sao {n})"
+        candidate = base[: MAX_NAME - len(suffix)].rstrip() + suffix
+        if db.scalar(select(Profile.id).where(Profile.name_key == candidate.lower())) is None:
+            return candidate
+    raise AssertionError("unreachable")
+
+
+def clone_profile(
+    db: Session,
+    settings: Settings,
+    actor: User,
+    profile: Profile,
+    generator: fingerprint.Generator | None = None,
+) -> Profile:
+    """Same system, proxy and notes; a new fingerprint, an empty folder, no Gmail accounts.
+
+    Two profiles sharing a fingerprint or cookies could be linked by the sites they visit, and
+    an account belongs to one profile.
+    """
+    form = ProfileForm(
+        name=_copy_name(db, profile.name),
+        os=profile.os,
+        proxy_id=profile.proxy_id,
+        notes=profile.notes,
+    )
+    return create_profile(db, settings, actor, form, generator)
+
+
+def regenerate_fingerprint(
+    db: Session, profile: Profile, os: str, generator: fingerprint.Generator | None = None
+) -> None:
+    """A new fingerprint (and system) for the same data folder: sites will see another machine."""
+    if os not in OSES:
+        raise ProfileFormError({"os": "Chọn hệ điều hành."})
+    if reason := blocked_reason(profile.id):
+        raise ProfileActionError(reason)
+    fp = fingerprint.generate(os, generator)
+    summary = fingerprint.summarize(fp)
+    profile.os = os
+    profile.fingerprint = fingerprint.pack(fp)
+    profile.user_agent = summary.user_agent
+    profile.screen_width, profile.screen_height = summary.screen_width, summary.screen_height
+    profile.cpu_cores, profile.gpu_renderer = summary.cpu_cores, summary.gpu_renderer
+    profile.fingerprint_created_at = clock.now()
+    db.commit()
+
+
+# ---------- what browser-runtime needs ----------
+
+
+@dataclass(frozen=True, slots=True)
+class LaunchSpec:
+    profile_id: int
+    fingerprint: dict[str, Any] = field(repr=False)
+    os: str
+    data_dir: Path
+    proxy_id: int | None
+    proxy: dict[str, str] | None = field(repr=False)  # as Playwright wants it, password included
+
+
+def launch_spec(db: Session, cipher: Cipher, settings: Settings, profile: Profile) -> LaunchSpec:
+    """Everything needed to open the profile's browser.
+
+    The fingerprint is the stored one, unpacked afresh each time and never regenerated here.
+    """
+    proxy = proxy_service.get_proxy(db, profile.proxy_id) if profile.proxy_id else None
+    return LaunchSpec(
+        profile_id=profile.id,
+        fingerprint=fingerprint.unpack(profile.fingerprint),
+        os=profile.os,
+        data_dir=storage.ensure(settings.data_dir, profile.data_key),
+        proxy_id=profile.proxy_id,
+        proxy=proxy_service.playwright_proxy(proxy, cipher) if proxy else None,
+    )
+
+
+def mark_opened(db: Session, profile_id: int) -> None:
+    """Remember when the browser last opened (this is not an edit: `updated_at` stays)."""
+    db.execute(
+        update(Profile)
+        .where(Profile.id == profile_id)
+        .values(last_opened_at=clock.now(), updated_at=Profile.updated_at)
+    )
+    db.commit()
+
+
+@dataclass(frozen=True, slots=True)
+class RowExtension:
+    """Templates browser-runtime adds to the profile table (each gets `row`)."""
+
+    header: str
+    cell: str
+    actions: str = ""
+    bulk: str = ""
+
+
+_row_extensions: list[RowExtension] = []
+
+
+def register_row_extension(extension: RowExtension) -> Callable[[], None]:
+    _row_extensions.append(extension)
+    return lambda: _row_extensions.remove(extension)
+
+
+def row_extensions() -> list[RowExtension]:
+    return list(_row_extensions)

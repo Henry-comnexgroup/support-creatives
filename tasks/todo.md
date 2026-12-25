@@ -122,12 +122,12 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Nhân bản hai lần ra "(bản sao)" và "(bản sao 2)"; fingerprint và `data_key` khác bản gốc; không có Gmail.
-- [ ] Tạo lại fingerprint: fingerprint, tóm tắt, `fingerprint_created_at` đổi; `data_key` và thư mục giữ nguyên; đổi được OS.
-- [ ] Guard trả lý do → xóa, xóa nhiều, tạo lại đều không làm gì và báo lý do.
-- [ ] `launch_spec` trả fingerprint bằng đúng bản trong database, proxy dạng Playwright (có mật khẩu đã giải mã), thư mục đã
+- [x] Nhân bản hai lần ra "(bản sao)" và "(bản sao 2)"; fingerprint và `data_key` khác bản gốc; không có Gmail.
+- [x] Tạo lại fingerprint: fingerprint, tóm tắt, `fingerprint_created_at` đổi; `data_key` và thư mục giữ nguyên; đổi được OS.
+- [x] Guard trả lý do → xóa, xóa nhiều, tạo lại đều không làm gì và báo lý do.
+- [x] `launch_spec` trả fingerprint bằng đúng bản trong database, proxy dạng Playwright (có mật khẩu đã giải mã), thư mục đã
       tồn tại; profile không proxy → `proxy=None`.
-- [ ] `mark_opened` ghi `last_opened_at`.
+- [x] `mark_opened` ghi `last_opened_at`.
 
 **Verification:** `uv run pytest tests/integration/profiles/test_service_more.py`, gate xanh.
 

@@ -170,6 +170,7 @@ Menu "Profile" đầu nhóm chính (`order=10`, icon `app-window` có sẵn), c�
 ```python
 from app.modules.profiles.service import (
     LaunchSpec,
+    RowExtension,
     get_profile,
     launch_spec,
     mark_opened,
@@ -178,7 +179,7 @@ from app.modules.profiles.service import (
 )
 
 profile = get_profile(db, profile_id)  # None nếu không có
-spec = launch_spec(db, cipher, profile)
+spec = launch_spec(db, cipher, settings, profile)
 # LaunchSpec(profile_id, fingerprint: dict, os: str, data_dir: Path, proxy_id: int | None, proxy: dict | None)
 # proxy ở dạng playwright_proxy của proxies; data_dir đã được tạo nếu chưa có
 
