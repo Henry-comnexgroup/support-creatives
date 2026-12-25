@@ -1,6 +1,6 @@
 # Spec: xpaths — quản lý XPath
 
-Module id: `xpaths` (xem `CAPABILITY-MAP.md`, D11). Phụ thuộc: `identity`. Trạng thái: **đã duyệt 2026-12-25**.
+Module id: `xpaths` (xem `CAPABILITY-MAP.md`, D11). Phụ thuộc: `identity`. Trạng thái: **đã duyệt 2026-12-25**; sửa đổi 2026-12-25: mã định danh tự sinh (mục "Sửa đổi 2026-12-25", D17).
 
 Quy ước chung theo `SPEC-core.md`; quyền, đăng nhập, CSRF theo `SPEC-identity.md`; cách làm màn hình giống `SPEC-proxies.md`
 và `SPEC-gmail-accounts.md` (bảng, panel). Spec này chỉ ghi phần riêng của `xpaths`.
@@ -30,6 +30,8 @@ phải sửa code hay triển khai lại.
    - chữ thường, số và `_`, các đoạn cách nhau bằng dấu chấm, ít nhất 2 đoạn, đoạn đầu bắt đầu bằng chữ cái, tối đa 100 ký
      tự; ví dụ `gmail.login.email_input`
    - không trùng; **không đổi được sau khi tạo** vì code đang dùng nó
+   - **tự sinh** từ nhóm và mô tả, không gõ tay; mã đã cấp một lần thì không bao giờ cấp lại, kể cả sau khi XPath bị xóa
+     (xem "Sửa đổi 2026-12-25")
    - **nhóm** của một XPath là đoạn đầu của mã (`gmail`), tính từ mã chứ không lưu riêng, nên không thể lệch nhau; bộ lọc
      theo nhóm lấy từ các mã đang có
 2. **Giá trị** là biểu thức XPath 1.0 (loại trình duyệt chạy được, kể cả Camoucat), tối đa 2.000 ký tự, bỏ khoảng trắng hai
@@ -91,8 +93,8 @@ Menu "XPath" ở nhóm "Quản trị" (cùng nhóm Tài khoản, Nhóm quyền),
   - cập nhật lúc và bởi ai
   - thao tác: "Lịch sử", "Sửa", "Xóa" (`xpaths.manage`; không có quyền này thì chỉ còn "Lịch sử")
 - **Tìm và lọc:** tìm theo mã, mô tả, giá trị (không dấu); lọc theo nhóm.
-- **Panel thêm** (`xpaths.manage`): mã định danh, giá trị, mô tả. Lỗi hiện ngay dưới từng ô (mã sai dạng, trùng, giá trị sai
-  cú pháp kèm lý do).
+- **Panel thêm** (`xpaths.manage`): nhóm, mô tả (bắt buộc), giá trị; mã định danh tự sinh, hiện chỉ đọc (xem "Sửa đổi
+  2026-12-25"). Lỗi hiện ngay dưới từng ô (nhóm sai dạng, thiếu mô tả, giá trị sai cú pháp kèm lý do).
 - **Panel sửa:** mã định danh chỉ đọc; sửa giá trị và mô tả. Có dòng nhắc "Code đang dùng mã này theo tên, đổi giá trị có
   hiệu lực ngay."
 - **Panel lịch sử:** các giá trị từ mới đến cũ (tối đa 50 dòng mới nhất), mỗi dòng có giờ, người đổi, giá trị, nút sao chép;
@@ -166,8 +168,9 @@ e2e/test_xpaths.py
 
 ## Success Criteria
 
-1. Admin thêm XPath `gmail.login.email_input` với giá trị hợp lệ thì thấy trong bảng; thêm lại cùng mã bị từ chối; mã sai
-   dạng (chữ hoa, một đoạn, ký tự lạ, quá 100 ký tự) bị từ chối kèm lý do.
+1. Admin thêm XPath nhóm `gmail`, mô tả "Ô nhập email" với giá trị hợp lệ thì được mã `gmail.o_nhap_email` và thấy trong
+   bảng; thêm lần nữa cùng nhóm và mô tả thì được `gmail.o_nhap_email_2`; xóa `gmail.o_nhap_email_2` rồi thêm lại thì được
+   `gmail.o_nhap_email_3` (mã đã cấp không bao giờ cấp lại); nhóm sai dạng hay thiếu mô tả bị từ chối kèm lý do.
 2. Giá trị `//div[` bị từ chối kèm lý do; `//a[lower-case(.)='x']` bị từ chối; `//input[@type="email"]`,
    `//button[contains(., 'Tiếp theo')]` được nhận.
 3. Sửa giá trị thì `get_xpath` trả giá trị mới ngay lập tức; mã định danh không đổi được (panel sửa không có ô nhập mã; gửi
@@ -180,6 +183,31 @@ e2e/test_xpaths.py
    thì nhóm đó xem được nhưng không sửa được.
 8. Gate xanh, coverage ≥ 80%; test Linux xanh (cài được `lxml`); e2e (core + identity + proxies + gmail + xpaths) xanh trên
    bench.
+
+## Sửa đổi 2026-12-25: mã định danh tự sinh
+
+Bạn yêu cầu ngày 2026-12-25: trong panel "Thêm XPath", mã định danh phải tự động và không bao giờ trùng. Đã duyệt theo đề
+xuất: (a) mã sinh từ nhóm + mô tả; mã đã cấp không bao giờ cấp lại; không giữ lối tự gõ mã.
+
+- **Panel thêm** có ba ô: **Nhóm** (bắt buộc; gợi ý các nhóm đang có, gõ được nhóm mới), **Mô tả** (bắt buộc), **Giá trị**.
+  Bên dưới là **mã định danh** chỉ đọc, tự cập nhật khi gõ nhóm hoặc mô tả, kèm dòng nhắc "Mã chính thức được chốt khi lưu".
+- **Nhóm:** chữ thường, số và `_`, bắt đầu bằng chữ cái, tối đa 30 ký tự (ví dụ `gmail`, `google_ads`).
+- **Phần sau nhóm** lấy từ mô tả:
+  - bỏ dấu tiếng Việt (`đ` → `d`), chữ thường;
+  - mọi ký tự không phải chữ hoặc số thành `_`, gộp các `_` liền nhau, bỏ `_` ở hai đầu;
+  - tối đa 40 ký tự, cắt ở dấu `_` gần nhất trước giới hạn (không có thì cắt cứng);
+  - rỗng (mô tả toàn ký hiệu) thì dùng `xpath`.
+
+  Ví dụ: nhóm `gmail`, mô tả "Ô nhập email ở trang đăng nhập" → `gmail.o_nhap_email_o_trang_dang_nhap`.
+- **Không bao giờ trùng:**
+  - bảng mới `xpath_codes` ghi mọi mã đã từng cấp (`code` unique, `issued_at`); migration `0007_xpath_codes` tạo bảng và
+    chép các mã đang có vào;
+  - mã định cấp đã có trong `xpath_codes` thì thử `_2`, `_3`… tới mã đầu tiên còn trống;
+  - mã do server chọn lúc lưu, trong cùng giao dịch ghi `xpath_codes` và `xpaths`; mã trình duyệt gửi lên (nếu có) bị bỏ qua;
+  - hai admin lưu cùng lúc mà đụng mã: ràng buộc unique chặn, server thử mã kế tiếp;
+  - xóa XPath không xóa dòng trong `xpath_codes`, nên code đang gọi mã cũ báo "không tìm thấy" thay vì lấy nhầm XPath mới.
+- **Không đổi:** mã đang có giữ nguyên; panel sửa vẫn để mã chỉ đọc; sửa mô tả không đổi mã; `get_xpath`/`get_xpaths` giữ nguyên.
+- **Sau khi lưu:** thông báo nêu mã vừa cấp; bảng có sẵn nút sao chép mã.
 
 ## Open Questions
 
