@@ -7,7 +7,15 @@ from types import ModuleType
 
 from fastapi import FastAPI
 
-from app.modules import browser_runtime, gmail_accounts, identity, profiles, proxies, xpaths
+from app.modules import (
+    browser_runtime,
+    gmail_accounts,
+    identity,
+    profiles,
+    proxies,
+    sniffing,
+    xpaths,
+)
 
 MODULES: tuple[ModuleType, ...] = (
     identity,
@@ -16,6 +24,7 @@ MODULES: tuple[ModuleType, ...] = (
     xpaths,
     profiles,
     browser_runtime,
+    sniffing,
 )
 
 

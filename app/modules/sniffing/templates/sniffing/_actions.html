@@ -1,0 +1,16 @@
+{# Sniff buttons of a profile row (sniffing.run, browser running). Needs `p`, `request`, `can`; `oob` re-sends them with a cell update. #}
+{% from "_macros.html" import icon_button %}
+{% set info = sniff_info(request, p.id) %}
+{% set st = browser_state(request, p.id) %}
+<span class="sniff-actions" id="sniff-actions-{{ p.id }}"{% if oob %} hx-swap-oob="true"{% endif %}>
+{% if can("sniffing.run") %}
+{% if info and info.recording %}
+{{ icon_button("square", "Dừng Sniff " ~ p.name, "danger", attrs={"hx-post": "/sniff/%d/stop" % p.id, "hx-target": "#sniff-cell-%d" % p.id, "hx-swap": "outerHTML"}) }}
+{% elif st and st.state == "running" %}
+{{ icon_button("circle-dot", "Bắt đầu Sniff " ~ p.name, attrs={"hx-post": "/sniff/%d/start" % p.id, "hx-target": "#sniff-cell-%d" % p.id, "hx-swap": "outerHTML"}) }}
+{% endif %}
+{% endif %}
+{% if can("sniffing.download") %}
+{{ icon_button("file-down", "Các lần sniff của " ~ p.name, attrs={"hx-get": "/sniff/%d/files" % p.id, "hx-target": "#panel-body"}) }}
+{% endif %}
+</span>

@@ -80,7 +80,12 @@ def close_many(request: Request, _user: CanRun, ids: IdList = None) -> Response:
 
 @router.get("/{profile_id}/cell", response_class=HTMLResponse)
 def cell(request: Request, db: DbSession, profile_id: int, _user: CanView) -> HTMLResponse:
-    return _update(request, _get(db, profile_id))
+    response = _update(request, _get(db, profile_id))
+    state = run_state(request, profile_id)
+    if state is None or state.state not in ("starting", "stopping"):
+        # the polling is over: tell the other columns (they follow the browser) to look again
+        response.headers["HX-Trigger"] = "browserChanged"
+    return response
 
 
 @router.get("/{profile_id}/screen", response_class=HTMLResponse)
