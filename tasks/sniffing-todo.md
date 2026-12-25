@@ -60,7 +60,7 @@ Plan: `tasks/sniffing-plan.md`. Spec: `SPEC-sniffing.md`. Gate: `bash var/gate.s
   - Files: `tests/linux/test_sniffing.py`, có thể thêm route vào `tests/support` server tạm
   - Dependencies: T4
 
-- [ ] **T8: e2e, tài liệu, bản đồ** (S)
+- [x] **T8: e2e, tài liệu, bản đồ** (S)
   - Acceptance: `e2e/test_sniffing.py` (mở, bắt đầu, thao tác trang thử, dừng, tải, kiểm URL trong file, xóa tất cả, tự dọn);
     README ghi cách dùng và 3 biến; `CAPABILITY-MAP.md` thêm module `sniffing` và quyết định mới (D21).
   - Verify: gate xanh; e2e trên bench theo quy tắc một bench (khóa bench, merge `--no-ff` vào `main` cục bộ, chạy, bỏ khóa)
