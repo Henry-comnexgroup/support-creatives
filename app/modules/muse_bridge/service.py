@@ -354,7 +354,7 @@ def _deliver_video(app: FastAPI, job_id: int, view: dict, client: ToolMuseClient
             )
             chat_service.set_delivery(db, message_id, "sent", external_id=runner_id)
             job = db.get(MuseJob, job_id)
-            job.status, job.video_media_id, job.thread_url = (
+            job.status, job.result_media_id, job.thread_url = (
                 "done",
                 stored.item.id,
                 str(view.get("thread") or "")[:300],

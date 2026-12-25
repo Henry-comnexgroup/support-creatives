@@ -76,7 +76,7 @@ def test_a_finished_video_comes_back_as_an_incoming_message(
         f"muse-{cid}-{sent.id}.mp4",
     )
     done = db.get(MuseJob, job.id)
-    assert (done.status, done.video_media_id) == ("done", item.id)
+    assert (done.status, done.result_media_id) == ("done", item.id)
     assert bridge.fake.acked == [runner_id]
 
 

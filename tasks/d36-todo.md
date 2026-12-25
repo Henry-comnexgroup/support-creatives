@@ -85,7 +85,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 
 ## Phần 2: bridge, chat, MCP
 
-- [ ] **T4: Migration `0015_muse_image` và model** (S)
+- [x] **T4: Migration `0015_muse_image` và model** (S)
   - Acceptance:
     - `0015` (`down_revision = "0014"`):
       - thêm `muse_conversations.kind` và `muse_jobs.kind`, `String(5)`, `server_default 'video'`, `CHECK kind IN ('video',
