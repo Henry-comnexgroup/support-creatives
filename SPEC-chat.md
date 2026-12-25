@@ -1,8 +1,8 @@
 # Spec: chat — màn hình chat
 
 Module id: `chat` (xem `CAPABILITY-MAP.md`, D22). Phụ thuộc: `media` (và `identity`).
-Trạng thái: **bản nháp, chờ duyệt**. Đã chốt ngày 2026-12-25: bản đồ module, Q1–Q6 theo đề xuất, giả định 4 và 6 theo câu trả
-lời của người dùng; bổ sung tên hội thoại không trùng (giả định 3) cùng ngày.
+Trạng thái: **đã duyệt** ngày 2026-12-25 (D22): bản đồ module, Q1–Q6 theo đề xuất, giả định 4 và 6 theo câu trả lời của người
+dùng, tên hội thoại không trùng (giả định 3), hai câu hỏi mở theo đề xuất.
 
 Quy ước chung theo `SPEC-core.md`; quyền, đăng nhập, CSRF theo `SPEC-identity.md`; tải lên, ảnh đại diện, trình chiếu và tải về
 theo `SPEC-media.md`. Spec này chỉ ghi phần riêng của `chat`.
@@ -43,7 +43,7 @@ lại.
 2. **Nhiều hội thoại** (Q1): cột trái liệt kê, hội thoại có tin mới nhất ở trên; tạo mới bằng nút "Hội thoại mới".
 3. **Tên hội thoại** (bổ sung theo yêu cầu người dùng ngày 2026-12-25):
    - mỗi hội thoại có một tên riêng, **không trùng** với hội thoại khác trong danh sách của cùng người dùng. Hội thoại là riêng
-     từng người (giả định 1), nên hai người khác nhau có thể cùng có "Hội thoại 1" (xem Câu hỏi 2);
+     từng người (giả định 1), nên hai người khác nhau có thể cùng có "Hội thoại 1" (đã chốt ở câu 2);
    - so sánh tên không phân biệt hoa thường và bỏ khoảng trắng hai đầu ("Đơn áo" trùng với " đơn ÁO ");
    - **hệ thống đặt tên lúc tạo:** "Hội thoại N", với N là số thứ tự hội thoại của người đó (hội thoại thứ ba là "Hội thoại 3").
      Tên đó đã bị chính người dùng đặt cho hội thoại khác thì tăng N tới số chưa dùng. Tên không tự đổi theo nội dung tin
@@ -74,10 +74,13 @@ lại.
      - 1 tệp: ảnh đại diện giữ tỷ lệ, cao tối đa 280 px (như ảnh mẫu 2)
      - 2–4 tệp: lưới 2 cột, ô vuông
      - 5–10 tệp: lưới 3 cột, ô vuông
-   - **chỉ hiện ảnh đại diện** (theo câu trả lời của người dùng ngày 2026-12-25), video không phát trong khung chat: video có biểu tượng phát và thời lượng ở
-     góc dưới phải;
+   - **chỉ hiện ảnh đại diện** (theo câu trả lời của người dùng ngày 2026-12-25), video không phát trong khung chat: video có
+     biểu tượng phát và thời lượng ở góc dưới phải;
    - rê chuột lên một ô: nút **Tải về**; bấm ô: mở trình chiếu mọi ảnh/video của hội thoại (cả tin gửi và tin nhận, theo thứ tự
-     thời gian), đúng tệp vừa bấm, lướt được sang các tệp trước và sau;
+     thời gian), đúng tệp vừa bấm, lướt được sang các tệp trước và sau, để xem lại các bản trước rồi nhắn yêu cầu sửa;
+   - trình chiếu trong chat có thêm nút **"Đưa vào tin nhắn"** (cần `media.upload`): gắn tệp đang xem vào ô nhập như một tệp đã
+     tải xong (không tải lên lại), đóng trình chiếu và đặt focus vào ô nhập. Vẫn tối đa 10 tệp; tệp đã có trong ô nhập thì
+     không thêm lần hai;
    - mốc giờ ở giữa khung (như "9:21 AM" trong ảnh mẫu 1): đặt trước tin đầu tiên và trước mỗi tin cách tin trước từ 15 phút
      trở lên. Dạng "09:21" (hôm nay), "Hôm qua 09:21", "24/12/2026 09:21", theo giờ Việt Nam như các trang khác;
    - rê chuột lên bong bóng thì thấy ngày giờ đầy đủ.
@@ -270,7 +273,7 @@ e2e/test_chat.py                   → gồm cả phần kho media
     với câu "Bạn đã có hội thoại tên này", giữ chữ đã gõ; lưu lại tên cũ hoặc chỉ đổi hoa thường → được
   - đổi một hội thoại thành "Hội thoại 4" rồi tạo hội thoại mới → hệ thống đặt "Hội thoại 5"
   - hai người khác nhau cùng có "Hội thoại 1" được; ràng buộc unique trong database chặn trùng khi hai request chạy cùng lúc
-  - gửi chữ; gửi chữ kèm 3 tệp; gửi 11 tệp, gửi rỗng, gửi mã tệp không có → 422
+  - gửi chữ; gửi chữ kèm 3 tệp; gửi kèm tệp đã có trong một tin cũ; gửi 11 tệp, gửi rỗng, gửi mã tệp không có → 422
   - tin xếp đúng thứ tự, đúng phía
   - hội thoại của người khác → 404 ở xem, gửi, đổi tên, tải tin, danh sách tệp
   - tải tin cũ theo trang; hỏi tin mới sau một mã tin
@@ -287,6 +290,7 @@ e2e/test_chat.py                   → gồm cả phần kho media
   - dán ảnh vào ô nhập: thấy ô xem trước
   - chọn tệp PDF bị từ chối với đúng câu báo
   - bấm ảnh đại diện: trình chiếu mở đúng tệp, ← → lướt được, tải về đúng tên gốc
+  - "Đưa vào tin nhắn" trong trình chiếu: ô nhập có tệp đó, gửi xong tin mới có đúng tệp đó
   - nút Tải về khi rê chuột trong khung chat
   - hội thoại từ lệnh demo hiện tin nhận bên trái kèm ảnh, video
   - `/media` thấy các tệp vừa gửi
@@ -318,7 +322,8 @@ e2e/test_chat.py                   → gồm cả phần kho media
    4 ô, video có thời lượng; kho có đủ 4 tệp.
 4. Chọn tệp PDF, hoặc chọn 11 tệp: báo đúng câu, tin không bao giờ có quá 10 tệp.
 5. Bấm ảnh thứ hai: trình chiếu mở đúng ảnh đó; ← → đi qua mọi ảnh/video của hội thoại, kể cả tin cũ và tin nhận; video phát
-   được; Tải về cho đúng tên gốc và nội dung giống tệp gốc.
+   được; Tải về cho đúng tên gốc và nội dung giống tệp gốc. Bấm "Đưa vào tin nhắn" trên một video của tin cũ: trình chiếu đóng,
+   ô nhập có video đó (không tải lên lại); gửi kèm chữ thì tin mới có đúng video đó.
 6. Rê chuột lên một ô trong khung chat thấy nút Tải về, bấm tải đúng tệp.
 7. Chạy lệnh demo hai lần: có "Hội thoại mẫu" và "Hội thoại mẫu 2", tin nhận bên trái kèm ảnh và video, mốc giờ hiện đúng.
 8. Hội thoại 200 tin: mở thấy 50 tin cuối; cuộn lên tải thêm mà không nhảy chỗ đang đọc.
@@ -327,11 +332,8 @@ e2e/test_chat.py                   → gồm cả phần kho media
 
 ## Open Questions
 
-1. "Bấm vào thì hiển thị slide show nhiều media trước đó **để người dùng sửa**": mình hiểu là trình chiếu để xem lại các
-   ảnh/video trước đó (so các bản, rồi nhắn yêu cầu sửa), v1 không có công cụ sửa ảnh/video trong app. Đúng không?
-   - Đề xuất thêm (rẻ): trong trình chiếu có nút "Đưa vào tin nhắn" để gắn tệp đang xem vào ô nhập, nhắn kèm yêu cầu sửa mà
-     không phải tải về rồi tải lên lại. Có lấy không?
-2. **Tên không trùng trong phạm vi nào** (giả định 3): mình chọn không trùng trong danh sách của **từng người**, vì hội thoại là
-   riêng từng người; người khác không thấy hội thoại của bạn nên không nên bị chặn vì tên bạn đã đặt. Nếu bạn cần tên không
-   trùng **trên toàn hệ thống** (ví dụ để module gửi/nhận tìm hội thoại theo tên), nói để mình đổi: khi đó tên hệ thống đặt sẽ
-   có thêm phần phân biệt (ví dụ "Hội thoại 12 · <tên người tạo>"), và câu báo trùng sẽ là "Tên này đã được dùng".
+Không còn. Hai câu đã chốt ngày 2026-12-25, đều theo đề xuất:
+
+1. "Slide show nhiều media trước đó để người dùng sửa" là trình chiếu để xem lại các ảnh/video trước đó (so các bản, rồi nhắn
+   yêu cầu sửa); app không có công cụ sửa ảnh/video. Trình chiếu trong chat có thêm nút "Đưa vào tin nhắn" (giả định 7).
+2. Tên hội thoại không trùng trong danh sách của từng người (giả định 3), không phải trên toàn hệ thống.

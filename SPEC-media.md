@@ -1,8 +1,8 @@
 # Spec: media — kho media (ảnh và video)
 
 Module id: `media` (xem `CAPABILITY-MAP.md`, D21). Phụ thuộc: `identity`. Module dùng đầu tiên: `chat` (`SPEC-chat.md`).
-Trạng thái: **bản nháp, chờ duyệt**. Đã chốt ngày 2026-12-25: bản đồ module, Q1–Q6 theo đề xuất, giả định 4 và 6 theo câu trả
-lời của người dùng.
+Trạng thái: **đã duyệt** ngày 2026-12-25 (D21): bản đồ module, Q1–Q6 theo đề xuất, giả định 4 và 6 theo câu trả lời của người
+dùng, hai câu hỏi mở theo đề xuất.
 
 Quy ước chung theo `SPEC-core.md`; quyền, đăng nhập, CSRF theo `SPEC-identity.md`. Spec này chỉ ghi phần riêng của `media`.
 
@@ -55,7 +55,7 @@ Một kho chung giữ mọi ảnh và video app nhận được: người dùng 
    - server băm SHA-256 trong lúc ghi ra tệp tạm trên cùng volume, xong thì đổi tên tệp tạm vào chỗ;
    - nhờ vậy tệp nhiều GB không bị chép hai lần, trình duyệt hiện được tiến trình, hủy giữa chừng thì tệp tạm bị xóa;
    - tệp tạm còn sót (app chết giữa chừng) bị dọn lúc app khởi động.
-6. **Ảnh đại diện do trình duyệt tạo**, server không xử lý ảnh/video (không thêm ffmpeg hay Pillow, xem Câu hỏi 2):
+6. **Ảnh đại diện do trình duyệt tạo**, server không xử lý ảnh/video (không thêm ffmpeg hay Pillow, đã chốt ở câu 2):
    - ảnh: thu nhỏ để cạnh dài 640 px, lưu WebP (trình duyệt không xuất được WebP thì JPEG);
    - video: lấy khung hình ở giây thứ 1 (video ngắn hơn 2 giây thì lấy khung giữa), đồng thời đọc thời lượng, chiều rộng,
      chiều cao;
@@ -147,7 +147,8 @@ Trang gọi tự quyết kích thước ô; macro chỉ lo nội dung.
 - thanh trên: tên gốc, dung lượng, kích thước hoặc thời lượng, thời điểm; nút **Tải về**;
 - tệp không xem được: biểu tượng lớn, câu "Trình duyệt không xem trước được định dạng HEIC" và nút Tải về;
 - không tải bản gốc của tệp chưa xem; chỉ tải trước bản gốc của tệp ảnh kề bên;
-- đóng trình chiếu thì trả focus về ô đã bấm.
+- đóng trình chiếu thì trả focus về ô đã bấm;
+- trang gọi thêm được nút riêng vào thanh trên, cạnh nút Tải về (chat thêm "Đưa vào tin nhắn", xem `SPEC-chat.md`).
 
 ## Màn hình `/media`
 
@@ -192,7 +193,8 @@ const job = Media.upload(file, { source: "paste", onProgress: (sent, total) => {
 job.abort(); // hủy; server xóa tệp tạm
 const entry = await job.done; // viewer_entry; ảnh đại diện được tạo và gửi lên ngay sau đó
 
-Media.openViewer({ entries, startId }); // entries: mảng viewer_entry hoặc URL trả mảng đó
+Media.openViewer({ entries, startId, actions }); // entries: mảng viewer_entry hoặc URL trả mảng đó
+// actions (không bắt buộc): [{ label, icon, onClick(entry) }], hiện cạnh nút Tải về
 ```
 
 ## Tech Stack bổ sung
@@ -302,8 +304,9 @@ tests/fixtures/media/  → ảnh và video mẫu nhỏ, mẫu đầu tệp từn
 
 ## Open Questions
 
-1. "Cả 2 nơi đều có chức năng tải xuống máy": mình hiểu là ô ảnh đại diện trong khung chat (nút Tải về khi rê chuột) và trình
-   chiếu; trang kho cũng có cả hai. Đúng không?
-2. Ảnh đại diện do trình duyệt tạo (giả định 6) thì video định dạng lạ (AVI, WMV, MOV mã HEVC) không có ảnh đại diện, chỉ hiện
-   biểu tượng. Đề xuất: giữ như vậy ở v1. Cách khác: thêm ffmpeg vào Docker image (ảnh nặng thêm khoảng 80–100 MB) để server
-   tạo ảnh đại diện cho mọi định dạng; việc này thuộc mục "Hỏi trước".
+Không còn. Hai câu đã chốt ngày 2026-12-25, đều theo đề xuất:
+
+1. "Cả 2 nơi đều có chức năng tải xuống máy" là ô ảnh đại diện trong khung chat (nút Tải về khi rê chuột) và trình chiếu; trang
+   kho cũng có cả hai.
+2. Ảnh đại diện do trình duyệt tạo (giả định 6), không thêm ffmpeg ở v1. Video định dạng lạ (AVI, WMV, MOV mã HEVC) chỉ hiện
+   biểu tượng kèm tên định dạng. Thêm ffmpeg sau này là việc phải hỏi trước.
