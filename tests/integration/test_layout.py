@@ -1,4 +1,5 @@
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -10,8 +11,8 @@ EXTERNAL = re.compile(r"""(?:src|href|action)\s*=\s*["'](?:https?:)?//""", re.I)
 CSS = Path(__file__).resolve().parents[2] / "app" / "web" / "static" / "css" / "app.css"
 
 
-def test_home_renders_the_shell_in_vietnamese(client: TestClient) -> None:
-    response = client.get("/")
+def test_home_renders_the_shell_in_vietnamese(client_with: Callable[..., TestClient]) -> None:
+    response = client_with().get("/")  # someone without profiles.view: the home page itself
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
@@ -19,7 +20,7 @@ def test_home_renders_the_shell_in_vietnamese(client: TestClient) -> None:
     assert '<html lang="vi">' in html
     assert '<span class="sb-logo" aria-hidden="true">SC</span>' in html
     assert "Support Creatives" in html
-    assert "Chưa có module nào" in html
+    assert "Chọn một mục ở menu bên trái" in html
 
 
 def test_pages_load_nothing_from_other_hosts(client: TestClient) -> None:

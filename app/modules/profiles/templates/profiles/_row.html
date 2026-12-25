@@ -1,0 +1,25 @@
+{% from "_macros.html" import pill %}
+{% set p = row.profile %}
+{% set proxy_status = {"ok": ("Hoạt động", "green"), "error": ("Lỗi", "red"), "unchecked": ("Chưa kiểm tra", "gray")} %}
+<tr data-profile-row="{{ p.name }}" id="profile-{{ p.id }}">
+  <td><b>{{ p.name }}</b>{% if p.notes %}<small class="sub">{{ p.notes | truncate(60) }}</small>{% endif %}</td>
+  <td><span title="{{ p.user_agent }}{% if p.gpu_renderer %} · GPU: {{ p.gpu_renderer }}{% endif %}">{{ p.os_label }}{% if p.screen_width and p.screen_height %} · {{ p.screen_width }}×{{ p.screen_height }}{% endif %}{% if p.cpu_cores %} · {{ p.cpu_cores }} nhân{% endif %}</span></td>
+  <td>
+    {% if row.proxy %}
+    <b>{{ row.proxy.label }}</b>
+    <small class="sub">{% if row.proxy.country_code %}<span class="chip">{{ row.proxy.country_code }}</span> {% endif %}{{ pill(*proxy_status[row.proxy.status]) }}</small>
+    {% else %}
+    {{ pill("Chưa có proxy", "amber") }}
+    {% endif %}
+  </td>
+  <td>
+    {% if row.emails %}
+    <span title="{{ row.emails | join(', ') }}">{{ row.emails[0] }}{% if row.emails | length > 1 %} <span class="chip">+{{ row.emails | length - 1 }}</span>{% endif %}</span>
+    {% else %}<span class="dash">—</span>{% endif %}
+  </td>
+  <td>{{ p.last_opened_at | dt if p.last_opened_at else "Chưa mở" }}</td>
+  {% for ext in extensions %}<td>{% include ext.cell %}</td>{% endfor %}
+  <td class="act">
+    {% for ext in extensions %}{% if ext.actions %}{% include ext.actions %}{% endif %}{% endfor %}
+  </td>
+</tr>

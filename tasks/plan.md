@@ -62,11 +62,11 @@ commit mới thì rebase lại, giữ bản của profiles cho `tasks/*` và g�
 
 ### Checkpoint 1
 
-- [ ] Gate xanh; test Linux xanh (sinh fingerprint thật trong image)
+- [x] Gate xanh; test Linux xanh (sinh fingerprint thật trong image)
 
 ### Phase 2: Màn hình
 
-- [ ] Task 5: `/profiles`: bảng, tìm, lọc, phân trang, menu, trang chủ chuyển hướng
+- [x] Task 5: `/profiles`: bảng, tìm, lọc, phân trang, menu, trang chủ chuyển hướng
 - [ ] Task 6: Panel thêm/sửa với ô chọn proxy, ô chọn Gmail, khối fingerprint
 - [ ] Task 7: Tạo lại fingerprint, nhân bản, xóa một và xóa nhiều
 

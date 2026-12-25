@@ -139,7 +139,7 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 ### Checkpoint 1
 
-- [ ] Gate xanh; test Linux xanh (thêm `tests/linux/test_profiles_fingerprint.py`: sinh fingerprint thật trong image).
+- [x] Gate xanh; test Linux xanh (thêm `tests/linux/test_profiles_fingerprint.py`: sinh fingerprint thật trong image).
 
 ---
 
@@ -156,12 +156,12 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Tìm không dấu ra profile có tên có dấu; lọc "Chưa có proxy" chỉ ra profile không có proxy.
-- [ ] Rê chuột ô fingerprint thấy user agent; ô Gmail thấy đủ danh sách.
-- [ ] Không có `profiles.view` → không thấy menu, 403; chỉ có view → không có nút ghi.
-- [ ] Một `RowExtension` thử (đăng ký trong test) hiện thêm cột và nội dung trong mỗi dòng.
-- [ ] `/` chuyển sang `/profiles` với `member`; admin cũng vậy.
-- [ ] Các test cũ đang giả định `/` là trang chủ được sửa cho đúng chỗ chuyển hướng mới, không đổi ý nghĩa của test:
+- [x] Tìm không dấu ra profile có tên có dấu; lọc "Chưa có proxy" chỉ ra profile không có proxy.
+- [x] Rê chuột ô fingerprint thấy user agent; ô Gmail thấy đủ danh sách.
+- [x] Không có `profiles.view` → không thấy menu, 403; chỉ có view → không có nút ghi.
+- [x] Một `RowExtension` thử (đăng ký trong test) hiện thêm cột và nội dung trong mỗi dòng.
+- [x] `/` chuyển sang `/profiles` với `member`; admin cũng vậy.
+- [x] Các test cũ đang giả định `/` là trang chủ được sửa cho đúng chỗ chuyển hướng mới, không đổi ý nghĩa của test:
   - `tests/integration/test_layout.py` (chữ "Chưa có module nào": kiểm bằng người không có `profiles.view`);
   - `tests/integration/identity/test_flow.py` (đổi mật khẩu xong về `/` thì giờ tới `/profiles`);
   - `e2e/test_core_shell.py` (khung giao diện, phông, chữ trang chủ: khung kiểm ở `/profiles`);

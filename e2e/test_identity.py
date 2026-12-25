@@ -61,7 +61,8 @@ def test_first_login_forces_a_password_change(page: Page, anon_page: Page, base_
     expect(anon_page).to_have_url(f"{base_url}/account/password")
 
     ui_change_password(anon_page, temp, NEW_PASSWORD)
-    expect(anon_page).to_have_url(f"{base_url}/")
+    # the home page sends people with profile access to /profiles
+    expect(anon_page).to_have_url(f"{base_url}/profiles")
     expect(anon_page.locator("#toasts .toast")).to_contain_text("Đã đổi mật khẩu.")
 
 

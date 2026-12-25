@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, search_box, select %}
+{% block title %}Profile{% endblock %}
+{% block content %}
+{% call page_header("Profile", "Mỗi profile là một máy riêng: fingerprint cố định, thư mục dữ liệu riêng, tối đa một proxy.") %}
+{% endcall %}
+<form class="filters" id="profile-filters" action="/profiles" method="get" hx-get="/profiles" hx-target="#profiles-table" hx-push-url="true"
+      hx-trigger="input changed delay:300ms from:find input[name=q], change from:find select">
+  {{ search_box(value=filters.q, placeholder="Tìm tên, ghi chú, email Gmail, proxy") }}
+  {{ select("os", os_options, value=filters.os, label="Hệ điều hành") }}
+  {{ select("proxy", proxy_options, value=filters.proxy, label="Proxy") }}
+</form>
+<div id="profiles-table" hx-get="/profiles" hx-include="#profile-filters" hx-trigger="profilesChanged from:body" hx-target="this">
+  {% include "profiles/_table.html" %}
+</div>
+{% endblock %}

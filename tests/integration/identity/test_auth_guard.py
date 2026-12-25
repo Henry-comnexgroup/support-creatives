@@ -49,12 +49,12 @@ def test_logged_in_user_reaches_pages_and_current_user(app: FastAPI, client: Tes
     def whoami(user: CurrentUser) -> dict[str, str]:
         return {"email": user.email}
 
-    assert client.get("/").status_code == 200
+    assert client.get("/profiles").status_code == 200
     assert client.get("/_whoami").json() == {"email": "admin@example.com"}
 
 
 def test_expired_session_is_sent_back_to_login(fake_clock: FakeClock, client: TestClient) -> None:
-    assert client.get("/", follow_redirects=False).status_code == 200
+    assert client.get("/profiles", follow_redirects=False).status_code == 200
 
     fake_clock.advance(days=7, seconds=1)
 

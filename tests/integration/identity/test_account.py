@@ -74,7 +74,7 @@ def test_successful_change_lifts_the_block_and_ends_other_sessions(
 
     assert response.status_code == 303
     assert response.headers["location"] == "/"
-    assert current.get("/", follow_redirects=False).status_code == 200
+    assert current.get("/profiles", follow_redirects=False).status_code == 200
     assert other.get("/", follow_redirects=False).headers["location"].startswith("/login")
     with app.state.sessionmaker() as db:
         saved = db.get(User, forced.id)
@@ -105,7 +105,7 @@ def test_log_out_other_sessions(
     response = current.post("/account/sessions/revoke-others", follow_redirects=False)
 
     assert response.status_code == 303
-    assert current.get("/", follow_redirects=False).status_code == 200
+    assert current.get("/profiles", follow_redirects=False).status_code == 200
     assert other.get("/", follow_redirects=False).status_code == 303
 
 
