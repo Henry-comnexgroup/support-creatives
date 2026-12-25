@@ -234,8 +234,8 @@ và đọc `title()`. Tắt profile.
 
 **Acceptance criteria:**
 
-- [x] Success Criteria 9 và 15 của spec đạt trên bench.
-- [x] Bạn đồng ý sau khi soát bench.
+- [x] Success Criteria 15 đạt trên bench (e2e runtime 5/5 hai lượt). Tiêu chí 9 (cửa sổ hiện trên màn hình): bạn kiểm tay.
+- [ ] Bạn đồng ý sau khi soát bench.
 
 **Verification:** kiểm tay như trên; e2e xanh hai lần liên tiếp.
 
@@ -255,3 +255,26 @@ và đọc `title()`. Tắt profile.
 - Thử tay: đổi tên hàm trong khối `# sample-module` thì `test_docs_sample.py` đỏ (2 failed), trả lại thì xanh.
 - `test_screen.py::test_no_picture_is_written_to_disk` (của R8) đỏ một lần khi chạy cả bộ có `--cov` ở `52c0686`, chạy lại
   thì xanh. Sau đó R10 đổi `test_screen.py` sang dùng server IP tạm; từ đó chưa thấy đỏ lại.
+
+## Vòng bench gộp runtime + D20 (2026-12-25, 10:32–11:25)
+
+Bạn hỏi lúc 10:31 muốn thử ngay, nên làm một vòng bench gộp `feat/browser-runtime` (R9 `b59ce6e`) và D20, thay cho hai vòng
+riêng (`admin-4d` đồng ý, R9 không lấy khóa).
+
+- Rebase D20 lên `b59ce6e` (`--onto`, vì runtime đã đổi hash). README: mục "Trình duyệt" của R9 sửa theo D20 (mặc định có cửa
+  sổ, nút icon), mục D20 cuối file rút còn "Module dùng trình duyệt".
+- `.env` của bench: sao lưu ở `D:\support-creatives\var\env.before-d20.bak`, thêm `SC_BROWSER_HEADED=1`,
+  `SC_X11_SOCKET_DIR=/run/desktop/mnt/host/wslg/.X11-unix`, `DISPLAY=:0`. Trong container: `DISPLAY=:0`, socket `X0` có,
+  không có cảnh báo lúc khởi động.
+- Lỗi tìm được ở lần e2e runtime đầu tiên trên bench (không phải của D20):
+  1. **Ô trạng thái thay cả bảng** (Task 6): `#profiles-table` có `hx-target="this"`, ô đang hỏi lại thừa hưởng nó, nên mỗi
+     lần hỏi lại thay cả bảng bằng một ô; dòng biến mất, e2e kẹt ở "Đang mở…". Sửa: ô tự đặt `hx-target="this"`; có test.
+  2. e2e của R9: proxy tên `E2E <t>` nên `clean_up` (tìm `e2e-<t>`) không xóa được → lần sau 422 "đã có"; ô tìm proxy không
+     khớp host:cổng nên test bấm proxy đầu tiên của danh sách chưa lọc; "Tắt đã chọn" sau "Mở đã chọn" gửi 0 id vì bảng tải
+     lại bỏ tick. Đã sửa cả ba; `pick_proxy` chờ danh sách đã lọc.
+  3. Còn để đó: trạng thái runtime giữ theo id profile. SQLite cấp lại id của profile vừa xóa, nên profile mới có thể hiện
+     trạng thái cũ (ví dụ "Không mở được") cho tới lần mở sau.
+- Đo trong container bench: mở có cửa sổ 8,7–10,8 giây; chạy ngầm 7,2 giây; qua `BrowserRuntime` 9 giây.
+- e2e đủ các module (chạy từ `D:\support-creatives`): 34/35 hai lượt; mỗi lượt đỏ một test Gmail/profiles khác nhau
+  (đóng panel Gmail quá 5 giây; `goto` quá 30 giây), chạy lại riêng đều xanh. Test runtime 5/5 cả hai lượt.
+- Đã xóa 3 proxy e2e sót (`E2E …`, 127.0.0.1) do các lần chạy đỏ để lại.
