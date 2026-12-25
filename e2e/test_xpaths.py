@@ -97,8 +97,12 @@ def test_a_bad_group_and_a_missing_description_are_refused_with_a_reason(
     submit_add(page)
     expect(page.locator("#f-group-err")).to_contain_text("Nhóm gồm chữ thường")
     expect(page.locator("#panel")).to_be_visible()
+    page.locator("#panel").get_by_role("button", name="Hủy").click()
+    expect(page.locator("#panel")).to_be_hidden()
 
+    page.click("#add-xpath")  # a fresh panel: nothing is typed over a form being replaced
     fill_new(page, mine, "   ", "//button")  # blanks pass the browser's required check
+    expect(page.locator("#panel #f-description")).to_have_value("   ")
     submit_add(page)
     expect(page.locator("#f-description-err")).to_contain_text("Nhập mô tả")
     page.locator("#panel").get_by_role("button", name="Hủy").click()
