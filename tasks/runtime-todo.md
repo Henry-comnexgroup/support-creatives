@@ -112,15 +112,15 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Proxy lỗi → `failed` "Proxy lỗi: <lý do>. Không mở trình duyệt để tránh lộ IP thật."; launcher không được gọi; proxy
+- [x] Proxy lỗi → `failed` "Proxy lỗi: <lý do>. Không mở trình duyệt để tránh lộ IP thật."; launcher không được gọi; proxy
       trong kho thành `error`.
-- [ ] Chưa có proxy → tra IP máy rồi mở; `running` với `direct=True`; kho proxy không đổi.
-- [ ] Chưa có proxy và tra IP máy lỗi → `failed` "Không tra được IP của máy: <lý do>"; launcher không được gọi.
-- [ ] Có proxy mà proxy lỗi → không bao giờ thử lại bằng IP máy.
-- [ ] Thiếu tài nguyên → `failed` với câu của `resources`; launcher không được gọi.
-- [ ] Thành công → `running`, `last_opened_at` được ghi, proxy được cập nhật `ok`.
-- [ ] Profile đang chạy: xóa và "Tạo lại fingerprint" bị chặn với đúng câu; tắt xong thì làm được.
-- [ ] Profile bị xóa giữa lúc chờ đến lượt → `failed` "Profile không còn".
+- [x] Chưa có proxy → tra IP máy rồi mở; `running` với `direct=True`; kho proxy không đổi.
+- [x] Chưa có proxy và tra IP máy lỗi → `failed` "Không tra được IP của máy: <lý do>"; launcher không được gọi.
+- [x] Có proxy mà proxy lỗi → không bao giờ thử lại bằng IP máy.
+- [x] Thiếu tài nguyên → `failed` với câu của `resources`; launcher không được gọi.
+- [x] Thành công → `running`, `last_opened_at` được ghi, proxy được cập nhật `ok`.
+- [x] Profile đang chạy: xóa và "Tạo lại fingerprint" bị chặn với đúng câu; tắt xong thì làm được.
+- [x] Profile bị xóa giữa lúc chờ đến lượt → `failed` "Profile không còn".
 
 **Verification:** `uv run pytest tests/integration/browser_runtime/test_service.py`, gate xanh.
 

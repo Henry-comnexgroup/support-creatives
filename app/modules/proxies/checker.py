@@ -18,6 +18,7 @@ BAD_LOGIN_HTTP = "Sai tên đăng nhập hoặc mật khẩu proxy (407)"
 BAD_LOGIN_SOCKS = "Sai tên đăng nhập hoặc mật khẩu proxy"
 UNREACHABLE = "Không kết nối được tới proxy"
 NO_IP = "Không đọc được IP trả về"
+DIRECT_UNREACHABLE = "Không kết nối được dịch vụ kiểm tra IP"
 
 
 class CountryLookup(Protocol):
@@ -50,7 +51,9 @@ def _read_ip(response: httpx2.Response) -> str | None:
         return None
 
 
-def _explain(error: Exception) -> str:
+def _explain(error: Exception, *, direct: bool = False) -> str:
+    if direct:  # no proxy involved: never blame one
+        return TIMEOUT if isinstance(error, httpx2.TimeoutException) else DIRECT_UNREACHABLE
     text = str(error).lower()
     if isinstance(error, httpx2.TimeoutException):
         return TIMEOUT
@@ -62,14 +65,18 @@ def _explain(error: Exception) -> str:
 
 
 async def check(
-    proxy_url: str,
+    proxy_url: str | None,
     *,
     url: str,
     timeout: float,
     geoip: CountryLookup | None,
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> CheckResult:
-    """One GET to `url` through `proxy_url`. Never raises; failures come back as CheckResult."""
+    """One GET to `url` through `proxy_url`, or straight from this machine when it is None.
+
+    Never raises; failures come back as CheckResult.
+    """
+    direct = proxy_url is None
     started = time.perf_counter()
     try:
         async with httpx2.AsyncClient(
@@ -77,14 +84,14 @@ async def check(
         ) as client:
             response = await client.get(url)
     except httpx2.HTTPError as error:
-        return _failed(_explain(error))
+        return _failed(_explain(error, direct=direct))
     except (OSError, ValueError) as error:  # socket errors the transport does not wrap
-        return _failed(_explain(error))
+        return _failed(_explain(error, direct=direct))
     latency_ms = round((time.perf_counter() - started) * 1000)
 
-    if response.status_code == 407:
+    if response.status_code == 407 and not direct:
         return _failed(BAD_LOGIN_HTTP)
-    if response.status_code >= 500:
+    if response.status_code >= 500 and not direct:
         return _failed(f"Proxy trả lỗi HTTP {response.status_code}")
     if response.status_code >= 400:
         return _failed(f"Dịch vụ kiểm tra trả lỗi HTTP {response.status_code}")

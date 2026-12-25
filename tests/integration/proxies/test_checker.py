@@ -88,3 +88,33 @@ def test_plain_text_ip_answer_is_accepted(ip_url: str, http_proxy_port: int) -> 
     assert (
         run(f"http://127.0.0.1:{http_proxy_port}", f"{ip_url}/text").exit_ip == servers.FAKE_EXIT_IP
     )
+
+
+# ----- no proxy: the machine's own IP (browser-runtime, D19) -----
+
+
+def run_direct(url: str, timeout: float = 5) -> CheckResult:
+    return asyncio.run(check(None, url=url, timeout=timeout, geoip=FakeGeoIP()))
+
+
+def test_direct_check_reads_the_ip_without_a_proxy(ip_url: str) -> None:
+    result = run_direct(f"{ip_url}/ip")
+
+    assert result.ok, result.error
+    assert result.exit_ip is not None
+    assert result.latency_ms is not None
+
+
+def test_direct_check_failure_does_not_mention_a_proxy() -> None:
+    result = run_direct(f"http://127.0.0.1:{servers.closed_port()}/ip")
+
+    assert not result.ok
+    assert result.error == "Không kết nối được dịch vụ kiểm tra IP"
+    assert "proxy" not in result.error.lower()
+
+
+def test_direct_check_http_error_does_not_mention_a_proxy(ip_url: str) -> None:
+    result = run_direct(f"{ip_url}/500")
+
+    assert not result.ok
+    assert result.error == "Dịch vụ kiểm tra trả lỗi HTTP 500"

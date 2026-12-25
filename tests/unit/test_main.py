@@ -54,7 +54,7 @@ def test_shutdown_hooks_run_in_order_and_survive_errors(
         raise RuntimeError("hook failed")
 
     app = create_app(settings)
-    assert app.state.shutdown_hooks == []
+    # modules may have registered their own hooks (e.g. removing a delete guard); ours go last
     app.state.shutdown_hooks.extend([lambda: calls.append("a"), bad, lambda: calls.append("b")])
 
     with TestClient(app):
