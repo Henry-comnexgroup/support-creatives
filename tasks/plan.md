@@ -57,7 +57,7 @@ commit mới thì rebase lại, giữ bản của profiles cho `tasks/*` và g�
 
 - [x] Task 1: Model `Profile` + `ProfileGmailAccount`, migration `0006_profiles`, quyền, đăng ký module và hàm đếm
 - [x] Task 2: `fingerprint.py` (sinh, nén, tóm tắt) và `storage.py` (thư mục dữ liệu an toàn)
-- [ ] Task 3: Service phần 1: thêm/sửa/xóa, gán proxy và Gmail, tìm và lọc, xóa nhiều
+- [x] Task 3: Service phần 1: thêm/sửa/xóa, gán proxy và Gmail, tìm và lọc, xóa nhiều
 - [ ] Task 4: Service phần 2: nhân bản, tạo lại fingerprint, guard, `launch_spec`, `mark_opened`, điểm gắn giao diện
 
 ### Checkpoint 1

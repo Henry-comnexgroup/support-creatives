@@ -91,14 +91,14 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Thêm hợp lệ: có fingerprint, tóm tắt, thư mục; người tạo đúng.
-- [ ] Tên trùng (khác hoa thường), tên rỗng, tên quá 100 ký tự, ghi chú quá 500 ký tự, OS lạ, proxy không có → lỗi theo
+- [x] Thêm hợp lệ: có fingerprint, tóm tắt, thư mục; người tạo đúng.
+- [x] Tên trùng (khác hoa thường), tên rỗng, tên quá 100 ký tự, ghi chú quá 500 ký tự, OS lạ, proxy không có → lỗi theo
       đúng ô, không ghi gì.
-- [ ] Gmail đã thuộc profile khác → lỗi ở ô Gmail nêu email đó; sửa profile giữ Gmail của chính nó thì không lỗi.
-- [ ] Sửa không đổi fingerprint.
-- [ ] Xóa → thư mục mất, Gmail và proxy được giải phóng (`usage_count` về 0).
-- [ ] Tìm không dấu theo tên, ghi chú, email Gmail, host proxy; lọc OS, "Có proxy", "Chưa có proxy", "Proxy lỗi"; phân trang.
-- [ ] `exclude_ids` của Gmail có test riêng ở `tests/integration/gmail_accounts`.
+- [x] Gmail đã thuộc profile khác → lỗi ở ô Gmail nêu email đó; sửa profile giữ Gmail của chính nó thì không lỗi.
+- [x] Sửa không đổi fingerprint.
+- [x] Xóa → thư mục mất, Gmail và proxy được giải phóng (`usage_count` về 0).
+- [x] Tìm không dấu theo tên, ghi chú, email Gmail, host proxy; lọc OS, "Có proxy", "Chưa có proxy", "Proxy lỗi"; phân trang.
+- [x] `exclude_ids` của Gmail có test riêng ở `tests/integration/gmail_accounts`.
 
 **Verification:** `uv run pytest tests/integration/profiles/test_service.py tests/integration/gmail_accounts`, gate xanh.
 

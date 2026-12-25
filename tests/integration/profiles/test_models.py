@@ -1,5 +1,3 @@
-import itertools
-
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
@@ -9,50 +7,10 @@ from app.modules.gmail_accounts import service as gmail_service
 from app.modules.gmail_accounts.models import GmailAccount
 from app.modules.identity.models import Permission, Role
 from app.modules.identity.service_roles import effective_permissions
-from app.modules.profiles.models import Profile, ProfileGmailAccount
+from app.modules.profiles.models import ProfileGmailAccount
 from app.modules.proxies import service as proxy_service
-from app.modules.proxies.models import Proxy
 from tests.conftest import MakeUser
-
-_keys = itertools.count(1)
-
-
-def add_proxy(db: Session, host: str = "10.0.0.1") -> Proxy:
-    proxy = Proxy(scheme="http", host=host, port=8080)
-    db.add(proxy)
-    db.commit()
-    return proxy
-
-
-def add_gmail(db: Session, email: str = "ban.hang@gmail.com") -> GmailAccount:
-    account = GmailAccount(email=email, password_encrypted="x")
-    db.add(account)
-    db.commit()
-    return account
-
-
-def add_profile(db: Session, name: str = "Máy 1", **values: object) -> Profile:
-    n = next(_keys)
-    profile = Profile(
-        **(
-            {
-                "name": name,
-                "name_key": name.strip().lower(),
-                "os": "windows",
-                "fingerprint": b"packed",
-                "data_key": f"{n:032x}",
-            }
-            | values
-        )
-    )
-    db.add(profile)
-    db.commit()
-    return profile
-
-
-def link(db: Session, profile: Profile, account: GmailAccount) -> None:
-    db.add(ProfileGmailAccount(profile_id=profile.id, gmail_account_id=account.id))
-    db.commit()
+from tests.integration.profiles.conftest import add_gmail, add_profile, add_proxy, link
 
 
 def test_defaults(db: Session) -> None:
@@ -62,7 +20,7 @@ def test_defaults(db: Session) -> None:
     assert profile.created_by_id is None and profile.user_agent == "" and profile.gpu_renderer == ""
     assert profile.created_at is not None and profile.updated_at is not None
     assert profile.fingerprint_created_at is not None
-    assert "packed" not in repr(profile)
+    assert "fingerprint" not in repr(profile)
 
 
 def test_name_key_and_data_key_are_unique(db: Session) -> None:
