@@ -12,8 +12,8 @@ from __future__ import annotations
 import asyncio
 import re
 import socket
-import urllib.parse
 import threading
+import urllib.parse
 
 PORT_FIRST, PORT_LAST = 1082, 1199
 SHARED_PORT = 1081  # cầu nối chung của tools/muse_proxy.py, không đụng
