@@ -390,7 +390,21 @@
     });
     const input = $("[data-composer-input]", form);
     if (input) {
-      $("[data-composer-add]", form).addEventListener("click", () => input.click());
+      // "+" opens the add-media modal (D29): the upload area on top, the media store below
+      $("[data-composer-add]", form).addEventListener("click", () => {
+        window.Media.openPicker({
+          max: MAX_FILES - composer.files.length,
+          exclude: composer.files.filter((file) => file.entry).map((file) => file.entry.id),
+          onPick: (picks) => {
+            for (const pick of picks) if (pick.entry) addEntry(pick.entry);
+            composer.field.focus();
+          },
+          onLocalFiles: (files) => {
+            addFiles(files, "upload");
+            composer.field.focus();
+          },
+        });
+      });
       input.addEventListener("change", () => {
         addFiles(input.files, "upload");
         input.value = "";

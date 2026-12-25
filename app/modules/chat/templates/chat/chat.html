@@ -27,6 +27,7 @@
     </div>
     {% include "chat/_composer.html" %}
     {% include "media/_viewer.html" %}
+    {% if can("media.upload") %}{% include "media/_picker.html" %}{% endif %}
     {% else %}
     <div class="chat-start">
       {{ icon("message-circle") }}

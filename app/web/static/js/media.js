@@ -681,6 +681,258 @@
     if (viewer.dialog && viewer.dialog.open) viewer.dialog.close();
   }
 
+  // ---------- the add-media modal (D29): upload area on top, the store below ----------
+  // Media.openPicker({ max, exclude, onPick, onLocalFiles }). Picks keep the order they were
+  // chosen in; each is { entry } (a file of the store). The filters stay between openings.
+  const picker = {
+    dialog: null,
+    options: null,
+    picks: [],
+    filters: { kind: "", type: "", source: "", q: "" },
+    page: 0,
+    more: false,
+    loading: false,
+    generation: 0,
+    returnFocus: null,
+    noteTimer: null,
+  };
+  const SEARCH_DELAY_MS = 300;
+
+  function pickerNote(text) {
+    const note = picker.dialog.querySelector(".mp-note");
+    note.textContent = text;
+    clearTimeout(picker.noteTimer);
+    picker.noteTimer = setTimeout(() => {
+      note.textContent = "";
+    }, 4000);
+  }
+
+  function updatePickerFoot() {
+    const dialog = picker.dialog;
+    dialog.querySelector("[data-mp-count]").textContent = `Đã chọn ${picker.picks.length}`;
+    dialog.querySelector("[data-mp-done]").disabled = picker.picks.length === 0;
+  }
+
+  function pickIndex(id) {
+    return picker.picks.findIndex((pick) => pick.entry && pick.entry.id === id);
+  }
+
+  // Mark a tile: chosen (with its order), or already in the message.
+  function markTile(tile) {
+    const id = Number(tile.dataset.mediaId);
+    const button = tile.querySelector(".mt-pick");
+    const inMessage = picker.options.exclude.has(id);
+    tile.classList.toggle("in-message", inMessage);
+    if (inMessage && !tile.querySelector(".mt-inmsg")) {
+      const label = document.createElement("span");
+      label.className = "mt-inmsg";
+      label.textContent = "Đã có trong tin";
+      tile.append(label);
+    }
+    if (button) button.disabled = inMessage;
+    const index = pickIndex(id);
+    tile.classList.toggle("picked", index >= 0);
+    if (index >= 0) tile.dataset.order = String(index + 1);
+    else delete tile.dataset.order;
+    if (button) button.setAttribute("aria-pressed", index >= 0 ? "true" : "false");
+  }
+
+  function markTiles() {
+    const grid = picker.dialog.querySelector("[data-mp-grid]");
+    if (grid) grid.querySelectorAll(".mt").forEach(markTile);
+    updatePickerFoot();
+  }
+
+  function togglePick(button) {
+    const entry = JSON.parse(button.dataset.entry);
+    if (picker.options.exclude.has(entry.id)) return;
+    const index = pickIndex(entry.id);
+    if (index >= 0) {
+      picker.picks.splice(index, 1);
+    } else if (picker.picks.length >= picker.options.max) {
+      pickerNote("Mỗi tin tối đa 10 tệp");
+      return;
+    } else {
+      picker.picks.push({ entry });
+    }
+    markTiles();
+  }
+
+  function pickerQuery(page) {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(picker.filters)) if (value) params.set(key, value);
+    params.set("page", String(page));
+    return `/media/picker?${params}`;
+  }
+
+  function sentinelInView() {
+    const sentinel = picker.dialog.querySelector("[data-mp-more]");
+    const body = picker.dialog.querySelector(".mp-body");
+    if (!sentinel || !body) return false;
+    return sentinel.getBoundingClientRect().top <= body.getBoundingClientRect().bottom + 200;
+  }
+
+  async function loadMore() {
+    const grid = picker.dialog.querySelector("[data-mp-grid]");
+    if (!grid || picker.loading || !picker.more) return;
+    picker.loading = true;
+    const generation = picker.generation;
+    const page = picker.page + 1;
+    try {
+      const response = await fetch(pickerQuery(page), { credentials: "same-origin" });
+      if (generation !== picker.generation) return; // the filters changed meanwhile
+      if (!response.ok) {
+        picker.more = false;
+        return;
+      }
+      const template = document.createElement("template");
+      template.innerHTML = await response.text();
+      grid.append(...template.content.querySelectorAll(".mt"));
+      grid.dataset.q = picker.filters.q; // what the grid now shows (tests wait on it)
+      picker.page = page;
+      picker.more = response.headers.get("X-Has-More") === "1";
+      const empty = picker.dialog.querySelector("[data-mp-empty]");
+      const active = Object.values(picker.filters).some(Boolean);
+      empty.hidden = grid.childElementCount > 0;
+      empty.textContent = active ? "Không có tệp nào khớp." : "Kho chưa có tệp nào.";
+      markTiles();
+      fillMissing(grid);
+    } finally {
+      if (generation === picker.generation) picker.loading = false;
+    }
+    if (picker.more && sentinelInView()) loadMore();
+  }
+
+  function reloadStore() {
+    const grid = picker.dialog.querySelector("[data-mp-grid]");
+    if (!grid) return;
+    picker.generation += 1;
+    picker.loading = false;
+    picker.page = 0;
+    picker.more = true;
+    grid.replaceChildren();
+    loadMore();
+  }
+
+  async function fillTypeFilter() {
+    const select = picker.dialog.querySelector('[data-mp-filter="type"]');
+    if (!select) return;
+    const types = await loadTypes(true);
+    const options = [["", "Tất cả loại"], ["none", "Chưa phân loại"]];
+    options.push(...types.map((t) => [String(t.id), t.name]));
+    select.replaceChildren(
+      ...options.map(([value, label]) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        return option;
+      }),
+    );
+    if (!options.some(([value]) => value === picker.filters.type)) picker.filters.type = "";
+    select.value = picker.filters.type;
+  }
+
+  function showFilters() {
+    const dialog = picker.dialog;
+    dialog.querySelectorAll('input[name="mp-kind"]').forEach((radio) => {
+      radio.checked = radio.value === picker.filters.kind;
+    });
+    const source = dialog.querySelector('[data-mp-filter="source"]');
+    if (source) source.value = picker.filters.source;
+    const search = dialog.querySelector('[data-mp-filter="q"]');
+    if (search) search.value = picker.filters.q;
+  }
+
+  function closePicker() {
+    if (picker.dialog && picker.dialog.open) picker.dialog.close();
+  }
+
+  function pickerDialog() {
+    if (picker.dialog) return picker.dialog;
+    const template = document.getElementById("media-picker-template");
+    if (!template) return null;
+    const dialog = template.content.firstElementChild.cloneNode(true);
+    document.body.append(dialog);
+    picker.dialog = dialog;
+    dialog.querySelector("[data-mp-close]").addEventListener("click", closePicker);
+    dialog.querySelector("[data-mp-cancel]").addEventListener("click", closePicker);
+    dialog.querySelector("[data-mp-done]").addEventListener("click", () => {
+      const picks = picker.picks.slice();
+      const onPick = picker.options.onPick;
+      picker.returnFocus = null; // whoever takes the picks decides where focus goes
+      closePicker();
+      if (onPick) onPick(picks);
+    });
+    dialog.addEventListener("close", () => {
+      picker.generation += 1; // drop answers still on their way
+      const back = picker.returnFocus;
+      picker.returnFocus = null;
+      if (back && document.contains(back)) back.focus();
+    });
+    dialog.addEventListener("click", (event) => {
+      const pick = event.target.closest("[data-media-pick]");
+      if (pick) togglePick(pick);
+    });
+    // the store part
+    dialog.querySelectorAll('input[name="mp-kind"]').forEach((radio) => {
+      radio.addEventListener("change", () => {
+        picker.filters.kind = radio.value;
+        reloadStore();
+      });
+    });
+    dialog.querySelectorAll("select[data-mp-filter]").forEach((select) => {
+      select.addEventListener("change", () => {
+        picker.filters[select.dataset.mpFilter] = select.value;
+        reloadStore();
+      });
+    });
+    const search = dialog.querySelector('[data-mp-filter="q"]');
+    if (search) {
+      let timer = null;
+      search.addEventListener("input", () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          picker.filters.q = search.value.trim();
+          reloadStore();
+        }, SEARCH_DELAY_MS);
+      });
+      search.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") event.preventDefault();
+      });
+    }
+    const body = dialog.querySelector(".mp-body");
+    body.addEventListener("scroll", () => {
+      if (picker.more && !picker.loading && sentinelInView()) loadMore();
+    });
+    // the upload area (D29): the files from the computer go where the page says
+    const input = dialog.querySelector("[data-mp-input]");
+    dialog.querySelector("[data-mp-choose]").addEventListener("click", () => input.click());
+    input.addEventListener("change", () => {
+      const files = [...input.files];
+      input.value = "";
+      if (!files.length || !picker.options.onLocalFiles) return;
+      const onLocalFiles = picker.options.onLocalFiles;
+      picker.returnFocus = null;
+      closePicker();
+      onLocalFiles(files);
+    });
+    return dialog;
+  }
+
+  function openPicker({ max = 10, exclude = [], onPick, onLocalFiles } = {}) {
+    const dialog = pickerDialog();
+    if (!dialog) return;
+    picker.options = { max, exclude: new Set(exclude.map(Number)), onPick, onLocalFiles };
+    picker.picks = [];
+    picker.returnFocus = document.activeElement;
+    dialog.querySelector(".mp-note").textContent = "";
+    showFilters();
+    updatePickerFoot();
+    if (!dialog.open) dialog.showModal();
+    dialog.querySelector("[data-mp-choose]").focus();
+    if (dialog.querySelector("[data-mp-grid]")) fillTypeFilter().then(reloadStore);
+  }
+
   const listActions = {}; // name → actions, for lists marked data-viewer-actions="name"
 
   document.addEventListener("click", (event) => {
@@ -711,6 +963,8 @@
     fillMissing,
     openViewer,
     closeViewer,
+    openPicker,
+    closePicker,
     listActions,
     UploadError,
   };

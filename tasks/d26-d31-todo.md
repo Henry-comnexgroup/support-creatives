@@ -379,11 +379,11 @@ tính), có tên dưới ô và chip loại, không có nút mở trình chiếu
 
 **Acceptance criteria:**
 
-- [ ] Bấm "+" mở modal (không mở hộp chọn tệp của máy); lọc Video, lọc một loại, tìm theo tên, cuộn tải thêm chạy; ô có tên và chip;
+- [x] Bấm "+" mở modal (không mở hộp chọn tệp của máy); lọc Video, lọc một loại, tìm theo tên, cuộn tải thêm chạy; ô có tên và chip;
   chọn 2 tệp → "Đưa vào tin nhắn" → ô nhập có 2 tệp đã xong đúng thứ tự, không có request `POST /media/uploads`; gửi → tin có
   đúng 2 tệp.
-- [ ] Ô nhập đã có 9 tệp → chỉ chọn được 1, chọn thêm thấy "Mỗi tin tối đa 10 tệp"; tệp đã có trong ô nhập hiện "Đã có trong tin".
-- [ ] "Hủy"/Esc → ô nhập không đổi; mở lại thấy bộ lọc lần trước. Dán ảnh vào ô chữ và kéo thả vào khung chat vẫn đính kèm thẳng.
+- [x] Ô nhập đã có 9 tệp → chỉ chọn được 1, chọn thêm thấy "Mỗi tin tối đa 10 tệp"; tệp đã có trong ô nhập hiện "Đã có trong tin".
+- [x] "Hủy"/Esc → ô nhập không đổi; mở lại thấy bộ lọc lần trước. Dán ảnh vào ô chữ và kéo thả vào khung chat vẫn đính kèm thẳng.
 
 **Verification:** `uv run pytest tests/browser/test_chat_picker.py -m browser` (đếm request bằng `page.on("request")`);
 `tests/browser/test_chat_attach.py` vẫn xanh không cần sửa (còn input tạm); gate xanh.
