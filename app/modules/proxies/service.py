@@ -11,7 +11,7 @@ from app.crypto import Cipher
 from app.modules.identity import clock
 from app.modules.proxies.checker import CheckResult
 from app.modules.proxies.models import SCHEMES, STATUSES, Proxy
-from app.modules.proxies.parsing import ParsedProxy, parse_many, valid_host
+from app.modules.proxies.parsing import ParsedProxy, ParseResult, parse_many, valid_host
 from app.pagination import Page, paginate
 from app.text import search_key
 
@@ -199,8 +199,12 @@ def delete_many(db: Session, ids: list[int]) -> tuple[int, int]:
 
 
 def import_proxies(db: Session, cipher: Cipher, text: str, default_scheme: str) -> ImportResult:
+    """Parse `text` and add it; `default_scheme` must be a real type (the route resolves "auto")."""
+    return import_parsed(db, cipher, parse_many(text, default_scheme))  # raises over the line limit
+
+
+def import_parsed(db: Session, cipher: Cipher, parsed: ParseResult) -> ImportResult:
     """Add every readable line; duplicates (stored or repeated in the paste) are only counted."""
-    parsed = parse_many(text, default_scheme)  # raises ProxyLineError over the line limit
     result = ImportResult(errors=parsed.errors)
     seen: set[tuple[str, str, int, str]] = set()
     for _number, item in parsed.items:

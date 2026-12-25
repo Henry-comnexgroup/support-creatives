@@ -10,11 +10,13 @@ from sqlalchemy.orm import Session
 
 from app.modules.identity import clock, service_users
 from app.modules.identity.models import User
-from app.modules.xpaths.models import XPath, XPathRevision
+from app.modules.xpaths.models import XPath, XPathCode, XPathRevision
 from app.modules.xpaths.validation import (
     XPathCodeError,
     XPathValueError,
+    slugify_description,
     validate_code,
+    validate_group,
     validate_value,
 )
 from app.pagination import Page, paginate
@@ -22,6 +24,7 @@ from app.text import search_key
 
 MAX_DESCRIPTION = 500
 HISTORY_LIMIT = 50
+MAX_CODE_TRIES = 20
 UNKNOWN_USER = "—"
 
 
@@ -47,7 +50,7 @@ class RevisionNotFound(LookupError):  # noqa: N818 - reads like XPathNotFound
 
 @dataclass(slots=True)
 class XPathForm:
-    code: str = ""  # read when creating only: a code never changes afterwards
+    group: str = ""  # read when creating only: the code is made from it and never changes
     value: str = ""
     description: str = ""
 
@@ -99,28 +102,52 @@ def _check_body(value: str, description: str, errors: dict[str, str]) -> tuple[s
     return value, description
 
 
+def propose_code(db: Session, group: str, description: str) -> str:
+    """The first free code for this group and description: base, base_2, base_3...
+
+    A code is free when it was never issued, even if its XPath has since been deleted.
+    Raises XPathCodeError when the group is not valid.
+    """
+    base = f"{validate_group(group)}.{slugify_description(description)}"
+    taken = set(db.scalars(select(XPathCode.code).where(XPathCode.code.startswith(base))))
+    taken.update(db.scalars(select(XPath.code).where(XPath.code.startswith(base))))
+    code, number = base, 1
+    while code in taken:
+        number += 1
+        code = f"{base}_{number}"
+    return code
+
+
 def create_xpath(db: Session, actor: User, form: XPathForm) -> XPath:
     errors: dict[str, str] = {}
-    code = form.code.strip()
+    group = form.group.strip()
     try:
-        code = validate_code(code)
-        if db.scalar(select(XPath.id).where(XPath.code == code)) is not None:
-            errors["code"] = "Mã định danh này đã có."
+        group = validate_group(group)
     except XPathCodeError as error:
-        errors["code"] = str(error)
-    value, description = _check_body(form.value, form.description, errors)
+        errors["group"] = str(error)
+    description = form.description.strip()
+    if not description:
+        errors["description"] = "Nhập mô tả, mã định danh được sinh từ mô tả."
+    value, description = _check_body(form.value, description, errors)
     if errors:
         raise XPathFormError(errors)
 
-    xpath = XPath(code=code, value=value, description=description, updated_by_id=actor.id)
-    xpath.revisions.append(XPathRevision(value=value, changed_by_id=actor.id))
-    db.add(xpath)
-    try:
-        db.commit()
-    except IntegrityError:  # two admins adding the same code at once
-        db.rollback()
-        raise XPathFormError({"code": "Mã định danh này đã có."}) from None
-    return xpath
+    for _ in range(MAX_CODE_TRIES):
+        code = propose_code(db, group, description)
+        try:
+            code = validate_code(code)  # last safety net: a generated code is checked like any
+        except XPathCodeError as error:
+            raise XPathFormError({"group": str(error)}) from None
+        xpath = XPath(code=code, value=value, description=description, updated_by_id=actor.id)
+        xpath.revisions.append(XPathRevision(value=value, changed_by_id=actor.id))
+        db.add_all([XPathCode(code=code), xpath])
+        try:
+            db.commit()
+        except IntegrityError:  # another admin took this code a moment ago: try the next one
+            db.rollback()
+            continue
+        return xpath
+    raise XPathFormError({"group": "Chưa cấp được mã định danh lúc này, thử lại sau."})
 
 
 def update_xpath(db: Session, actor: User, xpath: XPath, form: XPathForm) -> bool:
@@ -175,7 +202,7 @@ def revert_xpath(db: Session, actor: User, xpath: XPath, revision_id: int) -> bo
     revision = db.get(XPathRevision, revision_id)
     if revision is None or revision.xpath_id != xpath.id:
         raise RevisionNotFound(revision_id)
-    return update_xpath(db, actor, xpath, XPathForm(xpath.code, revision.value, xpath.description))
+    return update_xpath(db, actor, xpath, XPathForm(xpath.group, revision.value, xpath.description))
 
 
 # ---------- listing ----------

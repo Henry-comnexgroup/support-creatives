@@ -1,0 +1,20 @@
+{# Right-hand panel "Xem màn hình". Needs `p`, `info` (url, title) or None, `stamp`. #}
+{% from "_macros.html" import panel, button %}
+{% call panel(p.name) %}
+{% if info is none %}
+<div class="panel-b"><p class="muted">Trình duyệt của profile này không chạy.</p></div>
+<div class="panel-f">{{ button("Đóng", attrs={"data-panel-close": ""}) }}</div>
+{% else %}
+<div class="panel-b">
+  <dl class="kv-list">
+    <dt>Địa chỉ</dt><dd>{{ info[0] }}</dd>
+    <dt>Tiêu đề</dt><dd>{{ info[1] or "—" }}</dd>
+  </dl>
+  <img class="screen-shot" src="/browser/{{ p.id }}/screen.png?t={{ stamp }}" alt="Màn hình của {{ p.name }}" style="max-width: 100%">
+</div>
+<div class="panel-f">
+  {{ button("Chụp lại", icon_name="refresh-cw", attrs={"hx-get": "/browser/%d/screen" % p.id, "hx-target": "#panel-body"}) }}
+  {{ button("Đóng", attrs={"data-panel-close": ""}) }}
+</div>
+{% endif %}
+{% endcall %}

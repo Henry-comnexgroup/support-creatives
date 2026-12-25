@@ -145,3 +145,24 @@ def test_logout_kills_the_session_server_side(client: TestClient) -> None:
     assert response.headers["location"] == "/login"
     client.cookies.set(COOKIE, old_cookie)  # replaying the old cookie must not work
     assert client.get("/", follow_redirects=False).status_code == 303
+
+
+def test_a_second_login_page_request_keeps_the_open_form_valid(
+    anon_client: TestClient, make_user: MakeUser
+) -> None:
+    make_user("an@example.com", password=PASSWORD)
+    first = anon_client.get("/login")
+    token = re.search(r'name="csrf_token" value="([^"]+)"', first.text).group(1)  # type: ignore[union-attr]
+
+    anon_client.get("/login?next=/favicon.ico")  # a second tab, or the browser's favicon retry
+    response = anon_client.post(
+        "/login",
+        data={"email": "an@example.com", "password": PASSWORD, "csrf_token": token, "next": "/"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+
+
+def test_favicon_is_not_redirected_to_the_login_page(anon_client: TestClient) -> None:
+    assert anon_client.get("/favicon.ico", follow_redirects=False).status_code == 404

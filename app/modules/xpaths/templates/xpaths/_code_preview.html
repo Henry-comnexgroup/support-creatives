@@ -1,0 +1,3 @@
+{% if preview_error %}<span class="err">{{ preview_error }}</span>
+{% elif preview_code %}<code>{{ preview_code }}</code> <span class="help">Mã chính thức được chốt khi lưu.</span>
+{% else %}<span class="help">Nhập nhóm và mô tả để xem mã.</span>{% endif %}

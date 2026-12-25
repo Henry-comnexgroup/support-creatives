@@ -5,7 +5,9 @@ from app.modules.xpaths.validation import (
     MAX_VALUE,
     XPathCodeError,
     XPathValueError,
+    slugify_description,
     validate_code,
+    validate_group,
     validate_value,
 )
 
@@ -165,3 +167,73 @@ def test_the_longest_allowed_value_is_accepted() -> None:
     value = prefix + "y" * (MAX_VALUE - len(prefix) - len(suffix)) + suffix
 
     assert len(value) == MAX_VALUE and validate_value(value) == value
+
+
+# ---------- group and generated part ----------
+
+
+@pytest.mark.parametrize("group", ["gmail", "google_ads", "a1", "g" * 30])
+def test_good_groups_are_accepted(group: str) -> None:
+    assert validate_group(group) == group
+
+
+def test_group_is_trimmed() -> None:
+    assert validate_group("  gmail \n") == "gmail"
+
+
+@pytest.mark.parametrize(
+    "group",
+    ["", "  ", "Gmail", "1gmail", "_gmail", "gmail.login", "gmail-ads", "gmaíl", "a b", "g" * 31],
+)
+def test_bad_groups_are_refused(group: str) -> None:
+    with pytest.raises(XPathCodeError):
+        validate_group(group)
+
+
+def test_group_errors_are_in_vietnamese() -> None:
+    for group, text in (("", "Nhập nhóm"), ("g" * 31, "tối đa 30"), ("Gmail", "chữ thường")):
+        with pytest.raises(XPathCodeError, match=text):
+            validate_group(group)
+
+
+@pytest.mark.parametrize(
+    ("text", "slug"),
+    [
+        ("Ô nhập email ở trang đăng nhập", "o_nhap_email_o_trang_dang_nhap"),
+        ("Đăng nhập", "dang_nhap"),
+        ("ĐĂNG  NHẬP!!", "dang_nhap"),
+        ("  Nút 'Tiếp theo' (bước 2)  ", "nut_tiep_theo_buoc_2"),
+        ("a__b--c", "a_b_c"),
+        ("!!!", "xpath"),
+        ("", "xpath"),
+        ("   ", "xpath"),
+        ("日本語", "xpath"),
+        ("2fa code", "2fa_code"),
+    ],
+)
+def test_slugify_description(text: str, slug: str) -> None:
+    assert slugify_description(text) == slug
+
+
+def test_a_long_description_is_cut_at_the_last_underscore_within_40() -> None:
+    text = "mot hai ba bon nam sau bay tam chin muoi mot"  # 44 characters
+
+    slug = slugify_description(text)
+
+    assert slug == "mot_hai_ba_bon_nam_sau_bay_tam_chin_muoi"
+    assert len(slug) <= 40
+
+
+def test_a_word_ending_exactly_at_40_stays_whole() -> None:
+    assert slugify_description("a" * 30 + " " + "b" * 9 + " cc") == "a" * 30 + "_" + "b" * 9
+
+
+def test_a_word_longer_than_40_is_cut_hard() -> None:
+    assert slugify_description("x" * 100) == "x" * 40
+    assert slugify_description("x" * 100 + " y") == "x" * 40
+
+
+def test_the_longest_possible_code_is_a_valid_code() -> None:
+    code = f"{'g' * 30}.{slugify_description('word ' * 30)}_99"
+
+    assert validate_code(code) == code

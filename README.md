@@ -64,6 +64,30 @@ nhóm Thành viên có cả hai theo mặc định.
 - Fingerprint được lưu nén trong DB (khoảng 25 KB một profile). **Không** chép fingerprint ra log hay màn hình; trang chỉ
   hiện bản tóm tắt.
 
+## Sniffing
+
+Ghi lại mọi request và response của trình duyệt một profile ra file, để phân tích sau. Công cụ cho máy phát triển: file
+chứa nguyên văn cookie, token, `Authorization` và body của các request (không che).
+
+- Cột **Sniff** trên `/profiles` (quyền `sniffing.run`; tải và xóa file cần `sniffing.download`; **chỉ `admin` có theo mặc
+  định**, không cấp cho `member`). Mở trình duyệt của profile, bấm "Bắt đầu Sniff", thao tác trên web, rồi "Dừng Sniff".
+- Tắt trình duyệt (hay trình duyệt tự đóng, hay app tắt) khi đang ghi thì file vẫn được chốt, giữ những gì đã ghi. Tắt từ
+  nút của app thì có hộp xác nhận.
+- Nút "Các lần sniff" (icon file) mở panel: tải file, xóa từng file, hoặc "Xóa tất cả". File đang ghi không tải và không xóa
+  được. Không có tự dọn: bạn xóa thì xóa hết.
+- File ở `<SC_DATA_DIR>/sniffs/<id profile>/<YYYYmmdd-HHMMSS>.jsonl`, mỗi dòng một JSON: dòng đầu `meta`, mỗi request một
+  `entry` (method, url, header, `post_data`, status, header response, body), dòng cuối `end` (lý do dừng, số entry, số bị bỏ).
+  Đọc bằng `jq`, hoặc Python: `[json.loads(l) for l in open(f, encoding="utf-8")]`.
+  - Body chữ (JSON, HTML, form, text) ghi nguyên văn, cắt ở `SC_SNIFF_MAX_BODY_KB` (mặc định 1024). Ảnh, font, video chỉ ghi
+    `mime` và `body_size`.
+  - Redirect: mỗi chặng là một entry, `redirected_from` trỏ tới `id` của chặng trước. Request lỗi có `response: null` và
+    `failure`.
+  - File vượt `SC_SNIFF_MAX_FILE_MB` (200) thì tự dừng; hàng chờ ghi đầy (`SC_SNIFF_QUEUE_MAX`, 2000) thì bỏ entry mới và đếm
+    vào `dropped`.
+- **Không thấy:** request của service worker và của `fetch` trong worker (Firefox không báo chúng), và nội dung từng frame
+  WebSocket (chỉ ghi lúc mở kết nối). Trang dùng service worker để cache sẽ thiếu request trong file.
+- Chi tiết: [`SPEC-sniffing.md`](SPEC-sniffing.md).
+
 ## Proxy
 
 - Trang `/proxies` (quyền `proxies.view`; thêm, sửa, nhập, kiểm tra cần `proxies.manage`). Nhóm Thành viên có cả hai
@@ -104,9 +128,19 @@ mã định danh, nên khi trang web đổi giao diện thì sửa giá trị �
 
 - Trang `/xpaths` (menu Quản trị). Hai quyền `xpaths.view` và `xpaths.manage`, **chỉ nhóm Quản trị viên có** theo mặc định;
   gán thêm cho nhóm khác ở trang Nhóm quyền.
-- **Mã định danh** gồm chữ thường không dấu, số và dấu gạch dưới, các đoạn cách nhau bằng dấu chấm, ví dụ
-  `gmail.login.email_input`. Đoạn đầu là nhóm, dùng để lọc. Mã tối đa 100 ký tự và **không đổi được sau khi tạo**, vì code
-  đang gọi nó. Muốn đổi tên thì tạo mã mới, sửa code, rồi xóa mã cũ.
+- **Thêm mới:** nút "Thêm XPath" mở panel ba ô: **Nhóm** (bắt buộc; gợi ý các nhóm đang có, gõ được nhóm mới), **Mô tả**
+  (bắt buộc) và **Giá trị**. Không gõ mã tay: mã hiện sẵn dưới ba ô, tự cập nhật khi gõ, và chỉ được chốt khi lưu; thông báo
+  sau khi lưu nêu mã vừa cấp.
+- **Mã định danh** có dạng `nhóm.phần_từ_mô_tả`, ví dụ nhóm `gmail` và mô tả "Ô nhập email ở trang đăng nhập" cho
+  `gmail.o_nhap_email_o_trang_dang_nhap`.
+  - Nhóm: chữ thường không dấu, số và `_`, bắt đầu bằng chữ cái, tối đa 30 ký tự. Dùng để lọc.
+  - Phần sau nhóm: mô tả bỏ dấu tiếng Việt, chữ thường, ký tự lạ thành `_`, tối đa 40 ký tự (rỗng thì là `xpath`).
+  - Trùng thì thêm số: `…_2`, `…_3`.
+  - **Mã đã cấp không bao giờ cấp lại**, kể cả khi XPath đã bị xóa (bảng `xpath_codes` ghi mọi mã từng cấp). Xóa
+    `gmail.o_nhap_email_2` rồi thêm lại cùng mô tả thì được `_3`; code đang gọi mã cũ vẫn báo không tìm thấy thay vì lấy nhầm
+    một XPath khác.
+  - Mã tối đa 100 ký tự và **không đổi được sau khi tạo**, vì code đang gọi nó; sửa mô tả không đổi mã. Muốn đổi tên thì
+    thêm mã mới, sửa code, rồi xóa mã cũ.
 - **Giá trị** là XPath 1.0, tối đa 2.000 ký tự. Lưu được khi biểu thức đọc được theo cú pháp (kiểm bằng `lxml`) và không dùng
   biến (`$…`), tiền tố chưa khai báo (`ns:`) hay hàm của XPath 2.0 như `lower-case()` mà trình duyệt không chạy được.
   Việc kiểm **không** biết trang thật có phần tử đó hay không; chỉ khi chạy trên trình duyệt mới biết.
@@ -124,6 +158,48 @@ from app.modules.xpaths.service import get_xpath, get_xpaths
 email_input = get_xpath(db, "gmail.login.email_input")
 steps = get_xpaths(db, ["gmail.login.email_input", "gmail.login.next"])  # {mã: giá trị}
 ```
+
+## Trình duyệt
+
+Cột "Trình duyệt" và các nút trên `/profiles` do module `browser-runtime` gắn vào. Quyền `browser.run` cho phép mở, tắt và
+xem màn hình; không có quyền này vẫn thấy cột trạng thái nhưng không có nút nào.
+
+- **Nút chỉ có icon** (D20): rê chuột để thấy chữ ("Mở trình duyệt <tên>", "Tắt trình duyệt <tên>", "Xem màn hình <tên>").
+- **Mở / tắt:** nút ▶ "Mở trình duyệt" ở cuối dòng. Ô trạng thái chạy qua "Đang mở…" → "Đang chạy", và tự cập nhật mỗi 2 giây
+  khi còn đang chuyển. "Tắt trình duyệt" đóng trình duyệt của riêng profile đó. Dòng trên đầu bảng cho biết có bao nhiêu
+  trình duyệt đang chạy.
+- **Mở nhiều:** chọn các dòng rồi bấm ▶ / ■ trên thanh chọn nhiều ("Mở/Tắt trình duyệt các profile đã chọn"). Việc mở xếp hàng và chạy tối đa
+  `SC_BROWSER_LAUNCH_CONCURRENCY` (mặc định 3) trình duyệt cùng lúc; mỗi lần mở chờ tối đa `SC_BROWSER_LAUNCH_TIMEOUT` giây.
+- **Xem màn hình:** nút con mắt hiện ảnh chụp, địa chỉ và tiêu đề của trình duyệt đang chạy; "Chụp lại" lấy ảnh mới. Ảnh chụp
+  lúc bấm và không bao giờ ghi xuống đĩa.
+- **Proxy:** profile có proxy thì app kiểm tra proxy trước khi mở. Proxy lỗi thì **không mở**: ô ghi "Không mở được", lý do
+  nằm trong tooltip khi rê chuột. Profile **không gán proxy** vẫn mở, chạy bằng IP của chính máy chủ, và ô ghi
+  "Đang chạy · IP máy".
+  - Proxy **SOCKS5 có tên đăng nhập/mật khẩu** dùng được (D23). Firefox không tự gửi mật khẩu SOCKS5; app trao mật khẩu
+    cho trình duyệt qua cơ chế có sẵn của Camoucat ngay sau khi mở, trang web không thấy nó, và tên miền do proxy tra.
+- **Tài nguyên:** trước mỗi lần mở app kiểm tra ổ đĩa chứa `SC_DATA_DIR` còn trống ít nhất `SC_BROWSER_MIN_FREE_DISK_MB`
+  (mặc định 1024 MB) và `/dev/shm` còn trống ít nhất `SC_BROWSER_MIN_FREE_SHM_MB` (mặc định 256 MB); thiếu thì không mở và
+  nói rõ thiếu gì. `/dev/shm` của container là 1 GB (`shm_size` trong `compose.yaml`).
+  - **Không có ngưỡng RAM.** Thiếu RAM thì lần mở báo lỗi (hoặc trình duyệt bị hệ điều hành tắt và ô ghi lý do) thay vì bị
+    chặn trước.
+  - Số đo ở Task 5, một trình duyệt Camoucat mở trang bình thường: RSS 1,1–1,4 GB, PSS 0,8–1,1 GB. Tính khoảng 1 GB RAM cho
+    mỗi trình duyệt khi quyết định mở bao nhiêu cái cùng lúc.
+- **Có cửa sổ là mặc định** (D20, `SC_BROWSER_HEADED=1`): cửa sổ Camoucat hiện trên màn hình máy chạy Docker, qua WSLg
+  của Docker Desktop. Cần WSLg chạy (`wsl --status`) và ba dòng này trong `.env` (có sẵn trong `.env.example`):
+
+  ```
+  SC_BROWSER_HEADED=1
+  SC_X11_SOCKET_DIR=/run/desktop/mnt/host/wslg/.X11-unix
+  DISPLAY=:0
+  ```
+
+  và dựng lại bằng `docker compose up -d`. Từ Git Bash, lệnh nào có đường dẫn `/run/...` cần thêm `MSYS_NO_PATHCONV=1`
+  phía trước.
+  - Thiếu màn hình (`DISPLAY` trống, hoặc thiếu socket X trong `/tmp/.X11-unix`): lần mở báo "Chưa có màn hình cho chế độ có
+    cửa sổ…", và log có một cảnh báo lúc app khởi động. App không tự chuyển sang chạy ngầm.
+  - Chạy ngầm (máy chủ không có màn hình): đặt `SC_BROWSER_HEADED=0` rồi `docker compose up -d` lại; xem trình duyệt bằng
+    "Xem màn hình".
+- **H.264:** image có `libavcodec59` nên trình duyệt phát được video H.264.
 
 ## Kiểm tra (gate)
 
@@ -178,6 +254,12 @@ migrations/          Alembic
 tests/               unit, integration, linux (chạy trong container)
 e2e/                 Playwright, chạy với bench
 docker/              entrypoint của container
+docs/                hướng dẫn cho dev: browser-modules.md (viết module dùng trình duyệt)
 ```
 
 Asset bên thứ ba và giấy phép: [`app/web/static/LICENSES.md`](app/web/static/LICENSES.md).
+
+## Module dùng trình duyệt
+
+Module chạy việc trên trình duyệt đang mở của một profile qua `runtime.submit_on` và `wait_running` (D20). Cách viết, trình
+duyệt giả cho test và một module mẫu có test: [`docs/browser-modules.md`](docs/browser-modules.md).

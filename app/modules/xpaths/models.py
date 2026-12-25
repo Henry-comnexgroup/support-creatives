@@ -46,3 +46,12 @@ class XPathRevision(Base):
     changed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     changed_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
     xpath: Mapped[XPath] = relationship(back_populates="revisions")
+
+
+class XPathCode(Base):
+    """Every code ever issued. Deleting an XPath keeps its row, so a code is never given twice."""
+
+    __tablename__ = "xpath_codes"
+
+    code: Mapped[str] = mapped_column(String(100), primary_key=True)
+    issued_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)

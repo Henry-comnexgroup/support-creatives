@@ -1,0 +1,14 @@
+{# The "Trình duyệt" cell of a profile row. Needs `p` (the profile) and `request`.
+   The polling cell sets its own hx-target: #profiles-table declares hx-target="this", which htmx
+   hands down to every child, so without it each poll replaced the whole table with one cell. #}
+{% from "_macros.html" import pill %}
+{% set st = browser_state(request, p.id) %}
+{% if st and st.state in ("starting", "stopping") %}
+<div id="browser-cell-{{ p.id }}" data-browser-state="{{ st.state }}" hx-get="/browser/{{ p.id }}/cell" hx-trigger="every 2s" hx-target="this" hx-swap="outerHTML">{{ pill("Đang mở…" if st.state == "starting" else "Đang tắt…", "amber") }}</div>
+{% elif st and st.state == "running" %}
+<div id="browser-cell-{{ p.id }}" data-browser-state="running">{{ pill("Đang chạy · IP máy" if st.direct else "Đang chạy", "green") }}<small class="sub">{{ st.since | dt }}{% if st.actor %} · {{ st.actor }}{% endif %}</small></div>
+{% elif st and st.state == "failed" %}
+<div id="browser-cell-{{ p.id }}" data-browser-state="failed"><span title="{{ st.reason or '' }}">{{ pill("Không mở được", "red") }}</span></div>
+{% else %}
+<div id="browser-cell-{{ p.id }}" data-browser-state="idle"><span class="dash">—</span></div>
+{% endif %}

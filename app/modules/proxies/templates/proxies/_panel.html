@@ -6,8 +6,9 @@
     <div class="field{% if errors.scheme %} invalid{% endif %}">
       <label for="f-scheme">Loại<span class="req" aria-hidden="true">*</span></label>
       <select id="f-scheme" name="scheme">
-        {% for s in schemes %}<option value="{{ s }}"{% if s == form.scheme %} selected{% endif %}>{{ s }}</option>{% endfor %}
+        {% for s in schemes %}<option value="{{ s }}"{% if s == form.scheme %} selected{% endif %}>{{ "Tự nhận diện" if s == "auto" else s }}</option>{% endfor %}
       </select>
+      {% if not proxy %}<p class="help">Tự nhận diện: app thử socks5, http, https và chọn loại chạy được (cần host, cổng, tên đăng nhập, mật khẩu đúng).</p>{% endif %}
       {% if errors.scheme %}<p class="err">{{ errors.scheme }}</p>{% endif %}
     </div>
     <div class="form-row">

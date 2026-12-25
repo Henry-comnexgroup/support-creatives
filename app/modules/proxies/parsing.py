@@ -10,6 +10,7 @@ import re
 from dataclasses import dataclass, field
 from urllib.parse import unquote
 
+from app.modules.proxies.checker import AUTO
 from app.modules.proxies.models import SCHEMES
 
 MAX_LINES = 5000
@@ -60,7 +61,9 @@ def parse_line(line: str, default_scheme: str = "http") -> ParsedProxy:
     encoded = False
     if match := _SCHEME.match(rest):
         scheme, rest, encoded = match.group(1).lower(), match.group(2), True
-    if scheme not in SCHEMES:
+        if scheme == AUTO:  # "auto" is only a form default, a line must name a real type
+            raise ProxyLineError("Loại proxy không hỗ trợ: auto (chỉ nhận http, https, socks5).")
+    if scheme not in (*SCHEMES, AUTO):
         raise ProxyLineError(f"Loại proxy không hỗ trợ: {scheme} (chỉ nhận http, https, socks5).")
 
     username = password = ""
