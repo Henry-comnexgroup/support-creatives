@@ -9,7 +9,7 @@ Plan: `tasks/sniffing-plan.md`. Spec: `SPEC-sniffing.md`. Gate: `bash var/gate.s
   - Verify: chạy script spike với server tạm cục bộ, ghi kết quả vào `tasks/sniffing-spike.md`
   - Files: `tasks/sniffing-spike.md` (và script ngoài repo)
 
-- [ ] **T2: Phần thuần — `entry.py` và `store.py`** (M)
+- [x] **T2: Phần thuần — `entry.py` và `store.py`** (M)
   - Acceptance: `entry_from` dựng đúng entry (header khóa chữ thường, `post_data`, redirect, lỗi `response: null`);
     `body_policy` (text/omitted/skip-fetch, cắt theo `max_body_bytes`); `store` kiểm tên file bằng regex `\d{8}-\d{6}\.jsonl`, ghép đường dẫn
     trong `sniffs/{profile_id}`, liệt kê (đọc dòng `meta`, chịu được file thiếu dòng `end`), xóa một file, xóa hết.
@@ -17,7 +17,7 @@ Plan: `tasks/sniffing-plan.md`. Spec: `SPEC-sniffing.md`. Gate: `bash var/gate.s
   - Files: `app/modules/sniffing/{__init__,entry,store}.py`, `tests/unit/sniffing/test_entry.py`, `test_store.py`
   - Dependencies: không
 
-- [ ] **T3: `SniffSession` — ghi JSONL** (M)
+- [x] **T3: `SniffSession` — ghi JSONL** (M)
   - Acceptance: dòng `meta` → các `entry` → dòng `end` (`reason`: user/browser-closed/size/app-stop); hàng đợi đầy thì đếm `dropped`;
     quá `SC_SNIFF_MAX_FILE_MB` thì tự dừng; `stop()` chờ request đang bay tối đa 5 giây rồi chốt; gỡ hết listener; thêm 3 biến môi trường
     vào `app/config.py` và `.env.example`.

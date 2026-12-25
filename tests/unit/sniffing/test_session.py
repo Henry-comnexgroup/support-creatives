@@ -1,0 +1,204 @@
+import asyncio
+import json
+
+from app.modules.sniffing.session import SniffSession
+from tests.unit.sniffing.fakes import FakeContext, FakeRequest, FakeResponse
+
+
+def _session(tmp_path, **over):
+    args = {
+        "profile_id": 5,
+        "profile_name": "shop-a",
+        "started_by": "a@b.c",
+        "max_body_bytes": 1000,
+        "max_file_bytes": 10_000_000,
+        "queue_max": 100,
+        "settle_seconds": 0.3,
+    }
+    args.update(over)
+    return SniffSession(tmp_path / "s.jsonl", **args)
+
+
+def _lines(session):
+    return [json.loads(x) for x in session.path.read_text(encoding="utf-8").splitlines()]
+
+
+async def _settle(times=5):
+    for _ in range(times):
+        await asyncio.sleep(0.02)
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+def test_records_meta_entries_and_end(tmp_path):
+    async def go():
+        ctx, s = FakeContext(), _session(tmp_path)
+        await s.start(ctx)
+        req = FakeRequest(
+            "https://x.com/api",
+            "POST",
+            headers={"Content-Type": "application/json"},
+            post_data=b'{"u":1}',
+        )
+        ctx.simple(
+            req, FakeResponse(req, 200, {"Content-Type": "application/json"}, b'{"ok":true}')
+        )
+        img = FakeRequest("https://x.com/a.png", resource_type="image")
+        ctx.simple(img, FakeResponse(img, 200, {"Content-Type": "image/png"}, b"\x89PNG"))
+        await _settle()
+        assert s.stats.entries == 2 and s.stats.recording
+        await s.stop("user")
+        return ctx, s
+
+    ctx, s = run(go())
+    meta, a, b, end = _lines(s)
+    assert meta["type"] == "meta" and meta["profile_id"] == 5 and meta["started_by"] == "a@b.c"
+    assert a["id"] == 1 and a["method"] == "POST" and a["request"]["post_data"] == '{"u":1}'
+    assert a["response"]["body"] == '{"ok":true}' and a["frame_url"] == "https://x.com/"
+    assert b["response"]["body"] is None and b["response"]["body_encoding"] == "omitted"
+    assert end == {**end, "type": "end", "reason": "user", "entries": 2, "dropped": 0}
+    assert ctx.listener_count() == 0 and not s.stats.recording
+
+
+def test_failed_request_and_unreadable_body(tmp_path):
+    async def go():
+        ctx, s = FakeContext(), _session(tmp_path)
+        await s.start(ctx)
+        ctx.simple(FakeRequest("http://localhost:1/", failure="NS_ERROR_CONNECTION_REFUSED"), None)
+        gone = FakeRequest("https://x.com/j")
+        ctx.simple(gone, FakeResponse(gone, 200, {"Content-Type": "application/json"}, None))
+        await _settle()
+        await s.stop()
+        return s
+
+    _, failed, gone, _ = _lines(run(go()))
+    assert failed["response"] is None and failed["failure"] == "NS_ERROR_CONNECTION_REFUSED"
+    assert gone["response"]["body_encoding"] == "unavailable"
+
+
+def test_redirect_chain_links_entries(tmp_path):
+    async def go():
+        ctx, s = FakeContext(), _session(tmp_path)
+        await s.start(ctx)
+        first = FakeRequest("https://x.com/a")
+        ctx.simple(first, FakeResponse(first, 302, {"Location": "/b"}, None))
+        await _settle()
+        second = FakeRequest("https://x.com/b", redirected_from=first)
+        ctx.simple(second, FakeResponse(second, 200, {"Content-Type": "text/html"}, b"<p>hi</p>"))
+        await _settle()
+        await s.stop()
+        return s
+
+    _, one, two, _ = _lines(run(go()))
+    assert one["response"]["status"] == 302 and one["response"]["body_encoding"] == "omitted"
+    assert one["redirected_from"] is None and two["redirected_from"] == one["id"]
+
+
+def test_requests_before_start_and_after_stop_are_ignored(tmp_path):
+    async def go():
+        ctx, s = FakeContext(), _session(tmp_path)
+        early = FakeRequest("https://x.com/early")
+        await s.start(ctx)
+        ctx.emit("requestfinished", early)  # began before the recording
+        await _settle()
+        await s.stop()
+        late = FakeRequest("https://x.com/late")
+        ctx.simple(late, FakeResponse(late))
+        await _settle()
+        return s
+
+    lines = _lines(run(go()))
+    assert [x["type"] for x in lines] == ["meta", "end"]
+
+
+def test_in_flight_request_settles_then_is_marked_incomplete(tmp_path):
+    async def go():
+        ctx, s = FakeContext(), _session(tmp_path, settle_seconds=0.2)
+        await s.start(ctx)
+        done = FakeRequest("https://x.com/done")
+        slow = FakeRequest("https://x.com/slow")
+        ctx.emit("request", done)
+        ctx.emit("request", slow)
+        done.response_obj = FakeResponse(done)
+        ctx.emit("response", done.response_obj)
+        asyncio.get_running_loop().call_later(0.05, ctx.emit, "requestfinished", done)
+        await s.stop("user")
+        return s
+
+    _, a, b, end = _lines(run(go()))
+    assert a["url"].endswith("/done") and a["failure"] is None
+    assert b["url"].endswith("/slow") and b["failure"] == "incomplete" and b["response"] is None
+    assert end["entries"] == 2
+
+
+def test_websocket_is_recorded_by_url(tmp_path):
+    async def go():
+        ctx, s = FakeContext(), _session(tmp_path)
+        await s.start(ctx)
+        ctx.emit("websocket", type("WS", (), {"url": "wss://x.com/live"})())
+        await _settle()
+        await s.stop()
+        return s
+
+    _, ws, _ = _lines(run(go()))
+    assert ws["resource_type"] == "websocket" and ws["url"] == "wss://x.com/live"
+
+
+def test_full_queue_drops_and_counts(tmp_path):
+    async def go():
+        ctx, s = FakeContext(), _session(tmp_path, queue_max=1)
+        await s.start(ctx)
+        for i in range(5):  # the writer cannot run between these synchronous enqueues
+            s._enqueue({"type": "entry", "id": i})
+        await s.stop()
+        return s
+
+    s = run(go())
+    lines = _lines(s)
+    assert s.stats.dropped == 4 and lines[-1]["dropped"] == 4 and lines[-1]["entries"] == 1
+
+
+def test_file_over_the_limit_stops_by_itself(tmp_path):
+    finished = []
+
+    async def go():
+        ctx, s = FakeContext(), _session(tmp_path, max_file_bytes=300, on_finish=finished.append)
+        await s.start(ctx)
+        for i in range(10):
+            req = FakeRequest(f"https://x.com/{i}")
+            ctx.simple(req, FakeResponse(req, 200, {"Content-Type": "text/plain"}, b"x" * 200))
+        await _settle(15)
+        await s.stop("user")  # joins the stop already in progress
+        return ctx, s
+
+    ctx, s = run(go())
+    assert _lines(s)[-1]["reason"] == "size" and finished == ["size"]
+    assert ctx.listener_count() == 0
+
+
+def test_stop_twice_is_harmless(tmp_path):
+    async def go():
+        ctx, s = FakeContext(), _session(tmp_path)
+        await s.start(ctx)
+        await asyncio.gather(s.stop("user"), s.stop("browser-closed"))
+        await s.stop()
+        return s
+
+    lines = _lines(run(go()))
+    assert [x["type"] for x in lines] == ["meta", "end"] and lines[-1]["reason"] == "user"
+
+
+def test_stop_survives_a_closed_context(tmp_path):
+    class Closed(FakeContext):
+        def remove_listener(self, event, handler):
+            raise RuntimeError("closed")
+
+    async def go():
+        s = _session(tmp_path)
+        await s.start(Closed())
+        await s.stop("browser-closed")
+        return s
+
+    assert _lines(run(go()))[-1]["reason"] == "browser-closed"

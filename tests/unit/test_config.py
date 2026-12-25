@@ -137,3 +137,20 @@ def test_old_ram_threshold_variable_is_ignored(monkeypatch: pytest.MonkeyPatch) 
     settings = make(env="test")
 
     assert not hasattr(settings, "browser_min_free_mb")
+
+
+@pytest.mark.parametrize("name", ["sniff_max_body_kb", "sniff_max_file_mb", "sniff_queue_max"])
+@pytest.mark.parametrize("value", [-1, 0])
+def test_sniff_numbers_must_be_positive_and_name_the_variable(name: str, value: int) -> None:
+    with pytest.raises(ValidationError) as error:
+        make(env="test", **{name: value})
+
+    assert f"SC_{name.upper()}" in str(error.value)
+
+
+def test_sniff_defaults() -> None:
+    settings = make(env="test")
+
+    assert settings.sniff_max_body_kb == 1024
+    assert settings.sniff_max_file_mb == 200
+    assert settings.sniff_queue_max == 2000

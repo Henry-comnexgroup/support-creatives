@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     browser_min_free_shm_mb: int = 256
     browser_launch_concurrency: int = 3
     browser_launch_timeout: float = 60
+    sniff_max_body_kb: int = 1024
+    sniff_max_file_mb: int = 200
+    sniff_queue_max: int = 2000
 
     @model_validator(mode="after")
     def _require_valid_keys(self) -> "Settings":
@@ -62,6 +65,7 @@ class Settings(BaseSettings):
         problems += _encryption_key_problems(self.encryption_key)
         problems += _first_admin_problems(self.admin_email, self.admin_password)
         problems += _browser_problems(self)
+        problems += _sniff_problems(self)
         if problems:
             raise ValueError("; ".join(problems) + f". {GENKEYS_HINT}")
         return self
@@ -97,6 +101,17 @@ def _browser_problems(settings: "Settings") -> list[str]:
     return [
         f"SC_{name.upper()} phải là số dương"
         for name in BROWSER_POSITIVE_NUMBERS
+        if getattr(settings, name) <= 0
+    ]
+
+
+SNIFF_POSITIVE_NUMBERS = ("sniff_max_body_kb", "sniff_max_file_mb", "sniff_queue_max")
+
+
+def _sniff_problems(settings: "Settings") -> list[str]:
+    return [
+        f"SC_{name.upper()} phải là số dương"
+        for name in SNIFF_POSITIVE_NUMBERS
         if getattr(settings, name) <= 0
     ]
 
