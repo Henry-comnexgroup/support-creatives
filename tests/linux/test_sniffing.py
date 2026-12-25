@@ -100,7 +100,9 @@ def test_records_a_real_session_and_only_between_start_and_stop(tmp_path: Path) 
         fingerprint=fingerprint.unpack(fingerprint.pack(fingerprint.generate("windows"))),
         data_dir=tmp_path / "profile",
     )
-    options = camoucat_options(spec, proxies.GEOIP_KNOWN_IP, Settings(_env_file=None, env="test"))
+    options = camoucat_options(
+        spec, proxies.GEOIP_KNOWN_IP, Settings(_env_file=None, env="test", browser_headed=False)
+    )
     out = tmp_path / "sniff.jsonl"
 
     with site() as (port, seen):
@@ -183,7 +185,9 @@ def test_closing_the_real_browser_while_recording_ends_the_file(tmp_path: Path) 
         fingerprint=fingerprint.unpack(fingerprint.pack(fingerprint.generate("windows"))),
         data_dir=tmp_path / "profile",
     )
-    options = camoucat_options(spec, proxies.GEOIP_KNOWN_IP, Settings(_env_file=None, env="test"))
+    options = camoucat_options(
+        spec, proxies.GEOIP_KNOWN_IP, Settings(_env_file=None, env="test", browser_headed=False)
+    )
     out = tmp_path / "sniff.jsonl"
 
     with site() as (port, _seen):
