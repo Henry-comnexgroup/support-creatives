@@ -2,7 +2,8 @@
 
 Module id: `muse-bridge` (xem `CAPABILITY-MAP.md`, D32). Phụ thuộc: `muse-login`, `chat`, `media`; gọi `tool-muse` qua
 HTTP theo hợp đồng ở `SPEC-tool-muse.md`.
-Trạng thái: **chờ duyệt** (2026-12-25). Các câu hỏi mở của bản trước đã có trả lời cùng ngày (xem cuối spec).
+Trạng thái: **đã duyệt** ngày 2026-12-25 (bản 2: `tool-muse` là service trong compose, theo kết quả thử cùng ngày). Các câu
+hỏi mở của bản trước đã có trả lời (xem cuối spec).
 
 Quy ước chung theo `SPEC-core.md`; chat theo `SPEC-chat.md` (hợp đồng gửi/nhận); kho tệp theo `SPEC-media.md`. Spec này chỉ ghi
 phần riêng của `muse-bridge` và các chỗ phải sửa ở chat.
@@ -25,24 +26,19 @@ thời gian. Các lỗi khác chỉ hiện nguyên câu `tool-muse` báo (xử l
 - kho kịch bản, gửi hàng loạt, bảng kết quả (`muse-scenes`, `muse-jobs`, `muse-results`, để sau);
 - xử lý riêng từ chối nội dung, lỗi máy chủ Muse quá số vòng, quá giờ;
 - video làm tư liệu tham chiếu (`tool-muse` chỉ nhận ảnh);
-- hủy việc từ chat;
-- máy chủ Linux (giai đoạn này chỉ chạy trên bench, `tool-muse` chạy trên Windows cạnh Docker).
+- hủy việc từ chat.
 
-## Spike trên bench (trước khi code phần gửi)
+## Kết quả thử (2026-12-25)
 
-Cần `tool-muse` đã chạy trên Windows và một Gmail thật (profile có proxy Mỹ). Tốn 1 lượt video.
+Chi tiết ở `SPEC-tool-muse.md`:
 
-| # | Kiểm | Đạt khi |
-|---|---|---|
-| S1 | Container gọi `http://host.docker.internal:8766/health` kèm token | trả 200 (Docker Desktop chuyển được vào cổng chỉ nghe `127.0.0.1` của Windows) |
-| S2 | Cookie xuất từ Camoucat (`muse-login`) → `PUT /accounts/gmail-<id>` → `POST /accounts/gmail-<id>/check` | `status: ready`: phiên chuyển được từ Firefox sang Chrome |
-| S3 | Một việc 10 giây 9:16, 2 ảnh | MP4 tải được qua `/jobs/{id}/video` |
+- cookie xuất từ Camoucat dùng được trong Chrome của TOOL-MUSE, cả trên Windows lẫn trong container Linux (S2 `ready`);
+- việc thật gửi tới Muse được. Gmail #1 đã hết lượt tuần, nên chưa ra video; đường báo hết lượt chạy đúng nhưng chậm, và sửa ở
+  `tool-muse`;
+- S4 (đăng nhập muse.ai bằng mật khẩu) người dùng đã chạy được.
 
-S4 (đăng nhập muse.ai bằng mật khẩu) người dùng đã chạy được ngày 2026-12-25.
-
-- S1 hỏng: cho `tool-muse` nghe thêm địa chỉ mạng của Docker, vẫn bắt buộc token (`TOOL_MUSE_HOST`). Hỏi người dùng trước.
-- S2 hỏng (phiên không sống trong Chrome): dừng lại và đưa phương án chạy engine trực tiếp trên trình duyệt Camoucat của profile.
-  `client.py` giữ giao diện hẹp để thay được mà không đụng chat.
+Vì vậy `tool-muse` chạy thành service `tool-muse` trong cùng `compose.yaml`, và app gọi `http://tool-muse:8766`. **Cổng để coi
+module là xong:** trên bench, một tin chat ra được video thật (cần Gmail còn lượt).
 
 ## Giả định
 
@@ -123,6 +119,9 @@ Câu gốc của Muse (`limitMsg`) lưu ở `block_message`, hiện khi rê chu�
 |---|---|---|
 | `muse.use` | Chọn Gmail cho hội thoại của mình, gửi tin sang Muse, bấm Gửi lại | `member` (và `admin`) |
 
+Nhóm `member` vì thế có thêm quyền thứ tư, ngoài ba quyền của D27 (`chat.use`, `media.view`, `media.upload`). Migration dữ liệu
+cấp `muse.use` cho `member` trên database đang chạy.
+
 Cần thêm `chat.use`. Đính ảnh cần `media.upload` như chat. Thiếu `muse.use` thì không thấy bộ chọn, hội thoại chạy như chat v1.
 
 ## Dữ liệu (migration `0013_muse_bridge`)
@@ -159,12 +158,12 @@ Thêm cột `chat_messages.delivery_note` (C2).
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
-| `SC_TOOL_MUSE_URL` | `http://host.docker.internal:8766` | Địa chỉ `tool-muse` |
-| `SC_TOOL_MUSE_TOKEN` | (trống) | Khóa dùng chung với `TOOL_MUSE_TOKEN` của `tool-muse`. Trống thì không có bộ chọn Gmail, và trang chat ghi "Chưa cấu hình tool-muse" cho người có `muse.use` |
+| `SC_TOOL_MUSE_URL` | `http://tool-muse:8766` | Địa chỉ `tool-muse` trong mạng compose |
+| `SC_TOOL_MUSE_TOKEN` | (trống) | Khóa dùng chung: `tool-muse` đọc cùng biến này từ `.env`. Trống thì không có bộ chọn Gmail, và trang chat ghi "Chưa cấu hình tool-muse" cho người có `muse.use` |
 | `SC_TOOL_MUSE_POLL_SECONDS` | `5` | Nhịp hỏi trạng thái việc |
 
-Thêm ba dòng vào `.env.example`. `uv run python -m app.tools.genkeys` in thêm một token ngẫu nhiên. Máy Linux không có Docker
-Desktop cần `extra_hosts: host.docker.internal:host-gateway` trong `compose.yaml` (để sau, cùng phần máy chủ Linux).
+Thêm ba dòng vào `.env.example`. `uv run python -m app.tools.genkeys` in thêm một token ngẫu nhiên. Service `tool-muse` và volume
+của nó thêm vào `compose.yaml` theo `SPEC-tool-muse.md`.
 
 ## Tech Stack bổ sung
 
@@ -227,7 +226,8 @@ def classify(job: RunnerJob) -> Failure:
   - app khởi động lại khi việc đang `running`: vòng theo dõi nhận tiếp, video vẫn về
   - không có `muse.use`: không có bộ chọn, POST bộ chọn bị 403; hội thoại của người khác bị 404
   - chat (C3): trang hỏi lại trạng thái tin `sending` và nhận `failed` cùng ghi chú
-- **Spike trên bench, bằng tay:** S1–S3 ở trên.
+- **Trên bench, sau khi merge vào `main` local:** chọn Gmail còn lượt trong một hội thoại, gửi prompt kèm 2 ảnh, thấy video về;
+  chọn Gmail đã hết lượt (Gmail #1), thấy câu hết lượt tuần.
 - **Coverage:** giữ ngưỡng 80%.
 
 ## Boundaries (thêm cho muse-bridge)
@@ -235,15 +235,15 @@ def classify(job: RunnerJob) -> Failure:
 - **Luôn làm:**
   - chỉ gửi bằng Gmail người dùng đã chọn cho hội thoại
   - gửi token ở mọi request tới `tool-muse`
-  - không ghi cookie, token, mật khẩu proxy hay data URL ảnh ra log
+  - không ghi cookie, token, mật khẩu proxy hay data URL ảnh ra log; lỗi của httpx hoặc Playwright cắt phần header trước khi
+    ghi
   - kiểm chủ hội thoại ở service cho mọi route, như chat
 - **Hỏi trước:**
   - tự chuyển sang Gmail khác khi hết lượt hoặc hết hạn
   - gửi video làm tư liệu tham chiếu
-  - sửa `compose.yaml`
 - **Không bao giờ:**
   - tự gửi lại sau khi bị từ chối nội dung hoặc hết lượt
-  - tự đăng xuất hay tự reset agent trên Muse (chỉ khi người dùng bấm; chỗ đặt nút là câu hỏi mở 1 của `SPEC-muse-login.md`)
+  - gọi đăng xuất hay reset agent của `muse-login` (hai hàm đó chỉ dành cho luồng tự xử lý lỗi làm sau)
 
 ## Success Criteria
 
@@ -256,7 +256,7 @@ def classify(job: RunnerJob) -> Failure:
 5. Muse đăng xuất A giữa chừng: dưới tin hiện câu cookie hết hạn. Bấm Gửi lại với A thì hệ thống đăng nhập lại A rồi gửi.
 6. Trong mọi trường hợp trên, không video nào chạy trên Gmail khác Gmail đã chọn (kiểm bằng trường `account` của `GET /jobs`).
 7. Tắt rồi bật lại app khi việc đang render: video vẫn về đúng tin.
-8. Gate xanh, coverage ≥ 80%; spike S1–S3 đạt trên bench.
+8. Gate xanh, coverage ≥ 80%; trên bench một tin chat ra video thật bằng Gmail còn lượt.
 
 ## Open Questions
 
@@ -265,4 +265,5 @@ Không còn. Các câu đã chốt ngày 2026-12-25:
 1. Sửa và bỏ phần thừa của TOOL-MUSE để tích hợp: thành module `tool-muse` (`SPEC-tool-muse.md`). Bỏ hẳn việc chuyển nick, nên
    không cần bản vá `pin_account`.
 2. Thời lượng cố định 10 giây như quy trình. Khung vẫn cho chọn, mặc định 9:16.
-3. Giai đoạn này chỉ chạy trên bench (Windows có Chrome); máy chủ Linux để sau.
+3. Chạy được trên server: sau lần thử ngày 2026-12-25, người dùng muốn deploy code lên server thì `tool-muse` lên cùng. Vì vậy
+   `tool-muse` là service trong `compose.yaml`, chạy Linux (Chrome + Xvfb), trên bench cũng như trên server.
