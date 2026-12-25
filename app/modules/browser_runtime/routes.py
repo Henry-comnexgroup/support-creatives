@@ -1,5 +1,6 @@
 """/browser: open and close a profile's browser (browser.run), and the cell that shows its state."""
 
+import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -80,6 +81,26 @@ def close_many(request: Request, _user: CanRun, ids: IdList = None) -> Response:
 @router.get("/{profile_id}/cell", response_class=HTMLResponse)
 def cell(request: Request, db: DbSession, profile_id: int, _user: CanView) -> HTMLResponse:
     return _update(request, _get(db, profile_id))
+
+
+@router.get("/{profile_id}/screen", response_class=HTMLResponse)
+def screen(request: Request, db: DbSession, profile_id: int, _user: CanRun) -> HTMLResponse:
+    """Right-hand panel: a screenshot of the running browser, its address and title."""
+    profile = _get(db, profile_id)
+    runtime = getattr(request.app.state, "browser_runtime", None)
+    info = runtime.page_info(profile_id) if runtime is not None else None
+    return render(request, "runtime/_screen.html", p=profile, info=info, stamp=time.time_ns())
+
+
+@router.get("/{profile_id}/screen.png")
+def screen_png(request: Request, db: DbSession, profile_id: int, _user: CanRun) -> Response:
+    """The picture is taken on request and never written to disk."""
+    _get(db, profile_id)
+    runtime = getattr(request.app.state, "browser_runtime", None)
+    image = runtime.screenshot(profile_id) if runtime is not None else None
+    if image is None:
+        raise HTTPException(status_code=404)
+    return Response(image, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
 @router.post("/{profile_id}/open", response_class=HTMLResponse)

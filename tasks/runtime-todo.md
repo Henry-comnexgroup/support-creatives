@@ -243,8 +243,8 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Profile không chạy → `screen.png` trả 404; đang chạy → PNG từ `Handle.screenshot()`; không có `browser.run` → 403.
-- [ ] Không có file ảnh nào được ghi xuống đĩa.
+- [x] Profile không chạy → `screen.png` trả 404; đang chạy → PNG từ `Handle.screenshot()`; không có `browser.run` → 403.
+- [x] Không có file ảnh nào được ghi xuống đĩa.
 
 **Verification:** `uv run pytest tests/integration/browser_runtime/test_screen.py`, gate xanh.
 
