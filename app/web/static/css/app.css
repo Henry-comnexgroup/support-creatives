@@ -472,3 +472,31 @@ body.mv-open { overflow: hidden; }
   .chat.side-open .chat-side { transform: none; }
   .chat-toggle { display: inline-grid; }
 }
+
+/* ---------------- chat: messages and the composer (like the sample screens) ---------------- */
+.chat-sep { display: flex; justify-content: center; margin: 20px 0 12px; color: var(--fa); font-size: 12px; }
+.msg { display: flex; margin-top: 6px; }
+.msg.out { justify-content: flex-end; }
+.msg.out + .msg.in, .msg.in + .msg.out { margin-top: 16px; }
+.chat-sep + .msg { margin-top: 0; }
+.msg-stack { display: flex; flex-direction: column; gap: 4px; max-width: 75%; min-width: 0; }
+.msg.out .msg-stack { align-items: flex-end; }
+.msg.in .msg-stack { align-items: flex-start; }
+.bubble { padding: 10px 15px; border-radius: 18px; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.out .bubble { background: #D6E4FF; color: var(--fg); }
+.msg.in .bubble { background: #EEF0F3; color: var(--fg); }
+.composer { padding: 8px 20px 18px; }
+.composer-box { max-width: 760px; margin: 0 auto; padding: 6px; border: 1px solid var(--ln); border-radius: 28px; background: #fff; box-shadow: 0 2px 12px rgba(15, 23, 42, .08); }
+.composer-box:focus-within { border-color: #C7D2FE; }
+.composer-row { display: flex; align-items: flex-end; gap: 6px; }
+.composer textarea { flex: 1; min-width: 0; height: 40px; padding: 9px 6px; border: 0; outline: none; background: transparent; color: var(--fg); font: inherit; font-size: 15px; line-height: 1.45; resize: none; overflow-y: hidden; }
+.composer textarea::placeholder { color: var(--fa); }
+.composer-add, .composer-send { display: grid; flex-shrink: 0; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--t2); cursor: pointer; transition: background-color .14s ease; }
+.composer-add:hover { background: var(--hv); }
+.composer-add .ico { width: 20px; height: 20px; }
+.composer-send { background: var(--ac); color: #fff; }
+.composer-send:hover { background: var(--ac2); }
+.composer-send .ico { width: 18px; height: 18px; }
+.composer-send:disabled { background: var(--ln2); color: var(--fa); cursor: default; }
+.composer-note { max-width: 760px; margin: 6px auto 0; padding: 0 16px; color: var(--rd); font-size: 12.5px; }
+.composer-note:empty { display: none; }

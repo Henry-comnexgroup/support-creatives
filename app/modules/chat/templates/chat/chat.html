@@ -17,9 +17,14 @@
     </header>
     <div class="chat-scroll" id="chat-scroll">
       <div class="chat-col" id="chat-messages">
+        {% if items %}
+        {% include "chat/_messages.html" %}
+        {% else %}
         <p class="chat-none">Chưa có tin nhắn. Gõ tin hoặc dán ảnh để bắt đầu.</p>
+        {% endif %}
       </div>
     </div>
+    {% include "chat/_composer.html" %}
     {% else %}
     <div class="chat-start">
       {{ icon("message-circle") }}

@@ -2,12 +2,20 @@
 a conversation is only ever seen by its owner (SPEC-chat, assumption 1).
 """
 
-from sqlalchemy import func, select
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.modules.chat.models import Conversation
+from app.modules.chat.models import Conversation, Message
 from app.modules.chat.naming import normalize_title, system_title, title_key
+from app.modules.chat.timeline import preview, separator_label
+from app.modules.identity import clock
+from app.modules.media import service as media_service
+from app.modules.media.service import format_count
 
 CREATE_ATTEMPTS = 5
 
@@ -83,3 +91,97 @@ def rename_conversation(db: Session, user_id: int, conversation_id: int, raw: st
         db.rollback()
         raise DuplicateTitleError from None
     return conversation
+
+
+MAX_BODY = 20_000
+PAGE_SIZE = 50
+
+
+class MessageError(ValueError):
+    """A message that cannot be sent as it is (422)."""
+
+
+@dataclass(frozen=True, slots=True)
+class TimelineItem:
+    """A message as the screen shows it: the time mark above it (if any) and its files."""
+
+    message: Message
+    separator: str | None
+    files: list[dict[str, Any]]
+
+
+def _clean_body(body: str) -> str:
+    return (body or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
+def send_message(db: Session, user_id: int, conversation_id: int, body: str) -> Message:
+    """Save the caller's message in their conversation (status "saved": nothing is sent out yet)."""
+    conversation = owned_conversation(db, user_id, conversation_id)
+    text = _clean_body(body)
+    if not text:
+        raise MessageError("Tin nhắn trống: hãy gõ chữ hoặc đính kèm ảnh, video.")
+    if len(text) > MAX_BODY:
+        raise MessageError(f"Tin nhắn tối đa {format_count(MAX_BODY)} ký tự.")
+    now = clock.now()
+    message = Message(
+        conversation_id=conversation.id,
+        direction="out",
+        body=text,
+        status="saved",
+        sender_user_id=user_id,
+        created_at=now,
+    )
+    db.add(message)
+    conversation.last_message_at = now
+    conversation.last_preview = preview(text, [])
+    db.commit()
+    return message
+
+
+def recent_messages(db: Session, user_id: int, conversation_id: int) -> list[Message]:
+    """The newest `PAGE_SIZE` messages, oldest first (how the screen opens)."""
+    owned_conversation(db, user_id, conversation_id)
+    stmt = (
+        select(Message)
+        .where(Message.conversation_id == conversation_id)
+        .order_by(Message.created_at.desc(), Message.id.desc())
+        .limit(PAGE_SIZE)
+    )
+    return list(reversed(db.scalars(stmt).all()))
+
+
+def previous_time(db: Session, message: Message) -> datetime | None:
+    """When the message just before this one was written, for its time mark."""
+    stmt = (
+        select(Message.created_at)
+        .where(
+            Message.conversation_id == message.conversation_id,
+            or_(
+                Message.created_at < message.created_at,
+                and_(Message.created_at == message.created_at, Message.id < message.id),
+            ),
+        )
+        .order_by(Message.created_at.desc(), Message.id.desc())
+        .limit(1)
+    )
+    return db.scalar(stmt)
+
+
+def timeline(db: Session, messages: list[Message], before: datetime | None) -> list[TimelineItem]:
+    """Messages in order, each with its time mark; `before` is the message above the first one."""
+    now = clock.now()
+    ids = [link.media_id for message in messages for link in message.media_links]
+    items = media_service.get_items(db, ids)
+    result = []
+    previous = before
+    for message in messages:
+        files = [
+            media_service.viewer_entry(items[link.media_id])
+            for link in message.media_links
+            if link.media_id in items
+        ]
+        result.append(
+            TimelineItem(message, separator_label(previous, message.created_at, now), files)
+        )
+        previous = message.created_at
+    return result

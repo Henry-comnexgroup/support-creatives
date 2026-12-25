@@ -1,0 +1,8 @@
+{#- One message (item: service.TimelineItem): its time mark, bubble and files. -#}
+{% set m = item.message %}
+{% if item.separator %}<div class="chat-sep"><span>{{ item.separator }}</span></div>{% endif %}
+<div class="msg {{ m.direction }}" id="msg-{{ m.id }}" data-message-id="{{ m.id }}">
+  <div class="msg-stack">
+    {% if m.body %}<div class="bubble" title="{{ m.created_at | dt }}">{{ m.body }}</div>{% endif %}
+  </div>
+</div>

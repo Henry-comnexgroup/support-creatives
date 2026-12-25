@@ -326,11 +326,11 @@ tests/integration/chat/test_conversations.py`, gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] Unit `timeline`: các trường hợp trong Testing Strategy của spec.
-- [ ] Gửi chữ → bong bóng bên phải, thứ tự đúng; gửi rỗng hoặc quá 20.000 ký tự → 422; chữ có `<b>` hiện nguyên văn (đã
+- [x] Unit `timeline`: các trường hợp trong Testing Strategy của spec.
+- [x] Gửi chữ → bong bóng bên phải, thứ tự đúng; gửi rỗng hoặc quá 20.000 ký tự → 422; chữ có `<b>` hiện nguyên văn (đã
       escape); xuống dòng giữ nguyên.
-- [ ] Cột hội thoại cập nhật đoạn tin cuối và đưa hội thoại lên đầu.
-- [ ] (Test trình duyệt) gõ "hello", Enter → bong bóng hiện, ô nhập trống, focus còn; Shift+Enter xuống dòng.
+- [x] Cột hội thoại cập nhật đoạn tin cuối và đưa hội thoại lên đầu.
+- [x] (Test trình duyệt) gõ "hello", Enter → bong bóng hiện, ô nhập trống, focus còn; Shift+Enter xuống dòng.
 
 **Verification:** `uv run pytest tests/unit/chat/test_timeline.py tests/integration/chat/test_messages.py
 tests/browser/test_chat_send.py`, gate xanh.

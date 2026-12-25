@@ -1,0 +1,10 @@
+{#- The message box at the bottom, like the sample screen: "+", the text, Send. -#}
+<form class="composer" id="composer" action="/chat/{{ conversation.id }}/messages" method="post" autocomplete="off">
+  <div class="composer-box">
+    <div class="composer-row">
+      <textarea name="body" rows="1" placeholder="Nhắn tin" aria-label="Nhắn tin" maxlength="20000" autofocus></textarea>
+      <button type="submit" class="composer-send" aria-label="Gửi" title="Gửi" disabled>{{ icon("send") }}</button>
+    </div>
+  </div>
+  <p class="composer-note" role="status" aria-live="polite"></p>
+</form>

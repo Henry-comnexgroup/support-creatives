@@ -3,7 +3,7 @@
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from app.db import DbSession
@@ -43,7 +43,14 @@ def _sidebar_context(db: Session, user: User, current: Conversation | None) -> d
 
 
 def _page(request: Request, db: Session, user: User, conversation: Conversation | None) -> Response:
-    return render(request, "chat/chat.html", **_sidebar_context(db, user, conversation))
+    items: list[service.TimelineItem] = []
+    if conversation is not None:
+        messages = service.recent_messages(db, user.id, conversation.id)
+        before = service.previous_time(db, messages[0]) if messages else None
+        items = service.timeline(db, messages, before)
+    return render(
+        request, "chat/chat.html", items=items, **_sidebar_context(db, user, conversation)
+    )
 
 
 @router.get("", response_class=HTMLResponse)
@@ -96,5 +103,20 @@ def rename(
             error=str(error),
         )
     response = render(request, "chat/_header.html", conversation=conversation)
+    response.headers["HX-Trigger"] = CONVERSATIONS_CHANGED
+    return response
+
+
+@router.post("/{conversation_id}/messages", response_class=HTMLResponse)
+def send(
+    request: Request, conversation_id: int, db: DbSession, user: CanChat, body: FormStr = ""
+) -> Response:
+    _owned(db, user, conversation_id)
+    try:
+        message = service.send_message(db, user.id, conversation_id, body)
+    except service.MessageError as error:
+        return JSONResponse({"error": str(error)}, status_code=422)
+    items = service.timeline(db, [message], service.previous_time(db, message))
+    response = render(request, "chat/_messages.html", status_code=201, items=items)
     response.headers["HX-Trigger"] = CONVERSATIONS_CHANGED
     return response
