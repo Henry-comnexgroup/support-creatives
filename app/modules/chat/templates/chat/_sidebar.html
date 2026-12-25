@@ -1,0 +1,12 @@
+{% from "_macros.html" import csrf_field %}
+<div class="chat-side-head">
+  <form method="post" action="/chat">{{ csrf_field(csrf_token) }}<button class="btn primary" type="submit">{{ icon("plus") }}<span>Hội thoại mới</span></button></form>
+</div>
+<nav class="chat-list">
+  {% for c, when in conversations %}
+  <a class="chat-item{% if conversation and c.id == conversation.id %} on{% endif %}" href="/chat/{{ c.id }}"{% if conversation and c.id == conversation.id %} aria-current="page"{% endif %} data-conversation-id="{{ c.id }}">
+    <span class="chat-item-top"><b>{{ c.title }}</b><time>{{ when }}</time></span>
+    <span class="chat-item-prev">{{ c.last_preview or "Chưa có tin nhắn" }}</span>
+  </a>
+  {% endfor %}
+</nav>

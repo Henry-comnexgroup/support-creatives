@@ -9,8 +9,10 @@ from fastapi import FastAPI
 
 from app.modules import (
     browser_runtime,
+    chat,
     gmail_accounts,
     identity,
+    media,
     profiles,
     proxies,
     sniffing,
@@ -25,6 +27,8 @@ MODULES: tuple[ModuleType, ...] = (
     profiles,
     browser_runtime,
     sniffing,
+    media,
+    chat,
 )
 
 

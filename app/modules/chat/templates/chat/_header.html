@@ -1,0 +1,9 @@
+{#- The conversation's title, renamed in place (SPEC-chat, assumption 3). -#}
+<div class="chat-title"{% if editing %} hidden{% endif %}>
+  <h1 data-chat-rename title="Bấm để đổi tên">{{ conversation.title }}</h1>
+  <button type="button" class="ibtn" data-chat-rename aria-label="Đổi tên hội thoại" title="Đổi tên hội thoại">{{ icon("pencil") }}</button>
+</div>
+<form class="chat-rename field" hx-post="/chat/{{ conversation.id }}/title" hx-target="#chat-head"{% if not editing %} hidden{% endif %}>
+  <input type="text" name="title" value="{{ typed if typed is defined else conversation.title }}" data-original="{{ conversation.title }}" maxlength="100" aria-label="Tên hội thoại" autocomplete="off"{% if error %} aria-invalid="true" aria-describedby="chat-rename-err"{% endif %}>
+  {% if error %}<p class="err" id="chat-rename-err">{{ error }}</p>{% endif %}
+</form>

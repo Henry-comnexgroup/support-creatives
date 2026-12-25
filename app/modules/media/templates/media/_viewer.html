@@ -1,0 +1,21 @@
+{#- The viewer's frame: media.js clones it on first open (SPEC-media, "Trình chiếu"). -#}
+<template id="media-viewer-template">
+  <dialog class="mv" aria-label="Xem ảnh và video">
+    <div class="mv-top">
+      <div class="mv-info"><b class="mv-name"></b><span class="mv-meta"></span></div>
+      <span class="mv-count" aria-live="polite"></span>
+      <div class="mv-actions">
+        <a class="btn mv-dl" download>{{ icon("download") }}<span>Tải về</span></a>
+        <button type="button" class="mv-x" data-mv-close aria-label="Đóng">{{ icon("x") }}</button>
+      </div>
+    </div>
+    <div class="mv-stage">
+      <button type="button" class="mv-nav mv-prev" aria-label="Tệp trước">{{ icon("chevron-left") }}</button>
+      <div class="mv-view"></div>
+      <button type="button" class="mv-nav mv-next" aria-label="Tệp sau">{{ icon("chevron-right") }}</button>
+    </div>
+    <div class="mv-strip" aria-label="Các tệp"></div>
+    <template class="mv-icon-image">{{ icon("image") }}</template>
+    <template class="mv-icon-film">{{ icon("film") }}</template>
+  </dialog>
+</template>

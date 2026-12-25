@@ -13,11 +13,13 @@
   <div class="app">
     {% include "_sidebar.html" %}
     <main class="main" id="main">
+      {% block main %}
       <div class="scroll">
         <div class="pg">
           {% block content %}{% endblock %}
         </div>
       </div>
+      {% endblock %}
     </main>
   </div>
 
@@ -43,5 +45,6 @@
     {% endif %}
   </div>
   <script src="{{ static('js/app.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

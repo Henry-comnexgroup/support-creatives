@@ -1,0 +1,26 @@
+{#- One message (item: service.TimelineItem): its time mark, bubble and files (SPEC-chat 7). -#}
+{% from "media/_macros.html" import media_thumb %}
+{% set m = item.message %}
+{% if item.separator %}<div class="chat-sep"><span>{{ item.separator }}</span></div>{% endif %}
+<div class="msg {{ m.direction }}" id="msg-{{ m.id }}" data-message-id="{{ m.id }}">
+  <div class="msg-stack">
+    {% if m.body %}<div class="bubble" title="{{ m.created_at | dt }}">{{ m.body }}</div>{% endif %}
+    {% if item.files %}
+    {% if can("media.view") %}
+    {% set n = item.files | length %}
+    <div class="msg-files {{ 'one' if n == 1 else ('grid2' if n <= 4 else 'grid3') }}" title="{{ m.created_at | dt }}">
+      {% for entry in item.files %}
+      {% if n == 1 and entry.width and entry.height %}
+      <div class="msg-one" style="width: {{ [260, (280 * entry.width / entry.height) | round | int] | min }}px; aspect-ratio: {{ entry.width }} / {{ entry.height }}">{{ media_thumb(entry, fill=can("media.upload")) }}</div>
+      {% else %}
+      {{ media_thumb(entry, fill=can("media.upload")) }}
+      {% endif %}
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="msg-nofiles">{{ icon("lock") }} Không có quyền xem tệp</p>
+    {% endif %}
+    {% endif %}
+    {% if m.status == "failed" %}<p class="msg-err">Gửi lỗi{% if m.error %}: {{ m.error }}{% endif %}</p>{% endif %}
+  </div>
+</div>

@@ -1,0 +1,27 @@
+{#- The message box at the bottom, like the sample screen: "+", the text, Send (SPEC-chat 5-6). -#}
+{% set can_upload = can("media.upload") %}
+<form class="composer" id="composer" action="/chat/{{ conversation.id }}/messages" method="post" autocomplete="off"{% if can_upload %} data-can-upload{% endif %}>
+  <div class="composer-box">
+    <div class="composer-files" data-composer-files hidden></div>
+    <div class="composer-row">
+      {% if can_upload %}
+      <button type="button" class="composer-add" data-composer-add aria-label="Thêm ảnh hoặc video" title="Thêm ảnh hoặc video">{{ icon("plus") }}</button>
+      <input type="file" accept="image/*,video/*" multiple hidden data-composer-input>
+      {% endif %}
+      <textarea name="body" rows="1" placeholder="Nhắn tin" aria-label="Nhắn tin" maxlength="20000" autofocus></textarea>
+      <span class="composer-wait" data-composer-wait hidden></span>
+      <button type="submit" class="composer-send" aria-label="Gửi" title="Gửi" disabled>{{ icon("send") }}</button>
+    </div>
+  </div>
+  <p class="composer-note" role="status" aria-live="polite"></p>
+  {% if can_upload %}
+  <template data-composer-chip>
+    <div class="cf" data-state="uploading">
+      <span class="cf-pic">{{ icon("image") }}</span>
+      <span class="cf-play" hidden>{{ icon("play") }}</span>
+      <span class="cf-bar"><span></span></span>
+      <button type="button" class="cf-x" data-composer-remove aria-label="Bỏ tệp">{{ icon("x") }}</button>
+    </div>
+  </template>
+  {% endif %}
+</form>
