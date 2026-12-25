@@ -42,8 +42,8 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
 ### Nhập proxy có kiểm tra nằm ở `proxies.service` (Task 2–3)
 
 - `_resolve_auto` chuyển từ `proxies/routes.py` sang `proxies/service.py` thành
-  `async def import_and_check(sessionmaker, cipher, settings, geoip, parsed, *, check_known_schemes) -> ProxyImportResult`
-  (chữ ký cuối chốt lúc làm). `profiles` gọi được mà không import `proxies.routes`.
+  `async def import_and_check(state, parsed, *, check_known_schemes=False) -> ImportResult` (`state` là `app.state`, như
+  `_resolve_auto` cũ; chốt ở Task 2). `profiles` gọi được mà không import `proxies.routes`.
 - `check_known_schemes=False` (trang `/proxies`): như cũ, chỉ dò dòng "Tự nhận"; khác cũ ở chỗ `CheckResult` của loại dò ra được
   lưu bằng `apply_check_result` vào proxy vừa thêm. Dòng có ghi loại vẫn "Chưa kiểm tra".
 - `check_known_schemes=True` (ô Proxy ở panel Gmail, Task 3):
@@ -54,9 +54,9 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
   - chưa có, có ghi loại → lưu rồi kiểm.
   Mọi lần dò/kiểm chạy chung một `asyncio.Semaphore(settings.proxy_check_concurrency)`. Phần database chạy trong threadpool với
   `sessionmaker()`, như `proxies.routes.import_submit`.
-- `ProxyImportResult`: `added`, `duplicates`, `errors` (số dòng, `host:port` hoặc rỗng, lý do; **không** có cả dòng, để không lộ mật
-  khẩu), `alive`, `dead`, `ids` (theo thứ tự dòng, không lặp), `new_ids`. `ImportResult` cũ của `/proxies` giữ dạng của nó (template
-  `/proxies` không đổi ngoài việc đúng số).
+- Không tạo kiểu kết quả thứ hai (chốt ở Task 2): `ImportResult` có sẵn thêm `ids` (mọi proxy ô dán nhắc tới, theo thứ tự dòng,
+  không lặp), `new_ids`, `alive`, `dead`; template `/proxies` không đổi. `errors` vẫn là (số dòng, dòng, lý do) như trang `/proxies`;
+  ô Proxy ở panel Gmail (Task 7) đổi cột dòng thành `host:port` hoặc rỗng trước khi hiện, để không lộ mật khẩu.
 
 ### Tự chọn proxy đếm theo Gmail (Task 4)
 
@@ -91,7 +91,7 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
   - ô `proxy_text` trống → `None`;
   - có chữ mà thiếu `proxies.manage` → 403;
   - `proxies.parsing.parse_many(text, AUTO)` (quá 5.000 dòng → `ExtFormError`);
-  - `import_and_check(check_known_schemes=True)` → `ProxyImportResult`.
+  - `import_and_check(check_known_schemes=True)` → `ImportResult`.
   Proxy được lưu và kiểm ở bước này, trước khi có Gmail nào được lưu (thứ tự của spec).
 - `after_import` gọi `create_for_gmails` của D34 (proxy đã nằm trong database với trạng thái mới), lấy thêm danh sách
   `(gmail_id, proxy_id | None)` theo thứ tự dòng. Task 8 cho `create_for_gmails` trả danh sách này nếu D34 chưa trả.
@@ -113,7 +113,7 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
 ### Phase 1: không cần code D34
 
 - [x] Task 1: Dòng Gmail nhận dấu cách làm dấu ngăn
-- [ ] Task 2: `/proxies` nhập "Tự nhận" lưu kết quả dò loại; `import_and_check` ở `proxies.service`
+- [x] Task 2: `/proxies` nhập "Tự nhận" lưu kết quả dò loại; `import_and_check` ở `proxies.service`
 
 ### Checkpoint 1: sau Task 1–2
 
@@ -169,7 +169,7 @@ chạm chung `gmail_extension.py` và `routes.py`.
 | Xung đột khi rebase ở `proxies/service.py` (D34 Task 1 thêm `alive_proxies`, Task 9 thêm `find_existing`) | Vừa | Hàm mới của D35 đặt ở đoạn riêng (`# ---------- import ----------`); rebase sau mỗi commit D34 liên quan |
 | Đổi dấu ngăn đọc khác dòng cũ | Vừa | Task 1 giữ nguyên mọi ca test cũ của D16, thêm ca dấu cách; không có dòng email hợp lệ nào chứa dấu cách |
 | Lượt nhập chờ lâu khi nhiều proxy chết | Vừa | Spec chấp nhận (khoảng 50 giây cho 100 proxy chết); kiểm song song theo `SC_PROXY_CHECK_CONCURRENCY`; nút "Nhập" hiện đang chạy; test dùng cổng đóng (lỗi ngay) |
-| Lộ mật khẩu proxy ở dòng lỗi (trang `/proxies` hiện cả dòng khi sai định dạng) | Vừa | `ProxyImportResult.errors` chỉ có `host:port`; test kiểm chuỗi mật khẩu không có trong phản hồi; trang `/proxies` giữ như cũ (ngoài phạm vi) |
+| Lộ mật khẩu proxy ở dòng lỗi (trang `/proxies` hiện cả dòng khi sai định dạng) | Vừa | ô Proxy chỉ hiện `host:port` ở dòng lỗi (Task 7); test kiểm chuỗi mật khẩu không có trong phản hồi; trang `/proxies` giữ như cũ (ngoài phạm vi) |
 | Đổi cách đếm làm test D34 đỏ | Thấp | Task 4 sửa các ca đó theo luật mới, ghi trong commit |
 | Bench `main` chưa có D34 lúc soát D35 | Vừa | Merge nhánh D35 vào bench mang theo commit D34; lấy khóa bench và báo session D34 qua người dùng nếu D34 đang soát |
 

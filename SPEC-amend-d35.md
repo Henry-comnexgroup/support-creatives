@@ -125,7 +125,7 @@ class AccountExtension:
 def import_accounts(db, cipher, text, status="active") -> ImportResult: ...   # trạng thái do panel chọn
 
 # app/modules/proxies/service.py — dùng chung cho /proxies và ô Proxy, không để luật nhập nằm trong routes
-async def import_and_check(state, parsed: ParseResult, *, check_known_schemes: bool) -> ProxyImportResult:
+async def import_and_check(state, parsed: ParseResult, *, check_known_schemes: bool = False) -> ImportResult:
     """Add the pasted proxies, detect "auto" types, save every check result; ids in line order."""
 
 # app/modules/profiles/autosetup.py (D34) — đếm Gmail thay vì profile

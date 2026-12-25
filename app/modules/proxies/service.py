@@ -1,16 +1,25 @@
 """Proxies: create, edit, delete, import; Playwright settings and usage for other modules."""
 
-from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+import asyncio
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field, replace
+from typing import Any
 from urllib.parse import quote
 
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.crypto import Cipher
 from app.modules.identity import clock
-from app.modules.proxies.checker import CheckResult, endpoint_url
+from app.modules.proxies.checker import (
+    AUTO,
+    NOT_DETECTED,
+    CheckResult,
+    detect_scheme,
+    endpoint_url,
+)
 from app.modules.proxies.models import SCHEMES, STATUSES, Proxy
 from app.modules.proxies.parsing import ParsedProxy, ParseResult, parse_many, valid_host
 from app.pagination import Page, paginate
@@ -53,7 +62,11 @@ class ProxyForm:
 class ImportResult:
     added: int = 0
     duplicates: int = 0
-    errors: list[tuple[int, str, str]] = field(default_factory=list)
+    errors: list[tuple[int, str, str]] = field(default_factory=list)  # (line no, line, reason)
+    ids: list[int] = field(default_factory=list)  # every proxy the paste names, once, line order
+    new_ids: list[int] = field(default_factory=list)  # the ones this paste added
+    alive: int = 0  # of the proxies checked during the import (D35)
+    dead: int = 0
 
 
 # ---------- usage by other modules ----------
@@ -199,25 +212,136 @@ def delete_many(db: Session, ids: list[int]) -> tuple[int, int]:
     return deleted, skipped
 
 
+def apply_check_result(db: Session, proxy: Proxy, result: CheckResult) -> None:
+    _apply(proxy, result)
+    db.commit()
+
+
+def _apply(proxy: Proxy, result: CheckResult) -> None:
+    proxy.last_checked_at = clock.now()
+    if result.ok:
+        proxy.status = "ok"
+        proxy.exit_ip, proxy.country_code = result.exit_ip, result.country_code
+        proxy.latency_ms, proxy.last_error = result.latency_ms, None
+    else:
+        proxy.status, proxy.last_error = "error", result.error
+
+
+# ---------- import ----------
+
+
 def import_proxies(db: Session, cipher: Cipher, text: str, default_scheme: str) -> ImportResult:
     """Parse `text` and add it; `default_scheme` must be a real type (the route resolves "auto")."""
     return import_parsed(db, cipher, parse_many(text, default_scheme))  # raises over the line limit
 
 
-def import_parsed(db: Session, cipher: Cipher, parsed: ParseResult) -> ImportResult:
-    """Add every readable line; duplicates (stored or repeated in the paste) are only counted."""
-    result = ImportResult(errors=parsed.errors)
-    seen: set[tuple[str, str, int, str]] = set()
-    for _number, item in parsed.items:
-        key = (item.scheme, item.host, item.port, item.username)
-        if key in seen or _duplicate(db, *key, exclude=None):
-            result.duplicates += 1
+async def import_and_check(state: Any, parsed: ParseResult) -> ImportResult:
+    """Add the pasted proxies; an "auto" line gets the first type that works and keeps that check.
+
+    `state` is the app state (settings, geoip, sessionmaker, cipher). An "auto" line where no type
+    works becomes an error line: a proxy cannot be stored without its type. Lines naming their type
+    are stored unchecked.
+    """
+    checks = await _detect_auto(state, parsed)
+
+    def save() -> ImportResult:
+        with state.sessionmaker() as db:
+            return import_parsed(db, state.cipher, parsed, checks)
+
+    return await run_in_threadpool(save)
+
+
+async def _detect_auto(state: Any, parsed: ParseResult) -> dict[int, CheckResult]:
+    """Replace every "auto" type in `parsed` by the one that works; returns that check by line."""
+    pending = {
+        (item.host, item.port, item.username, item.password)
+        for _number, item in parsed.items
+        if item.scheme == AUTO
+    }
+    if not pending:
+        return {}
+    settings = state.settings
+    gate = asyncio.Semaphore(settings.proxy_check_concurrency)
+    found: dict[tuple[str, int, str, str], tuple[str | None, CheckResult]] = {}
+
+    async def one(key: tuple[str, int, str, str]) -> None:
+        async with gate:
+            found[key] = await detect_scheme(
+                *key,
+                url=settings.proxy_check_url,
+                timeout=settings.proxy_check_timeout,
+                geoip=state.geoip,
+            )
+
+    await asyncio.gather(*(one(key) for key in pending))
+    checks: dict[int, CheckResult] = {}
+    kept: list[tuple[int, ParsedProxy]] = []
+    for number, item in parsed.items:
+        if item.scheme != AUTO:
+            kept.append((number, item))
             continue
-        seen.add(key)
-        db.add(_from_parsed(item, cipher))
+        scheme, check = found[(item.host, item.port, item.username, item.password)]
+        if scheme is None:
+            parsed.errors.append((number, f"{item.host}:{item.port}", check.error or NOT_DETECTED))
+        else:
+            kept.append((number, replace(item, scheme=scheme)))
+            checks[number] = check
+    parsed.items = kept
+    parsed.errors.sort()
+    return checks
+
+
+def import_parsed(
+    db: Session,
+    cipher: Cipher,
+    parsed: ParseResult,
+    checks: Mapping[int, CheckResult] | None = None,
+) -> ImportResult:
+    """Add every readable line; duplicates (stored or repeated in the paste) are only counted.
+
+    `checks` holds, by line number, a check already made for a line; it is stored on the proxy
+    that line adds. `ids` lists every proxy the paste names, stored or new, once, in line order.
+    """
+    checks = checks or {}
+    result = ImportResult(errors=parsed.errors)
+    named: dict[tuple[str, str, int, str], int] = {}
+    for number, item in parsed.items:
+        key = (item.scheme, item.host, item.port, item.username)
+        known = named.get(key)
+        if known is None:
+            known = _endpoint_id(db, *key)
+        if known is not None:
+            result.duplicates += 1
+            if key not in named:
+                result.ids.append(known)
+            named[key] = known
+            continue
+        proxy = _from_parsed(item, cipher)
+        if (check := checks.get(number)) is not None:
+            _apply(proxy, check)
+            if check.ok:
+                result.alive += 1
+            else:
+                result.dead += 1
+        db.add(proxy)
+        db.flush()
+        named[key] = proxy.id
+        result.ids.append(proxy.id)
+        result.new_ids.append(proxy.id)
         result.added += 1
     db.commit()
     return result
+
+
+def _endpoint_id(db: Session, scheme: str, host: str, port: int, username: str) -> int | None:
+    return db.scalar(
+        select(Proxy.id).where(
+            Proxy.scheme == scheme,
+            Proxy.host == host,
+            Proxy.port == port,
+            Proxy.username == username,
+        )
+    )
 
 
 def _from_parsed(item: ParsedProxy, cipher: Cipher) -> Proxy:
@@ -228,17 +352,6 @@ def _from_parsed(item: ParsedProxy, cipher: Cipher) -> Proxy:
         username=item.username,
         password_encrypted=cipher.encrypt(item.password) if item.password else "",
     )
-
-
-def apply_check_result(db: Session, proxy: Proxy, result: CheckResult) -> None:
-    proxy.last_checked_at = clock.now()
-    if result.ok:
-        proxy.status = "ok"
-        proxy.exit_ip, proxy.country_code = result.exit_ip, result.country_code
-        proxy.latency_ms, proxy.last_error = result.latency_ms, None
-    else:
-        proxy.status, proxy.last_error = "error", result.error
-    db.commit()
 
 
 # ---------- listing ----------

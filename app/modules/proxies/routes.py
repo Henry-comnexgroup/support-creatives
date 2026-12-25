@@ -1,7 +1,6 @@
 """/proxies: the list (proxies.view); create, edit, import, check, delete (proxies.manage)."""
 
 import asyncio
-from dataclasses import replace
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -25,15 +24,12 @@ from app.modules.proxies.checker import (
 )
 from app.modules.proxies.models import SCHEMES, Proxy
 from app.modules.proxies.parsing import (
-    ParsedProxy,
-    ParseResult,
     ProxyLineError,
     parse_many,
     valid_host,
 )
 from app.modules.proxies.permissions import PROXIES_MANAGE, PROXIES_VIEW
 from app.modules.proxies.service import (
-    ImportResult,
     ProxyActionError,
     ProxyFilter,
     ProxyForm,
@@ -45,7 +41,7 @@ from app.modules.proxies.service import (
     delete_proxy,
     filtered_ids,
     get_proxy,
-    import_parsed,
+    import_and_check,
     list_proxies,
     proxy_url,
     reveal_password,
@@ -228,44 +224,6 @@ def import_panel(request: Request, _user: CanManage) -> HTMLResponse:
     return _import_panel(request, "", AUTO, None)
 
 
-async def _resolve_auto(state: Any, parsed: ParseResult) -> None:
-    """Replace every "auto" type by the one that works; lines where none does become errors."""
-    pending = {
-        (item.host, item.port, item.username, item.password)
-        for _number, item in parsed.items
-        if item.scheme == AUTO
-    }
-    if not pending:
-        return
-    settings = state.settings
-    gate = asyncio.Semaphore(settings.proxy_check_concurrency)
-    found: dict[tuple[str, int, str, str], tuple[str | None, str]] = {}
-
-    async def one(key: tuple[str, int, str, str]) -> None:
-        async with gate:
-            scheme, result = await detect_scheme(
-                *key,
-                url=settings.proxy_check_url,
-                timeout=settings.proxy_check_timeout,
-                geoip=state.geoip,
-            )
-        found[key] = (scheme, result.error or NOT_DETECTED)
-
-    await asyncio.gather(*(one(key) for key in pending))
-    kept: list[tuple[int, ParsedProxy]] = []
-    for number, item in parsed.items:
-        if item.scheme != AUTO:
-            kept.append((number, item))
-            continue
-        scheme, reason = found[(item.host, item.port, item.username, item.password)]
-        if scheme is None:
-            parsed.errors.append((number, f"{item.host}:{item.port}", reason))
-        else:
-            kept.append((number, replace(item, scheme=scheme)))
-    parsed.items = kept
-    parsed.errors.sort()
-
-
 @router.post("/import", response_class=HTMLResponse)
 async def import_submit(
     request: Request,
@@ -282,13 +240,7 @@ async def import_submit(
         parsed = parse_many(text, default_scheme)
     except ProxyLineError as error:
         return _import_panel(request, text, default_scheme, str(error), 422)
-    await _resolve_auto(state, parsed)
-
-    def save() -> ImportResult:
-        with state.sessionmaker() as db:
-            return import_parsed(db, state.cipher, parsed)
-
-    result = await run_in_threadpool(save)
+    result = await import_and_check(state, parsed)
     response = render(request, "proxies/_import_result.html", result=result)
     message = f"Đã thêm {result.added} proxy."
     return hx_toast(response, message, "success" if result.added else "info", extra=CHANGED)

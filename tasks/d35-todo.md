@@ -51,10 +51,10 @@ gọi hàm mới; phản hồi và template giữ như cũ.
 
 **Acceptance criteria:**
 
-- [ ] Nhập `127.0.0.1:<cổng proxy thử>` loại "Tự nhận" (máy chủ thử `tests/support/proxies.py`) → proxy `http`, trạng thái `ok`,
+- [x] Nhập `127.0.0.1:<cổng proxy thử>` loại "Tự nhận" (máy chủ thử `tests/support/proxies.py`) → proxy `http`, trạng thái `ok`,
       có `exit_ip`, `latency_ms`, `last_checked_at` (Success Criteria 4).
-- [ ] Dòng có ghi loại (`http://…`) → vẫn `unchecked`, không có request kiểm nào.
-- [ ] Dòng "Tự nhận" dò không ra → dòng lỗi như cũ, không lưu; dòng trùng → đếm trùng, không kiểm; test nhập cũ của `/proxies` xanh.
+- [x] Dòng có ghi loại (`http://…`) → vẫn `unchecked`, không có request kiểm nào.
+- [x] Dòng "Tự nhận" dò không ra → dòng lỗi như cũ, không lưu; dòng trùng → đếm trùng, không kiểm; test nhập cũ của `/proxies` xanh.
 
 **Verification:** `uv run pytest tests/integration/proxies -q`; gate xanh.
 
@@ -68,7 +68,7 @@ gọi hàm mới; phản hồi và template giữ như cũ.
 
 ### Checkpoint 1: sau Task 1–2
 
-- [ ] Gate xanh
+- [x] Gate xanh
 - [ ] Nếu D34 chưa commit Task 1 và Task 9 thì theo dõi nhánh D34 rồi làm tiếp (câu hỏi 1 của plan, đã chốt)
 
 ---
@@ -84,8 +84,7 @@ gọi hàm mới; phản hồi và template giữ như cũ.
 - chưa có, "Tự nhận" → dò loại; không ra thì là dòng lỗi;
 - chưa có, có ghi loại → lưu rồi kiểm.
 
-Một `Semaphore(proxy_check_concurrency)` cho mọi lần dò/kiểm. Trả `ProxyImportResult` (`added`, `duplicates`, `errors` chỉ có
-`host:port`, `alive`, `dead`, `ids` theo thứ tự dòng không lặp, `new_ids`).
+Một `Semaphore(proxy_check_concurrency)` cho mọi lần dò/kiểm. Trả `ImportResult` (Task 2 đã thêm `ids`, `new_ids`, `alive`, `dead`).
 
 **Acceptance criteria:**
 
