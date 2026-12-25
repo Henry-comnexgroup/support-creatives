@@ -61,8 +61,12 @@ def clean_up(page: Page, base_url: str, t: str) -> None:
 
 
 def pick_proxy(page: Page, query: str) -> None:
+    """The picker loads once on focus and again 250 ms after typing: wait for the filtered list
+    (one match) so the click does not land on a list that is being replaced."""
     page.fill("#panel #f-proxy-q", query)
-    page.locator('#panel button[data-pick="proxy"]:not([data-id=""])').first.click()
+    options = page.locator('#panel button[data-pick="proxy"]:not([data-id=""])')
+    expect(options).to_have_count(1)
+    options.first.click()
 
 
 def pick_gmail(page: Page, email: str) -> None:

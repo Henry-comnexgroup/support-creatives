@@ -131,8 +131,8 @@ def test_open_a_profile_with_a_working_proxy_look_at_its_screen_and_turn_it_off(
     name = f"e2e-{t}"
     try:
         open_proxies(page, base_url)
-        add_proxy(page, name=f"E2E {t}", scheme="http", host="127.0.0.1", port=str(temp_proxy))
-        add_profile(page, base_url, name, f"127.0.0.1:{temp_proxy}")
+        add_proxy(page, name=f"e2e-{t}", scheme="http", host="127.0.0.1", port=str(temp_proxy))
+        add_profile(page, base_url, name, f"e2e-{t}")  # the proxy picker searches names
 
         open_profiles(page, base_url, name)
         expect(cell(page, name)).to_have_attribute("data-browser-state", "idle")
@@ -165,7 +165,7 @@ def test_a_broken_proxy_does_not_open_and_says_why(page: Page, base_url: str) ->
     name = f"e2e-{t}"
     try:
         open_proxies(page, base_url)
-        add_proxy(page, name=f"E2E {t}", scheme="http", host="127.0.0.1", port="1")
+        add_proxy(page, name=f"e2e-{t}", scheme="http", host="127.0.0.1", port="1")
         add_profile(page, base_url, name, "127.0.0.1")
 
         open_profiles(page, base_url, name)
@@ -218,6 +218,8 @@ def test_open_and_close_several_profiles_at_once(page: Page, base_url: str) -> N
         for name in names:
             expect(cell(page, name)).to_contain_text("Đang chạy", timeout=OPEN_SECONDS * 2)
         expect(page.locator("#browser-count")).to_contain_text("trình duyệt đang chạy")
+        # Opening reloads the table (profilesChanged), which clears the ticks: select again.
+        page.locator('[data-select-all="profile-bulk"]').check()
         page.click("#bulk-browser-close")
         for name in names:
             expect(cell(page, name)).to_have_attribute(
