@@ -75,18 +75,22 @@ class ToolMuseClient:
         prompt: str,
         images: list[str],
         *,
-        duration: int,
         ratio: str,
         ref: str,
+        kind: str = "video",
+        duration: int | None = None,
     ) -> str:
-        body = {
+        """A video job (with its duration) or an image job (D36: no duration)."""
+        body: dict[str, Any] = {
             "account_id": account_id,
             "prompt": prompt,
             "images": images,
-            "duration": duration,
             "ratio": ratio,
             "ref": ref,
+            "kind": kind,
         }
+        if kind == "video":
+            body["duration"] = duration
         return str(self._call("POST", "/jobs", json=body, timeout=JOB_TIMEOUT)["id"])
 
     def jobs(self, ids: list[str]) -> list[dict[str, Any]]:
@@ -94,13 +98,15 @@ class ToolMuseClient:
             return []
         return list(self._call("GET", "/jobs", params={"ids": ",".join(ids)}))
 
-    def download(self, job_id: str, out: BinaryIO) -> None:
+    def download(self, job_id: str, out: BinaryIO) -> str:
+        """Writes the job's result (video or image) to out; returns its Content-Type."""
         try:
-            with self._client.stream("GET", f"/jobs/{job_id}/video", timeout=VIDEO_TIMEOUT) as r:
+            with self._client.stream("GET", f"/jobs/{job_id}/file", timeout=VIDEO_TIMEOUT) as r:
                 if r.status_code != 200:
-                    raise ToolMuseError("not_found", "tool-muse chưa có video của việc này")
+                    raise ToolMuseError("not_found", "tool-muse chưa có kết quả của việc này")
                 for chunk in r.iter_bytes():
                     out.write(chunk)
+                return r.headers.get("content-type", "").split(";")[0].strip()
         except httpx2.HTTPError:
             raise ToolMuseError(
                 "unreachable", f"Không kết nối được tool-muse ở {self.base_url}"

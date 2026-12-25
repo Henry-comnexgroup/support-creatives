@@ -19,7 +19,12 @@ QUOTA_WEEK = (
     "{email} đã hết lượt video tuần này, dùng lại từ {when}. Chọn Gmail khác rồi bấm Gửi lại."
 )
 QUOTA_TIME = "{email} đang hết lượt, dùng lại từ {when}. Chọn Gmail khác rồi bấm Gửi lại."
+# D36: Muse counts images apart from videos; an image quota is said as such and blocks nothing
+QUOTA_IMAGE = "{email} đã hết lượt ảnh, dùng lại từ {when}. Chọn Gmail khác rồi bấm Gửi lại."
+QUOTA_IMAGE_UNDATED = "{email} đã hết lượt ảnh. Chọn Gmail khác rồi bấm Gửi lại."
 UNKNOWN = "tool-muse báo lỗi không rõ"
+SAFETY_PREFIX = "Muse từ chối: bộ lọc an toàn"  # tool-muse's refusal for Muse's safety check (D36)
+SAFETY = "Muse từ chối: bộ lọc an toàn chặn yêu cầu này. Đổi mô tả hoặc ảnh kèm rồi gửi lại."
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,10 +35,13 @@ class Failure:
     text: str
     until: datetime | None = None  # UTC; quota only
     muse_message: str = ""  # Muse's own words (limitMsg), kept on the Gmail as block_message
+    image: bool = False  # an image job's failure: its quota is not muse-login's (video) block
 
     @property
     def block_kind(self) -> str | None:
-        """What muse-login records: "week" | "time" for a quota, None otherwise."""
+        """What muse-login records: "week" | "time" for a video quota, None otherwise."""
+        if self.image:
+            return None
         return {"quota_week": "week", "quota_time": "time"}.get(self.kind)
 
 
@@ -57,21 +65,29 @@ def _until(raw: object) -> datetime | None:
     return datetime.fromtimestamp(seconds, UTC) if seconds > 0 else None
 
 
-def classify(job: dict, email: str) -> Failure:
-    """A failed tool-muse job (or a 409 body for a resting account) → what to show and keep."""
-    kind = str(job.get("errorKind") or "")
-    if kind == "logout":
+def classify(job: dict, email: str, kind: str = "video") -> Failure:
+    """A failed tool-muse job (or a 409 body for a resting account) → what to show and keep.
+    kind is the job's (D36): an image quota is said as one and kept off the Gmail."""
+    error_kind = str(job.get("errorKind") or "")
+    if error_kind == "logout":
         return Failure("logout", COOKIE_EXPIRED.format(email=email))
-    if kind == "quota":
+    if error_kind == "quota":
         until = _until(job.get("limitUntil"))
         muse = str(job.get("limitMsg") or "")[:600]
         weekly = job.get("limitReason") == WEEKLY_REASON
         name = "quota_week" if weekly else "quota_time"
+        if kind == "image":
+            if until is None:
+                return Failure(name, QUOTA_IMAGE_UNDATED.format(email=email), None, muse, True)
+            when = _local(until).strftime("%d/%m %H:%M" if weekly else "%H:%M %d/%m")
+            return Failure(name, QUOTA_IMAGE.format(email=email, when=when), until, muse, True)
         if until is None:  # no date to give: say it without one rather than invent it
             text = f"{email} đã hết lượt video. Chọn Gmail khác rồi bấm Gửi lại."
             return Failure(name, text, None, muse)
         return Failure(name, quota_text(name, email, until), until, muse)
     text = str(job.get("error") or "").strip() or UNKNOWN
+    if error_kind == "refusal" and text.startswith(SAFETY_PREFIX):
+        return Failure("other", SAFETY)
     return Failure("other", text[:MAX_ERROR])
 
 

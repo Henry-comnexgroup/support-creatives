@@ -112,7 +112,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
     `e2e/test_muse.py`
   - Dependencies: T4
 
-- [ ] **T6: Gửi việc ảnh và nhận ảnh về** (M)
+- [x] **T6: Gửi việc ảnh và nhận ảnh về** (M)
   - Acceptance:
     - `send` lưu `muse_jobs.kind` = loại của hội thoại lúc gửi. `client.submit(kind=…)` gửi `kind`, và chỉ gửi `duration` cho
       video;

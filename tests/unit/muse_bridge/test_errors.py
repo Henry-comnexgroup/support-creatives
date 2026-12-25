@@ -63,3 +63,31 @@ def test_blocked_by_muse_login_uses_the_same_sentences():
         "a@gmail.com đã hết lượt video tuần này, dùng lại từ 01/01 08:00"
     )
     assert blocked("time", EMAIL, DEC_25).kind == "quota_time"
+
+
+def test_an_image_quota_says_image_and_does_not_block_the_gmail():
+    job = {"errorKind": "quota", "limitReason": "limit 24 giờ", "limitUntil": DEC_25.timestamp()}
+    failure = classify(job, EMAIL, kind="image")
+    assert failure.kind == "quota_time" and failure.block_kind is None
+    assert failure.text == "a@gmail.com đã hết lượt ảnh, dùng lại từ 14:30 25/12. " + PICK
+    week = classify({**job, "limitReason": "limit tuần"}, EMAIL, kind="image")
+    assert week.block_kind is None and "hết lượt ảnh" in week.text
+    undated = classify({"errorKind": "quota", "limitUntil": 0}, EMAIL, kind="image")
+    assert undated.text == "a@gmail.com đã hết lượt ảnh. " + PICK
+
+
+def test_a_logout_on_an_image_job_still_expires_the_cookie():
+    failure = classify({"errorKind": "logout"}, EMAIL, kind="image")
+    assert failure.kind == "logout"
+
+
+def test_a_safety_block_says_what_to_change():
+    job = {
+        "errorKind": "refusal",
+        "error": "Muse từ chối: bộ lọc an toàn chặn yêu cầu này. I couldn't generate that one",
+    }
+    failure = classify(job, EMAIL, kind="image")
+    assert failure.kind == "other" and failure.block_kind is None
+    assert failure.text == (
+        "Muse từ chối: bộ lọc an toàn chặn yêu cầu này. Đổi mô tả hoặc ảnh kèm rồi gửi lại."
+    )

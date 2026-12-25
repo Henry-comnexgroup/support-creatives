@@ -42,17 +42,35 @@ def test_a_job_round_trip(client, fake):
             "duration": 10,
             "ratio": "9:16",
             "ref": "msg-7",
+            "kind": "video",
         }
     ]
     fake.finish(jid, b"video!")
     [job] = client.jobs([jid, "j-missing"])
     assert (job["status"], job["width"], job["height"]) == ("done", 720, 1280)
     out = io.BytesIO()
-    client.download(jid, out)
+    assert client.download(jid, out) == "video/mp4"
     assert out.getvalue() == b"video!"
     client.ack(jid)
     assert fake.acked == [jid]
     assert client.jobs([]) == []
+
+
+def test_an_image_job_sends_its_kind_without_a_duration(client, fake):
+    client.put_account("gmail-1", "a@gmail.com", COOKIES, "socks5://u:p@h:1")
+    jid = client.submit("gmail-1", "ảnh A", [], kind="image", ratio="1:1", ref="msg-8")
+    [sent] = fake.submitted()
+    assert (sent["kind"], sent["ratio"], "duration" in sent) == ("image", "1:1", False)
+    fake.finish_image(jid, b"RIFFwebp")
+    out = io.BytesIO()
+    assert client.download(jid, out) == "image/webp"
+    assert out.getvalue() == b"RIFFwebp"
+
+
+def test_a_video_job_says_its_kind(client, fake):
+    client.put_account("gmail-1", "a@gmail.com", COOKIES, "socks5://u:p@h:1")
+    client.submit("gmail-1", "cảnh A", [], duration=10, ratio="9:16", ref="")
+    assert fake.submitted()[0]["kind"] == "video"
 
 
 def test_a_resting_account_raises_with_the_limit(client, fake):
@@ -94,5 +112,5 @@ def test_bad_input_and_missing_things(client, fake):
     with pytest.raises(ToolMuseError) as missing:
         client.account("gmail-9")
     assert missing.value.kind == "not_found"
-    with pytest.raises(ToolMuseError, match="chưa có video"):
+    with pytest.raises(ToolMuseError, match="chưa có kết quả"):
         client.download("j-9", io.BytesIO())
