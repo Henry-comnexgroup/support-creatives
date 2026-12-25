@@ -307,6 +307,27 @@ def type_options(db: Session) -> list[tuple[str, str]]:
     return [("", "Tất cả loại"), ("none", "Chưa phân loại"), *types]
 
 
+@router.get("/picker", response_class=HTMLResponse)
+def picker(
+    request: Request,
+    db: DbSession,
+    _user: CanView,
+    kind: str = "",
+    q: str = "",
+    type: str = "",
+    source: str = "",
+    page: str | None = None,
+) -> HTMLResponse:
+    """A page of tiles for the add-media modal (D29); X-Has-More: is there a next page."""
+    filters = service.MediaFilter.parse(kind, q, type, source)
+    items, more = service.picker_page(db, filters, parse_page(page))
+    response = render(
+        request, "media/_picker_page.html", entries=[service.viewer_entry(i) for i in items]
+    )
+    response.headers["X-Has-More"] = "1" if more else "0"
+    return response
+
+
 @router.get("/entries")
 def store_entries(
     db: DbSession, _user: CanView, kind: str = "", q: str = "", type: str = "", source: str = ""

@@ -149,7 +149,7 @@ ngẫu nhiên ở `127.0.0.1`, không Docker, không cổng công khai; Chromium
 
 ### Phase 5: D29 — modal thêm ảnh/video
 
-- [ ] Task 11: `GET /media/picker` và chế độ `pick` của `media_thumb`
+- [x] Task 11: `GET /media/picker` và chế độ `pick` của `media_thumb`
 - [ ] Task 12: Modal, phần kho: mở từ "+", lọc (loại, nguồn, kiểu, tên), cuộn tải thêm, chọn, giới hạn 10, "Đưa vào tin nhắn"
 - [ ] Task 13: Modal, khu tải lên: chọn từ máy, dán, kéo thả, gắn loại, ghim đầu lưới, chuyển tệp đang tải sang ô nhập, hủy
 

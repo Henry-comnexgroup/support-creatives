@@ -513,6 +513,16 @@ def list_media(db: Session, filters: MediaFilter, page: int) -> Page:
     return paginate(db, _filtered(filters), page, per_page=PER_PAGE)
 
 
+def picker_page(db: Session, filters: MediaFilter, page: int) -> tuple[list[MediaItem], bool]:
+    """One page of 60 for the add-media modal (D29) and whether more follow.
+
+    Unlike `list_media`, a page past the end is empty: the modal loads pages as it scrolls.
+    """
+    stmt = _filtered(filters).limit(PER_PAGE + 1).offset((max(1, page) - 1) * PER_PAGE)
+    items = list(db.scalars(stmt))
+    return items[:PER_PAGE], len(items) > PER_PAGE
+
+
 def filtered_entries(db: Session, filters: MediaFilter) -> list[dict[str, Any]]:
     """Every file the filter finds, in the page's order: what the viewer walks through."""
     return [viewer_entry(item) for item in db.scalars(_filtered(filters))]

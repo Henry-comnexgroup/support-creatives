@@ -1,9 +1,15 @@
 {#- One media file as a thumbnail tile: open it in the viewer, download it on hover.
     entry: service.viewer_entry(item). fill: the viewer may make a missing thumbnail (media.upload).
-    caption: the store grid: the name under the tile (D31), the size on hover, the type's chip (D30). -#}
-{% macro media_thumb(entry, fill=False, caption=False) -%}
+    caption: the store grid: the name under the tile (D31), the size on hover, the type's chip (D30).
+    pick: the add-media modal (D29): the tile is one button that picks the file and carries its entry;
+    it neither opens the viewer nor downloads. -#}
+{% macro media_thumb(entry, fill=False, caption=False, pick=False) -%}
 <figure class="mt {{ entry.kind }} {{ entry.thumb_status }}" data-media-id="{{ entry.id }}" data-kind="{{ entry.kind }}" data-thumb-status="{{ entry.thumb_status }}" data-file-url="{{ entry.file_url }}"{% if entry.key %} data-entry-key="{{ entry.key }}"{% endif %}{% if fill and entry.thumb_status == "pending" %} data-fill{% endif %}>
+  {% if pick %}
+  <button type="button" class="mt-open mt-pick" data-media-pick data-entry='{{ entry | tojson }}' aria-label="Chọn {{ entry.name }}" aria-pressed="false">
+  {% else %}
   <button type="button" class="mt-open" data-media-open aria-label="Xem {{ entry.name }}">
+  {% endif %}
     {% if entry.thumb_status == "ready" %}
     <img src="{{ entry.thumb_url }}" alt="" loading="lazy" decoding="async"{% if entry.width and entry.height %} width="{{ entry.width }}" height="{{ entry.height }}"{% endif %}>
     {% else %}
@@ -16,6 +22,6 @@
   </button>
   {% if caption and entry.type_name %}<span class="mt-type">{{ entry.type_name }}</span>{% endif %}
   {% if caption %}<figcaption class="mt-cap" title="{{ entry.name }} · {{ entry.size_label }}"><span>{{ entry.name }}</span></figcaption>{% endif %}
-  <a class="mt-dl" href="{{ entry.download_url }}" download title="Tải về" aria-label="Tải về {{ entry.name }}">{{ icon("download") }}</a>
+  {% if not pick %}<a class="mt-dl" href="{{ entry.download_url }}" download title="Tải về" aria-label="Tải về {{ entry.name }}">{{ icon("download") }}</a>{% endif %}
 </figure>
 {%- endmacro %}

@@ -343,10 +343,10 @@ tính), có tên dưới ô và chip loại, không có nút mở trình chiếu
 
 **Acceptance criteria:**
 
-- [ ] Lọc kiểu, loại, nguồn, tìm không dấu; trang 1 có 60 ô và `X-Has-More: 1` khi có 61 tệp; trang 2 có 1 ô và `X-Has-More: 0`;
+- [x] Lọc kiểu, loại, nguồn, tìm không dấu; trang 1 có 60 ô và `X-Has-More: 1` khi có 61 tệp; trang 2 có 1 ô và `X-Has-More: 0`;
   trang 3 rỗng.
-- [ ] Thứ tự ô trùng thứ tự của `/media` với cùng bộ lọc; `data-entry` đọc ra đúng `viewer_entry` (có `name`, `type_name`).
-- [ ] Không có `media.view` → 403. Ô chế độ `pick` không có `data-media-open` và không có liên kết tải về.
+- [x] Thứ tự ô trùng thứ tự của `/media` với cùng bộ lọc; `data-entry` đọc ra đúng `viewer_entry` (có `name`, `type_name`).
+- [x] Không có `media.view` → 403. Ô chế độ `pick` không có `data-media-open` và không có liên kết tải về.
 
 **Verification:** `uv run pytest tests/integration/media/test_picker.py tests/integration/media/test_thumb_macro.py -q`; gate xanh.
 
