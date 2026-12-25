@@ -20,6 +20,7 @@ router = APIRouter(include_in_schema=False)
 
 LOGIN_CSRF_COOKIE = "sc_login_csrf"
 STALE_FORM = "Phiên làm việc của trang đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+LOGIN_CSRF_LENGTH = len(secrets.token_urlsafe(32))
 
 
 def _secure(request: Request) -> bool:
@@ -43,7 +44,10 @@ def _login_page(
     email: str = "",
     next_url: str = "/",
 ) -> HTMLResponse:
-    token = secrets.token_urlsafe(32)
+    # Keep the token the browser already holds: a second GET /login (another tab, a favicon
+    # redirect) must not invalidate the form that is already open.
+    existing = request.cookies.get(LOGIN_CSRF_COOKIE, "")
+    token = existing if len(existing) == LOGIN_CSRF_LENGTH else secrets.token_urlsafe(32)
     response = render(
         request,
         "identity/login.html",
