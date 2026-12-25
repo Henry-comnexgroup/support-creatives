@@ -26,7 +26,7 @@ def register(app: FastAPI) -> None:
     """Add the "Sniff" column to the profile table and the /sniff routes."""
     from app.modules.browser_runtime import service as browser
     from app.modules.profiles import service as profiles
-    from app.modules.sniffing import routes, service
+    from app.modules.sniffing import routes, service, store
 
     global _extension_registered
     if not _extension_registered:  # the templates hold no state: once per process is enough
@@ -37,6 +37,9 @@ def register(app: FastAPI) -> None:
                 actions="sniffing/_actions.html",
                 bulk="sniffing/_bulk.html",
             )
+        )
+        profiles.register_after_delete(
+            lambda profile_id, settings: store.remove_profile_dir(settings.data_dir, profile_id)
         )
         _extension_registered = True
 

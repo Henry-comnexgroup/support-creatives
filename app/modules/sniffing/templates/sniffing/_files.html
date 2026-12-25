@@ -1,0 +1,39 @@
+{# The "Các lần sniff" panel of one profile. Needs `profile`, `files` (rows), `can`. #}
+{% from "_macros.html" import panel, icon_button, button, pill, note %}
+{% call panel("Các lần sniff · " ~ profile.name) %}
+<div class="panel-b" id="sniff-files-{{ profile.id }}">
+  {{ note("File chứa nguyên văn cookie, token và body của các request. Chỉ dùng trên máy phát triển.", "info") }}
+  {% if files %}
+  <div class="bulk-bar">
+    <span class="muted">{{ files | length }} file</span>
+    <span class="sp"></span>
+    {{ button("Xóa tất cả", "danger", "trash-2", attrs={"hx-post": "/sniff/%d/files/delete-all" % profile.id, "hx-target": "#panel-body", "hx-confirm": "Xóa tất cả file sniff của " ~ profile.name ~ "? Không khôi phục được.", "data-confirm-ok": "Xóa"}) }}
+  </div>
+  <table class="tbl" aria-label="Các lần sniff">
+    <thead><tr><th>Bắt đầu</th><th>Thời lượng</th><th>Request</th><th>Dung lượng</th><th>Người bắt đầu</th><th>Kết thúc</th><th class="act"></th></tr></thead>
+    <tbody>
+    {% for f in files %}
+    <tr data-sniff-file="{{ f.name }}">
+      <td>{{ f.started | dt }}<small class="sub">{{ f.name }}</small></td>
+      <td>{{ f.duration }}</td>
+      <td>{{ f.entries }}{% if f.dropped %}<small class="sub">bỏ {{ f.dropped }}</small>{% endif %}</td>
+      <td>{{ f.size | filesize }}</td>
+      <td>{{ f.started_by or "—" }}</td>
+      <td>{{ pill(f.reason_text, f.tone) }}</td>
+      <td class="act">
+        {% if f.recording %}
+        <span class="muted">Đang ghi</span>
+        {% else %}
+        <a class="ibtn" href="/sniff/{{ profile.id }}/files/{{ f.name }}" download aria-label="Tải {{ f.name }}" title="Tải {{ f.name }}">{{ icon("file-down") }}</a>
+        {{ icon_button("trash-2", "Xóa " ~ f.name, "danger", attrs={"hx-post": "/sniff/%d/files/%s/delete" % (profile.id, f.name), "hx-target": "#panel-body", "hx-confirm": "Xóa file " ~ f.name ~ "?", "data-confirm-ok": "Xóa"}) }}
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Chưa có file nào. Mở trình duyệt của profile, bấm "Bắt đầu Sniff", thao tác, rồi "Dừng Sniff".</p>
+  {% endif %}
+</div>
+{% endcall %}

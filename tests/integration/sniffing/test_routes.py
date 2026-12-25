@@ -15,14 +15,6 @@ from tests.support.browser import FakeLauncher
 HX = {"HX-Request": "true"}
 
 
-@pytest.fixture
-def ready(runtime_app: FastAPI, ip_url: str) -> FastAPI:
-    runtime_app.state.settings = runtime_app.state.settings.model_copy(
-        update={"proxy_check_url": f"{ip_url}/ip", "proxy_check_timeout": 3}
-    )
-    return runtime_app
-
-
 def open_running(web: TestClient, app: FastAPI, name: str = "Máy 1") -> int:
     pid = profile(app, name)
     web.post(f"/browser/{pid}/open", headers=HX)

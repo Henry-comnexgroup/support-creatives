@@ -31,6 +31,7 @@ MAX_NAME = 100
 MAX_NOTES = 500
 DeleteGuard = Callable[[int], str | None]
 _delete_guards: list[DeleteGuard] = []
+_after_delete: list[Callable[[int, Settings], None]] = []
 _counters_registered = False
 
 
@@ -110,6 +111,11 @@ def register_delete_guard(guard: DeleteGuard) -> Callable[[], None]:
     """browser-runtime says why a profile cannot go (or be regenerated): e.g. it is open."""
     _delete_guards.append(guard)
     return lambda: _delete_guards.remove(guard)
+
+
+def register_after_delete(callback: Callable[[int, Settings], None]) -> None:
+    """Another module cleans up what it keeps for a profile once the profile is deleted."""
+    _after_delete.append(callback)
 
 
 def blocked_reason(profile_id: int) -> str | None:
@@ -305,6 +311,12 @@ def delete_profile(db: Session, settings: Settings, profile: Profile) -> str | N
         return (
             "Đã xóa profile nhưng chưa xóa được thư mục dữ liệu của nó. Xóa thủ công trên máy chủ."
         )
+    finally:
+        for callback in _after_delete:
+            try:
+                callback(profile_id, settings)
+            except Exception:  # the profile is gone; a failed clean-up must not undo that
+                logger.exception("Clean-up after deleting profile %s failed", profile_id)
     return None
 
 

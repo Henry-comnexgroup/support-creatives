@@ -10,4 +10,7 @@
 {{ icon_button("circle-dot", "Bắt đầu Sniff " ~ p.name, attrs={"hx-post": "/sniff/%d/start" % p.id, "hx-target": "#sniff-cell-%d" % p.id, "hx-swap": "outerHTML"}) }}
 {% endif %}
 {% endif %}
+{% if can("sniffing.download") %}
+{{ icon_button("file-down", "Các lần sniff của " ~ p.name, attrs={"hx-get": "/sniff/%d/files" % p.id, "hx-target": "#panel-body"}) }}
+{% endif %}
 </span>

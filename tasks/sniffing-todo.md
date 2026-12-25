@@ -45,7 +45,7 @@ Plan: `tasks/sniffing-plan.md`. Spec: `SPEC-sniffing.md`. Gate: `bash var/gate.s
   - Files: `app/modules/sniffing/{routes,__init__}.py`, `templates/sniffing/*`, `tests/integration/sniffing/test_routes.py`
   - Dependencies: T4
 
-- [ ] **T6: Panel "Các lần sniff": tải, xóa, xóa tất cả, dọn khi xóa profile** (M)
+- [x] **T6: Panel "Các lần sniff": tải, xóa, xóa tất cả, dọn khi xóa profile** (M)
   - Acceptance: panel liệt kê (giờ, thời lượng, số request, dung lượng, người bắt đầu); tải với `attachment` + `no-store`; xóa
     từng file; "Xóa tất cả" có xác nhận; tên sai hoặc của profile khác trả 404; xóa profile thì thư mục `sniffs/{id}` mất; cần
     `sniffing.download`.
