@@ -76,11 +76,11 @@ commit mới thì rebase lại, giữ bản của profiles cho `tasks/*` và g�
 
 ### Phase 3: Hoàn tất
 
-- [ ] Task 8: e2e profiles, README, đưa lên bench
+- [x] Task 8: e2e profiles, README, đưa lên bench
 
 ### Checkpoint cuối
 
-- [ ] Đủ 9 tiêu chí trong `SPEC-profiles.md` → Success Criteria
+- [x] Đủ 9 tiêu chí trong `SPEC-profiles.md` → Success Criteria
 - [ ] Bạn soát bench rồi mới push và mở PR
 
 ## Risks and Mitigations
