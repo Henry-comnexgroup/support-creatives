@@ -1,6 +1,7 @@
 {#- One media file as a thumbnail tile: open it in the viewer, download it on hover.
-    entry: service.viewer_entry(item). fill: the viewer may make a missing thumbnail (media.upload). -#}
-{% macro media_thumb(entry, fill=False) -%}
+    entry: service.viewer_entry(item). fill: the viewer may make a missing thumbnail (media.upload).
+    caption: name and size on hover (the store grid). -#}
+{% macro media_thumb(entry, fill=False, caption=False) -%}
 <figure class="mt {{ entry.kind }} {{ entry.thumb_status }}" data-media-id="{{ entry.id }}" data-kind="{{ entry.kind }}" data-thumb-status="{{ entry.thumb_status }}" data-file-url="{{ entry.file_url }}"{% if fill and entry.thumb_status == "pending" %} data-fill{% endif %}>
   <button type="button" class="mt-open" data-media-open aria-label="Xem {{ entry.name }}">
     {% if entry.thumb_status == "ready" %}
@@ -13,6 +14,7 @@
     {% if entry.duration_label %}<span class="mt-dur">{{ entry.duration_label }}</span>{% endif %}
     {% endif %}
   </button>
+  {% if caption %}<figcaption class="mt-cap"><span>{{ entry.name }}</span><span>{{ entry.size_label }}</span></figcaption>{% endif %}
   <a class="mt-dl" href="{{ entry.download_url }}" download title="Tải về" aria-label="Tải về {{ entry.name }}">{{ icon("download") }}</a>
 </figure>
 {%- endmacro %}

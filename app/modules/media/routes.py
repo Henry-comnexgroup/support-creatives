@@ -1,4 +1,4 @@
-"""/media: uploads, thumbnails, originals and downloads (the store page comes with Task 7).
+"""/media: the store page, uploads, thumbnails, originals and downloads.
 
 Uploads are the raw request body (no multipart), streamed to disk; the file name and the source
 come in headers. Errors are JSON `{"error": "<Vietnamese message>"}` for the page's script.
@@ -8,7 +8,7 @@ from typing import Annotated
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -18,12 +18,16 @@ from app.modules.identity.models import User
 from app.modules.media import service
 from app.modules.media.models import MediaItem
 from app.modules.media.permissions import MEDIA_UPLOAD, MEDIA_VIEW
+from app.pagination import parse_page
+from app.web.render import render
 
 router = APIRouter(prefix="/media", include_in_schema=False)
 CanView = Annotated[User, Depends(require(MEDIA_VIEW))]
 CanUpload = Annotated[User, Depends(require(MEDIA_UPLOAD))]
 
 UPLOAD_SOURCES = ("upload", "paste")
+GRID_TARGET = "media-grid"
+KIND_OPTIONS = (("", "Tất cả"), ("image", "Ảnh"), ("video", "Video"))
 THUMB_MIME = {"webp": "image/webp", "jpeg": "image/jpeg"}
 # An original is shown as-is: never let the browser guess its type or run anything in it.
 ORIGINAL_HEADERS = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox"}
@@ -143,3 +147,31 @@ def download(media_id: int, request: Request, user: CanView, db: DbSession) -> F
     return FileResponse(
         path, media_type=item.mime, headers=ORIGINAL_HEADERS, filename=item.original_name
     )
+
+
+@router.get("", response_class=HTMLResponse)
+def store_page(
+    request: Request,
+    db: DbSession,
+    _user: CanView,
+    kind: str = "",
+    q: str = "",
+    page: str | None = None,
+) -> HTMLResponse:
+    filters = service.MediaFilter.parse(kind, q)
+    result = service.list_media(db, filters, parse_page(page))
+    context = {
+        "page": result,
+        "entries": [service.viewer_entry(item) for item in result.items],
+        "filters": filters,
+        "params": filters.params(),
+        "kind_options": KIND_OPTIONS,
+    }
+    if request.headers.get("hx-target") == GRID_TARGET:
+        return render(request, "media/_grid.html", **context)
+    return render(request, "media/media.html", stats=service.stats(db), **context)
+
+
+@router.get("/entries")
+def store_entries(db: DbSession, _user: CanView, kind: str = "", q: str = "") -> JSONResponse:
+    return JSONResponse(service.filtered_entries(db, service.MediaFilter.parse(kind, q)))

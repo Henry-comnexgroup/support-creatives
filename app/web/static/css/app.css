@@ -383,3 +383,20 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .mt:hover .mt-dl, .mt:focus-within .mt-dl { opacity: 1; }
 .mt-dl:hover { background: #fff; color: var(--ac); }
 @media (hover: none) { .mt-dl { opacity: 1; } }
+.mt-cap { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 1px; padding: 18px 10px 8px; background: linear-gradient(transparent, rgba(15, 23, 42, .72)); color: #fff; font-size: 12px; line-height: 1.35; opacity: 0; transition: opacity .14s ease; pointer-events: none; }
+.mt-cap span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.mt-cap span:last-child { color: rgba(255, 255, 255, .8); }
+.mt:hover .mt-cap, .mt:focus-within .mt-cap { opacity: 1; }
+.mt:has(.mt-cap) .mt-dur { bottom: auto; top: 8px; right: auto; left: 8px; }
+
+/* ---------------- media: the store page ---------------- */
+.media-note { display: flex; align-items: center; gap: 6px; margin: -6px 0 14px; color: var(--mu); font-size: 13px; }
+.media-note .ico { color: var(--fa); }
+.seg { display: inline-flex; padding: 2px; margin: 0; border: 1px solid var(--ln); border-radius: var(--r); background: var(--bg); }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span { display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: var(--r-sm); color: var(--t2); font-size: 13px; cursor: pointer; }
+.seg input:checked + span { background: #fff; color: var(--fg); font-weight: 500; box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+.seg input:focus-visible + span { box-shadow: var(--focus-ring); }
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.media-grid .mt { aspect-ratio: 1; }

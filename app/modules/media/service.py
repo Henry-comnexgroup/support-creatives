@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Any
 
-from sqlalchemy import select
+from sqlalchemy import Select, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -26,6 +26,7 @@ from app.modules.identity import clock
 from app.modules.media import storage
 from app.modules.media.models import SOURCES, MediaItem
 from app.modules.media.sniff import HEAD_BYTES, Detected, detect, previewable
+from app.pagination import Page, paginate
 from app.text import search_key
 from app.web.render import format_datetime
 
@@ -349,3 +350,65 @@ def thumb_file(settings: Settings, item: MediaItem) -> Path | None:
 def original_file(settings: Settings, item: MediaItem) -> Path | None:
     path = storage.original_path(settings.data_dir, item.sha256)
     return path if path.is_file() else None
+
+
+PER_PAGE = 60
+KIND_FILTERS = ("", "image", "video")
+
+
+@dataclass(frozen=True, slots=True)
+class MediaFilter:
+    kind: str = ""
+    q: str = ""
+
+    @classmethod
+    def parse(cls, kind: str = "", q: str = "") -> "MediaFilter":
+        return cls(kind if kind in KIND_FILTERS else "", q.strip()[:200])
+
+    def params(self) -> dict[str, str]:
+        return {key: value for key, value in (("kind", self.kind), ("q", self.q)) if value}
+
+    @property
+    def active(self) -> bool:
+        return bool(self.kind or self.q)
+
+
+def _filtered(filters: MediaFilter) -> Select[tuple[MediaItem]]:
+    stmt = select(MediaItem)
+    if filters.kind:
+        stmt = stmt.where(MediaItem.kind == filters.kind)
+    if filters.q:
+        stmt = stmt.where(MediaItem.name_key.contains(search_key(filters.q), autoescape=True))
+    return stmt.order_by(MediaItem.created_at.desc(), MediaItem.id.desc())
+
+
+def list_media(db: Session, filters: MediaFilter, page: int) -> Page:
+    """One page of the store, newest first (60 tiles)."""
+    return paginate(db, _filtered(filters), page, per_page=PER_PAGE)
+
+
+def filtered_entries(db: Session, filters: MediaFilter) -> list[dict[str, Any]]:
+    """Every file the filter finds, in the page's order: what the viewer walks through."""
+    return [viewer_entry(item) for item in db.scalars(_filtered(filters))]
+
+
+@dataclass(frozen=True, slots=True)
+class StoreStats:
+    count: int
+    size_bytes: int
+
+    @property
+    def label(self) -> str:
+        return f"{format_count(self.count)} tệp · {format_size(self.size_bytes)}"
+
+
+def stats(db: Session) -> StoreStats:
+    count, size = db.execute(
+        select(func.count(MediaItem.id), func.coalesce(func.sum(MediaItem.size_bytes), 0))
+    ).one()
+    return StoreStats(count, size)
+
+
+def format_count(value: int) -> str:
+    """1234 → "1.234" (Vietnamese thousands separator)."""
+    return f"{value:,}".replace(",", ".")

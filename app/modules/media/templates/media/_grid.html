@@ -1,0 +1,15 @@
+{% from "_macros.html" import pagination %}
+{% from "media/_macros.html" import media_thumb %}
+<p class="tbl-meta" data-total="{{ page.total }}">{{ page.total }} tệp</p>
+{% if entries %}
+<div class="media-grid" data-media-list data-entries-url="{{ url_with('/media/entries', params) }}">
+  {% for entry in entries %}
+  {{ media_thumb(entry, fill=can("media.upload"), caption=True) }}
+  {% endfor %}
+</div>
+{% elif filters.active %}
+<div class="empty-state">{{ icon("search") }}<div><b>Không có tệp nào khớp bộ lọc.</b><p>Thử bỏ bớt điều kiện lọc hoặc tìm tên khác.</p></div></div>
+{% else %}
+<div class="empty-state">{{ icon("image") }}<div><b>Kho chưa có tệp nào.</b><p>Ảnh và video gửi trong Chat sẽ nằm ở đây.</p></div></div>
+{% endif %}
+{{ pagination(page, "/media", params, target="#media-grid") }}

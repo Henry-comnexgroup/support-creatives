@@ -191,7 +191,7 @@ Phía trình duyệt (`static/js/media.js`):
 ```js
 const job = Media.upload(file, { source: "paste", onProgress: (sent, total) => {} });
 job.abort(); // hủy; server xóa tệp tạm
-const entry = await job.done; // viewer_entry; ảnh đại diện được tạo và gửi lên ngay sau đó
+const entry = await job.done; // viewer_entry, sau khi đã tạo và gửi ảnh đại diện (hoặc biết là không tạo được)
 
 Media.openViewer({ entries, startId, actions }); // entries: mảng viewer_entry hoặc URL trả mảng đó
 // actions (không bắt buộc): [{ label, icon, onClick(entry) }], hiện cạnh nút Tải về

@@ -204,10 +204,10 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Lọc Ảnh/Video, tìm không dấu ("ao" ra "Áo beige.mp4"), phân trang, thống kê "N tệp · X GB" đúng.
-- [ ] `/media/entries` cùng bộ lọc trả đúng thứ tự với trang.
-- [ ] Không có `media.view` → không có menu, 403; trang trống hiện đúng câu.
-- [ ] (Test trình duyệt) tệp `pending` nạp bằng `store_file` có ảnh đại diện sau khi mở trang.
+- [x] Lọc Ảnh/Video, tìm không dấu ("ao" ra "Áo beige.mp4"), phân trang, thống kê "N tệp · X GB" đúng.
+- [x] `/media/entries` cùng bộ lọc trả đúng thứ tự với trang.
+- [x] Không có `media.view` → không có menu, 403; trang trống hiện đúng câu.
+- [x] (Test trình duyệt) tệp `pending` nạp bằng `store_file` có ảnh đại diện sau khi mở trang.
 
 **Verification:** `uv run pytest tests/integration/media/test_page.py tests/browser/test_media_page.py`, gate xanh.
 

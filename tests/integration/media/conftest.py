@@ -4,6 +4,7 @@ import itertools
 from sqlalchemy.orm import Session
 
 from app.modules.media.models import MediaItem
+from app.text import search_key
 
 _counter = itertools.count(1)
 
@@ -19,7 +20,7 @@ def add_item(db: Session, name: str = "áo beige.jpg", **values: object) -> Medi
                 "format": "jpeg",
                 "mime": "image/jpeg",
                 "original_name": name,
-                "name_key": name.lower(),
+                "name_key": search_key(name),
                 "size_bytes": 1000 + n,
                 "source": "upload",
             }

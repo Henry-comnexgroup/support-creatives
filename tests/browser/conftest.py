@@ -4,6 +4,9 @@ The app runs in a thread on 127.0.0.1 with a port the OS picks, on a temporary d
 stops when the session ends: no Docker, no published port, nothing shared with the bench.
 Approved for the media + chat branch on 2026-12-25 (tasks/media-chat-plan.md, Open Questions 1).
 
+The database lives for the whole session and the store keeps one row per content, so each test
+uploads files no other test uses (see tests/fixtures/media).
+
 Without Chromium (`uv run playwright install chromium`), as in the Docker test image, every
 test here is skipped with that reason.
 """
