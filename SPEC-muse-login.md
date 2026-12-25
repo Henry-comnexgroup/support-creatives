@@ -98,7 +98,8 @@ Module tiếp quản code người dùng đã viết:
    1. tab mới và kiểm điều kiện, như bước 1–2 của đăng xuất;
    2. bấm `settings.settings`;
    3. chờ `settings.data_controls` hiện rồi bấm;
-   4. chờ `settings.reset_muse` hiện (lấy phần tử khớp đầu tiên), đọc chữ bên trong và bỏ khoảng trắng hai đầu. Cắt chữ "Reset"
+   4. chờ `settings.reset_muse` hiện (lấy phần tử khớp đầu tiên), đọc dòng đầu của chữ bên trong (phần tử có thể kèm dòng mô tả)
+      và bỏ khoảng trắng hai đầu. Cắt chữ "Reset"
       ở đầu rồi bỏ khoảng trắng, ra tên agent: "Reset Muse" → "Muse". Chữ không bắt đầu bằng "Reset", hoặc cắt xong không còn gì,
       thì báo `ActionFailed('Không đọc được tên agent từ "…"')` và không bấm;
    5. bấm `settings.reset_muse`;

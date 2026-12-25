@@ -14,7 +14,7 @@ from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeout
 
 from app.modules.muse_login import cookies as cookie_rules
-from app.modules.muse_login.errors import LoginFailed, MuseError, NotLoggedIn
+from app.modules.muse_login.errors import ActionFailed, LoginFailed, MuseError, NotLoggedIn
 
 MUSE_URL = "https://muse.ai"
 SESSION_PATH = "/api/session?vm_state=live"
@@ -26,6 +26,15 @@ LOGIN_CODES = (
     "login.password_confirm",
     "login.error_login",
 )
+LOGOUT_CODES = ("settings.settings", "logout.logout")
+RESET_CODES = (
+    "settings.settings",
+    "settings.data_controls",
+    "settings.reset_muse",
+    "settings.input_agent_name",
+    "settings.button_reset",
+)
+RESET_WORD = "Reset"
 
 # Asked from inside the tab, so the request goes through the browser's proxy with its cookies.
 # Playwright's own `context.request` would not: it cannot use a SOCKS5 proxy with a password.
@@ -57,6 +66,16 @@ class Target:
 class LoginPlan:
     target: Target
     password: str = field(repr=False)
+    xpaths: dict[str, str] = field(repr=False)
+    base_url: str = MUSE_URL
+    timing: Timing = Timing()
+
+
+@dataclass(frozen=True)
+class ActionPlan:
+    """A logout or a reset."""
+
+    target: Target
     xpaths: dict[str, str] = field(repr=False)
     base_url: str = MUSE_URL
     timing: Timing = Timing()
@@ -149,3 +168,99 @@ async def login(plan: LoginPlan, context: Any) -> list[cookie_rules.Cookie]:
         return cookie_rules.export(await context.cookies())
     except cookie_rules.CookieError as error:
         raise LoginFailed(str(error)) from None
+
+
+# ----- logout -----
+
+
+async def _session_ended(page: Any, timing: Timing) -> bool:
+    """Whether /api/session stops answering 200 within `timing.check`."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timing.check
+    while True:
+        status = await _status(page)
+        if status is not None and status != 200:
+            return True
+        if loop.time() >= deadline:
+            return False
+        await asyncio.sleep(timing.poll)
+
+
+async def logout(plan: ActionPlan, context: Any) -> None:
+    """Settings, then Log out (the user's steps, 2026-12-25), in a tab of its own."""
+    xpaths, timing = plan.xpaths, plan.timing
+    page = await context.new_page()  # leaves the person's own tab alone
+    try:
+        await page.goto(plan.base_url)
+        await require_session(page, plan.target, timing, ActionFailed)
+        await (await visible(page, xpaths, "settings.settings", timing, ActionFailed)).click()
+        await (await visible(page, xpaths, "logout.logout", timing, ActionFailed)).click()
+        if not await _session_ended(page, timing):
+            raise ActionFailed(f"Đã bấm Log out nhưng Muse vẫn đăng nhập sau {timing.check:g} giây")
+    finally:
+        await page.close()
+
+
+# ----- reset -----
+
+
+def agent_name_from(text: str) -> str:
+    """ "Reset Muse" -> "Muse": the element's first line without the word "Reset" in front."""
+    line = next((part.strip() for part in text.splitlines() if part.strip()), "")
+    if line.startswith(RESET_WORD) and (name := line[len(RESET_WORD) :].strip()):
+        return name
+    raise ActionFailed(f'Không đọc được tên agent từ "{text.strip()}"')
+
+
+async def _enabled_within(button: Any, timing: Timing) -> bool:
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timing.step
+    while not await button.is_enabled():
+        if loop.time() >= deadline:
+            return False
+        await asyncio.sleep(timing.poll)
+    return True
+
+
+async def _gone(page: Any, xpaths: dict[str, str], code: str, timing: Timing) -> bool:
+    try:
+        await _locator(page, xpaths, code).first.wait_for(
+            state="hidden", timeout=timing.check * 1000
+        )
+    except PlaywrightTimeout:
+        return False
+    return True
+
+
+async def reset(plan: ActionPlan, context: Any) -> str:
+    """Settings, Data controls, "Reset <agent>", type the agent's name, Reset (the user's steps,
+    2026-12-25), in a tab of its own. Returns the agent's name."""
+    xpaths, timing = plan.xpaths, plan.timing
+    page = await context.new_page()
+    try:
+        await page.goto(plan.base_url)
+        await require_session(page, plan.target, timing, ActionFailed)
+        await (await visible(page, xpaths, "settings.settings", timing, ActionFailed)).click()
+        await (await visible(page, xpaths, "settings.data_controls", timing, ActionFailed)).click()
+        row = await visible(page, xpaths, "settings.reset_muse", timing, ActionFailed)
+        name = agent_name_from(await row.inner_text())
+        await row.click()
+        name_input = await visible(page, xpaths, "settings.input_agent_name", timing, ActionFailed)
+        await name_input.fill(name)
+        # the code may also match the "Reset <agent>" button behind the dialog: the dialog's is last
+        button = await visible(
+            page, xpaths, "settings.button_reset", timing, ActionFailed, pick="last"
+        )
+        if not await _enabled_within(button, timing):
+            raise ActionFailed(
+                f"Nút Reset vẫn bị khóa sau {timing.step:g} giây; "
+                f'tên agent "{name}" có thể không khớp'
+            )
+        await button.click()
+        if not await _gone(page, xpaths, "settings.input_agent_name", timing):
+            raise ActionFailed(
+                f"Đã bấm Reset nhưng hộp xác nhận chưa đóng sau {timing.check:g} giây"
+            )
+        return name
+    finally:
+        await page.close()

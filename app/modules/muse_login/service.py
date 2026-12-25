@@ -8,7 +8,6 @@ never logged.
 
 import contextlib
 import logging
-import random
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -18,8 +17,6 @@ from functools import partial
 from typing import Any
 
 from fastapi import FastAPI
-from playwright.async_api import TimeoutError as PlaywrightTimeout
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.crypto import Cipher
@@ -42,9 +39,9 @@ from app.modules.muse_login.models import (
     MuseAccountRow,
 )
 from app.modules.profiles import service as profiles
-from app.modules.profiles.models import Profile, ProfileGmailAccount
+from app.modules.profiles.models import Profile
 from app.modules.proxies import service as proxies
-from app.modules.xpaths.service import get_xpath, get_xpaths
+from app.modules.xpaths.service import get_xpaths
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +49,8 @@ StageFn = Callable[[str], None]
 OPEN_TIMEOUT = 90  # seconds for the browser to be running
 CLOSE_TIMEOUT = 30  # seconds for a browser this module opened to be gone again
 LOGIN_TIMEOUT = 150  # seconds for the login action, queueing behind other actions included
+ACTION_TIMEOUT = 90  # seconds for a logout or reset action
+TIMING = actions.Timing()  # the waits inside the actions; tests shorten them
 GONE = "Gmail không còn"
 
 _locks: dict[int, threading.Lock] = {}
@@ -247,6 +246,7 @@ def _login_plan(db: Session, cipher: Cipher, account: MuseAccount) -> actions.Lo
         target=actions.Target(email=account.email, profile_name=account.profile_name),
         password=gmail_service.reveal(cipher, gmail).password,
         xpaths=get_xpaths(db, actions.LOGIN_CODES),
+        timing=TIMING,
     )
 
 
@@ -297,86 +297,146 @@ def ensure_cookies(
         return _log_in(app, account, plan)
 
 
-# ----- the first version (2026-12-25), still started by `browser_runtime._start_login` -----
-
-LOGIN_URL = "https://muse.ai/"
+# ----- logout and reset (functions for the automatic flow; nothing calls them in v1) -----
 
 
-def active_gmails_of_profile(db: Session, profile_id: int) -> list[GmailAccount]:
-    stmt = (
-        select(GmailAccount)
-        .join(ProfileGmailAccount, ProfileGmailAccount.gmail_account_id == GmailAccount.id)
-        .where(
-            ProfileGmailAccount.profile_id == profile_id,
-            GmailAccount.status == "active",
-        )
-        .order_by(GmailAccount.id)
+def _action_plan(db: Session, account: MuseAccount, codes: tuple[str, ...]) -> actions.ActionPlan:
+    return actions.ActionPlan(
+        target=actions.Target(email=account.email, profile_name=account.profile_name),
+        xpaths=get_xpaths(db, codes),
+        timing=TIMING,
     )
-    return list(db.scalars(stmt))
 
 
-def main(app: FastAPI, profile_id: int, url: str = LOGIN_URL) -> tuple[bool, str]:
-    """Log a random active Gmail of the profile in. The browser must be opening or running."""
-    # 1. Đọc dữ liệu (DB, XPath) TRƯỚC, ngoài luồng trình duyệt
+def _expire_if_live(app: FastAPI, gmail_id: int) -> None:
+    """The browser is not logged in, so cookies recorded as live cannot be."""
     with app.state.sessionmaker() as db:
-        input_email = get_xpath(db, "input.input")
-        button_continue = get_xpath(db, "login.button_continue")
-        use_password = get_xpath(db, "login.use_password")
-        input_password = get_xpath(db, "input.password")
-        password_confirm = get_xpath(db, "login.password_confirm")
-        error_login = get_xpath(db, "login.error_login")
-        accounts = active_gmails_of_profile(db, profile_id)
-        if not accounts:
-            raise ValueError("Profile chưa có Gmail đang dùng")
-        # chọn một lần: email và mật khẩu cùng một tài khoản (không dùng cho bảo mật)
-        account = random.choice(accounts)  # noqa: S311
-        email = account.email
-        password = gmail_service.reveal(app.state.cipher, account).password
+        row = _row(db, gmail_id)
+        if row is not None and row.state == "live":
+            mark_expired(db, gmail_id, "Trình duyệt của profile không còn đăng nhập Muse")
 
-    # 2. Chờ "Đang chạy" (chặn luồng này, không phải luồng của runtime)
-    runtime = browser.runtime_of(app)
-    runtime.wait_running(profile_id, timeout=90)
 
-    # 3. Việc trên trình duyệt: chỉ dùng await của Playwright
-    async def action(context: Any) -> tuple[bool, str]:
-        page = context.pages[-1] if context.pages else await context.new_page()
-        await page.goto(url)
+def _run_action(app: FastAPI, account: MuseAccount, action: Callable[[Any], Any]) -> Any:
+    try:
+        with _profile_open(app, account.profile_id) as runtime:
+            return runtime.submit_on(account.profile_id, action, timeout=ACTION_TIMEOUT).result()
+    except NotLoggedIn:
+        _expire_if_live(app, account.gmail_id)
+        raise
 
-        # Gắn gmail
-        await page.locator("xpath=" + input_email).fill(email)
-        await page.locator("xpath=" + button_continue).click()
 
-        # Gắn password
-        xpath_use_password = page.locator("xpath=" + use_password)
-        # chờ tối đa 5 giây, trả về ngay khi phần tử hiện
-        await xpath_use_password.wait_for(timeout=5000)
-        await xpath_use_password.click()
+def logout(app: FastAPI, gmail_id: int, on_stage: StageFn | None = None) -> None:
+    """Log the Gmail out of Muse on its profile's browser; its stored cookies are dropped.
 
-        await page.locator("xpath=" + input_password).fill(password)
-        xpath_password_confirm = page.locator("xpath=" + password_confirm)
-        # chờ tối đa 5 giây, trả về ngay khi phần tử hiện
-        await xpath_password_confirm.wait_for(timeout=5000)
-        await xpath_password_confirm.click()
+    Only when that browser is logged in. Errors: NotEligible, NotLoggedIn, ActionFailed,
+    XPathNotFound, LaunchError.
+    """
+    with _gmail_lock(gmail_id):
+        with app.state.sessionmaker() as db:
+            account = muse_account(db, app.state.cipher, gmail_id)
+            plan = _action_plan(db, account, actions.LOGOUT_CODES)
+        _stage(on_stage, f"Đang đăng xuất Muse của {account.email}")
+        _run_action(app, account, partial(actions.logout, plan))
+        with app.state.sessionmaker() as db:
+            _save(db, gmail_id, cookies="", cookies_at=None, state="none", state_message="")
+    logger.info("Muse logout of Gmail %s on profile %s: done", gmail_id, account.profile_id)
 
-        # Kiểm tra đăng nhập: chờ thông báo lỗi một lúc, không thấy thì coi là thành công
-        loi = page.locator("xpath=" + error_login)
+
+def reset_agent(app: FastAPI, gmail_id: int, on_stage: StageFn | None = None) -> str:
+    """Reset the Gmail's Muse agent on its profile's browser; returns the agent's name.
+
+    Only when that browser is logged in. Muse deletes the agent's data (no undo); the cookies stay.
+    Errors: NotEligible, NotLoggedIn, ActionFailed, XPathNotFound, LaunchError.
+    """
+    with _gmail_lock(gmail_id):
+        with app.state.sessionmaker() as db:
+            account = muse_account(db, app.state.cipher, gmail_id)
+            plan = _action_plan(db, account, actions.RESET_CODES)
+        _stage(on_stage, f"Đang reset agent Muse của {account.email}")
+        name = _run_action(app, account, partial(actions.reset, plan))
+    logger.info("Muse agent reset of Gmail %s on profile %s: done", gmail_id, account.profile_id)
+    return name
+
+
+# ----- in the background -----
+
+_running: set[int] = set()
+_running_guard = threading.Lock()
+
+
+def start_login(app: FastAPI, gmail_id: int) -> bool:
+    """`ensure_cookies` in its own thread; False when this Gmail is already logging in that way.
+
+    For the chat's Gmail picker: the outcome lands in the Gmail's state (live, or login_failed with
+    the reason). Never raises.
+    """
+    with _running_guard:
+        if gmail_id in _running:
+            return False
+        _running.add(gmail_id)
+
+    def run() -> None:
         try:
-            await loi.first.wait_for(state="visible", timeout=5000)
-        except PlaywrightTimeout:
-            return True, "Đăng nhập thành công"
-        return False, (await loi.first.inner_text()).strip()
+            ensure_cookies(app, gmail_id)
+        except Exception as error:  # recorded on the Gmail by ensure_cookies (but NotEligible)
+            logger.warning(
+                "Background Muse login of Gmail %s failed: %s", gmail_id, type(error).__name__
+            )
+        finally:
+            with _running_guard:
+                _running.discard(gmail_id)
 
-    return runtime.submit_on(profile_id, action, timeout=60).result()
+    threading.Thread(target=run, name=f"muse-login-{gmail_id}", daemon=True).start()
+    return True
+
+
+def login_running(gmail_id: int) -> bool:
+    with _running_guard:
+        return gmail_id in _running
+
+
+# ----- after a person opens a profile (browser_runtime._start_login) -----
+
+
+def _gmail_of_profile(db: Session, cipher: Cipher, profile_id: int) -> MuseAccount | None:
+    """The profile's Muse Gmail; None when the profile holds no Gmail at all."""
+    profile = profiles.get_profile(db, profile_id)
+    ids = profiles.profile_gmail_ids(profile) if profile is not None else []
+    if not ids:
+        return None
+    return muse_account(db, cipher, ids[0])  # NotEligible for two Gmail, no proxy...
+
+
+def _refresh(app: FastAPI, account: MuseAccount) -> None:
+    """On the browser the person opened: export fresh cookies, logging in first if needed."""
+    with _gmail_lock(account.gmail_id):
+        with app.state.sessionmaker() as db:
+            plan = _login_plan(db, app.state.cipher, account)
+        runtime = browser.runtime_of(app)
+        runtime.wait_running(account.profile_id, timeout=OPEN_TIMEOUT)
+        action = partial(actions.login, plan)
+        try:
+            cookies = runtime.submit_on(account.profile_id, action, timeout=LOGIN_TIMEOUT).result()
+        except LoginFailed as error:
+            _save_failed(app, account.gmail_id, str(error))
+            raise
+        _save_live(app, account.gmail_id, cookies)
 
 
 def run_after_open(app: FastAPI, profile_id: int) -> None:
-    """Entry point of the thread `open_profile` starts. Never raises; never logs the login."""
+    """The hook `browser_runtime` runs after a person opened a profile. Never raises; logs the
+    profile id and what happened only (no email, password or cookie)."""
     try:
-        ok, message = main(app, profile_id)
-    except ValueError as error:  # chưa có Gmail đang dùng: việc bình thường, không phải lỗi
-        logger.warning("Login of profile %s skipped: %s", profile_id, error)
-    except Exception:
-        logger.exception("Login of profile %s failed", profile_id)
+        with app.state.sessionmaker() as db:
+            account = _gmail_of_profile(db, app.state.cipher, profile_id)
+        if account is None:
+            return
+        _refresh(app, account)
+    except NotEligible:
+        logger.info("Muse login after opening profile %s skipped: not usable for Muse", profile_id)
+    except Exception as error:
+        logger.warning(
+            "Muse login after opening profile %s failed: %s", profile_id, type(error).__name__
+        )
     else:
-        log = logger.info if ok else logger.warning
-        log("Login of profile %s: %s", profile_id, message)
+        logger.info("Muse login after opening profile %s: live", profile_id)
