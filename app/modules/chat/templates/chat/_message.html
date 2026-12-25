@@ -11,9 +11,9 @@
     <div class="msg-files {{ 'one' if n == 1 else ('grid2' if n <= 4 else 'grid3') }}" title="{{ m.created_at | dt }}">
       {% for entry in item.files %}
       {% if n == 1 and entry.width and entry.height %}
-      <div class="msg-one" style="width: {{ [260, (280 * entry.width / entry.height) | round | int] | min }}px; aspect-ratio: {{ entry.width }} / {{ entry.height }}">{{ media_thumb(entry, fill=can("media.upload")) }}</div>
+      <div class="msg-one" style="width: {{ [260, (280 * entry.width / entry.height) | round | int] | min }}px; aspect-ratio: {{ entry.width }} / {{ entry.height }}">{{ media_thumb(entry, fill=can("media.upload"), reuse=can("media.upload")) }}</div>
       {% else %}
-      {{ media_thumb(entry, fill=can("media.upload")) }}
+      {{ media_thumb(entry, fill=can("media.upload"), reuse=can("media.upload")) }}
       {% endif %}
       {% endfor %}
     </div>

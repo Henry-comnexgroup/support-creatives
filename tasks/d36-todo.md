@@ -165,7 +165,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
     `tests/integration/muse_bridge/test_send.py`
   - Dependencies: T6
 
-- [ ] **T9: Nút "Dùng làm ảnh tham chiếu"** (S)
+- [x] **T9: Nút "Dùng làm ảnh tham chiếu"** (S): thêm test trình duyệt `tests/browser/test_chat_reuse.py`
   - Acceptance:
     - rê chuột lên ô ảnh trong một tin (gửi hay nhận) thì hiện nút "Dùng làm ảnh tham chiếu", cạnh nút Tải về. Ô video không có
       nút; người không có `media.upload` không thấy nút;

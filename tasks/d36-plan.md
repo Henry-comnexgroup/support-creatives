@@ -100,7 +100,7 @@ task phải qua gate (khoảng 10 phút) trước khi commit.
 - [x] T6: Gửi việc ảnh và nhận ảnh về thành tin bên trái; Gửi lại theo loại đang chọn (M)
 - [x] T7: Ghi chú "Không kèm ảnh tham chiếu" cho tin Video không có ảnh (XS)
 - [x] T8: L3 nhãn ngắn trong ô chọn; L4 câu hết lượt khi không còn Gmail nào (S)
-- [ ] T9: Nút "Dùng làm ảnh tham chiếu" trên ô ảnh của tin (S)
+- [x] T9: Nút "Dùng làm ảnh tham chiếu" trên ô ảnh của tin (S)
 - [ ] T10: MCP: `set_conversation_muse(kind)`, `generate_video` luôn là Video (S)
 
 ### Checkpoint 2: sau T4–T10
