@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.modules.chat.models import Conversation
 from app.modules.chat.service import create_conversation
 from app.modules.identity.models import User
-from tests.integration.chat.conftest import member
+from tests.integration.chat.conftest import add_conversation, member
 
 OpenClient = Callable[..., TestClient]
 
@@ -147,3 +147,19 @@ def test_other_pages_keep_their_layout(client: TestClient) -> None:
     html = client.get("/media").text
 
     assert '<div class="scroll">' in html and '<div class="pg">' in html
+
+
+def test_the_header_and_each_row_offer_to_delete(
+    app: FastAPI, db: Session, client_as: Callable[[User], TestClient]
+) -> None:
+    user, client = chat_client(app, client_as)
+    other = add_conversation(db, user, "Đơn khác")
+    current = add_conversation(db, user, "Đơn đang mở")
+
+    html = client.get(f"/chat/{current.id}").text
+
+    assert f'action="/chat/{current.id}/delete" data-confirm="Xóa hội thoại “Đơn đang mở”?' in html
+    assert f'<div class="chat-item" data-conversation-id="{other.id}">' in html
+    assert f'action="/chat/{other.id}/delete"' in html
+    assert f'name="current" value="{current.id}"' in html
+    assert f'<a href="/chat/{current.id}" aria-current="page">' in html

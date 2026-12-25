@@ -159,6 +159,17 @@
     composer.note.textContent = text || "";
   }
 
+  // The conversation was deleted (in another tab, D28): stop asking for news, keep what was typed.
+  let gone = false;
+  function conversationGone() {
+    gone = true;
+    if (!composer.note) return;
+    const link = document.createElement("a");
+    link.href = "/chat";
+    link.textContent = "Về Chat";
+    composer.note.replaceChildren("Hội thoại này đã bị xóa. ", link);
+  }
+
   // ---------- attachments ----------
   function chipFor(name) {
     const template = $("template[data-composer-chip]", composer.form);
@@ -299,7 +310,9 @@
         body,
         credentials: "same-origin",
       });
-      if (response.ok) {
+      if (response.status === 404) {
+        conversationGone();
+      } else if (response.ok) {
         appendMessages(await response.text());
         composer.field.value = "";
         clearFiles();
@@ -460,10 +473,14 @@
 
   async function poll() {
     const url = messagesUrl();
-    if (!url || polling || document.visibilityState !== "visible") return;
+    if (!url || gone || polling || document.visibilityState !== "visible") return;
     polling = true;
     try {
       const response = await fetch(`${url}?after=${lastMessageId()}`, { credentials: "same-origin" });
+      if (response.status === 404) {
+        conversationGone();
+        return;
+      }
       if (!response.ok) return;
       const html = await response.text();
       const stayDown = nearBottom();

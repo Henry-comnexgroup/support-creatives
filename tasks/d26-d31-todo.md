@@ -175,10 +175,10 @@ và vẫn là của người đó, không thì về `/chat`.
 
 **Acceptance criteria:**
 
-- [ ] Bấm thùng rác ở đầu khung → hộp xác nhận đúng câu; "Hủy" → không xóa; "Xóa" → về hội thoại mới nhất còn lại, có thông báo
+- [x] Bấm thùng rác ở đầu khung → hộp xác nhận đúng câu; "Hủy" → không xóa; "Xóa" → về hội thoại mới nhất còn lại, có thông báo
   nhanh, hội thoại biến mất khỏi cột. Xóa hội thoại cuối cùng → khung "Chưa có hội thoại nào".
-- [ ] Rê chuột lên một dòng khác ở cột → nút thùng rác hiện; xóa → ở nguyên hội thoại đang mở, cột cập nhật.
-- [ ] Hai tab cùng hội thoại: xóa ở tab 1 → tab 2 trong vòng một lần hỏi tin mới hiện "Hội thoại này đã bị xóa."
+- [x] Rê chuột lên một dòng khác ở cột → nút thùng rác hiện; xóa → ở nguyên hội thoại đang mở, cột cập nhật.
+- [x] Hai tab cùng hội thoại: xóa ở tab 1 → tab 2 trong vòng một lần hỏi tin mới hiện "Hội thoại này đã bị xóa."
 
 **Verification:** `uv run pytest tests/browser/test_chat_delete.py -m browser`; test render `tests/integration/chat/test_page.py` (có
 form xóa, `<a>` vẫn mang `data-conversation-id`); gate xanh.
@@ -192,7 +192,7 @@ form xóa, `<a>` vẫn mang `data-conversation-id`); gate xanh.
 
 ### Checkpoint 3: D28
 
-- [ ] Gate xanh, kể cả `tests/browser`
+- [x] Gate xanh, kể cả `tests/browser`
 
 ---
 
