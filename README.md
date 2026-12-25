@@ -276,7 +276,8 @@ trên màn hình ảo, không mở cổng ra máy, app gọi qua `http://tool-mu
 
 - **Cài:** đặt `SC_TOOL_MUSE_TOKEN` trong `.env` (`uv run python -m app.tools.genkeys` in một token), rồi
   `docker compose up -d --build`. Thiếu token thì `tool-muse` không chạy và trang chat ghi "Chưa cấu hình tool-muse".
-  Soát Chrome trong image: `docker compose exec tool-muse python -m tool_muse selfcheck`.
+  Soát Chrome trong image: `docker compose exec tool-muse xvfb-run -a python -m tool_muse selfcheck` (`exec` không có
+  màn hình X nên phải có `xvfb-run -a`). Mỗi Gmail đang chạy một video là một Chrome: đo trên bench khoảng 800 MiB RAM.
 - **Dùng:** trong một hội thoại, chọn **Gmail Muse** và **Khung** ở đầu khung chat (cần quyền `muse.use`, nhóm `member`
   có sẵn). Gmail chưa có cookie sống thì tự đăng nhập ngay. Gõ prompt, đính tối đa 9 ảnh JPG/PNG/WEBP, bấm Gửi. Dưới tin
   hiện tiến độ ("Đang đăng nhập Muse…", "Đã gửi tool-muse", "Đang render · 45%"); xong thì video 10 giây hiện bên trái và

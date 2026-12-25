@@ -70,8 +70,10 @@ def test_a_real_send_ends_with_a_video_or_a_shown_error(
         page,
         [own_copy(tmp_path, "photo.jpg", "nguoi.jpg"), own_copy(tmp_path, "bars.png", "ao.png")],
     )
+    # the composer does not send while a file is still uploading
+    expect(page.locator('.cf[data-state="done"]')).to_have_count(2, timeout=SLOW)
     page.locator("#composer textarea").fill(PROMPT)
-    page.locator("#composer textarea").press("Enter")
+    page.get_by_role("button", name="Gửi").click()
 
     sent = page.locator("#chat-messages .msg.out").last
     expect(sent).to_have_attribute("data-status", re.compile("sending|failed"), timeout=SLOW)

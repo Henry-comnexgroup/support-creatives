@@ -1,8 +1,9 @@
 """python -m tool_muse serve | selfcheck
 
 serve      bật bộ chạy nền và API (cần SC_TOOL_MUSE_TOKEN; xem SPEC-tool-muse.md, "Cấu hình").
-selfcheck  mở Chrome như một lô (cửa sổ thật, trên Xvfb trong image), vào about:blank, in phiên bản. Không vào muse.ai,
-           không cần nick hay token: soát image và máy có Chrome chạy được không.
+selfcheck  mở Chrome như một lô (cửa sổ thật đặt ngoài màn hình), vào about:blank, in phiên bản. Không vào muse.ai,
+           không cần nick hay token: soát image và máy có Chrome chạy được không. Trên Linux cần màn hình X; lệnh
+           docker compose exec không có, nên chạy `xvfb-run -a python -m tool_muse selfcheck`.
 """
 
 from __future__ import annotations
@@ -11,9 +12,18 @@ import os
 import sys
 
 USAGE = "Dùng: python -m tool_muse serve | selfcheck"
+NO_DISPLAY = "selfcheck cần màn hình X (lô mở cửa sổ thật như việc thật): chạy `xvfb-run -a python -m tool_muse selfcheck`"
+
+
+def needs_display() -> bool:
+    """Linux không có DISPLAY: Chrome cửa sổ thật không lên được (việc thật chạy dưới xvfb-run trong CMD của image)."""
+    return sys.platform.startswith("linux") and not os.environ.get("DISPLAY")
 
 
 def selfcheck() -> int:
+    if needs_display():
+        print(NO_DISPLAY, file=sys.stderr)
+        return 2
     from playwright.sync_api import sync_playwright
 
     from .engine.muse import MuseEngine
