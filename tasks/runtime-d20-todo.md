@@ -157,8 +157,8 @@ và đọc `title()`. Tắt profile.
 
 **Acceptance criteria:**
 
-- [ ] `Future.result()` trả đúng tiêu đề của trang tạm.
-- [ ] Tắt khi một `action` đang `goto` một trang treo → `ProfileClosed`; trình duyệt đóng sạch.
+- [x] `Future.result()` trả đúng tiêu đề của trang tạm.
+- [x] Tắt khi một `action` đang `goto` một trang treo → `ProfileClosed`; trình duyệt đóng sạch.
 
 **Verification:** lệnh Test Linux ở đầu file, `--network none`, xanh.
 

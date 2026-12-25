@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import os
 import threading
+import time
 from collections.abc import Awaitable, Callable, Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -15,6 +16,7 @@ import pytest
 from app.config import Settings
 from app.modules.browser_runtime.launcher import CamoucatLauncher, ContextHandle
 from app.modules.browser_runtime.options import camoucat_options
+from app.modules.browser_runtime.runtime import BrowserRuntime, PreparedOpen, ProfileClosed
 from app.modules.profiles import fingerprint
 from app.modules.proxies import checker
 from tests.support import proxies
@@ -329,3 +331,60 @@ def test_webcodecs_supports_h264_encoding(tmp_path: Path) -> None:
 
         run(scenario)
         assert answer.get("supported") is True, answer
+
+
+# ----- D20: submit_on with real Camoucat -----
+
+
+def _runtime_with_open_profile(tmp_path: Path) -> BrowserRuntime:
+    """A BrowserRuntime on its own thread, with profile 1 open on real Camoucat (no proxy)."""
+    options = camoucat_options(make_spec(tmp_path), proxies.GEOIP_KNOWN_IP, settings())
+
+    async def prepare() -> PreparedOpen:
+        return PreparedOpen(options=options, direct=True)
+
+    runtime = BrowserRuntime(CamoucatLauncher(), concurrency=1, timeout=120)
+    runtime.start()
+    assert runtime.submit_open(1, "linux-test", prepare) is True
+    runtime.wait_running(1, timeout=120)
+    return runtime
+
+
+def test_submit_on_reads_the_title_of_a_page_on_the_running_browser(tmp_path: Path) -> None:
+    with page_server() as (site, seen):
+        runtime = _runtime_with_open_profile(tmp_path)
+        try:
+
+            async def read_title(context: Any) -> str:
+                page = context.pages[-1] if context.pages else await context.new_page()
+                await page.goto(f"http://127.0.0.1:{site}/d20")
+                return await page.title()
+
+            assert runtime.submit_on(1, read_title, timeout=60).result(90) == "Trang thu"
+            assert "/d20" in seen
+        finally:
+            runtime.shutdown(timeout_each=10)
+
+
+def test_closing_while_an_action_waits_on_a_page_gives_profile_closed(tmp_path: Path) -> None:
+    with proxies.black_hole() as hole:
+        runtime = _runtime_with_open_profile(tmp_path)
+        try:
+            started = threading.Event()
+
+            async def hangs(context: Any) -> None:
+                started.set()
+                await context.pages[-1].goto(f"http://127.0.0.1:{hole}/", timeout=0)
+
+            future = runtime.submit_on(1, hangs, timeout=60)
+            assert started.wait(30)
+            assert runtime.submit_close(1) is True
+
+            with pytest.raises(ProfileClosed):
+                future.result(60)
+            deadline = time.monotonic() + 30
+            while runtime.status(1) is not None and time.monotonic() < deadline:
+                time.sleep(0.1)
+            assert runtime.status(1) is None
+        finally:
+            runtime.shutdown(timeout_each=10)

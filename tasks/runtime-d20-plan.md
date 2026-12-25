@@ -87,7 +87,7 @@ Một session làm tuần tự, không cần worker.
 
 - [x] Task 13: `Handle.context`, `FakeContext`/`FakePage`, `submit_on`, `ProfileNotRunning`/`ProfileClosed`
 - [x] Task 14: `wait_running`
-- [ ] Task 15: Test Linux: `submit_on` đọc tiêu đề trang tạm bằng Camoucat thật
+- [x] Task 15: Test Linux: `submit_on` đọc tiêu đề trang tạm bằng Camoucat thật
 
 ### Checkpoint B
 
