@@ -224,3 +224,15 @@ Gate (trước mỗi commit):
   - Verify: theo luật một bench; `docker compose logs tool-muse` không có `hatch_sess=`
   - Files: (không sửa code; lỗi thì sửa trên nhánh ticket rồi merge lại)
   - Dependencies: M6, B9, `muse-login` T10
+  - Kết quả 2026-12-25 (còn mở cổng S3):
+    - đạt: `app` và `tool-muse` `healthy`, `docker compose port tool-muse 8766` không ra cổng; `selfcheck` dưới
+      `xvfb-run -a` ra Chrome 159, `navigator.webdriver` false;
+    - đạt: Gmail #1 "sẵn sàng" trong bộ chọn; gửi prompt kèm 2 ảnh, sau khoảng 4 phút dưới tin hiện "đã hết lượt video
+      tuần này, dùng lại từ 01/01 23:03" (Muse: "weekly video generation limit"; ngày là ước tính bây giờ + 7 ngày như bản
+      gốc, vì Muse không ghi ngày). Lô đầu kết thúc chưa có câu trả lời, `tool-muse` xếp lại sau 30 giây, lô hai đọc ra hết lượt;
+    - đạt: log compose của `app` và `tool-muse`, `/data/logs/*.log`, `jobs.json` không có `hatch_sess`, token, `Bearer`,
+      mật khẩu proxy hay data URL; `tool-muse` khoảng 800 MiB khi chạy một Chrome;
+    - đạt: e2e `test_muse.py` + `test_chat.py` 5 passed (gồm lượt gửi thật với `SC_E2E_MUSE_GMAIL`);
+    - sửa trong lúc soát: `selfcheck` không có DISPLAY báo dùng `xvfb-run -a` (README, SPEC sửa lệnh); e2e gửi thật đợi ảnh
+      tải xong rồi bấm Gửi;
+    - mở: cổng S3 (video MP4 thật) cần một Gmail còn lượt.

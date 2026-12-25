@@ -180,7 +180,7 @@ tool_muse serve`. `engine/browser.py` vẫn tìm được Chrome trên Windows v
 ```
 docker compose up -d --build                     # ở D:\support-creatives (bench) hoặc trên server: bật app + tool-muse
 docker compose logs -f tool-muse
-docker compose exec tool-muse python -m tool_muse selfcheck   # mở Chrome trên Xvfb, vào about:blank, in phiên bản; không vào muse.ai
+docker compose exec tool-muse xvfb-run -a python -m tool_muse selfcheck   # mở Chrome trên Xvfb, vào about:blank, in phiên bản; không vào muse.ai (exec không có DISPLAY nên phải có xvfb-run -a)
 uv run --directory tools/tool-muse pytest       # chạy trong thư mục tool-muse, không đọc testpaths của repo gốc
 uv run --directory tools/tool-muse ruff check . ; uv run --directory tools/tool-muse ruff format --check .
 ```
