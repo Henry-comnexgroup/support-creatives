@@ -27,12 +27,12 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] `upgrade`/`downgrade` sạch; test "model khớp migration" xanh.
-- [ ] Trùng `name_key` hoặc `data_key` → `IntegrityError`; một Gmail gán cho hai profile → `IntegrityError`.
-- [ ] Xóa profile → các dòng `profile_gmail_accounts` mất theo (`CASCADE`); xóa proxy hoặc Gmail đang gán bằng SQL → bị chặn
+- [x] `upgrade`/`downgrade` sạch; test "model khớp migration" xanh.
+- [x] Trùng `name_key` hoặc `data_key` → `IntegrityError`; một Gmail gán cho hai profile → `IntegrityError`.
+- [x] Xóa profile → các dòng `profile_gmail_accounts` mất theo (`CASCADE`); xóa proxy hoặc Gmail đang gán bằng SQL → bị chặn
       (`RESTRICT`).
-- [ ] Sau khi khởi động, nhóm `member` có `profiles.view` và `profiles.manage`.
-- [ ] `proxies.service.usage_count` và `gmail_accounts.service.usage_count` đếm đúng số profile đang dùng.
+- [x] Sau khi khởi động, nhóm `member` có `profiles.view` và `profiles.manage`.
+- [x] `proxies.service.usage_count` và `gmail_accounts.service.usage_count` đếm đúng số profile đang dùng.
 
 **Verification:** `uv run pytest tests/integration/profiles/test_models.py`, gate xanh.
 
