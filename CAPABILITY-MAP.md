@@ -70,5 +70,5 @@ Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths`
 | `SPEC-proxies.md` | Đã duyệt 2026-12-24; code xong, PR #3 (`feat/proxies` → `feat/identity`) |
 | `SPEC-gmail-accounts.md` | Đã duyệt 2026-12-24; code xong, PR #4 (`feat/gmail-accounts` → `feat/proxies`, xếp chồng để migration nối tiếp `0003`) |
 | `SPEC-xpaths.md` | Đã duyệt 2026-12-25; code xong, PR #5 (`feat/xpaths` → `feat/gmail-accounts`, xếp chồng để migration nối tiếp `0004`) |
-| `SPEC-profiles.md` | Đã duyệt 2026-12-25; chờ duyệt plan (nhánh `feat/profiles`, xếp chồng lên `feat/xpaths` để migration nối tiếp `0005`) |
+| `SPEC-profiles.md` | Đã duyệt 2026-12-25; plan đã duyệt; code xong (8 task), đang ở bench chờ soát (nhánh `feat/profiles`, xếp chồng lên `feat/xpaths`, migration `0006`) |
 | `SPEC-browser-runtime.md` | Chưa viết |

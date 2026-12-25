@@ -233,7 +233,7 @@ bằng bàn phím, nếu cần), `tests/integration/profiles/test_edit.py`
 
 ### Checkpoint 2
 
-- [ ] Gate xanh, coverage ≥ 80%; test Linux xanh.
+- [x] Gate xanh, coverage ≥ 80%; test Linux xanh.
 
 ---
 
