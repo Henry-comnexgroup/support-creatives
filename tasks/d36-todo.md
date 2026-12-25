@@ -212,7 +212,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
     `SPEC-amend-d36.md`
   - Dependencies: T2–T10
 
-- [ ] **T12: Bench** (M)
+- [x] **T12: Bench** (M): 2026-12-26, kết quả ở cuối tệp
   - Acceptance:
     - lấy khóa bench. Đo `(Get-PSDrive D).Free`: dưới 3 GB thì dọn build cache của mình trước, vẫn thiếu thì hỏi người dùng;
     - ở `D:\support-creatives`: `git switch main`, `git merge --no-ff vu-diep/muse-image`. Đụng thì dừng, hỏi người dùng;
@@ -228,3 +228,38 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
   - Verify: e2e pass; ảnh chụp ba bước (ngoài repo); `tasks/d36-todo.md` ghi kết quả
   - Files: `tasks/d36-todo.md`
   - Dependencies: T11
+
+## Kết quả T12 trên bench (2026-12-26)
+
+- Khóa bench; merge `vu-diep/muse-image` vào `main` local thành `9c9b7de`, không xung đột. Ổ D còn 2,4 GB trước và sau build.
+  `docker compose up -d --build`: app và tool-muse healthy; DB ở `0015` (`muse_jobs` có `kind`, `result_media_id`); selfcheck
+  tool-muse OK.
+- e2e: 46 passed, 1 skipped (gửi Muse thật, cần `SC_E2E_MUSE_GMAIL`). Bench vẫn cần ghi đè `SC_E2E_ADMIN_PASSWORD` bằng
+  `SC_ADMIN_PASSWORD`.
+- Ba bước của người dùng ở hội thoại 9 (Gmail #6, khung 9:16):
+  1. **Loại = Ảnh**, "Tạo giúp tôi ảnh tham chiếu một phụ nữ có tuổi mặc áo lót". Bộ chọn ghi "… hết lượt video tuần tới 02/01
+     05:35; tạo ảnh vẫn được". Khoảng 55 giây sau có tin nhận "Ảnh Muse · 9:16 · <Gmail #6>"; kho có `muse-9-11.webp`, 1152×2048,
+     nguồn "nhận về".
+  2. **"Dùng làm ảnh tham chiếu"** trên ảnh đó: ô nhập có 1 tệp, không tải lên lại. **Loại = Video** rồi gửi câu bước 2: tin kèm
+     đúng ảnh đó, báo ngay "… đã hết lượt video tuần này, dùng lại từ 02/01 05:35. Không còn Gmail nào còn lượt: thêm Gmail
+     mới, hoặc đợi tới lúc đó rồi bấm Gửi lại." (cả hai Gmail đều hết lượt video).
+  3. Tải `D:\anh-test\test1.png` qua modal rồi gửi câu bước 2 (Video): tin kèm ảnh, báo cùng câu.
+- Ô chọn Gmail ở 1440 px hiện đủ "<email> · hết lượt tới 02/01" (L3).
+- Log app và tool-muse không có cookie, token hay data URL.
+
+Success Criteria:
+
+| # | Tiêu chí | Kết quả |
+|---|---|---|
+| 1 | Ô Loại, hội thoại cũ là Video, lưu sau khi tải lại | Đạt (e2e `test_the_kind_is_kept_per_conversation`) |
+| 2 | Ảnh về đúng khung, có trong `/media` | Đạt (bước 1) |
+| 3 | "Dùng làm ảnh tham chiếu", không tải lên lại | Đạt (bước 2, e2e, test trình duyệt) |
+| 4 | Video 10 giây từ ảnh đó | **Chưa kiểm**: không Gmail nào còn lượt video (E1) |
+| 5 | Video từ `test1.png` | **Chưa kiểm**: như trên |
+| 6 | Ghi chú tin Video không kèm ảnh | Đạt ở test tích hợp. Trên bench chưa thấy, vì tin bị chặn hết lượt trước khi gửi |
+| 7 | Câu hết lượt đúng loại, đúng giờ; nói khi không còn Gmail nào | Đạt (bước 2, 3) |
+| 8 | Ô chọn không cắt chữ ở 1440 px | Đạt |
+| 9 | Gate, e2e, log sạch | Đạt |
+
+**Còn mở:** tiêu chí 4 và 5 cần Gmail còn lượt video. Rủi ro: công cụ video của Muse có thể chặn ảnh kèm có người mặc đồ lót như
+công cụ ảnh đã chặn (spike S5). Nếu vậy, dưới tin sẽ hiện câu "Muse từ chối: bộ lọc an toàn…".

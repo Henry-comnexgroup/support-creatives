@@ -1,7 +1,7 @@
 # Spec: sửa đổi D36 — chat tạo ảnh tham chiếu bằng Muse, dùng lại ảnh đó để tạo video
 
 Trạng thái: **đã duyệt** ngày 2026-12-26. Người dùng trả lời "duyệt", tức nhận mọi đề xuất ở câu hỏi mở 1–6. Câu 7 (thêm Gmail
-còn lượt) là việc của người dùng, còn mở. **Code xong T1–T11** (2026-12-26), chờ soát trên bench (T12).
+còn lượt) là việc của người dùng, còn mở. **Code xong T1–T12** (2026-12-26), đã lên bench (`main` local `9c9b7de`). Tiêu chí 4 và 5 chưa kiểm được vì không còn Gmail nào còn lượt video (E1); xem `tasks/d36-todo.md`.
 
 Plan: `tasks/d36-plan.md`, task ở `tasks/d36-todo.md`. Nhánh `vu-diep/muse-image` cắt từ `vu-diep/mcp` (`92ff160`), migration
 `0015_muse_image`. Đây là ngoại lệ đã duyệt cho luật "cắt từ origin/main", vì code Muse và MCP chưa lên origin/main. PR đi sau PR
