@@ -212,9 +212,7 @@ def _others_left(db: Session, cipher: Cipher, gmail_id: int | None, kind: str) -
     return any(
         account.gmail_id != gmail_id
         and (
-            kind == MuseKind.IMAGE
-            or account.blocked_until is None
-            or account.blocked_until <= now
+            kind == MuseKind.IMAGE or account.blocked_until is None or account.blocked_until <= now
         )
         for account in usable
     )
