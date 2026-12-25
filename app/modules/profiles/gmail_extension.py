@@ -216,6 +216,26 @@ async def after_create(
     return await run_in_threadpool(make)
 
 
+def after_import(ctx: ExtContext, added_ids: list[int], values: FormValues) -> list[str]:
+    """A profile with a live proxy for each new account (the last check decides: no new check)."""
+    if not values.get("auto_profile_import"):
+        return []
+    generator = getattr(ctx.state, "fingerprint_generator", None)
+    with ctx.state.sessionmaker() as db:
+        result = autosetup.create_for_gmails(
+            db, ctx.state.settings, ctx.actor, added_ids, generator
+        )
+    line = f"Tạo {len(result.made)} profile"
+    if result.without_proxy:
+        line += f"; {result.without_proxy} profile chưa có proxy (hết proxy sống)"
+    lines = [line + "."]
+    if result.failed:
+        shown = "; ".join(f"{email}: {reason}" for _gmail_id, email, reason in result.failed[:5])
+        more = f" và {len(result.failed) - 5} Gmail khác" if len(result.failed) > 5 else ""
+        lines.append(f"Không tạo được profile cho {shown}{more}. {RETRY}")
+    return lines
+
+
 RETRY = "Bấm Tạo profile ở dòng của Gmail để thử lại."
 FAILED_PASTED = "Proxy {label} đang lỗi: {reason}. Profile vẫn dùng proxy này."
 FAILED_PROXY = (
@@ -237,6 +257,8 @@ EXTENSION = AccountExtension(
     form_template="profiles/_gmail_setup.html",
     prepare=prepare,
     after_create=after_create,
+    import_template="profiles/_gmail_import_option.html",
+    after_import=after_import,
 )
 
 _registered = False

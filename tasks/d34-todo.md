@@ -325,9 +325,9 @@ làm tiếp.
 
 **Acceptance criteria:**
 
-- [ ] 4 dòng mới + 1 dòng trùng, 2 proxy sống → 4 profile chia 2/2, dòng trùng không tạo profile; tắt ô → không profile.
-- [ ] 20 dòng, 5 proxy sống chưa ai dùng → mỗi proxy 4 profile (Success Criteria 5).
-- [ ] Thời gian 200 dòng đã đo và ghi vào `tasks/d34-plan.md`.
+- [x] 4 dòng mới + 1 dòng trùng, 2 proxy sống → 4 profile chia 2/2, dòng trùng không tạo profile; tắt ô → không profile.
+- [x] 20 dòng, 5 proxy sống chưa ai dùng → mỗi proxy 4 profile (Success Criteria 5).
+- [x] Thời gian 200 dòng đã đo và ghi vào `tasks/d34-plan.md`.
 
 **Verification:** `uv run pytest tests/integration/profiles/test_gmail_import.py -q`; số đo ghi trong plan; gate xanh.
 

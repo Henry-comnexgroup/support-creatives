@@ -111,7 +111,7 @@ Một PR từ nhánh này vào `origin/main` khi xong (push chỉ khi người d
 ### Phase 3: nhập danh sách và xóa
 
 - [x] Task 11: `gmail-accounts`: chỗ gắn của nhập danh sách (`added_ids`, ô tùy chọn, ghi chú kết quả)
-- [ ] Task 12: `profiles`: tự tạo profile khi nhập; đo thời gian 200 dòng
+- [x] Task 12: `profiles`: tự tạo profile khi nhập; đo thời gian 200 dòng
 - [ ] Task 13: `gmail-accounts`: chỗ gắn của xóa (`DeletePlan`), từng dòng và nhiều dòng
 - [ ] Task 14: `profiles`: xóa Gmail kèm profile riêng
 
@@ -155,6 +155,15 @@ commit. Không cần chia agent: tổng khoảng 14 task S–M.
 | Xóa kèm profile làm mất thư mục dữ liệu và cookie Muse | Med | Hộp xác nhận ghi tên profile; profile đang mở thì từ chối; chỉ xóa profile giữ đúng Gmail đó; e2e chỉ xóa Gmail `e2e-…` của nó |
 | Đổi `POST /gmail` sang async làm hỏng test cũ | Low | `TestClient` chạy route async như thường; test cũ chạy lại ở Task 7, không sửa kỳ vọng |
 
+## Số đo (Task 12, 2026-12-26)
+
+Sinh fingerprint Camoucat thật trên máy dev Windows (`fingerprint.generate("windows")` + `pack`): lần đầu 1,69 giây (nạp
+model), sau đó **181,6 ms mỗi profile**. Nhập 200 dòng có tự tạo profile mất khoảng 36 giây cho fingerprint, cộng ghi database
+và tạo thư mục: **quá ngưỡng 30 giây**. 5.000 dòng (giới hạn của ô dán) sẽ mất khoảng 15 phút trong một request. Task 12 chưa
+đặt giới hạn; chờ người dùng chọn cách xử lý (xem Open Questions).
+
 ## Open Questions
 
-Không có câu nào chặn plan. Một con số chờ đo: giới hạn profile tự tạo mỗi lượt nhập (Task 12), chỉ hỏi nếu đo ra chậm.
+1. **Nhập nhiều dòng chậm** (số đo ở trên). Chờ người dùng chọn: (a) giới hạn số profile tự tạo mỗi lượt nhập (đề xuất 100,
+   khoảng 20 giây), Gmail còn lại dùng "Tạo profile đã chọn"; (b) tạo profile chạy nền sau khi nhập, có thanh tiến độ như "Kiểm
+   tra tất cả" của trang Proxy; (c) để nguyên, chấp nhận chờ.
