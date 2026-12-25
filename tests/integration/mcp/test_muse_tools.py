@@ -62,6 +62,7 @@ def test_list_muse_gmails_shows_the_picker_states_without_secrets(
     assert by_id[gid]["label"] == "sẵn sàng" and by_id[gid]["resting"] is False
     assert by_id[resting]["resting"] is True
     assert by_id[resting]["label"].startswith("hết lượt tuần tới ")
+    assert listed["unusable"] == []
     assert "proxy" not in str(listed) and "hatch_sess" not in str(listed)
 
 

@@ -534,16 +534,3 @@ def taken_gmail_ids(db: Session, exclude_profile: int | None = None) -> frozense
     if exclude_profile is not None:
         stmt = stmt.where(ProfileGmailAccount.profile_id != exclude_profile)
     return frozenset(db.scalars(stmt))
-
-
-def profile_names_of_gmail(db: Session, account_ids: Iterable[int]) -> dict[int, str]:
-    """The name of the profile holding each account (accounts in no profile are left out)."""
-    wanted = list(account_ids)
-    if not wanted:
-        return {}
-    rows = db.execute(
-        select(ProfileGmailAccount.gmail_account_id, Profile.name)
-        .join(Profile, Profile.id == ProfileGmailAccount.profile_id)
-        .where(ProfileGmailAccount.gmail_account_id.in_(wanted))
-    )
-    return {account_id: name for account_id, name in rows}

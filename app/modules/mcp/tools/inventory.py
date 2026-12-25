@@ -66,8 +66,11 @@ def list_gmail_accounts(
     Không bao giờ có mật khẩu, khóa 2FA, mã dự phòng hay thông tin khôi phục."""
     filters = gmail_service.GmailFilter(q=query.strip(), status=status)
     found = gmail_service.list_accounts(env.session, filters, max(1, page))
-    names = profile_service.profile_names_of_gmail(env.session, [a.id for a in found.items])
-    items = [shapes.gmail(account, names.get(account.id)) for account in found.items]
+    holders = profile_service.gmail_profiles(env.session, [a.id for a in found.items])
+    items = [
+        shapes.gmail(account, holders[account.id].name if account.id in holders else None)
+        for account in found.items
+    ]
     return _paged(found, items, "accounts")
 
 

@@ -62,12 +62,14 @@ def list_muse_gmails(env: ToolEnv) -> dict[str, Any]:
     """Các Gmail dùng được để tạo video Muse, với trạng thái như bộ chọn trên /chat: "sẵn sàng",
     "chưa có cookie" (sẽ tự đăng nhập), "đang đăng nhập…", "hết lượt tuần tới 01/01 08:00"...
 
-    Nên chọn Gmail "sẵn sàng" và không đang hết lượt (resting: false). configured: false nghĩa là
-    app chưa nối tool-muse."""
-    choices = bridge_service.choices(env.session, env.app.state.cipher)
+    Nên chọn Gmail "sẵn sàng" và không đang hết lượt (resting: false). unusable: các Gmail đang
+    thuộc profile nhưng thiếu điều kiện, kèm lý do. configured: false nghĩa là app chưa nối
+    tool-muse."""
+    usable, unusable = bridge_service.options(env.session, env.app.state.cipher)
     return {
         "configured": bridge_service.configured(env.app),
-        "gmails": [shapes.muse_gmail(choice) for choice in choices],
+        "gmails": [shapes.muse_gmail(choice) for choice in usable],
+        "unusable": [{"gmail_id": item.gmail_id, "label": item.label} for item in unusable],
     }
 
 

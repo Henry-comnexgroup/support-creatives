@@ -334,8 +334,10 @@ Theo `SPEC-core.md` (pytest, TDD, gate xanh trước mỗi commit, coverage ≥ 
 - `list_gmail_accounts` có thêm `status_label`; `get_xpath` có thêm `updated_at`.
 - Câu lỗi của tool tới Claude có tiền tố của SDK: "Error executing tool <tên>: <câu tiếng Việt>".
 - Vé tải lên nhận `?type_id=` trên link; loại chỉ được gắn khi người dùng có `media.manage`, như ở `/media`.
-- Thêm hai hàm đọc nhỏ vào module khác: `profiles.service.profile_names_of_gmail` (tên profile giữ từng Gmail) và
-  `xpaths.service.find_by_code`.
+- Thêm một hàm đọc nhỏ vào module khác: `xpaths.service.find_by_code`. Tên profile giữ từng Gmail lấy từ
+  `profiles.service.gmail_profiles` có sẵn.
+- `list_muse_gmails` trả thêm `unusable` (Gmail đang thuộc profile nhưng thiếu điều kiện, kèm lý do), theo bộ chọn của
+  muse-bridge sau khi nhánh muse thêm phần này.
 - `identity` có ba chỗ gắn mới cho module khác: `register_bearer_path`, `register_public_prefix`
   (`middleware.py`), `register_account_section` (`routes_account.py`); `sessions.register_revoke_all_hook`; `main.py` có
   `app.state.lifespan_contexts`.
