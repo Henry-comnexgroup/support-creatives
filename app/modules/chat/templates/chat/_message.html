@@ -21,6 +21,7 @@
     <p class="msg-nofiles">{{ icon("lock") }} Không có quyền xem tệp</p>
     {% endif %}
     {% endif %}
+    {% if m.status == "sending" and m.delivery_note %}<p class="msg-note">{{ m.delivery_note }}</p>{% endif %}
     {% if m.status == "failed" %}<p class="msg-err">Gửi lỗi{% if m.error %}: {{ m.error }}{% endif %}</p>{% endif %}
   </div>
 </div>

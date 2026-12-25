@@ -158,7 +158,7 @@ def send_message(
         conversation_id=conversation.id,
         direction="out",
         body=text,
-        status="sending" if _handlers else "saved",
+        status="sending" if handles(db, conversation.id) else "saved",
         sender_user_id=user_id,
         created_at=now,
         media_links=[
@@ -292,6 +292,7 @@ def conversation_files(db: Session, user_id: int, conversation_id: int) -> list[
 
 DELIVERY_STATUSES = ("sending", "sent", "failed")
 MAX_ERROR = 500
+MAX_NOTE = 200
 
 
 @dataclass(frozen=True, slots=True)
@@ -306,22 +307,39 @@ class OutgoingMessage:
 
 
 OutgoingHandler = Callable[[OutgoingMessage], None]
-_handlers: list[OutgoingHandler] = []
+Applies = Callable[[Session, int], bool]  # (db, conversation_id) -> does the handler take it?
+_handlers: list[tuple[OutgoingHandler, Applies | None]] = []
 
 
-def register_outgoing_handler(handler: OutgoingHandler) -> Callable[[], None]:
-    """Call `handler` for every message saved from now on; returns a function that undoes it."""
-    _handlers.append(handler)
+def register_outgoing_handler(
+    handler: OutgoingHandler, applies: Applies | None = None
+) -> Callable[[], None]:
+    """Call `handler` for messages saved from now on; returns a function that undoes it.
+
+    `applies(db, conversation_id)` limits it to some conversations (muse-bridge C1: only the ones a
+    Gmail was picked for). Without it the handler takes every conversation, as before.
+    """
+    entry = (handler, applies)
+    _handlers.append(entry)
 
     def unregister() -> None:
-        if handler in _handlers:
-            _handlers.remove(handler)
+        if entry in _handlers:
+            _handlers.remove(entry)
 
     return unregister
 
 
 def outgoing_handlers() -> tuple[OutgoingHandler, ...]:
-    return tuple(_handlers)
+    return tuple(handler for handler, _applies in _handlers)
+
+
+def _applying(db: Session, conversation_id: int) -> list[OutgoingHandler]:
+    return [h for h, applies in _handlers if applies is None or applies(db, conversation_id)]
+
+
+def handles(db: Session, conversation_id: int) -> bool:
+    """True when a send/receive module takes this conversation's outgoing messages."""
+    return bool(_applying(db, conversation_id))
 
 
 def deliver(sessionmaker: Callable[[], Session], message_id: int) -> None:
@@ -344,7 +362,7 @@ def deliver(sessionmaker: Callable[[], Session], message_id: int) -> None:
             body=message.body,
             media=[items[link.media_id] for link in message.media_links if link.media_id in items],
         )
-        for handler in outgoing_handlers():
+        for handler in _applying(db, conversation.id):
             try:
                 handler(outgoing)
             except Exception as exc:
@@ -359,8 +377,13 @@ def set_delivery(
     status: str,
     error: str | None = None,
     external_id: str | None = None,
+    note: str | None = None,
 ) -> Message:
-    """Record how sending an outgoing message went (for the send/receive module)."""
+    """Record how sending an outgoing message went (for the send/receive module).
+
+    `note` is the short line shown under a message still "sending" (C2, at most 200 characters);
+    any other status clears it.
+    """
     if status not in DELIVERY_STATUSES:
         raise ValueError(f"Trạng thái gửi không hợp lệ: {status}")
     message = db.get(Message, message_id)
@@ -370,6 +393,7 @@ def set_delivery(
         raise ValueError("Chỉ đặt trạng thái gửi cho tin gửi đi.")
     message.status = status
     message.error = ((error or "")[:MAX_ERROR] or None) if status == "failed" else None
+    message.delivery_note = ((note or "")[:MAX_NOTE] or None) if status == "sending" else None
     if external_id is not None:
         message.external_id = external_id
     db.commit()
