@@ -15,6 +15,7 @@ from app.modules.chat.timeline import list_time
 from app.modules.identity import clock
 from app.modules.identity.deps import require
 from app.modules.identity.models import User
+from app.modules.media.permissions import MEDIA_UPLOAD
 from app.web.render import render
 
 router = APIRouter(prefix="/chat", include_in_schema=False)
@@ -113,11 +114,18 @@ def rename(
 
 @router.post("/{conversation_id}/messages", response_class=HTMLResponse)
 def send(
-    request: Request, conversation_id: int, db: DbSession, user: CanChat, body: FormStr = ""
+    request: Request,
+    conversation_id: int,
+    db: DbSession,
+    user: CanChat,
+    body: FormStr = "",
+    media_ids: Annotated[list[int] | None, Form()] = None,
 ) -> Response:
     _owned(db, user, conversation_id)
+    if media_ids and MEDIA_UPLOAD not in getattr(request.state, "permissions", frozenset()):
+        raise HTTPException(status_code=403, detail="Bạn không có quyền gửi ảnh, video.")
     try:
-        message = service.send_message(db, user.id, conversation_id, body)
+        message = service.send_message(db, user.id, conversation_id, body, media_ids or [])
     except service.MessageError as error:
         return JSONResponse({"error": str(error)}, status_code=422)
     items = service.timeline(db, [message], service.previous_time(db, message))

@@ -115,12 +115,16 @@
 
   // ---------- composer ----------
   const MAX_ROWS = 8;
+  const MAX_FILES = 10;
   const composer = {
     form: null,
     field: null,
     sendButton: null,
     note: null,
+    wait: null,
+    filesBox: null,
     sending: false,
+    files: [], // { el, state: "uploading" | "done" | "error", entry, job, objectUrl, name }
   };
 
   // Grow with the text up to MAX_ROWS lines, then scroll inside.
@@ -134,16 +138,144 @@
     field.style.overflowY = field.scrollHeight > max ? "auto" : "hidden";
   }
 
+  const count = (state) => composer.files.filter((file) => file.state === state).length;
+
   function canSend() {
-    return !composer.sending && composer.field.value.trim().length > 0;
+    if (composer.sending || count("uploading") || count("error")) return false;
+    return composer.field.value.trim().length > 0 || count("done") > 0;
   }
 
   function updateSendButton() {
     composer.sendButton.disabled = !canSend();
+    const uploading = count("uploading");
+    if (composer.wait) {
+      composer.wait.hidden = uploading === 0;
+      composer.wait.textContent = uploading ? `Đang tải ${uploading} tệp…` : "";
+    }
+    composer.filesBox.hidden = composer.files.length === 0;
   }
 
   function say(text) {
     composer.note.textContent = text || "";
+  }
+
+  // ---------- attachments ----------
+  function chipFor(name) {
+    const template = $("template[data-composer-chip]", composer.form);
+    const el = template.content.firstElementChild.cloneNode(true);
+    el.title = name;
+    composer.filesBox.append(el);
+    return el;
+  }
+
+  function showPicture(file, src, isVideo) {
+    const pic = $(".cf-pic", file.el);
+    const img = document.createElement("img");
+    img.alt = "";
+    img.src = src;
+    pic.replaceChildren(img);
+    $(".cf-play", file.el).hidden = !isVideo;
+  }
+
+  function markDone(file, entry) {
+    file.state = "done";
+    file.entry = entry;
+    file.el.dataset.state = "done";
+    file.el.dataset.mediaId = entry.id;
+    if (entry.thumb_status === "ready") showPicture(file, entry.thumb_url, entry.kind === "video");
+    else if (entry.kind === "video") $(".cf-play", file.el).hidden = false;
+    if (file.objectUrl && entry.thumb_status === "ready") {
+      URL.revokeObjectURL(file.objectUrl);
+      file.objectUrl = null;
+    }
+  }
+
+  function markError(file, message) {
+    file.state = "error";
+    file.el.dataset.state = "error";
+    file.el.title = `${file.name}: ${message}`;
+    say(`${file.name}: ${message}`);
+  }
+
+  function removeFile(file) {
+    if (file.state === "uploading" && file.job) file.job.abort();
+    if (file.objectUrl) URL.revokeObjectURL(file.objectUrl);
+    file.el.remove();
+    composer.files = composer.files.filter((other) => other !== file);
+    updateSendButton();
+  }
+
+  function addFiles(list, source) {
+    const refused = [];
+    let skipped = 0;
+    for (const raw of list) {
+      if (!window.Media.isMediaFile(raw)) {
+        refused.push(raw.name || "tệp dán");
+        continue;
+      }
+      if (composer.files.length >= MAX_FILES) {
+        skipped += 1;
+        continue;
+      }
+      const file = { state: "uploading", name: raw.name || "ảnh dán", entry: null, objectUrl: null };
+      file.el = chipFor(file.name);
+      if (raw.type.startsWith("image/")) {
+        file.objectUrl = URL.createObjectURL(raw);
+        showPicture(file, file.objectUrl, false);
+      } else {
+        const pic = $(".cf-pic", file.el);
+        pic.replaceChildren(document.createElement("span"));
+        pic.firstChild.className = "cf-video";
+      }
+      const bar = $(".cf-bar > span", file.el);
+      file.job = window.Media.upload(raw, {
+        source,
+        onProgress: (sent, total) => {
+          bar.style.width = `${Math.round((sent / total) * 100)}%`;
+        },
+      });
+      composer.files.push(file);
+      file.job.done.then(
+        (entry) => {
+          if (composer.files.includes(file)) markDone(file, entry);
+          updateSendButton();
+        },
+        (error) => {
+          if (!error.aborted && composer.files.includes(file)) markError(file, error.message);
+          updateSendButton();
+        },
+      );
+    }
+    const notes = [];
+    if (refused.length) notes.push(`Chỉ nhận ảnh và video: ${refused.join(", ")}`);
+    if (skipped) notes.push(`Mỗi tin tối đa ${MAX_FILES} tệp`);
+    if (notes.length) say(notes.join(". "));
+    updateSendButton();
+  }
+
+  // A file already in the store (from the viewer): attached at once, nothing to upload.
+  function addEntry(entry) {
+    if (!composer.form || !composer.form.hasAttribute("data-can-upload")) return false;
+    if (composer.files.some((file) => file.entry && file.entry.id === entry.id)) return true;
+    if (composer.files.length >= MAX_FILES) {
+      say(`Mỗi tin tối đa ${MAX_FILES} tệp`);
+      return false;
+    }
+    const file = { state: "done", name: entry.name, entry, objectUrl: null, job: null };
+    file.el = chipFor(entry.name);
+    composer.files.push(file);
+    markDone(file, entry);
+    updateSendButton();
+    composer.field.focus();
+    return true;
+  }
+
+  function clearFiles() {
+    for (const file of composer.files) {
+      if (file.objectUrl) URL.revokeObjectURL(file.objectUrl);
+      file.el.remove();
+    }
+    composer.files = [];
   }
 
   async function send() {
@@ -152,6 +284,7 @@
     updateSendButton();
     say("");
     const body = new URLSearchParams({ body: composer.field.value });
+    for (const file of composer.files) body.append("media_ids", String(file.entry.id));
     try {
       const response = await fetch(composer.form.action, {
         method: "POST",
@@ -165,6 +298,7 @@
       if (response.ok) {
         appendMessages(await response.text());
         composer.field.value = "";
+        clearFiles();
         autosize();
         scrollToEnd();
         refreshConversations();
@@ -186,6 +320,33 @@
     }
   }
 
+  function setUpDrop(form) {
+    const area = $(".chat-main");
+    if (!area || !form.hasAttribute("data-can-upload")) return;
+    let depth = 0;
+    const carriesFiles = (event) => [...(event.dataTransfer?.types || [])].includes("Files");
+    area.addEventListener("dragenter", (event) => {
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
+      depth += 1;
+      area.classList.add("dropping");
+    });
+    area.addEventListener("dragover", (event) => {
+      if (carriesFiles(event)) event.preventDefault();
+    });
+    area.addEventListener("dragleave", () => {
+      depth = Math.max(0, depth - 1);
+      if (!depth) area.classList.remove("dropping");
+    });
+    area.addEventListener("drop", (event) => {
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
+      depth = 0;
+      area.classList.remove("dropping");
+      addFiles(event.dataTransfer.files, "upload");
+    });
+  }
+
   function setUpComposer() {
     const form = $("#composer");
     if (!form) return;
@@ -193,6 +354,8 @@
     composer.field = $("textarea[name=body]", form);
     composer.sendButton = $(".composer-send", form);
     composer.note = $(".composer-note", form);
+    composer.wait = $("[data-composer-wait]", form);
+    composer.filesBox = $("[data-composer-files]", form);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       send();
@@ -208,10 +371,33 @@
         send();
       }
     });
+    const input = $("[data-composer-input]", form);
+    if (input) {
+      $("[data-composer-add]", form).addEventListener("click", () => input.click());
+      input.addEventListener("change", () => {
+        addFiles(input.files, "upload");
+        input.value = "";
+      });
+      composer.field.addEventListener("paste", (event) => {
+        const files = event.clipboardData ? [...event.clipboardData.files] : [];
+        if (!files.length) return;
+        if (!event.clipboardData.types.includes("text/plain")) event.preventDefault();
+        addFiles(files, "paste");
+      });
+    }
+    form.addEventListener("click", (event) => {
+      const remove = event.target.closest("[data-composer-remove]");
+      if (!remove) return;
+      const file = composer.files.find((other) => other.el === remove.closest(".cf"));
+      if (file) removeFile(file);
+    });
+    setUpDrop(form);
     autosize();
     updateSendButton();
     scrollToEnd();
   }
+
+  window.Chat = { addEntry };
 
   document.addEventListener("DOMContentLoaded", setUpComposer);
 

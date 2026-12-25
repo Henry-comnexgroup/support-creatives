@@ -503,3 +503,24 @@ body.mv-open { overflow: hidden; }
 .chat-new { position: sticky; bottom: 12px; display: flex; align-items: center; gap: 6px; margin: 0 auto; padding: 6px 14px; border: 1px solid var(--ln); border-radius: 999px; background: #fff; color: var(--ac2); font-size: 13px; font-weight: 500; box-shadow: var(--pop); cursor: pointer; }
 .chat-new[hidden] { display: none; }
 .chat-col.loading-older::before { content: "Đang tải tin cũ…"; display: block; padding: 4px 0 12px; color: var(--fa); font-size: 12px; text-align: center; }
+.composer-files { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 6px 8px; }
+.composer-files[hidden] { display: none; }
+.cf { position: relative; width: 64px; height: 64px; border: 1px solid var(--ln); border-radius: 12px; overflow: hidden; background: var(--ln2); }
+.cf-pic { display: grid; place-items: center; width: 100%; height: 100%; color: var(--fa); }
+.cf-pic img { width: 100%; height: 100%; object-fit: cover; }
+.cf-video { width: 100%; height: 100%; background: linear-gradient(135deg, #CBD5E1, #94A3B8); }
+.cf-play { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(15, 23, 42, .5); color: #fff; transform: translate(-50%, -50%); pointer-events: none; }
+.cf-play .ico { width: 12px; height: 12px; margin-left: 1px; fill: currentColor; }
+.cf-play[hidden] { display: none; }
+.cf-bar { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .7); overflow: hidden; }
+.cf-bar > span { display: block; width: 0; height: 100%; background: var(--ac); transition: width .2s ease; }
+.cf[data-state="done"] .cf-bar { display: none; }
+.cf[data-state="uploading"] .cf-pic { opacity: .7; }
+.cf[data-state="error"] { border: 2px solid var(--rd); }
+.cf[data-state="error"] .cf-bar { display: none; }
+.cf-x { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; width: 20px; height: 20px; border: 0; border-radius: 50%; background: rgba(15, 23, 42, .62); color: #fff; cursor: pointer; }
+.cf-x .ico { width: 12px; height: 12px; }
+.composer-wait { align-self: center; flex-shrink: 0; color: var(--mu); font-size: 12.5px; white-space: nowrap; }
+.composer-wait[hidden] { display: none; }
+.chat-main.dropping { position: relative; }
+.chat-main.dropping::after { content: "Thả ảnh hoặc video vào đây"; position: absolute; inset: 12px; z-index: 5; display: grid; place-items: center; border: 2px dashed var(--ac); border-radius: 18px; background: rgba(239, 244, 255, .88); color: var(--ac2); font-size: 15px; font-weight: 600; pointer-events: none; }

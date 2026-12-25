@@ -2,6 +2,7 @@
 a conversation is only ever seen by its owner (SPEC-chat, assumption 1).
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -10,11 +11,12 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.modules.chat.models import Conversation, Message
+from app.modules.chat.models import MAX_FILES, Conversation, Message, MessageMedia
 from app.modules.chat.naming import normalize_title, system_title, title_key
 from app.modules.chat.timeline import preview, separator_label
 from app.modules.identity import clock
 from app.modules.media import service as media_service
+from app.modules.media.models import MediaItem
 from app.modules.media.service import format_count
 
 CREATE_ATTEMPTS = 5
@@ -114,11 +116,25 @@ def _clean_body(body: str) -> str:
     return (body or "").replace("\r\n", "\n").replace("\r", "\n").strip()
 
 
-def send_message(db: Session, user_id: int, conversation_id: int, body: str) -> Message:
+def _files(db: Session, media_ids: Sequence[int]) -> list[MediaItem]:
+    """The files to attach, in the order given, each once; at most MAX_FILES, all in the store."""
+    wanted = list(dict.fromkeys(media_ids))
+    if len(wanted) > MAX_FILES:
+        raise MessageError(f"Mỗi tin tối đa {MAX_FILES} tệp.")
+    found = media_service.get_items(db, wanted)
+    if len(found) != len(wanted):
+        raise MessageError("Có tệp không còn trong kho media.")
+    return [found[media_id] for media_id in wanted]
+
+
+def send_message(
+    db: Session, user_id: int, conversation_id: int, body: str, media_ids: Sequence[int] = ()
+) -> Message:
     """Save the caller's message in their conversation (status "saved": nothing is sent out yet)."""
     conversation = owned_conversation(db, user_id, conversation_id)
     text = _clean_body(body)
-    if not text:
+    files = _files(db, media_ids)
+    if not text and not files:
         raise MessageError("Tin nhắn trống: hãy gõ chữ hoặc đính kèm ảnh, video.")
     if len(text) > MAX_BODY:
         raise MessageError(f"Tin nhắn tối đa {format_count(MAX_BODY)} ký tự.")
@@ -130,10 +146,13 @@ def send_message(db: Session, user_id: int, conversation_id: int, body: str) -> 
         status="saved",
         sender_user_id=user_id,
         created_at=now,
+        media_links=[
+            MessageMedia(position=position, media_id=item.id) for position, item in enumerate(files)
+        ],
     )
     db.add(message)
     conversation.last_message_at = now
-    conversation.last_preview = preview(text, [])
+    conversation.last_preview = preview(text, [item.kind for item in files])
     db.commit()
     return message
 

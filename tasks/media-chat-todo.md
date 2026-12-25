@@ -368,7 +368,7 @@ tests/browser/test_chat_send.py`, gate xanh.
 
 ### Checkpoint 3: chat chữ
 
-- [ ] Gate xanh; image test Linux xanh.
+- [x] Gate xanh; image test Linux xanh.
 
 ---
 
@@ -389,11 +389,11 @@ tests/browser/test_chat_send.py`, gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] Gửi chữ + 3 tệp → `chat_message_media` đúng thứ tự; tệp đã có trong tin cũ gửi lại được; 11 tệp, mã tệp không có → 422;
+- [x] Gửi chữ + 3 tệp → `chat_message_media` đúng thứ tự; tệp đã có trong tin cũ gửi lại được; 11 tệp, mã tệp không có → 422;
       có tệp mà thiếu `media.upload` → 403.
-- [ ] (Test trình duyệt) chọn 2 ảnh + 1 video → 3 ô có tiến trình rồi ảnh đại diện; dán một ảnh → ô thứ 4; chọn tệp PDF → câu
+- [x] (Test trình duyệt) chọn 2 ảnh + 1 video → 3 ô có tiến trình rồi ảnh đại diện; dán một ảnh → ô thứ 4; chọn tệp PDF → câu
       báo đúng, không có ô; chọn 11 tệp → 10 ô và câu báo; Gửi khóa khi đang tải.
-- [ ] (Test trình duyệt) bỏ một ô khi đang tải → yêu cầu bị hủy, không còn ô.
+- [x] (Test trình duyệt) bỏ một ô khi đang tải → yêu cầu bị hủy, không còn ô.
 
 **Verification:** `uv run pytest tests/integration/chat/test_attachments.py tests/browser/test_chat_attach.py`, gate xanh.
 

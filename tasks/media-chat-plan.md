@@ -103,11 +103,11 @@ vì `origin/main` chưa có `core`/`identity` và migration phải nối sau `00
 
 ### Checkpoint 3: chat chữ
 
-- [ ] Gate xanh; tạo, đổi tên (cả trùng tên), gửi, cuộn, tin mới (thêm bằng `add_incoming` trong test) chạy đúng
+- [x] Gate xanh; tạo, đổi tên (cả trùng tên), gửi, cuộn, tin mới (thêm bằng `add_incoming` trong test) chạy đúng
 
 ### Phase 4: Chat, ảnh và video
 
-- [ ] Task 13: Ô nhập đính kèm: "+", dán, kéo thả, chặn loại và quá 10 tệp, ô xem trước có tiến trình/hủy/lỗi; gửi kèm tệp
+- [x] Task 13: Ô nhập đính kèm: "+", dán, kéo thả, chặn loại và quá 10 tệp, ô xem trước có tiến trình/hủy/lỗi; gửi kèm tệp
 - [ ] Task 14: Lưới tệp trong bong bóng, nút Tải về khi rê chuột, trình chiếu theo hội thoại, nút "Đưa vào tin nhắn"
 
 ### Checkpoint 4: chat có ảnh/video
