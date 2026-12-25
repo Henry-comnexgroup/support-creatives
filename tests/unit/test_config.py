@@ -95,3 +95,32 @@ def test_check_reports_problems_and_exit_code(capsys: pytest.CaptureFixture[str]
     err = capsys.readouterr().err
     assert err.startswith("Cấu hình sai: SC_SECRET_KEY")
     assert "Value error" not in err
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "browser_min_free_mb",
+        "browser_min_free_disk_mb",
+        "browser_min_free_shm_mb",
+        "browser_launch_concurrency",
+        "browser_launch_timeout",
+    ],
+)
+@pytest.mark.parametrize("value", [-1, 0])
+def test_browser_numbers_must_be_positive_and_name_the_variable(name: str, value: int) -> None:
+    with pytest.raises(ValidationError) as error:
+        make(env="test", **{name: value})
+
+    assert f"SC_{name.upper()}" in str(error.value)
+
+
+def test_browser_defaults() -> None:
+    settings = make(env="test")
+
+    assert settings.browser_headed is False
+    assert settings.browser_min_free_mb == 1024
+    assert settings.browser_min_free_disk_mb == 1024
+    assert settings.browser_min_free_shm_mb == 256
+    assert settings.browser_launch_concurrency == 3
+    assert settings.browser_launch_timeout == 60

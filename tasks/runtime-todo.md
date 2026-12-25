@@ -32,10 +32,10 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Đọc đúng `MemAvailable` từ file mẫu; cgroup `max` thì bỏ qua; cgroup có số thì lấy số nhỏ hơn.
-- [ ] Mỗi loại thiếu có câu riêng nêu số còn và số cần (MB, làm tròn).
-- [ ] Đủ cả ba → `None`.
-- [ ] `member` có `browser.run` sau khi khởi động; biến môi trường sai (số âm) → app dừng, nêu tên biến.
+- [x] Đọc đúng `MemAvailable` từ file mẫu; cgroup `max` thì bỏ qua; cgroup có số thì lấy số nhỏ hơn.
+- [x] Mỗi loại thiếu có câu riêng nêu số còn và số cần (MB, làm tròn).
+- [x] Đủ cả ba → `None`.
+- [x] `member` có `browser.run` sau khi khởi động; biến môi trường sai (số âm) → app dừng, nêu tên biến.
 
 **Verification:** `uv run pytest tests/unit/browser_runtime/test_resources.py tests/unit/test_config.py`, gate xanh.
 

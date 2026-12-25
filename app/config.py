@@ -46,6 +46,12 @@ class Settings(BaseSettings):
     proxy_check_timeout: float = Field(default=10, gt=0, le=60)
     proxy_check_concurrency: int = Field(default=20, ge=1, le=100)
     geoip_db: str = ""
+    browser_headed: bool = False
+    browser_min_free_mb: int = 1024
+    browser_min_free_disk_mb: int = 1024
+    browser_min_free_shm_mb: int = 256
+    browser_launch_concurrency: int = 3
+    browser_launch_timeout: float = 60
 
     @model_validator(mode="after")
     def _require_valid_keys(self) -> "Settings":
@@ -56,6 +62,7 @@ class Settings(BaseSettings):
         problems = [*_secret_key_problems(self.secret_key)]
         problems += _encryption_key_problems(self.encryption_key)
         problems += _first_admin_problems(self.admin_email, self.admin_password)
+        problems += _browser_problems(self)
         if problems:
             raise ValueError("; ".join(problems) + f". {GENKEYS_HINT}")
         return self
@@ -77,6 +84,23 @@ def _encryption_key_problems(value: str) -> list[str]:
     except ValueError:
         return ["SC_ENCRYPTION_KEY không phải khóa Fernet hợp lệ"]
     return []
+
+
+BROWSER_POSITIVE_NUMBERS = (
+    "browser_min_free_mb",
+    "browser_min_free_disk_mb",
+    "browser_min_free_shm_mb",
+    "browser_launch_concurrency",
+    "browser_launch_timeout",
+)
+
+
+def _browser_problems(settings: "Settings") -> list[str]:
+    return [
+        f"SC_{name.upper()} phải là số dương"
+        for name in BROWSER_POSITIVE_NUMBERS
+        if getattr(settings, name) <= 0
+    ]
 
 
 def _first_admin_problems(email: str, password: str) -> list[str]:
