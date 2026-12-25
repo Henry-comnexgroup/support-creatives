@@ -21,7 +21,7 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 - Package `app/modules/profiles` với `register(app)`, thêm vào `MODULES` sau `gmail_accounts`.
 - Quyền `profiles.view`, `profiles.manage`, mặc định cho `member`.
 - Model `Profile` và `ProfileGmailAccount` theo mục Dữ liệu của spec; migration `0006_profiles` (sinh tự động rồi soát lại,
-  `down_revision = "0005_xpaths"`).
+  `revision = "0006"`, `down_revision = "0005"`).
 - Menu "Profile" (`app-window`, nhóm chính, `order=10`, cần `profiles.view`).
 - Đăng ký hàm đếm với `proxies.service.register_usage_counter` và `gmail_accounts.service.register_usage_counter`.
 
@@ -161,13 +161,21 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 - [ ] Không có `profiles.view` → không thấy menu, 403; chỉ có view → không có nút ghi.
 - [ ] Một `RowExtension` thử (đăng ký trong test) hiện thêm cột và nội dung trong mỗi dòng.
 - [ ] `/` chuyển sang `/profiles` với `member`; admin cũng vậy.
+- [ ] Các test cũ đang giả định `/` là trang chủ được sửa cho đúng chỗ chuyển hướng mới, không đổi ý nghĩa của test:
+  - `tests/integration/test_layout.py` (chữ "Chưa có module nào": kiểm bằng người không có `profiles.view`);
+  - `tests/integration/identity/test_flow.py` (đổi mật khẩu xong về `/` thì giờ tới `/profiles`);
+  - `e2e/test_core_shell.py` (khung giao diện, phông, chữ trang chủ: khung kiểm ở `/profiles`);
+  - `e2e/test_identity.py` (dòng `to_have_url(f"{base_url}/")` sau khi đổi mật khẩu).
 
-**Verification:** `uv run pytest tests/integration/profiles/test_list.py tests/integration/test_layout.py`, gate xanh.
+**Verification:** `uv run pytest tests/integration/profiles/test_list.py tests/integration/test_layout.py
+tests/integration/identity/test_flow.py`, gate xanh. Hai file e2e sửa ở đây được chạy ở Task 8.
 
 **Dependencies:** Task 4
 
 **Files:** `app/modules/profiles/routes.py`, `app/modules/profiles/templates/profiles/{profiles,_table,_row}.html`,
-`app/web/routes.py`, `app/web/templates/home.html`, `tests/integration/profiles/test_list.py`
+`app/web/routes.py`, `app/web/templates/home.html`, `tests/integration/profiles/test_list.py`,
+`tests/integration/test_layout.py`, `tests/integration/identity/test_flow.py`, `e2e/test_core_shell.py`,
+`e2e/test_identity.py`
 
 **Scope:** M
 
@@ -253,6 +261,7 @@ bằng bàn phím, nếu cần), `tests/integration/profiles/test_edit.py`
 **Acceptance criteria:**
 
 - [ ] e2e (core + identity + proxies + gmail + xpaths + profiles) xanh hai lần liên tiếp trên bench.
+  - Gồm các sửa e2e ở Task 5 (`test_core_shell`, `test_identity`).
 - [ ] Đủ 9 tiêu chí trong `SPEC-profiles.md`.
 
 **Verification:** e2e xanh; bạn soát http://localhost:8000/profiles.

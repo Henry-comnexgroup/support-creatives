@@ -1,7 +1,7 @@
 # Implementation Plan: profiles (support-creatives)
 
-Spec: `SPEC-profiles.md` (**chờ duyệt**). Bản đồ: `CAPABILITY-MAP.md`. Chi tiết từng task: `tasks/todo.md`.
-Plan cũ: `tasks/archive/`. Trạng thái: **chờ duyệt cùng spec**. Spec đổi thì sửa plan trước khi làm.
+Spec: `SPEC-profiles.md` (đã duyệt 2026-12-25). Bản đồ: `CAPABILITY-MAP.md`. Chi tiết từng task: `tasks/todo.md`.
+Plan cũ: `tasks/archive/`. Trạng thái: **chờ duyệt plan**. Spec đổi thì sửa plan trước khi làm.
 
 ## Overview
 
@@ -14,8 +14,8 @@ Thêm profile trình duyệt:
 - điểm gắn để `browser-runtime` thêm cột trạng thái và nút Mở/Tắt.
 
 Làm trong worktree `D:\support-creatives-profiles`, nhánh `feat/profiles`, xếp chồng lên `feat/xpaths` để migration `0006`
-nối sau `0005`. Khi `feat/xpaths` có commit mới thì rebase nhánh này lên nó. Hai commit tài liệu ở dưới cùng có thể đụng
-`tasks/plan.md` và `CAPABILITY-MAP.md`: giữ bản của profiles cho `tasks/*`, gộp tay bảng "Tài liệu".
+nối sau `0005` (revision id `0006`, nối vào `0005`). Nhánh đã được rebase lên `feat/xpaths` ngày 2026-12-25; khi nó có
+commit mới thì rebase lại, giữ bản của profiles cho `tasks/*` và gộp tay bảng "Tài liệu" (plan của xpaths đã chuyển vào `tasks/archive/`).
 
 ## Architecture Decisions
 
@@ -91,7 +91,7 @@ nối sau `0005`. Khi `feat/xpaths` có commit mới thì rebase nhánh này lê
 | `generate_fingerprint` đổi API ở bản Camoucat sau | Thấp | Gói đã ghim `==0.5.12`; chỉ gọi ở `fingerprint.py`; có test gọi hàm thật |
 | Xóa nhầm thư mục ngoài vùng dữ liệu | Cao nếu xảy ra | Kiểm tra định dạng `data_key` và đường dẫn sau `resolve()`; unit test với `..` và đường dẫn tuyệt đối |
 | Database phình vì fingerprint | Thấp | Nén còn khoảng 25 KB một profile; 1.000 profile khoảng 25 MB |
-| Rebase lên `feat/xpaths` đụng file tài liệu | Thấp | Chỉ hai commit tài liệu; cách gộp ghi ở Overview |
+| Trang chủ `/` chuyển sang `/profiles` làm vỡ test cũ giả định `/` là trang chủ | Trung bình | Đã liệt kê ở Task 5 (`test_layout`, `identity/test_flow`, `e2e/test_core_shell`, `e2e/test_identity`); e2e chạy ở Task 8 |
 | Ô chọn tự làm (HTMX) khó dùng bằng bàn phím | Trung bình | Dùng `input` + danh sách nút thật (tab được), Enter chọn, có e2e |
 
 ## Open Questions

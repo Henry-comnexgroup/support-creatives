@@ -1,7 +1,7 @@
 # Spec: profiles — profile trình duyệt
 
 Module id: `profiles` (xem `CAPABILITY-MAP.md`, D5). Phụ thuộc: `proxies`, `gmail-accounts` (và `identity`).
-Trạng thái: **chờ duyệt** (viết ngày 2026-12-25).
+Trạng thái: **đã duyệt** ngày 2026-12-25 (D18).
 
 Quy ước chung theo `SPEC-core.md`; quyền, đăng nhập, CSRF theo `SPEC-identity.md`; bảng và panel giống `SPEC-proxies.md`,
 `SPEC-gmail-accounts.md`. Spec này chỉ ghi phần riêng của `profiles`. Mở/tắt trình duyệt thuộc `SPEC-browser-runtime.md`.
@@ -294,11 +294,9 @@ Sửa nhỏ ở module khác (chỉ thêm, không đổi hành vi cũ):
 
 ## Open Questions
 
-Mỗi câu có phương án đề xuất. Bạn trả lời "theo đề xuất" thì tôi chốt cả bốn.
+Không còn. Bốn câu đã chốt ngày 2026-12-25 (D18), đều theo đề xuất:
 
-1. **Kho dùng chung hay profile riêng từng người?** Đề xuất: dùng chung như proxy và Gmail, ai có `profiles.view` thấy mọi
-   profile.
-2. **Nhân bản chép những gì?** Đề xuất: hệ điều hành, proxy, ghi chú; fingerprint mới, thư mục trống, không kèm Gmail.
-   Phương án khác: chép cả thư mục dữ liệu (cookie, đăng nhập), nhưng hai profile sẽ dễ bị trang web nối với nhau.
-3. **Có cần thẻ (tag) và tạo hàng loạt nhiều profile trong v1 không?** Đề xuất: chưa, để sau.
-4. **Giới hạn màn hình giả ≤ 1920×1080** (giả định 4) để chạy ngầm và có cửa sổ cho cùng một fingerprint. Đề xuất: đồng ý.
+1. Kho dùng chung như proxy và Gmail: ai có `profiles.view` thấy mọi profile.
+2. Nhân bản chép hệ điều hành, proxy, ghi chú; fingerprint mới, thư mục dữ liệu trống, không kèm Gmail.
+3. v1 chưa có thẻ (tag) và chưa tạo hàng loạt nhiều profile một lần.
+4. Màn hình giả tối đa 1920×1080, để chạy ngầm và có cửa sổ cho cùng một fingerprint.
