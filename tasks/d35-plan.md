@@ -108,8 +108,10 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
 
 ### Giao diện hai ô (Task 9)
 
-- Lưới hai cột trong `_import_panel.html` (Proxy trái, Gmail phải), xếp dọc dưới 720 px; panel rộng hơn bằng một lớp CSS mới trong
-  `app/web/static/css/app.css`. Nút "Nhập" có `hx-disabled-elt="this"` và chỉ báo đang chạy có sẵn.
+- Lưới hai cột trong `_import_panel.html` (Proxy trái, Gmail phải). Chốt ở Task 9: lưới `auto-fit` cột tối thiểu 300 px nên tự xếp
+  dọc khi hẹp (không cần mốc 720 px), panel rộng 880 px chỉ khi có đủ hai ô (`.panel:has(...)`). App tắt CSS chỉ báo mặc định của
+  htmx, nên form có `hx-disabled-elt` cho nút "Nhập" và một dòng chữ "Đang nhập, proxy dán vào đang được kiểm tra…" hiện theo lớp
+  `htmx-request`.
 
 ## Task List
 
@@ -144,7 +146,7 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
 
 ### Phase 4: giao diện, tài liệu, bench
 
-- [ ] Task 9: Hai ô cạnh nhau, xếp dọc khi hẹp; nút "Nhập" đang chạy; test trình duyệt
+- [x] Task 9: Hai ô cạnh nhau, xếp dọc khi hẹp; nút "Nhập" đang chạy; test trình duyệt
 - [ ] Task 10: Tài liệu và e2e
 - [ ] Task 11: Soát trên bench
 

@@ -266,9 +266,9 @@ rộng hơn và lưới hai cột, một cột dưới 720 px. Nút "Nhập" có
 
 **Acceptance criteria:**
 
-- [ ] Màn hình 1280 px: hai ô cùng hàng; 600 px: ô Proxy nằm trên ô Gmail.
-- [ ] Trong lúc chờ phản hồi (route giả chậm), nút "Nhập" bị khóa và có chỉ báo; xong thì bảng kết quả hiện.
-- [ ] Người không có quyền ô Proxy: chỉ một ô Gmail, chiếm cả chiều rộng.
+- [x] Màn hình 1280 px: hai ô cùng hàng; 600 px: ô Proxy nằm trên ô Gmail.
+- [x] Trong lúc chờ phản hồi (route giả chậm), nút "Nhập" bị khóa và có chỉ báo; xong thì bảng kết quả hiện.
+- [x] Người không có quyền ô Proxy: chỉ một ô Gmail, chiếm cả chiều rộng.
 
 **Verification:** `uv run pytest tests/browser/test_gmail_import.py -m browser`; gate xanh.
 
