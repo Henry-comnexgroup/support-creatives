@@ -133,8 +133,8 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 ### Checkpoint 1: lõi media
 
-- [ ] Gate xanh, coverage ≥ 80%.
-- [ ] Image test Linux xanh.
+- [x] Gate xanh, coverage ≥ 80%.
+- [x] Image test Linux xanh.
 
 ---
 
@@ -178,9 +178,9 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] Test render macro: đúng HTML cho ba trạng thái; video hiện `0:10` khi `duration_ms = 10400`; ảnh không có thời lượng.
-- [ ] Test icon có sẵn (`tests/unit/test_icons.py`) xanh với icon mới.
-- [ ] (Test trình duyệt) `Media.upload` một ảnh PNG và một video WebM tự tạo trong trang → dòng `ready`, có
+- [x] Test render macro: đúng HTML cho ba trạng thái; video hiện `0:10` khi `duration_ms = 10400`; ảnh không có thời lượng.
+- [x] Test icon có sẵn (`tests/unit/test_icons.py`) xanh với icon mới.
+- [x] (Test trình duyệt) `Media.upload` một ảnh PNG và một video WebM tự tạo trong trang → dòng `ready`, có
       `width`/`height`, video có `duration_ms`; tệp `.heic` giả (đầu tệp đúng, thân rác) → `unsupported`.
 
 **Verification:** `uv run pytest tests/integration/media/test_thumb_macro.py tests/browser/test_media_upload.py`, gate xanh.

@@ -1,0 +1,18 @@
+{#- One media file as a thumbnail tile: open it in the viewer, download it on hover.
+    entry: service.viewer_entry(item). fill: the viewer may make a missing thumbnail (media.upload). -#}
+{% macro media_thumb(entry, fill=False) -%}
+<figure class="mt {{ entry.kind }} {{ entry.thumb_status }}" data-media-id="{{ entry.id }}" data-kind="{{ entry.kind }}" data-thumb-status="{{ entry.thumb_status }}" data-file-url="{{ entry.file_url }}"{% if fill and entry.thumb_status == "pending" %} data-fill{% endif %}>
+  <button type="button" class="mt-open" data-media-open aria-label="Xem {{ entry.name }}">
+    {% if entry.thumb_status == "ready" %}
+    <img src="{{ entry.thumb_url }}" alt="" loading="lazy" decoding="async"{% if entry.width and entry.height %} width="{{ entry.width }}" height="{{ entry.height }}"{% endif %}>
+    {% else %}
+    <span class="mt-ph">{{ icon("film" if entry.kind == "video" else "image") }}{% if entry.thumb_status == "unsupported" %}<span class="mt-fmt">{{ entry.format | upper }}</span>{% endif %}</span>
+    {% endif %}
+    {% if entry.kind == "video" %}
+    <span class="mt-play">{{ icon("play") }}</span>
+    {% if entry.duration_label %}<span class="mt-dur">{{ entry.duration_label }}</span>{% endif %}
+    {% endif %}
+  </button>
+  <a class="mt-dl" href="{{ entry.download_url }}" download title="Tải về" aria-label="Tải về {{ entry.name }}">{{ icon("download") }}</a>
+</figure>
+{%- endmacro %}

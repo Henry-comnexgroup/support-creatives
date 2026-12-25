@@ -77,13 +77,13 @@ vì `origin/main` chưa có `core`/`identity` và migration phải nối sau `00
 
 ### Checkpoint 1: lõi media
 
-- [ ] Gate xanh, coverage ≥ 80%; image test Linux xanh
-- [ ] Tải lên 64 MB bằng `TestClient` (luồng) cho `sha256` đúng; tệp PDF bị 415 và không còn tệp tạm
+- [x] Gate xanh, coverage ≥ 80%; image test Linux xanh
+- [x] Tải lên 64 MB bằng `TestClient` (luồng) cho `sha256` đúng; tệp PDF bị 415 và không còn tệp tạm
 
 ### Phase 2: Kho media, giao diện
 
 - [x] Task 5: Mức test trình duyệt `tests/browser/`
-- [ ] Task 6: Ô `media_thumb`, icon, CSS; `media.js` tạo ảnh đại diện (lúc tải lên và tạo bù) và `Media.upload`
+- [x] Task 6: Ô `media_thumb`, icon, CSS; `media.js` tạo ảnh đại diện (lúc tải lên và tạo bù) và `Media.upload`
 - [ ] Task 7: Trang `/media`: lưới, lọc, tìm, phân trang, thống kê, menu, `/media/entries`
 - [ ] Task 8: Trình chiếu `Media.openViewer`, gắn vào trang kho
 

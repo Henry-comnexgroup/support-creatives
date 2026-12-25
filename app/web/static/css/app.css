@@ -367,3 +367,19 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .fp-regen label { font-size: 13px; color: var(--t2); }
 .fp-regen select { width: auto; min-width: 120px; }
 .fp-box .help { margin: 10px 0 0; font-size: 12px; color: var(--fa); }
+
+/* ---------------- media: thumbnail tiles (kho media, chat) ---------------- */
+.mt { position: relative; margin: 0; border-radius: 14px; overflow: hidden; background: var(--ln2); }
+.mt-open { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: zoom-in; }
+.mt-open:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--ac); }
+.mt img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mt-ph { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; min-height: 96px; color: var(--fa); }
+.mt-ph .ico { width: 28px; height: 28px; }
+.mt-fmt { font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--mu); }
+.mt-play { position: absolute; left: 50%; top: 50%; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(15, 23, 42, .45); color: #fff; transform: translate(-50%, -50%); pointer-events: none; }
+.mt-play .ico { width: 18px; height: 18px; margin-left: 2px; fill: currentColor; }
+.mt-dur { position: absolute; right: 8px; bottom: 8px; padding: 1px 7px; border-radius: 999px; background: rgba(15, 23, 42, .62); color: #fff; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
+.mt-dl { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--r); background: rgba(255, 255, 255, .92); color: var(--fg); box-shadow: 0 1px 3px rgba(15, 23, 42, .2); opacity: 0; transition: opacity .14s ease; }
+.mt:hover .mt-dl, .mt:focus-within .mt-dl { opacity: 1; }
+.mt-dl:hover { background: #fff; color: var(--ac); }
+@media (hover: none) { .mt-dl { opacity: 1; } }
