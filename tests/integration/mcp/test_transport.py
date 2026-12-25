@@ -183,3 +183,12 @@ def test_tools_list_hides_what_the_user_cannot_call(
         hidden = mcp.call("gmail_only")
     assert hidden.is_error
     assert "Bạn không có quyền dùng tool này." in error_text(hidden)
+
+
+def test_claude_gets_the_instructions_at_initialize(app: FastAPI, token_for: TokenFor) -> None:
+    _, token = token_for()
+    with McpTestClient(app, token) as mcp:
+        text = mcp.instructions()
+    assert text is not None
+    assert text.startswith("support-creatives là công cụ nội bộ")
+    assert "wait_for_messages(" in text

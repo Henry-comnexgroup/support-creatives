@@ -31,6 +31,7 @@ def register(app: FastAPI) -> None:
     from app.modules.identity import sessions
     from app.modules.identity.routes_account import AccountSection, register_account_section
     from app.modules.mcp import links, routes, server, tickets, tokens
+    from app.modules.mcp.instructions import INSTRUCTIONS
     from app.modules.mcp.registry import TOOLS
     from app.modules.mcp.tools import browser, chat, inventory, me, media, muse  # noqa: F401
 
@@ -45,4 +46,4 @@ def register(app: FastAPI) -> None:
     )
     sessions.register_revoke_all_hook(tokens.revoke_all)
     register_bearer_path(app, PATH, verify_token, permission=MCP_USE)
-    server.install(app, server.build_server(app, TOOLS))
+    server.install(app, server.build_server(app, TOOLS, instructions=INSTRUCTIONS))
