@@ -372,9 +372,9 @@ riêng và `blocked_reason` có lý do (đang mở) → `refuse(lý do)`; còn l
 
 **Acceptance criteria:**
 
-- [ ] Gmail có profile riêng → profile, thư mục dữ liệu, Gmail cùng mất; câu xác nhận ở dòng có tên profile.
-- [ ] Profile đang mở (guard giả) → từ chối, không mất gì; profile có 2 Gmail → từ chối như cũ; thiếu `profiles.manage` → từ chối.
-- [ ] Xóa nhiều: 1 Gmail không profile, 1 profile riêng, 1 profile chung → xóa 2 (1 kèm profile), giữ 1.
+- [x] Gmail có profile riêng → profile, thư mục dữ liệu, Gmail cùng mất; câu xác nhận ở dòng có tên profile.
+- [x] Profile đang mở (guard giả) → từ chối, không mất gì; profile có 2 Gmail → từ chối như cũ; thiếu `profiles.manage` → từ chối.
+- [x] Xóa nhiều: 1 Gmail không profile, 1 profile riêng, 1 profile chung → xóa 2 (1 kèm profile), giữ 1.
 
 **Verification:** `uv run pytest tests/integration/profiles/test_gmail_delete.py -q`; gate xanh.
 

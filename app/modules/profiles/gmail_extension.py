@@ -14,19 +14,27 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.modules.gmail_accounts import service as gmail_service
+from app.modules.gmail_accounts.models import GmailAccount
 from app.modules.gmail_accounts.service import (
     AccountExtension,
     CreatedAccount,
+    DeletePlan,
     ExtContext,
     ExtFormError,
     ExtNote,
     FormValues,
+    GmailActionError,
     RowInfo,
 )
 from app.modules.profiles import autosetup
 from app.modules.profiles.models import Profile, ProfileGmailAccount
 from app.modules.profiles.permissions import PROFILES_MANAGE, PROFILES_VIEW
-from app.modules.profiles.service import taken_gmail_ids
+from app.modules.profiles.service import (
+    ProfileActionError,
+    blocked_reason,
+    delete_profile,
+    taken_gmail_ids,
+)
 from app.modules.proxies import checker
 from app.modules.proxies import service as proxy_service
 from app.modules.proxies.checker import AUTO, CheckResult
@@ -69,9 +77,11 @@ def rows(db: Session, account_ids: list[int]) -> dict[int, RowInfo]:
     proxies = proxy_service.get_proxies(
         db, [profile.proxy_id for _gmail_id, profile in links if profile.proxy_id]
     )
+    emails = {i: a.email for i, a in gmail_service.get_accounts(db, account_ids).items()}
     found: dict[int, RowInfo] = {}
     for gmail_id, profile in links:
         proxy = proxies.get(profile.proxy_id) if profile.proxy_id else None
+        own = counts.get(profile.id, 1) == 1
         found[gmail_id] = RowInfo(
             GmailProfile(
                 profile_id=profile.id,
@@ -80,9 +90,45 @@ def rows(db: Session, account_ids: list[int]) -> dict[int, RowInfo]:
                 proxy_label=proxy.label if proxy else "",
                 proxy_country=(proxy.country_code or "") if proxy else "",
                 proxy_failed=proxy is not None and proxy.status == "error",
-            )
+            ),
+            delete_confirm=(
+                DELETE_CONFIRM.format(email=emails.get(gmail_id, ""), name=profile.name)
+                if own
+                else None
+            ),
         )
     return found
+
+
+DELETE_CONFIRM = "Xóa {email} và profile “{name}” (cả thư mục dữ liệu, cookie)?"
+BULK_DELETE_NOTE = (
+    "Gmail có profile riêng (chỉ giữ Gmail đó) bị xóa cùng profile, cả thư mục dữ liệu và cookie."
+)
+SHARED = "Tài khoản {email} thuộc profile “{name}” có {count} Gmail. Gỡ khỏi profile trước khi xóa."
+
+
+def before_delete(ctx: ExtContext, db: Session, account: GmailAccount) -> DeletePlan:
+    """A profile holding only this account goes with it; a shared or open one keeps it."""
+    profile = db.scalar(
+        select(Profile)
+        .join(ProfileGmailAccount, ProfileGmailAccount.profile_id == Profile.id)
+        .where(ProfileGmailAccount.gmail_account_id == account.id)
+    )
+    if profile is None:
+        return DeletePlan.allow()
+    count = len(profile.gmail_links)
+    if count > 1:
+        return DeletePlan.refuse(SHARED.format(email=account.email, name=profile.name, count=count))
+    if reason := blocked_reason(profile.id):
+        return DeletePlan.refuse(reason)
+
+    def run(session: Session) -> None:
+        try:
+            delete_profile(session, ctx.state.settings, profile)
+        except ProfileActionError as error:  # opened meanwhile
+            raise GmailActionError(error.message) from None
+
+    return DeletePlan.also(f"profile “{profile.name}”", "profile riêng", run)
 
 
 # ---------- the "Profile và proxy" part of the add form ----------
@@ -259,6 +305,8 @@ EXTENSION = AccountExtension(
     after_create=after_create,
     import_template="profiles/_gmail_import_option.html",
     after_import=after_import,
+    before_delete=before_delete,
+    bulk_delete_note=BULK_DELETE_NOTE,
 )
 
 _registered = False

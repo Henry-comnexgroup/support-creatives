@@ -93,6 +93,19 @@ def _ext_filters(
     return include, exclude, tuple(values), shown
 
 
+def _bulk_delete_confirm(permissions: frozenset[str]) -> str:
+    notes = [
+        ext.bulk_delete_note
+        for ext in extensions()
+        if ext.bulk_delete_note and ext.manage_permission in permissions
+    ]
+    return " ".join(
+        ["Xóa các tài khoản đã chọn?", *notes, "Tài khoản đang gán cho profile chung được giữ lại."]
+        if notes
+        else ["Xóa các tài khoản đã chọn? Tài khoản đang gán cho profile sẽ được giữ lại."]
+    )
+
+
 def list_context(
     db: Session,
     filters: GmailFilter,
@@ -125,17 +138,7 @@ def list_context(
             for ext in extensions()
             if ext.bulk_template and ext.manage_permission in permissions
         ],
-        "bulk_delete_confirm": " ".join(
-            [
-                "Xóa các tài khoản đã chọn?",
-                *(
-                    ext.bulk_delete_note
-                    for ext in extensions()
-                    if ext.bulk_delete_note and ext.manage_permission in permissions
-                ),
-                "Tài khoản đang gán cho profile sẽ được giữ lại.",
-            ]
-        ),
+        "bulk_delete_confirm": _bulk_delete_confirm(permissions),
     }
 
 
