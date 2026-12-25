@@ -230,11 +230,11 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] (Test trình duyệt) bấm ô thứ hai trên trang kho → trình chiếu mở đúng tệp, "2 / N"; → và ← đổi tệp, kể cả tệp ở trang
+- [x] (Test trình duyệt) bấm ô thứ hai trên trang kho → trình chiếu mở đúng tệp, "2 / N"; → và ← đổi tệp, kể cả tệp ở trang
       sau của lưới; Esc đóng và focus về ô.
-- [ ] (Test trình duyệt) video WebM phát; chuyển sang tệp khác thì video dừng; tệp `unsupported` hiện câu "Trình duyệt không
+- [x] (Test trình duyệt) video WebM phát; chuyển sang tệp khác thì video dừng; tệp `unsupported` hiện câu "Trình duyệt không
       xem trước được định dạng ..." và nút Tải về.
-- [ ] (Test trình duyệt) nút Tải về tải đúng tên gốc, đúng nội dung; một `action` truyền vào được gọi với đúng `entry`.
+- [x] (Test trình duyệt) nút Tải về tải đúng tên gốc, đúng nội dung; một `action` truyền vào được gọi với đúng `entry`.
 
 **Verification:** `uv run pytest tests/browser/test_viewer.py`, gate xanh.
 

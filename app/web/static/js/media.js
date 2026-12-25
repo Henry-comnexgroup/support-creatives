@@ -1,5 +1,5 @@
 // Support Creatives: the media store in the browser. Upload with progress, make thumbnails, fill in
-// missing ones. The server never decodes images or videos: the browser draws a frame on a canvas
+// missing ones, show files in the viewer. The server never decodes images or videos: the browser draws a frame on a canvas
 // and sends it as WebP (JPEG where WebP cannot be encoded), with the sizes it read (SPEC-media).
 (() => {
   "use strict";
@@ -248,8 +248,237 @@
     drain();
   }
 
+  // ---------- viewer ----------
+  // One dialog for the page. Entries come as an array or a URL answering one (SPEC-media).
+  // Actions are extra buttons next to "Tải về": [{ label, onClick(entry, viewer) }].
+  const viewer = {
+    dialog: null,
+    entries: [],
+    index: 0,
+    actions: [],
+    returnFocus: null,
+  };
+
+  function viewerDialog() {
+    if (viewer.dialog) return viewer.dialog;
+    const template = document.getElementById("media-viewer-template");
+    if (!template) return null;
+    const dialog = template.content.firstElementChild.cloneNode(true);
+    document.body.append(dialog);
+    dialog.querySelector("[data-mv-close]").addEventListener("click", () => dialog.close());
+    dialog.querySelector(".mv-prev").addEventListener("click", () => show(viewer.index - 1));
+    dialog.querySelector(".mv-next").addEventListener("click", () => show(viewer.index + 1));
+    dialog.addEventListener("keydown", (event) => {
+      if (event.target.closest("input, textarea, select")) return;
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        show(viewer.index - 1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        show(viewer.index + 1);
+      }
+    });
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog || event.target.classList.contains("mv-stage")) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      stopMedia();
+      document.body.classList.remove("mv-open");
+      const back = viewer.returnFocus;
+      viewer.returnFocus = null;
+      if (back && document.contains(back)) back.focus();
+    });
+    viewer.dialog = dialog;
+    return dialog;
+  }
+
+  function stopMedia() {
+    const view = viewer.dialog && viewer.dialog.querySelector(".mv-view");
+    if (!view) return;
+    view.querySelectorAll("video").forEach((video) => {
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    });
+    view.replaceChildren();
+  }
+
+  function cloneIcon(kind) {
+    const template = viewer.dialog.querySelector(kind === "video" ? ".mv-icon-film" : ".mv-icon-image");
+    return template.content.cloneNode(true);
+  }
+
+  function notice(entry) {
+    const box = document.createElement("div");
+    box.className = "mv-notice";
+    box.append(cloneIcon(entry.kind));
+    const text = document.createElement("p");
+    text.textContent = `Trình duyệt không xem trước được định dạng ${(entry.format || "").toUpperCase()}`;
+    const link = document.createElement("a");
+    link.className = "btn primary";
+    link.href = entry.download_url;
+    link.setAttribute("download", "");
+    link.textContent = "Tải về";
+    box.append(text, link);
+    return box;
+  }
+
+  function metaLine(entry) {
+    const parts = [entry.size_label];
+    if (entry.kind === "video" && entry.duration_label) parts.push(entry.duration_label);
+    if (entry.width && entry.height) parts.push(`${entry.width}×${entry.height}`);
+    if (entry.created_label) parts.push(entry.created_label);
+    return parts.filter(Boolean).join(" · ");
+  }
+
+  function renderStage(entry) {
+    const view = viewer.dialog.querySelector(".mv-view");
+    stopMedia();
+    if (!entry.previewable) {
+      view.append(notice(entry));
+      return;
+    }
+    if (entry.kind === "video") {
+      const video = document.createElement("video");
+      video.controls = true;
+      video.autoplay = true;
+      video.playsInline = true;
+      video.preload = "auto";
+      if (entry.thumb_status === "ready") video.poster = entry.thumb_url;
+      video.addEventListener("error", () => view.replaceChildren(notice(entry)), { once: true });
+      video.src = entry.file_url;
+      view.append(video);
+      video.play().catch(() => {}); // a browser may refuse sound without a gesture; controls stay
+      return;
+    }
+    const img = document.createElement("img");
+    img.alt = entry.name;
+    img.decoding = "async";
+    img.addEventListener("error", () => view.replaceChildren(notice(entry)), { once: true });
+    img.src = entry.file_url;
+    view.append(img);
+  }
+
+  function preloadAround(index) {
+    for (const near of [index - 1, index + 1]) {
+      const entry = viewer.entries[near];
+      if (entry && entry.kind === "image" && entry.previewable) new Image().src = entry.file_url;
+    }
+  }
+
+  function renderStrip() {
+    const strip = viewer.dialog.querySelector(".mv-strip");
+    strip.replaceChildren(
+      ...viewer.entries.map((entry, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `mv-thumb ${entry.kind}`;
+        button.setAttribute("aria-label", `${index + 1}. ${entry.name}`);
+        if (entry.thumb_status === "ready") {
+          const img = document.createElement("img");
+          img.src = entry.thumb_url;
+          img.alt = "";
+          img.loading = "lazy";
+          button.append(img);
+        } else {
+          button.append(cloneIcon(entry.kind));
+        }
+        button.addEventListener("click", () => show(index));
+        return button;
+      }),
+    );
+  }
+
+  function renderActions() {
+    const box = viewer.dialog.querySelector(".mv-actions");
+    box.querySelectorAll(".mv-action").forEach((button) => button.remove());
+    const download = box.querySelector(".mv-dl");
+    for (const action of viewer.actions) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn mv-action";
+      button.textContent = action.label;
+      button.addEventListener("click", () => action.onClick(viewer.entries[viewer.index], api));
+      box.insertBefore(button, download);
+    }
+  }
+
+  function show(index) {
+    if (index < 0 || index >= viewer.entries.length) return;
+    viewer.index = index;
+    const entry = viewer.entries[index];
+    const dialog = viewer.dialog;
+    dialog.querySelector(".mv-name").textContent = entry.name;
+    dialog.querySelector(".mv-meta").textContent = metaLine(entry);
+    dialog.querySelector(".mv-count").textContent = `${index + 1} / ${viewer.entries.length}`;
+    const download = dialog.querySelector(".mv-dl");
+    download.href = entry.download_url;
+    download.setAttribute("aria-label", `Tải về ${entry.name}`);
+    dialog.querySelector(".mv-prev").disabled = index === 0;
+    dialog.querySelector(".mv-next").disabled = index === viewer.entries.length - 1;
+    dialog.querySelectorAll(".mv-thumb").forEach((thumb, n) => {
+      if (n === index) {
+        thumb.setAttribute("aria-current", "true");
+        thumb.scrollIntoView({ block: "nearest", inline: "center" });
+      } else {
+        thumb.removeAttribute("aria-current");
+      }
+    });
+    renderStage(entry);
+    preloadAround(index);
+  }
+
+  async function openViewer({ entries, startId, actions = [] }) {
+    const dialog = viewerDialog();
+    if (!dialog) return;
+    const list = typeof entries === "string" ? await (await fetch(entries, { credentials: "same-origin" })).json() : entries;
+    if (!Array.isArray(list) || list.length === 0) return;
+    viewer.entries = list;
+    viewer.actions = actions;
+    viewer.returnFocus = document.activeElement;
+    const start = list.findIndex((entry) => entry.id === Number(startId));
+    renderStrip();
+    renderActions();
+    if (!dialog.open) dialog.showModal();
+    document.body.classList.add("mv-open");
+    show(start < 0 ? 0 : start);
+    (dialog.querySelector(".mv-next:not(:disabled)") || dialog.querySelector("[data-mv-close]")).focus();
+  }
+
+  function closeViewer() {
+    if (viewer.dialog && viewer.dialog.open) viewer.dialog.close();
+  }
+
+  const listActions = {}; // name → actions, for lists marked data-viewer-actions="name"
+
+  document.addEventListener("click", (event) => {
+    const opener = event.target.closest("[data-media-open]");
+    if (!opener) return;
+    const list = opener.closest("[data-entries-url]");
+    const tile = opener.closest("[data-media-id]");
+    if (!list || !tile) return;
+    event.preventDefault();
+    openViewer({
+      entries: list.dataset.entriesUrl,
+      startId: tile.dataset.mediaId,
+      actions: listActions[list.dataset.viewerActions] || [],
+    });
+  });
+
+  const api = { close: closeViewer, current: () => viewer.entries[viewer.index] };
+
   document.addEventListener("DOMContentLoaded", () => fillMissing());
   document.addEventListener("htmx:afterSettle", (event) => fillMissing(event.detail.target || document));
 
-  window.Media = { upload, makeThumb, isMediaFile, refreshTile, fillMissing, UploadError };
+  window.Media = {
+    upload,
+    makeThumb,
+    isMediaFile,
+    refreshTile,
+    fillMissing,
+    openViewer,
+    closeViewer,
+    listActions,
+    UploadError,
+  };
 })();
