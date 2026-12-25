@@ -428,7 +428,7 @@
     preloadAround(index);
   }
 
-  async function openViewer({ entries, startId, actions = [] }) {
+  async function openViewer({ entries, startId, startKey, actions = [] }) {
     const dialog = viewerDialog();
     if (!dialog) return;
     const list = typeof entries === "string" ? await (await fetch(entries, { credentials: "same-origin" })).json() : entries;
@@ -436,7 +436,9 @@
     viewer.entries = list;
     viewer.actions = actions;
     viewer.returnFocus = document.activeElement;
-    const start = list.findIndex((entry) => entry.id === Number(startId));
+    const start = list.findIndex((entry) =>
+      startKey ? entry.key === startKey : entry.id === Number(startId),
+    );
     renderStrip();
     renderActions();
     if (!dialog.open) dialog.showModal();
@@ -445,7 +447,9 @@
     (dialog.querySelector(".mv-next:not(:disabled)") || dialog.querySelector("[data-mv-close]")).focus();
   }
 
-  function closeViewer() {
+  // `focus`: where focus goes once closed (the opening tile by default).
+  function closeViewer({ focus } = {}) {
+    if (focus) viewer.returnFocus = focus;
     if (viewer.dialog && viewer.dialog.open) viewer.dialog.close();
   }
 
@@ -461,6 +465,7 @@
     openViewer({
       entries: list.dataset.entriesUrl,
       startId: tile.dataset.mediaId,
+      startKey: tile.dataset.entryKey,
       actions: listActions[list.dataset.viewerActions] || [],
     });
   });

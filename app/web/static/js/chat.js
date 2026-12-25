@@ -206,6 +206,7 @@
   }
 
   function addFiles(list, source) {
+    const stayDown = nearBottom(); // the previews make the composer taller
     const refused = [];
     let skipped = 0;
     for (const raw of list) {
@@ -251,6 +252,7 @@
     if (skipped) notes.push(`Mỗi tin tối đa ${MAX_FILES} tệp`);
     if (notes.length) say(notes.join(". "));
     updateSendButton();
+    if (stayDown) scrollToEnd();
   }
 
   // A file already in the store (from the viewer): attached at once, nothing to upload.
@@ -261,11 +263,13 @@
       say(`Mỗi tin tối đa ${MAX_FILES} tệp`);
       return false;
     }
+    const stayDown = nearBottom();
     const file = { state: "done", name: entry.name, entry, objectUrl: null, job: null };
     file.el = chipFor(entry.name);
     composer.files.push(file);
     markDone(file, entry);
     updateSendButton();
+    if (stayDown) scrollToEnd();
     composer.field.focus();
     return true;
   }
@@ -398,6 +402,20 @@
   }
 
   window.Chat = { addEntry };
+
+  // The viewer opened from a message offers to attach the file it shows (SPEC-chat 7), to whoever
+  // may attach files. Deferred scripts run once the page is parsed, so the composer is there.
+  if (window.Media && document.querySelector("#composer[data-can-upload]")) {
+    window.Media.listActions.chat = [
+      {
+        label: "Đưa vào tin nhắn",
+        onClick: (entry, viewer) => {
+          viewer.close({ focus: composer.field });
+          addEntry(entry);
+        },
+      },
+    ];
+  }
 
   document.addEventListener("DOMContentLoaded", setUpComposer);
 

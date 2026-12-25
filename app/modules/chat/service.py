@@ -196,6 +196,7 @@ def timeline(db: Session, messages: list[Message], before: datetime | None) -> l
     for message in messages:
         files = [
             media_service.viewer_entry(items[link.media_id])
+            | {"key": f"{message.id}-{link.position}"}
             for link in message.media_links
             if link.media_id in items
         ]
@@ -252,3 +253,21 @@ def messages_after(db: Session, user_id: int, conversation_id: int, after_id: in
 
 def has_older(db: Session, message: Message) -> bool:
     return previous_time(db, message) is not None
+
+
+def conversation_files(db: Session, user_id: int, conversation_id: int) -> list[dict[str, Any]]:
+    """Every file in the conversation, both sides, in message order: what the viewer walks."""
+    owned_conversation(db, user_id, conversation_id)
+    rows = db.execute(
+        select(MessageMedia.message_id, MessageMedia.position, MessageMedia.media_id)
+        .join(Message, Message.id == MessageMedia.message_id)
+        .where(Message.conversation_id == conversation_id)
+        .order_by(Message.created_at, Message.id, MessageMedia.position)
+    ).all()
+    items = media_service.get_items(db, [row.media_id for row in rows])
+    return [
+        media_service.viewer_entry(items[row.media_id])
+        | {"key": f"{row.message_id}-{row.position}"}
+        for row in rows
+        if row.media_id in items
+    ]

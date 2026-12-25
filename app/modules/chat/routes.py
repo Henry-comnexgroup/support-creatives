@@ -161,3 +161,10 @@ def message_page(
     )
     response.headers["X-Has-More"] = "1" if more else "0"
     return response
+
+
+@router.get("/{conversation_id}/media")
+def conversation_media(conversation_id: int, db: DbSession, user: CanChat) -> JSONResponse:
+    """The viewer's list for this conversation (opened from a message's files)."""
+    _owned(db, user, conversation_id)
+    return JSONResponse(service.conversation_files(db, user.id, conversation_id))

@@ -16,7 +16,7 @@
       </div>
     </header>
     <div class="chat-scroll" id="chat-scroll">
-      <div class="chat-col" id="chat-messages" data-has-older="{{ 'true' if has_older else 'false' }}">
+      <div class="chat-col" id="chat-messages" data-has-older="{{ 'true' if has_older else 'false' }}" data-entries-url="/chat/{{ conversation.id }}/media" data-viewer-actions="chat">
         {% if items %}
         {% include "chat/_messages.html" %}
         {% else %}
@@ -26,6 +26,7 @@
       <button type="button" class="chat-new" data-chat-new hidden>Tin mới {{ icon("arrow-down") }}</button>
     </div>
     {% include "chat/_composer.html" %}
+    {% include "media/_viewer.html" %}
     {% else %}
     <div class="chat-start">
       {{ icon("message-circle") }}

@@ -108,7 +108,7 @@ vì `origin/main` chưa có `core`/`identity` và migration phải nối sau `00
 ### Phase 4: Chat, ảnh và video
 
 - [x] Task 13: Ô nhập đính kèm: "+", dán, kéo thả, chặn loại và quá 10 tệp, ô xem trước có tiến trình/hủy/lỗi; gửi kèm tệp
-- [ ] Task 14: Lưới tệp trong bong bóng, nút Tải về khi rê chuột, trình chiếu theo hội thoại, nút "Đưa vào tin nhắn"
+- [x] Task 14: Lưới tệp trong bong bóng, nút Tải về khi rê chuột, trình chiếu theo hội thoại, nút "Đưa vào tin nhắn"
 
 ### Checkpoint 4: chat có ảnh/video
 

@@ -2,7 +2,7 @@
     entry: service.viewer_entry(item). fill: the viewer may make a missing thumbnail (media.upload).
     caption: name and size on hover (the store grid). -#}
 {% macro media_thumb(entry, fill=False, caption=False) -%}
-<figure class="mt {{ entry.kind }} {{ entry.thumb_status }}" data-media-id="{{ entry.id }}" data-kind="{{ entry.kind }}" data-thumb-status="{{ entry.thumb_status }}" data-file-url="{{ entry.file_url }}"{% if fill and entry.thumb_status == "pending" %} data-fill{% endif %}>
+<figure class="mt {{ entry.kind }} {{ entry.thumb_status }}" data-media-id="{{ entry.id }}" data-kind="{{ entry.kind }}" data-thumb-status="{{ entry.thumb_status }}" data-file-url="{{ entry.file_url }}"{% if entry.key %} data-entry-key="{{ entry.key }}"{% endif %}{% if fill and entry.thumb_status == "pending" %} data-fill{% endif %}>
   <button type="button" class="mt-open" data-media-open aria-label="Xem {{ entry.name }}">
     {% if entry.thumb_status == "ready" %}
     <img src="{{ entry.thumb_url }}" alt="" loading="lazy" decoding="async"{% if entry.width and entry.height %} width="{{ entry.width }}" height="{{ entry.height }}"{% endif %}>

@@ -417,11 +417,11 @@ tests/browser/test_chat_send.py`, gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] Render: 1, 3, 7 tệp ra đúng lớp lưới; video có thời lượng; `/chat/{id}/media` đúng thứ tự, gồm cả tin nhận; hội thoại của
+- [x] Render: 1, 3, 7 tệp ra đúng lớp lưới; video có thời lượng; `/chat/{id}/media` đúng thứ tự, gồm cả tin nhận; hội thoại của
       người khác → 404.
-- [ ] (Test trình duyệt) bấm ảnh thứ hai → trình chiếu mở đúng tệp, lướt qua mọi tệp của hội thoại; nút Tải về khi rê chuột
+- [x] (Test trình duyệt) bấm ảnh thứ hai → trình chiếu mở đúng tệp, lướt qua mọi tệp của hội thoại; nút Tải về khi rê chuột
       trên ô tải đúng tên gốc.
-- [ ] (Test trình duyệt) "Đưa vào tin nhắn" trên video của tin cũ → ô nhập có video đó, không gọi tải lên; gửi kèm chữ → tin mới
+- [x] (Test trình duyệt) "Đưa vào tin nhắn" trên video của tin cũ → ô nhập có video đó, không gọi tải lên; gửi kèm chữ → tin mới
       có đúng video đó.
 
 **Verification:** `uv run pytest tests/integration/chat/test_media_grid.py tests/browser/test_chat_viewer.py`, gate xanh.
