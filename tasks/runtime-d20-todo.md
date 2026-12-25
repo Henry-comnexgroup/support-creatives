@@ -83,8 +83,8 @@ một dòng.
 
 ### Checkpoint A
 
-- [ ] Gate xanh.
-- [ ] Commit Task 11, 12 trên `feat/browser-runtime-d20`; chưa đụng bench.
+- [x] Gate xanh.
+- [x] Commit Task 11, 12 trên `feat/browser-runtime-d20`; chưa đụng bench.
 
 ---
 
@@ -170,8 +170,8 @@ và đọc `title()`. Tắt profile.
 
 ### Checkpoint B
 
-- [ ] Gate xanh, coverage ≥ 80%.
-- [ ] Test Linux xanh.
+- [x] Gate xanh, coverage ≥ 80%.
+- [x] Test Linux xanh.
 
 ---
 
@@ -211,8 +211,8 @@ và đọc `title()`. Tắt profile.
 
 ### Checkpoint C
 
-- [ ] Gate xanh, coverage ≥ 80%; test Linux xanh.
-- [ ] Success Criteria 12–14 của spec đạt.
+- [x] Gate xanh, coverage ≥ 80%; test Linux xanh.
+- [x] Success Criteria 12–14 của spec đạt.
 
 ---
 
@@ -244,3 +244,14 @@ và đọc `title()`. Tắt profile.
 **Files:** không sửa file trong repo. `.env` của bench (gitignore).
 
 **Scope:** S
+
+---
+
+## Kết quả kiểm tra (2026-12-25)
+
+- Gate trên máy: 929 passed sau khi rebase lên `6a41a73` (R10), xanh lại ở mỗi commit Task 11–16.
+- Image test Linux (`--network none`) dựng từ `f46d7e2`: 945 passed. Hai test D20 (`submit_on` đọc tiêu đề trang tạm;
+  Tắt khi action đang chờ → `ProfileClosed`) chạy trên Camoucat thật, xanh.
+- Thử tay: đổi tên hàm trong khối `# sample-module` thì `test_docs_sample.py` đỏ (2 failed), trả lại thì xanh.
+- `test_screen.py::test_no_picture_is_written_to_disk` (của R8) đỏ một lần khi chạy cả bộ có `--cov` ở `52c0686`, chạy lại
+  thì xanh. Sau đó R10 đổi `test_screen.py` sang dùng server IP tạm; từ đó chưa thấy đỏ lại.

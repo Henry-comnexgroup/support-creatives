@@ -80,8 +80,8 @@ Một session làm tuần tự, không cần worker.
 
 ### Checkpoint A
 
-- [ ] Gate xanh.
-- [ ] Chưa thay đổi gì trên bench.
+- [x] Gate xanh.
+- [x] Chưa thay đổi gì trên bench.
 
 ### Phase B: Chỗ gắn cho module sau
 
@@ -91,8 +91,8 @@ Một session làm tuần tự, không cần worker.
 
 ### Checkpoint B
 
-- [ ] Gate xanh, coverage ≥ 80%.
-- [ ] Test Linux xanh trong image test (`--network none`).
+- [x] Gate xanh, coverage ≥ 80%.
+- [x] Test Linux xanh trong image test (`--network none`).
 
 ### Phase C: Tài liệu
 
@@ -100,8 +100,8 @@ Một session làm tuần tự, không cần worker.
 
 ### Checkpoint C
 
-- [ ] Gate xanh, coverage ≥ 80%; test Linux xanh.
-- [ ] Đủ Success Criteria 12–14 của spec. Tiêu chí 9 và 15 kiểm ở Task 17.
+- [x] Gate xanh, coverage ≥ 80%; test Linux xanh.
+- [x] Đủ Success Criteria 12–14 của spec. Tiêu chí 9 và 15 kiểm ở Task 17.
 
 ### Phase D: Ghép và bench
 
