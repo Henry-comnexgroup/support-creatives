@@ -89,16 +89,16 @@ Thêm vào `tests/linux/test_sniffing.py`:
 
 **Acceptance criteria:**
 
-- [ ] B có dòng `entry` `websocket` và các `ws_frame` đúng chiều và nội dung (`hi`/`echo:hi`; base64 của `[0,255,1,2]` ở cả
+- [x] B có dòng `entry` `websocket` và các `ws_frame` đúng chiều và nội dung (`hi`/`echo:hi`; base64 của `[0,255,1,2]` ở cả
   hai chiều; frame dài có `payload_truncated: true`), rồi `ws_close`. C (popup) có frame `pop`.
-- [ ] A không có frame nào trong file (`a-hi` không có). `late` không có. `end.ws_frames` khớp số dòng `ws_frame`.
-- [ ] Bài tải: `page.evaluate` trả về trong thời gian hợp lý (vòng gửi không chậm quá 2 lần so với khi không ghi). Trình duyệt
+- [x] A không có frame nào trong file (`a-hi` không có). `late` không có. `end.ws_frames` khớp số dòng `ws_frame`.
+- [x] Bài tải: `page.evaluate` trả về trong thời gian hợp lý (vòng gửi không chậm quá 2 lần so với khi không ghi). Trình duyệt
   vẫn trả lời. `dropped` được đếm nếu hàng đợi đầy. Ghi số đo vào ghi chú của commit.
 
 **Verification:**
 
-- [ ] Lệnh "Test Linux" ở đầu file xanh
-- [ ] Gate xanh (test Linux bị bỏ qua trên host như các test Linux khác)
+- [x] Lệnh "Test Linux" ở đầu file xanh
+- [x] Gate xanh (test Linux bị bỏ qua trên host như các test Linux khác)
 
 **Dependencies:** Task 9
 

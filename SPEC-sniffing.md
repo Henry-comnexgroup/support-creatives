@@ -30,11 +30,13 @@ gửi và nhận (nội dung, chiều, giờ) và lúc đóng. Nhờ vậy ngư�
 - sửa, chặn hoặc giả lập request (đây là ghi thụ động, không phải proxy can thiệp); với WebSocket cũng vậy: không sửa, không
   chặn, không chèn frame (D25)
 - (D25) frame của WebSocket **đã mở trước khi bấm "Bắt đầu"**: Playwright chỉ báo WebSocket mở sau khi đã gắn listener, không có
-  cách bám vào kết nối đang mở. Muốn ghi thì tải lại trang sau khi bấm "Bắt đầu" (gợi ý ngay ở nút, xem Giao diện)
+  cách bám vào kết nối đang mở. Muốn ghi thì tải lại trang sau khi bấm "Bắt đầu" (gợi ý ngay ở nút, xem Giao diện).
+  "Mở trước" tính theo lúc Playwright báo, trễ hơn lúc trang thấy kết nối mở một chút: kết nối mở ngay sát lúc bấm vẫn có thể
+  được ghi
 - (D25) header bắt tay của WebSocket: Playwright không cho xem, dòng mở kết nối chỉ có URL (`request.headers` rỗng)
 - (D25) giải mã giao thức bên trong frame (MQTT, protobuf, socket.io...): file ghi nội dung thô, phân tích là việc của người đọc
-- request của service worker và của `fetch` trong worker: Firefox không báo qua context (đã kiểm ở spike T1), nên app dùng service worker để cache sẽ thiếu request trong file. WebSocket mở trong worker chưa kiểm; nhiều khả năng
-  cũng không thấy (D25, test Linux sẽ ghi lại kết quả thật)
+- request của service worker và của `fetch` trong worker: Firefox không báo qua context (đã kiểm ở spike T1), nên app dùng service worker để cache sẽ thiếu request trong file. (D25) Riêng WebSocket mở trong dedicated worker thì
+  **có** được báo: test Linux với Camoucat 0.5.12 thấy dòng mở kết nối và đủ frame (`test_websocket_of_a_worker`)
 - giao diện xem/lọc/phân tích file trong app (v1 chỉ tạo file và cho tải)
 - sniff nhiều profile bằng một lần bấm
 - giải mã HTTPS bằng proxy MITM: không cần, vì ghi từ bên trong trình duyệt nên đã thấy nội dung đã giải mã
