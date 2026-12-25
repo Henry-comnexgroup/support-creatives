@@ -79,8 +79,8 @@ Task 11 và 12 không phụ thuộc nhau. Làm tuần tự trong một session v
 - [x] Task 10: Kiểm với Camoucat thật (test Linux)
 
 ### Checkpoint A
-- [ ] Gate xanh; test Linux xanh
-- [ ] Frame nhị phân ra `bytes` và `framesent`/`framereceived` chạy như spike. Không đúng thì dừng, báo bạn, sửa spec trước
+- [x] Gate xanh; test Linux xanh
+- [x] Frame nhị phân ra `bytes` và `framesent`/`framereceived` chạy như spike. Không đúng thì dừng, báo bạn, sửa spec trước
 
 ### Phase B: Thấy được trong app
 - [x] Task 11: Panel "Các lần sniff" hiện số frame WS (store, routes, `_files.html`)
@@ -88,7 +88,7 @@ Task 11 và 12 không phụ thuộc nhau. Làm tuần tự trong một session v
 - [x] Task 13: README
 
 ### Checkpoint B
-- [ ] Gate xanh, coverage ≥ 80%; test Linux xanh; mọi thứ đã commit
+- [x] Gate xanh, coverage ≥ 80%; test Linux xanh; mọi thứ đã commit
 
 ### Phase C: Bench
 - [ ] Task 14: Merge vào `main` local ở bench, dựng lại, e2e sniffing, bạn soát và thử muse.ai

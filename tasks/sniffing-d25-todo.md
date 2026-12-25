@@ -108,8 +108,8 @@ Thêm vào `tests/linux/test_sniffing.py`:
 
 ### Checkpoint A: sau Task 9–10
 
-- [ ] Gate xanh, test Linux xanh
-- [ ] Frame nhị phân là `bytes` và mọi sự kiện chạy như spec. Không đúng thì **dừng**, báo bạn, sửa spec trước khi làm tiếp
+- [x] Gate xanh, test Linux xanh
+- [x] Frame nhị phân là `bytes` và mọi sự kiện chạy như spec. Không đúng thì **dừng**, báo bạn, sửa spec trước khi làm tiếp
 
 ---
 
@@ -202,7 +202,7 @@ Mục Sniffing của `README.md`:
 
 ### Checkpoint B: sau Task 11–13
 
-- [ ] Gate xanh, coverage ≥ 80%; test Linux xanh; mọi thứ đã commit (`git status` sạch)
+- [x] Gate xanh, coverage ≥ 80%; test Linux xanh; mọi thứ đã commit (`git status` sạch)
 
 ---
 
