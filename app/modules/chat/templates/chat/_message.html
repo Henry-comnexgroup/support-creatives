@@ -2,7 +2,7 @@
 {% from "media/_macros.html" import media_thumb %}
 {% set m = item.message %}
 {% if item.separator %}<div class="chat-sep"><span>{{ item.separator }}</span></div>{% endif %}
-<div class="msg {{ m.direction }}" id="msg-{{ m.id }}" data-message-id="{{ m.id }}">
+<div class="msg {{ m.direction }}" id="msg-{{ m.id }}" data-message-id="{{ m.id }}"{% if m.direction == "out" %} data-status="{{ m.status }}"{% endif %}>
   <div class="msg-stack">
     {% if m.body %}<div class="bubble" title="{{ m.created_at | dt }}">{{ m.body }}</div>{% endif %}
     {% if item.files %}
@@ -22,6 +22,7 @@
     {% endif %}
     {% endif %}
     {% if m.status == "sending" and m.delivery_note %}<p class="msg-note">{{ m.delivery_note }}</p>{% endif %}
-    {% if m.status == "failed" %}<p class="msg-err">Gửi lỗi{% if m.error %}: {{ m.error }}{% endif %}</p>{% endif %}
+    {% if m.status == "failed" %}<p class="msg-err">Gửi lỗi{% if m.error %}: {{ m.error }}{% endif %}{% if item.retryable %}
+      <button type="button" class="msg-retry" hx-post="/chat/{{ m.conversation_id }}/messages/{{ m.id }}/retry" hx-target="#msg-{{ m.id }}" hx-swap="outerHTML">Gửi lại</button>{% endif %}</p>{% endif %}
   </div>
 </div>

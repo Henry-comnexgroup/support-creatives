@@ -483,6 +483,34 @@
     }
   }
 
+  // C3 (muse-bridge): outgoing messages still "sending" are asked for again on every poll. A status
+  // change replaces the whole bubble; only the note changing updates that one line, so files do
+  // not reload every few seconds.
+  async function refreshSending(url) {
+    const list = $("#chat-messages");
+    const ids = list ? [...list.querySelectorAll('.msg.out[data-status="sending"]')].map((m) => m.dataset.messageId) : [];
+    if (!ids.length) return;
+    const response = await fetch(`${url}/state?ids=${ids.join(",")}`, { credentials: "same-origin" });
+    if (!response.ok) return;
+    const template = document.createElement("template");
+    template.innerHTML = await response.text();
+    template.content.querySelectorAll(".msg[data-message-id]").forEach((fresh) => {
+      const current = document.getElementById(fresh.id);
+      if (!current) return;
+      if (current.dataset.status !== fresh.dataset.status) {
+        current.replaceWith(fresh);
+        settle(list);
+        return;
+      }
+      const stack = $(".msg-stack", current);
+      const before = $(".msg-note", current);
+      const after = $(".msg-note", fresh);
+      if (after && before) before.textContent = after.textContent;
+      else if (after && stack) stack.append(after);
+      else if (before) before.remove();
+    });
+  }
+
   function showNewButton(show) {
     const button = $("[data-chat-new]");
     if (button) button.hidden = !show;
@@ -506,6 +534,7 @@
         else showNewButton(true);
         refreshConversations();
       }
+      await refreshSending(url);
     } catch {
       // offline for a moment: the next poll tries again
     } finally {

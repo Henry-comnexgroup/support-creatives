@@ -1,5 +1,6 @@
 """/chat: the chat screen (SPEC-chat). Every route works on the caller's own conversations only."""
 
+from dataclasses import replace
 from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
@@ -55,8 +56,14 @@ def _page(request: Request, db: Session, user: User, conversation: Conversation 
         "chat/chat.html",
         items=items,
         has_older=bool(items) and service.has_older(db, items[0].message),
+        conversation_tools=service.conversation_tools(),
         **_sidebar_context(db, user, conversation),
     )
+
+
+def _bare(db: Session, messages: list) -> list[service.TimelineItem]:
+    """Messages re-rendered in place (status refresh, retry): no time mark above them."""
+    return [replace(item, separator=None) for item in service.timeline(db, messages, None)]
 
 
 @router.get("", response_class=HTMLResponse)
@@ -158,6 +165,36 @@ def send(
     response = render(request, "chat/_messages.html", status_code=201, items=items)
     response.headers["HX-Trigger"] = CONVERSATIONS_CHANGED
     return response
+
+
+@router.get("/{conversation_id}/messages/state", response_class=HTMLResponse)
+def message_states(
+    request: Request, conversation_id: int, db: DbSession, user: CanChat, ids: str = ""
+) -> Response:
+    """C3: the caller's outgoing messages ?ids=1,2 as HTML, for the page to refresh their status."""
+    _owned(db, user, conversation_id)
+    wanted = [int(i) for i in ids.split(",") if i.strip().isdigit()]
+    messages = service.outgoing_states(db, user.id, conversation_id, wanted)
+    return render(request, "chat/_messages.html", items=_bare(db, messages))
+
+
+@router.post("/{conversation_id}/messages/{message_id}/retry", response_class=HTMLResponse)
+def retry(
+    request: Request,
+    conversation_id: int,
+    message_id: int,
+    db: DbSession,
+    user: CanChat,
+    background: BackgroundTasks,
+) -> Response:
+    """C4: "Gửi lại" on a failed message hands it to the retry handlers; returns it re-rendered."""
+    _owned(db, user, conversation_id)
+    try:
+        message = service.retry_message(db, user.id, conversation_id, message_id)
+    except service.ChatNotFoundError:
+        raise HTTPException(status_code=404, detail="Không gửi lại được tin này") from None
+    background.add_task(service.retry_delivery, request.app.state.sessionmaker, message.id)
+    return render(request, "chat/_messages.html", items=_bare(db, [message]))
 
 
 @router.get("/{conversation_id}/messages", response_class=HTMLResponse)

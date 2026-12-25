@@ -125,6 +125,7 @@ class TimelineItem:
     message: Message
     separator: str | None
     files: list[dict[str, Any]]
+    retryable: bool = False  # a failed outgoing message a module can send again ("Gửi lại", C4)
 
 
 def _clean_body(body: str) -> str:
@@ -206,6 +207,7 @@ def timeline(db: Session, messages: list[Message], before: datetime | None) -> l
     now = clock.now()
     ids = [link.media_id for message in messages for link in message.media_links]
     items = media_service.get_items(db, ids)
+    retry = bool(messages) and bool(_applying_retry(db, messages[0].conversation_id))
     result = []
     previous = before
     for message in messages:
@@ -215,8 +217,11 @@ def timeline(db: Session, messages: list[Message], before: datetime | None) -> l
             for link in message.media_links
             if link.media_id in items
         ]
+        retryable = retry and message.direction == "out" and message.status == "failed"
         result.append(
-            TimelineItem(message, separator_label(previous, message.created_at, now), files)
+            TimelineItem(
+                message, separator_label(previous, message.created_at, now), files, retryable
+            )
         )
         previous = message.created_at
     return result
@@ -342,6 +347,108 @@ def handles(db: Session, conversation_id: int) -> bool:
     return bool(_applying(db, conversation_id))
 
 
+# ---------- "Gửi lại" (C4) ----------
+
+_retry_handlers: list[tuple[OutgoingHandler, Applies | None]] = []
+
+
+def register_retry_handler(
+    handler: OutgoingHandler, applies: Applies | None = None
+) -> Callable[[], None]:
+    """Call `handler` when the owner presses "Gửi lại" on a failed message (C4)."""
+    entry = (handler, applies)
+    _retry_handlers.append(entry)
+
+    def unregister() -> None:
+        if entry in _retry_handlers:
+            _retry_handlers.remove(entry)
+
+    return unregister
+
+
+def _applying_retry(db: Session, conversation_id: int) -> list[OutgoingHandler]:
+    return [h for h, applies in _retry_handlers if applies is None or applies(db, conversation_id)]
+
+
+def retry_message(db: Session, user_id: int, conversation_id: int, message_id: int) -> Message:
+    """Put the owner's failed message back to "sending" for a retry handler (the route calls
+    retry_delivery afterwards). Not theirs, not failed, or nobody to send it: ChatNotFoundError."""
+    owned_conversation(db, user_id, conversation_id)
+    message = db.get(Message, message_id)
+    if (
+        message is None
+        or message.conversation_id != conversation_id
+        or message.direction != "out"
+        or message.status != "failed"
+        or not _applying_retry(db, conversation_id)
+    ):
+        raise ChatNotFoundError
+    message.status, message.error, message.delivery_note = "sending", None, None
+    db.commit()
+    return message
+
+
+def _outgoing(db: Session, message: Message, conversation: Conversation) -> OutgoingMessage:
+    items = media_service.get_items(db, [link.media_id for link in message.media_links])
+    return OutgoingMessage(
+        id=message.id,
+        conversation_id=conversation.id,
+        owner_id=conversation.owner_id,
+        body=message.body,
+        media=[items[link.media_id] for link in message.media_links if link.media_id in items],
+    )
+
+
+def retry_delivery(sessionmaker: Callable[[], Session], message_id: int) -> None:
+    """Hand a message put back by retry_message to the retry handlers (its own session)."""
+    with sessionmaker() as db:
+        message = db.get(Message, message_id)
+        conversation = db.get(Conversation, message.conversation_id) if message else None
+        if message is None or conversation is None:
+            return
+        outgoing = _outgoing(db, message, conversation)
+        for handler in _applying_retry(db, conversation.id):
+            try:
+                handler(outgoing)
+            except Exception as exc:
+                logger.exception("Gửi lại tin %s bị lỗi", message_id)
+                set_delivery(db, message_id, "failed", error=str(exc) or type(exc).__name__)
+                return
+
+
+def outgoing_states(
+    db: Session, user_id: int, conversation_id: int, message_ids: Sequence[int]
+) -> list[Message]:
+    """The caller's outgoing messages among `message_ids` (C3: the page asks how they are doing)."""
+    owned_conversation(db, user_id, conversation_id)
+    wanted = list(dict.fromkeys(message_ids))[:MAX_NEW]
+    if not wanted:
+        return []
+    stmt = select(Message).where(
+        Message.conversation_id == conversation_id,
+        Message.direction == "out",
+        Message.id.in_(wanted),
+    )
+    return list(db.scalars(stmt.order_by(Message.created_at, Message.id)))
+
+
+# ---------- tools in the conversation header (C5) ----------
+
+_conversation_tools: list[str] = []
+
+
+def register_conversation_tool(template: str) -> Callable[[], None]:
+    """Show `template` in the conversation header (muse-bridge: the Gmail picker). It gets
+    `conversation`; it loads anything else itself (for example hx-get on load)."""
+    if template not in _conversation_tools:
+        _conversation_tools.append(template)
+    return lambda: _conversation_tools.remove(template) if template in _conversation_tools else None
+
+
+def conversation_tools() -> list[str]:
+    return list(_conversation_tools)
+
+
 def deliver(sessionmaker: Callable[[], Session], message_id: int) -> None:
     """Hand a saved message to every handler, after the request (its own session).
 
@@ -354,14 +461,7 @@ def deliver(sessionmaker: Callable[[], Session], message_id: int) -> None:
         conversation = db.get(Conversation, message.conversation_id)
         if conversation is None:
             return
-        items = media_service.get_items(db, [link.media_id for link in message.media_links])
-        outgoing = OutgoingMessage(
-            id=message.id,
-            conversation_id=conversation.id,
-            owner_id=conversation.owner_id,
-            body=message.body,
-            media=[items[link.media_id] for link in message.media_links if link.media_id in items],
-        )
+        outgoing = _outgoing(db, message, conversation)
         for handler in _applying(db, conversation.id):
             try:
                 handler(outgoing)
