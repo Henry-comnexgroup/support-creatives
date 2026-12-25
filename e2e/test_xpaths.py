@@ -98,7 +98,7 @@ def test_a_bad_group_and_a_missing_description_are_refused_with_a_reason(
     expect(page.locator("#f-group-err")).to_contain_text("Nhóm gồm chữ thường")
     expect(page.locator("#panel")).to_be_visible()
 
-    fill_new(page, mine, "", "//button")
+    fill_new(page, mine, "   ", "//button")  # blanks pass the browser's required check
     submit_add(page)
     expect(page.locator("#f-description-err")).to_contain_text("Nhập mô tả")
     page.locator("#panel").get_by_role("button", name="Hủy").click()
