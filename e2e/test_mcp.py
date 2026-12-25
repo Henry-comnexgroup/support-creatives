@@ -7,6 +7,7 @@ Runs as the bench admin. The conversation (e2e-mcp-<tag>) and the token are remo
 import os
 import re
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +31,9 @@ def _call(base_url: str, token: str, tool: str, arguments: dict[str, Any] | None
         assert not result.is_error, result.content
         return result.structured_content
 
-    return anyio.run(run)
+    # Playwright's sync API keeps an asyncio loop on this thread: run the client on another one.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(anyio.run, run).result()
 
 
 def _make_token(page: Page, base_url: str, label: str) -> str:
@@ -89,7 +92,7 @@ def test_claude_works_through_mcp_with_a_token_from_the_account_page(
     assert fetched.status_code == 200
     assert fetched.content == photo.read_bytes()
 
-    page.get_by_role("button", name="Xóa hội thoại").click()
+    page.get_by_role("button", name="Xóa hội thoại", exact=True).click()
     page.locator("#confirm-dialog").get_by_role("button", name="Xóa").click()
     expect(page.locator("#toasts .toast").last).to_contain_text("Đã xóa hội thoại")
 
