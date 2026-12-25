@@ -2,7 +2,7 @@
 
 import logging
 import mimetypes
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -33,6 +33,11 @@ def configure_logging(level: str) -> None:
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
+    for hook in list(app.state.shutdown_hooks):
+        try:
+            hook()
+        except Exception:
+            logging.getLogger(__name__).exception("Shutdown hook failed")
     app.state.engine.dispose()
 
 
@@ -55,6 +60,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.templates = create_templates()
     app.state.nav = NavRegistry()
     app.state.context_processors = []
+    # Modules append callables run at shutdown, in order, before the engine is disposed.
+    shutdown_hooks: list[Callable[[], None]] = []
+    app.state.shutdown_hooks = shutdown_hooks
     register_all(app)
     app.include_router(health.router)
     app.include_router(routes.router)

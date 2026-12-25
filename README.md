@@ -135,6 +135,46 @@ email_input = get_xpath(db, "gmail.login.email_input")
 steps = get_xpaths(db, ["gmail.login.email_input", "gmail.login.next"])  # {mã: giá trị}
 ```
 
+## Trình duyệt
+
+Cột "Trình duyệt" và các nút trên `/profiles` do module `browser-runtime` gắn vào. Quyền `browser.run` cho phép mở, tắt và
+xem màn hình; không có quyền này vẫn thấy cột trạng thái nhưng không có nút nào.
+
+- **Nút chỉ có icon** (D20): rê chuột để thấy chữ ("Mở trình duyệt <tên>", "Tắt trình duyệt <tên>", "Xem màn hình <tên>").
+- **Mở / tắt:** nút ▶ "Mở trình duyệt" ở cuối dòng. Ô trạng thái chạy qua "Đang mở…" → "Đang chạy", và tự cập nhật mỗi 2 giây
+  khi còn đang chuyển. "Tắt trình duyệt" đóng trình duyệt của riêng profile đó. Dòng trên đầu bảng cho biết có bao nhiêu
+  trình duyệt đang chạy.
+- **Mở nhiều:** chọn các dòng rồi bấm ▶ / ■ trên thanh chọn nhiều ("Mở/Tắt trình duyệt các profile đã chọn"). Việc mở xếp hàng và chạy tối đa
+  `SC_BROWSER_LAUNCH_CONCURRENCY` (mặc định 3) trình duyệt cùng lúc; mỗi lần mở chờ tối đa `SC_BROWSER_LAUNCH_TIMEOUT` giây.
+- **Xem màn hình:** nút con mắt hiện ảnh chụp, địa chỉ và tiêu đề của trình duyệt đang chạy; "Chụp lại" lấy ảnh mới. Ảnh chụp
+  lúc bấm và không bao giờ ghi xuống đĩa.
+- **Proxy:** profile có proxy thì app kiểm tra proxy trước khi mở. Proxy lỗi thì **không mở**: ô ghi "Không mở được", lý do
+  nằm trong tooltip khi rê chuột. Profile **không gán proxy** vẫn mở, chạy bằng IP của chính máy chủ, và ô ghi
+  "Đang chạy · IP máy".
+- **Tài nguyên:** trước mỗi lần mở app kiểm tra ổ đĩa chứa `SC_DATA_DIR` còn trống ít nhất `SC_BROWSER_MIN_FREE_DISK_MB`
+  (mặc định 1024 MB) và `/dev/shm` còn trống ít nhất `SC_BROWSER_MIN_FREE_SHM_MB` (mặc định 256 MB); thiếu thì không mở và
+  nói rõ thiếu gì. `/dev/shm` của container là 1 GB (`shm_size` trong `compose.yaml`).
+  - **Không có ngưỡng RAM.** Thiếu RAM thì lần mở báo lỗi (hoặc trình duyệt bị hệ điều hành tắt và ô ghi lý do) thay vì bị
+    chặn trước.
+  - Số đo ở Task 5, một trình duyệt Camoucat mở trang bình thường: RSS 1,1–1,4 GB, PSS 0,8–1,1 GB. Tính khoảng 1 GB RAM cho
+    mỗi trình duyệt khi quyết định mở bao nhiêu cái cùng lúc.
+- **Có cửa sổ là mặc định** (D20, `SC_BROWSER_HEADED=1`): cửa sổ Camoucat hiện trên màn hình máy chạy Docker, qua WSLg
+  của Docker Desktop. Cần WSLg chạy (`wsl --status`) và ba dòng này trong `.env` (có sẵn trong `.env.example`):
+
+  ```
+  SC_BROWSER_HEADED=1
+  SC_X11_SOCKET_DIR=/run/desktop/mnt/host/wslg/.X11-unix
+  DISPLAY=:0
+  ```
+
+  và dựng lại bằng `docker compose up -d`. Từ Git Bash, lệnh nào có đường dẫn `/run/...` cần thêm `MSYS_NO_PATHCONV=1`
+  phía trước.
+  - Thiếu màn hình (`DISPLAY` trống, hoặc thiếu socket X trong `/tmp/.X11-unix`): lần mở báo "Chưa có màn hình cho chế độ có
+    cửa sổ…", và log có một cảnh báo lúc app khởi động. App không tự chuyển sang chạy ngầm.
+  - Chạy ngầm (máy chủ không có màn hình): đặt `SC_BROWSER_HEADED=0` rồi `docker compose up -d` lại; xem trình duyệt bằng
+    "Xem màn hình".
+- **H.264:** image có `libavcodec59` nên trình duyệt phát được video H.264.
+
 ## Kiểm tra (gate)
 
 Phải xanh trước mỗi commit:
@@ -188,6 +228,12 @@ migrations/          Alembic
 tests/               unit, integration, linux (chạy trong container)
 e2e/                 Playwright, chạy với bench
 docker/              entrypoint của container
+docs/                hướng dẫn cho dev: browser-modules.md (viết module dùng trình duyệt)
 ```
 
 Asset bên thứ ba và giấy phép: [`app/web/static/LICENSES.md`](app/web/static/LICENSES.md).
+
+## Module dùng trình duyệt
+
+Module chạy việc trên trình duyệt đang mở của một profile qua `runtime.submit_on` và `wait_running` (D20). Cách viết, trình
+duyệt giả cho test và một module mẫu có test: [`docs/browser-modules.md`](docs/browser-modules.md).

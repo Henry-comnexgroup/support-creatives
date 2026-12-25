@@ -224,13 +224,14 @@ def test_row_extensions_come_in_the_order_registered_and_can_be_removed() -> Non
     first = RowExtension("Trình duyệt", "runtime/_cell.html", "runtime/_actions.html")
     second = RowExtension("Khác", "other/_cell.html")
 
+    before = service.row_extensions()  # other modules may have registered theirs
     undo_first = service.register_row_extension(first)
     undo_second = service.register_row_extension(second)
     try:
-        assert service.row_extensions() == [first, second]
+        assert service.row_extensions() == [*before, first, second]
     finally:
         undo_second()
         undo_first()
 
-    assert service.row_extensions() == []
+    assert service.row_extensions() == before
     assert first.bulk == "" and second.actions == ""

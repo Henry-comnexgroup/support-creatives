@@ -18,6 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 FAKE_EXIT_IP = "203.0.113.7"  # TEST-NET-3
+GEOIP_KNOWN_IP = "8.8.8.8"  # in Camoucat's GeoIP database; TEST-NET-3 is not
 
 
 class _Quiet:
@@ -26,6 +27,8 @@ class _Quiet:
 
 
 class _IpHandler(_Quiet, BaseHTTPRequestHandler):
+    exit_ip = FAKE_EXIT_IP
+
     def do_GET(self) -> None:
         path = urlsplit(self.path).path
         if path == "/slow":
@@ -33,11 +36,11 @@ class _IpHandler(_Quiet, BaseHTTPRequestHandler):
         if path == "/500":
             self._reply(500, b"boom", "text/plain")
         elif path == "/text":
-            self._reply(200, FAKE_EXIT_IP.encode(), "text/plain")
+            self._reply(200, self.exit_ip.encode(), "text/plain")
         elif path == "/broken":
             self._reply(200, b"<html>not an ip</html>", "text/html")
         else:
-            self._reply(200, json.dumps({"ip": FAKE_EXIT_IP}).encode(), "application/json")
+            self._reply(200, json.dumps({"ip": self.exit_ip}).encode(), "application/json")
 
     def _reply(self, status: int, body: bytes, content_type: str) -> None:
         self.send_response(status)
@@ -47,7 +50,9 @@ class _IpHandler(_Quiet, BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def _http_proxy_handler(credentials: tuple[str, str] | None) -> type[BaseHTTPRequestHandler]:
+def _http_proxy_handler(
+    credentials: tuple[str, str] | None, seen: list[str] | None
+) -> type[BaseHTTPRequestHandler]:
     expected = (
         "Basic " + base64.b64encode(f"{credentials[0]}:{credentials[1]}".encode()).decode()
         if credentials
@@ -62,6 +67,8 @@ def _http_proxy_handler(credentials: tuple[str, str] | None) -> type[BaseHTTPReq
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
+            if seen is not None:
+                seen.append(self.path)
             target = urlsplit(self.path)  # absolute-form request line from the client
             upstream = http.client.HTTPConnection(target.hostname, target.port, timeout=5)
             upstream.request("GET", target.path or "/")
@@ -161,16 +168,20 @@ def _serving(server: socketserver.BaseServer) -> Iterator[int]:
         server.server_close()
 
 
-def ip_echo_server() -> contextlib.AbstractContextManager[int]:
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _IpHandler)
+def ip_echo_server(ip: str = FAKE_EXIT_IP) -> contextlib.AbstractContextManager[int]:
+    """Answers every IP check with `ip` (geoip needs one the database knows: GEOIP_KNOWN_IP)."""
+    handler = type("Handler", (_IpHandler,), {"exit_ip": ip})
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     server.daemon_threads = True
     return _serving(server)
 
 
 def http_proxy(
     credentials: tuple[str, str] | None = None,
+    seen: list[str] | None = None,
 ) -> contextlib.AbstractContextManager[int]:
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _http_proxy_handler(credentials))
+    """`seen`, if given, collects the request target of every request the proxy forwards."""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _http_proxy_handler(credentials, seen))
     server.daemon_threads = True
     return _serving(server)
 

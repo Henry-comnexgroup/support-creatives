@@ -42,13 +42,15 @@ Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths`
 | D16 | Gmail: nhận mọi địa chỉ email (cả Google Workspace); dán danh sách dạng `email\|mật khẩu` (dấu ngăn tự nhận), email trùng thì bỏ qua; member mặc định có quyền xem, quản lý và xem bí mật (mật khẩu, mã 2FA); bốn trạng thái Chưa dùng, Đang dùng, Cần xác minh, Bị khóa. | gmail-accounts |
 | D17 | XPath: chỉ admin dùng được (hai quyền `xpaths.view`/`xpaths.manage` không cấp mặc định); mã định danh chữ thường, phân cấp bằng dấu chấm, không đổi sau khi tạo; nhóm là đoạn đầu của mã; giá trị là XPath 1.0, kiểm tra bằng `lxml` khi lưu; lịch sử đổi giá trị giữ mãi và có "Dùng lại"; v1 chưa nhập/xuất danh sách, code chưa khai báo trước các mã cần (cân nhắc ở browser-runtime). Sửa 2026-12-25: mã định danh tự sinh từ nhóm + mô tả (bỏ dấu, nối `_`, trùng thì thêm `_2`…), không gõ tay; mã đã cấp không bao giờ cấp lại kể cả sau khi xóa (bảng `xpath_codes`, migration `0007`). | xpaths |
 | D18 | Profile: kho dùng chung (ai có `profiles.view` thấy mọi profile); `member` mặc định có `profiles.view`/`profiles.manage`; fingerprint sinh một lần lúc tạo, lưu nén trong database, chỉ sinh lại khi bấm "Tạo lại fingerprint"; thư mục dữ liệu riêng theo `data_key` ngẫu nhiên; màn hình giả tối đa 1920×1080; mỗi Gmail thuộc tối đa 1 profile; nhân bản chép hệ điều hành, proxy, ghi chú (fingerprint mới, thư mục trống, không Gmail); v1 chưa có thẻ và chưa tạo hàng loạt. | profiles |
+| D19 | Trình duyệt: mặc định chạy ngầm, có "Xem màn hình"; `SC_BROWSER_HEADED=1` thì có cửa sổ qua WSLg trên máy chạy Docker. Profile có proxy: kiểm tra proxy ngay trước khi mở, lỗi thì không mở và không bao giờ chuyển sang IP máy. Profile chưa gán proxy: mở bằng IP của máy (tra IP máy trước để đặt `geoip`), ô trạng thái ghi "IP máy". Giữ canvas ngẫu nhiên mặc định của Camoucat. Từ chối mở khi đĩa < 1024 MB, `/dev/shm` < 256 MB; không có ngưỡng RAM, thiếu RAM thì báo lỗi (trình duyệt chạy ngầm dừng đột ngột hiện lý do); tối đa 3 lần mở cùng lúc; image có `libavcodec59` (H.264). Có "Mở đã chọn"/"Tắt đã chọn". | browser-runtime |
+| D20 | Trình duyệt mặc định có cửa sổ (`SC_BROWSER_HEADED=1`, WSLg ghi sẵn trong `.env.example`); thiếu màn hình thì từ chối mở và báo cách sửa, không tự chạy ngầm; máy chủ không màn hình đặt `0`. Nút Mở/Tắt chỉ có icon, rê chuột mới hiện chữ. Chỗ gắn cho module sau: `runtime.submit_on(profile_id, action)` chạy việc trên `BrowserContext` của profile đang mở (mỗi profile một việc một lúc), `wait_running`, context giả cho test, `docs/browser-modules.md` có module mẫu; không tạo module khung rỗng, không có nút "Mở ngầm". | browser-runtime |
 
 ## Giả định chờ xác nhận ở spec của module tương ứng
 
 - **identity:** danh mục quyền do code khai báo (mỗi tính năng mới đem theo quyền của nó). Admin tạo nhóm quyền mới và tick quyền cho nhóm, nhưng không tự đặt ra quyền mà code không kiểm tra. Một người dùng có thể thuộc nhiều nhóm.
 - **profiles:** đã chốt ở D18 và `SPEC-profiles.md` (mỗi Gmail thuộc tối đa 1 profile; proxy dùng chung nhiều profile ở D15).
 - **xpaths:** đã chốt ở D17 và `SPEC-xpaths.md`.
-- **browser-runtime:** proxy của profile không kết nối được thì từ chối mở trình duyệt, không bao giờ mở bằng kết nối thẳng (tránh lộ IP thật).
+- **browser-runtime:** đã chốt ở D19 và `SPEC-browser-runtime.md` (proxy lỗi thì không mở, không chuyển sang kết nối thẳng; profile chưa gán proxy thì mở bằng IP máy). Sửa đổi D20 (mặc định có cửa sổ, `submit_on` cho module sau).
 
 ## Để sau (chưa thuộc module nào trong thứ tự làm)
 
@@ -71,4 +73,4 @@ Thứ tự làm: `core` → `identity` → `proxies`, `gmail-accounts`, `xpaths`
 | `SPEC-gmail-accounts.md` | Đã duyệt 2026-12-24; code xong, PR #4 (`feat/gmail-accounts` → `feat/proxies`, xếp chồng để migration nối tiếp `0003`) |
 | `SPEC-xpaths.md` | Đã duyệt 2026-12-25; code xong, PR #5 (`feat/xpaths` → `feat/gmail-accounts`, xếp chồng để migration nối tiếp `0004`) |
 | `SPEC-profiles.md` | Đã duyệt 2026-12-25; code xong, đã soát trên bench, PR #6 mở (nhánh `feat/profiles`, xếp chồng lên `feat/xpaths`, migration `0006`) |
-| `SPEC-browser-runtime.md` | Chưa viết |
+| `SPEC-browser-runtime.md` | Đã duyệt 2026-12-25 (D19); đang làm theo `tasks/runtime-plan.md`, chia cho nhiều agent theo `tasks/runtime-parallel.md` (nhánh `feat/browser-runtime`, xếp chồng lên `feat/profiles`). Sửa đổi D20 đã duyệt 2026-12-25; làm theo `tasks/runtime-d20-plan.md` ở nhánh `feat/browser-runtime-d20` (worktree `D:\support-creatives-runtime-d20`), ghép vào `feat/browser-runtime` qua session điều phối |
