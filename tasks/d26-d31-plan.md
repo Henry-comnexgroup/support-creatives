@@ -140,7 +140,7 @@ ngẫu nhiên ở `127.0.0.1`, không Docker, không cổng công khai; Chromium
 
 - [x] Task 7: Migration `0011`, cột `name`, quyền `media.manage`, đổi tên tệp ở server (D31)
 - [x] Task 8: Loại ở server: danh sách loại, gắn loại, lọc theo loại và nguồn, tải lên có loại (D30)
-- [ ] Task 9: Trang `/media`: tên dưới ô, chip loại, ô lọc Loại và Nguồn, panel "Loại"
+- [x] Task 9: Trang `/media`: tên dưới ô, chip loại, ô lọc Loại và Nguồn, panel "Loại"
 - [ ] Task 10: Trình chiếu: đổi tên tại chỗ, ô chọn loại, "+ Loại mới…", "Tên lúc tải lên"
 
 ### Checkpoint 4: D30–D31

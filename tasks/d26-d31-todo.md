@@ -278,10 +278,10 @@ test integration, `tests/integration/test_migrations.py`, `tests/integration/ide
 
 **Acceptance criteria:**
 
-- [ ] Lưới `/media` hiện tên dưới mọi ô (cắt "…" khi dài) và chip loại ở ô có loại; lọc Loại và Nguồn đổi lưới và giữ trong địa chỉ
+- [x] Lưới `/media` hiện tên dưới mọi ô (cắt "…" khi dài) và chip loại ở ô có loại; lọc Loại và Nguồn đổi lưới và giữ trong địa chỉ
   trang, phân trang giữ bộ lọc.
-- [ ] Panel "Loại": thêm, đổi tên (trùng báo dưới ô), xóa có hộp xác nhận; sau mỗi việc ô chọn Loại trên trang cập nhật.
-- [ ] Không có `media.manage` → không có nút "Loại"; vẫn lọc được theo loại và nguồn.
+- [x] Panel "Loại": thêm, đổi tên (trùng báo dưới ô), xóa có hộp xác nhận; sau mỗi việc ô chọn Loại trên trang cập nhật.
+- [x] Không có `media.manage` → không có nút "Loại"; vẫn lọc được theo loại và nguồn.
 
 **Verification:** `uv run pytest tests/integration/media/test_page.py tests/integration/media/test_thumb_macro.py -q`;
 `uv run pytest tests/browser/test_media_types.py -m browser`; gate xanh.

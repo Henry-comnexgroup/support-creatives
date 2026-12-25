@@ -1,0 +1,32 @@
+{#- The store's types (D30): add, rename in place (Enter saves), delete. Every change answers this panel. -#}
+{% from "_macros.html" import panel %}
+{% call panel("Loại") %}
+<div class="panel-b types-panel">
+  <form class="types-add field{% if add_error %} invalid{% endif %}" hx-post="/media/types" hx-target="#panel-body">
+    <label for="type-new">Thêm loại</label>
+    <div class="types-add-row">
+      <input id="type-new" name="name" value="{{ typed or '' }}" maxlength="50" autocomplete="off" placeholder="Ví dụ: Mẫu áo" autofocus{% if add_error %} aria-invalid="true" aria-describedby="type-new-err"{% endif %}>
+      <button class="btn primary" type="submit">{{ icon("plus") }}<span>Thêm</span></button>
+    </div>
+    {% if add_error %}<p class="err" id="type-new-err">{{ add_error }}</p>{% endif %}
+  </form>
+  {% if types %}
+  <ul class="types-list">
+    {% for t, count in types %}
+    <li class="types-row{% if row_errors.get(t.id) %} invalid{% endif %}" data-type-id="{{ t.id }}">
+      <form hx-post="/media/types/{{ t.id }}" hx-target="#panel-body">
+        <input name="name" value="{{ row_typed.get(t.id, t.name) }}" maxlength="50" autocomplete="off" aria-label="Tên loại {{ t.name }}"{% if row_errors.get(t.id) %} aria-invalid="true"{% endif %}>
+      </form>
+      <span class="muted types-count">{{ count }} tệp</span>
+      <button type="button" class="ibtn" aria-label="Xóa loại {{ t.name }}" title="Xóa loại"
+              hx-post="/media/types/{{ t.id }}/delete" hx-target="#panel-body"
+              hx-confirm="Xóa loại “{{ t.name }}”? {{ count }} tệp sẽ thành Chưa phân loại, tệp không bị xóa." data-confirm-ok="Xóa">{{ icon("trash-2") }}</button>
+      {% if row_errors.get(t.id) %}<p class="err">{{ row_errors[t.id] }}</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Chưa có loại nào.</p>
+  {% endif %}
+</div>
+{% endcall %}

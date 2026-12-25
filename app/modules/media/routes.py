@@ -4,11 +4,11 @@ Uploads are the raw request body (no multipart), streamed to disk; the file name
 come in headers. Errors are JSON `{"error": "<Vietnamese message>"}` for the page's script.
 """
 
-from typing import Annotated
+from typing import Annotated, Any
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -30,6 +30,8 @@ FormStr = Annotated[str, Form()]
 UPLOAD_SOURCES = ("upload", "paste")
 GRID_TARGET = "media-grid"
 KIND_OPTIONS = (("", "Tất cả"), ("image", "Ảnh"), ("video", "Video"))
+SOURCE_OPTIONS = (("", "Tất cả nguồn"), *service.SOURCE_LABELS.items())
+TYPES_CHANGED = "mediaTypesChanged"
 THUMB_MIME = {"webp": "image/webp", "jpeg": "image/jpeg"}
 # An original is shown as-is: never let the browser guess its type or run anything in it.
 ORIGINAL_HEADERS = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox"}
@@ -192,38 +194,78 @@ def _type_json(media_type: MediaType, count: int = 0) -> dict[str, object]:
     return {"id": media_type.id, "name": media_type.name, "count": count}
 
 
+def _from_panel(request: Request) -> bool:
+    """The types panel posts with htmx and wants the panel back; the viewer's script wants JSON."""
+    return request.headers.get("hx-request") == "true"
+
+
+def _types_panel(
+    request: Request, db: Session, status_code: int = 200, changed: bool = False, **errors: Any
+) -> HTMLResponse:
+    context = {"add_error": None, "typed": "", "row_errors": {}, "row_typed": {}} | errors
+    response = render(
+        request,
+        "media/_types_panel.html",
+        status_code=status_code,
+        types=service.list_types(db),
+        **context,
+    )
+    if changed:
+        response.headers["HX-Trigger"] = TYPES_CHANGED
+    return response
+
+
 @router.get("/types")
 def types(db: DbSession, _user: CanView) -> JSONResponse:
     return JSONResponse([_type_json(t, n) for t, n in service.list_types(db)])
 
 
+@router.get("/types/panel", response_class=HTMLResponse)
+def types_panel(request: Request, db: DbSession, _user: CanManage) -> HTMLResponse:
+    return _types_panel(request, db)
+
+
 @router.post("/types")
-def create_type(db: DbSession, user: CanManage, name: FormStr = "") -> JSONResponse:
+def create_type(request: Request, db: DbSession, user: CanManage, name: FormStr = "") -> Response:
     try:
         media_type = service.create_type(db, name, user.id)
     except (naming.TypeNameError, service.DuplicateTypeError) as exc:
+        if _from_panel(request):
+            return _types_panel(request, db, 422, add_error=str(exc), typed=name)
         return _error(422, str(exc))
+    if _from_panel(request):
+        return _types_panel(request, db, changed=True)
     return JSONResponse(_type_json(media_type), status_code=201)
 
 
 @router.post("/types/{type_id}")
-def rename_type(type_id: int, db: DbSession, _user: CanManage, name: FormStr = "") -> JSONResponse:
+def rename_type(
+    request: Request, type_id: int, db: DbSession, _user: CanManage, name: FormStr = ""
+) -> Response:
     try:
         media_type = service.rename_type(db, type_id, name)
     except service.MediaTypeNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
     except (naming.TypeNameError, service.DuplicateTypeError) as exc:
+        db.rollback()
+        if _from_panel(request):
+            errors = {"row_errors": {type_id: str(exc)}, "row_typed": {type_id: name}}
+            return _types_panel(request, db, 422, **errors)
         return _error(422, str(exc))
+    if _from_panel(request):
+        return _types_panel(request, db, changed=True)
     count = dict((t.id, n) for t, n in service.list_types(db)).get(media_type.id, 0)
     return JSONResponse(_type_json(media_type, count))
 
 
 @router.post("/types/{type_id}/delete")
-def delete_type(type_id: int, db: DbSession, _user: CanManage) -> JSONResponse:
+def delete_type(request: Request, type_id: int, db: DbSession, _user: CanManage) -> Response:
     try:
         name, count = service.delete_type(db, type_id)
     except service.MediaTypeNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
+    if _from_panel(request):
+        return _types_panel(request, db, changed=True)
     return JSONResponse({"name": name, "count": count})
 
 
@@ -249,7 +291,20 @@ def store_page(
     }
     if request.headers.get("hx-target") == GRID_TARGET:
         return render(request, "media/_grid.html", **context)
-    return render(request, "media/media.html", stats=service.stats(db), **context)
+    return render(
+        request,
+        "media/media.html",
+        stats=service.stats(db),
+        type_options=type_options(db),
+        source_options=SOURCE_OPTIONS,
+        **context,
+    )
+
+
+def type_options(db: Session) -> list[tuple[str, str]]:
+    """The Loại filter: every type, untyped files, or all (D30)."""
+    types = [(str(t.id), t.name) for t, _ in service.list_types(db)]
+    return [("", "Tất cả loại"), ("none", "Chưa phân loại"), *types]
 
 
 @router.get("/entries")
