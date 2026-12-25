@@ -126,7 +126,24 @@ def open_profile(app: FastAPI, profile_id: int, actor: str | None) -> bool:
     async def on_opened() -> None:
         await asyncio.to_thread(_mark_opened, app, profile_id)
 
-    return runtime_of(app).submit_open(profile_id, actor, prepare, on_opened)
+    queued = runtime_of(app).submit_open(profile_id, actor, prepare, on_opened)
+    # if queued:
+    #     _start_login(app, profile_id)
+    return queued
+
+
+def _start_login(app: FastAPI, profile_id: int) -> None:
+    """Log a Gmail in once the browser runs. Its own thread: waiting would block the loop, and a
+    failed login must never fail the open."""
+    # imported here: login imports this module
+    from app.modules.login import service as login
+
+    threading.Thread(
+        target=login.run_after_open,
+        args=(app, profile_id),
+        name=f"login-{profile_id}",
+        daemon=True,
+    ).start()
 
 
 def _mark_opened(app: FastAPI, profile_id: int) -> None:
