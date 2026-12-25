@@ -14,6 +14,8 @@ services:
       - "8000:8000"
     volumes:
       - sc-data:/data
+      # X socket for headed browsers (WSLg); the default dir is empty, so no window appears
+      - ${SC_X11_SOCKET_DIR:-./var/no-x11}:/tmp/.X11-unix
     shm_size: 1gb # Firefox needs a large /dev/shm
     init: true # reaps browser child processes
     restart: unless-stopped
