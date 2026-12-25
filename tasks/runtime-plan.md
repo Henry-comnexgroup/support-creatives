@@ -1,7 +1,7 @@
 # Implementation Plan: browser-runtime (support-creatives)
 
-Spec: `SPEC-browser-runtime.md` (**chờ duyệt**). Bản đồ: `CAPABILITY-MAP.md`. Chi tiết từng task:
-`tasks/runtime-todo.md`. Chia việc cho nhiều agent: `tasks/runtime-parallel.md`. Trạng thái: **chờ duyệt cùng spec**. Spec
+Spec: `SPEC-browser-runtime.md` (**đã duyệt 2026-12-25**, D19). Bản đồ: `CAPABILITY-MAP.md`. Chi tiết từng task:
+`tasks/runtime-todo.md`. Chia việc cho nhiều agent: `tasks/runtime-parallel.md`. Trạng thái: **đã duyệt 2026-12-25**. Spec
 đổi thì sửa plan trước khi làm.
 
 Plan của runtime nằm ở `tasks/runtime-*.md`, không ở `tasks/plan.md`/`tasks/todo.md`. Hai file đó là của `profiles`, đang
@@ -25,7 +25,8 @@ migration. `profiles` do session khác làm trên `feat/profiles`. Runtime rebas
 - **Một luồng nền `BrowserRuntime`** chạy vòng lặp asyncio riêng (trên Windows dùng `ProactorEventLoop` để mở được tiến trình
   con), trong đó có một phiên `async_playwright()`.
   - Route gọi `runtime.submit_open(...)`/`submit_close(...)` qua `asyncio.run_coroutine_threadsafe` rồi trả lời ngay.
-  - Trạng thái (`RunState`: `starting`/`running`/`stopping`/`failed` + lý do, giờ, người) nằm trong một dict có khóa
+  - Trạng thái (`RunState`: `starting`/`running`/`stopping`/`failed` + lý do, giờ, người, cờ `direct` khi mở bằng IP máy)
+    nằm trong một dict có khóa
     `threading.Lock`.
 - **`Launcher` là giao diện:** `async launch(options) -> Handle`; `Handle` có `close()`, `screenshot()`, `on_closed(cb)`,
   `current_page_info()`.
@@ -35,8 +36,9 @@ migration. `profiles` do session khác làm trên `feat/profiles`. Runtime rebas
   1. guard (đang mở hay chưa);
   2. tài nguyên;
   3. `launch_spec`;
-  4. chưa có proxy thì dừng;
-  5. kiểm tra proxy bằng `proxies.checker.check` + `apply_check_result`;
+  4. chưa có proxy: tra IP máy bằng `proxies.checker.check(None, ...)`, lỗi thì dừng (không đụng kho proxy);
+  5. có proxy: kiểm tra proxy bằng `proxies.checker.check` + `apply_check_result`, lỗi thì dừng (không bao giờ chuyển sang IP
+     máy);
   6. `camoucat_options`;
   7. `launcher.launch` (trong `asyncio.wait_for` với `SC_BROWSER_LAUNCH_TIMEOUT`);
   8. `mark_opened`.

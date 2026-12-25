@@ -1,6 +1,6 @@
 # Chia việc cho nhiều agent: browser-runtime (support-creatives)
 
-Trạng thái: **chờ duyệt**, cùng với `SPEC-browser-runtime.md`. Viết 2026-12-25.
+Trạng thái: **đã duyệt 2026-12-25** (O1–O3 theo đề xuất), cùng với `SPEC-browser-runtime.md`.
 
 File này quy định bốn việc: ai làm task nào, ở worktree nào, khi nào, và ghép nhánh thế nào. Nội dung từng task nằm ở
 `tasks/runtime-todo.md`. Ký hiệu: `R1`…`R9` là Task 1–9 của runtime; `P1`…`P8` là Task 1–8 của profiles (`tasks/plan.md`).
@@ -82,7 +82,8 @@ bao giờ commit vào đó.
 | `compose.yaml`, `.env.example` | Chỉ R7 | — |
 | `README.md` | Chỉ R9 (profiles P8 cũng sửa) | R9 viết mục "Trình duyệt" riêng, sau khi rebase lên profiles bản cuối |
 | `tasks/runtime-*.md` | Worker ở worktree chính tick qua `commit.sh <n>` | Worker ở nhánh con commit với `-`; điều phối tick sau khi ghép |
-| `tasks/plan.md`, `tasks/todo.md`, `CAPABILITY-MAP.md` | Của profiles | Runtime không sửa. Riêng dòng runtime trong "Tài liệu" của `CAPABILITY-MAP.md` thì R9 cập nhật, sau khi rebase |
+| `tasks/plan.md`, `tasks/todo.md` | Của profiles | Runtime không sửa |
+| `CAPABILITY-MAP.md` | Commit duyệt runtime thêm D19 và sửa dòng runtime; R9 sửa dòng runtime lần cuối | Rebase xung đột ở bảng "Tài liệu" thì giữ dòng profiles của nhánh profiles và dòng runtime của nhánh runtime |
 | Image test Linux | R5, R7, các checkpoint | Mỗi worktree một tag riêng: `support-creatives:test-<tên worktree>` |
 
 ## Luật chung cho mọi worker
@@ -145,18 +146,9 @@ Viết e2e trong `D:\support-creatives-runtime`. Bước bench làm theo luật 
 Mỗi worker đọc lại spec và code từ đầu, nên tổng token cao hơn một session làm tuần tự. Ước chừng gấp rưỡi tới gấp đôi; con
 số này là ước đoán, chưa đo. Đổi lại, R5 và R7 chạy song song với R3, và cả runtime chạy song song với profiles.
 
-## Open Questions
+## Đã chốt (2026-12-25)
 
-- **O1.** Có đăng ký `D:\support-creatives` vào Orca không?
-  - Đăng ký: mỗi worker hiện thành một workspace riêng (theo đường dẫn worktree), bạn xem từng lane dễ hơn.
-  - Không đăng ký: mọi worker chạy chung workspace `~` và tự `cd` vào worktree của mình.
-
-  Đề xuất: đăng ký. Đăng ký lỗi thì quay về cách thứ hai.
-- **O2.** Worker dùng model mặc định của agent `claude` trong Orca, vì bạn chưa chỉ định model. Đề xuất: đồng ý. Muốn ép
-  một model riêng thì ghi tên model.
-- **O3.** Profiles giao cho ai?
-  - Session "start project" làm tiếp: nó đã giữ `feat/profiles`, và bạn đã duyệt spec ở đó.
-  - Chuyển sang điều phối này: chia cho worker theo bản nháp `C:\Users\ADMIN\sc-spike\plan-drafts\parallel.md` (P2 song
-    song với P1). Khi đó bạn phải bảo session kia dừng trước.
-
-  Đề xuất: session "start project" làm tiếp. Hai bên cùng điều phối một nhánh thì dễ giẫm lên nhau.
+- **O1.** Đăng ký `D:\support-creatives` vào Orca, mỗi worker một workspace theo đường dẫn worktree. Đăng ký lỗi thì quay về
+  workspace `~`, và worker tự `cd` vào worktree của mình.
+- **O2.** Worker dùng model mặc định của agent `claude` trong Orca.
+- **O3.** Profiles do session "start project" làm tiếp. Điều phối này chỉ đọc nhánh profiles.

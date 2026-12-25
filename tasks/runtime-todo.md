@@ -59,6 +59,7 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 **Acceptance criteria:**
 
 - [ ] Có proxy → `proxy` đúng dạng Playwright và `geoip` là IP ra; luôn có `telemetry=False`.
+- [ ] Không proxy (`spec.proxy is None`) → không có khóa `proxy`, `geoip` là IP máy được truyền vào.
 - [ ] `browser_headed=False` → `headless=True`; `True` + có `DISPLAY` → `headless=False`; `True` + không `DISPLAY` → lỗi.
 - [ ] `fingerprint` là đúng dict của `spec` (cùng đối tượng giá trị, không sinh mới).
 - [ ] Mật khẩu proxy không xuất hiện trong `repr` của lỗi hay log của `options`.
@@ -106,12 +107,16 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 - `runtime_of(app)`; `open_profile(app, profile_id, actor)` chạy các bước trong plan; `close_profile(app, profile_id)`.
 - Đăng ký `register_delete_guard` với profiles: đang `starting`/`running`/`stopping` → "Đang mở trình duyệt, tắt trước".
 - Kiểm tra proxy dùng `proxies.checker.check` + `apply_check_result` với session riêng.
+- Chưa có proxy: `proxies.checker.check` nhận thêm `proxy_url=None` (kết nối thẳng, chỉ thêm, không đổi hành vi cũ) để tra IP
+  máy; mở với `geoip=<IP máy>`, `RunState.direct=True`; không gọi `apply_check_result`.
 
 **Acceptance criteria:**
 
 - [ ] Proxy lỗi → `failed` "Proxy lỗi: <lý do>. Không mở trình duyệt để tránh lộ IP thật."; launcher không được gọi; proxy
       trong kho thành `error`.
-- [ ] Chưa có proxy → `failed` "Gán proxy cho profile trước khi mở"; không kiểm tra gì thêm.
+- [ ] Chưa có proxy → tra IP máy rồi mở; `running` với `direct=True`; kho proxy không đổi.
+- [ ] Chưa có proxy và tra IP máy lỗi → `failed` "Không tra được IP của máy: <lý do>"; launcher không được gọi.
+- [ ] Có proxy mà proxy lỗi → không bao giờ thử lại bằng IP máy.
 - [ ] Thiếu tài nguyên → `failed` với câu của `resources`; launcher không được gọi.
 - [ ] Thành công → `running`, `last_opened_at` được ghi, proxy được cập nhật `ok`.
 - [ ] Profile đang chạy: xóa và "Tạo lại fingerprint" bị chặn với đúng câu; tắt xong thì làm được.
@@ -123,7 +128,8 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 (Task 4 của profiles).
 
 **Files:** `app/modules/browser_runtime/service.py`, `app/modules/browser_runtime/__init__.py`,
-`tests/integration/browser_runtime/{__init__,conftest,test_service}.py`
+`tests/integration/browser_runtime/{__init__,conftest,test_service}.py`, `app/modules/proxies/checker.py` (`proxy_url=None`),
+`tests/unit/proxies/test_checker.py`
 
 **Scope:** M
 
@@ -146,6 +152,7 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
   - mở qua proxy HTTP tạm, nạp một trang của server tạm: proxy đã chuyển request;
   - đặt cookie và localStorage, tắt, mở lại: còn đủ; user agent, màn hình, số nhân, GPU, font giống lần trước;
   - proxy chết: kiểm tra proxy thất bại, server tạm không nhận request nào;
+  - không proxy: mở với `geoip` là IP do server IP tạm trả về, nạp được trang của server tạm đi thẳng;
   - chụp màn hình ra PNG hợp lệ;
   - đo RAM (RSS của cây tiến trình trình duyệt) và in ra để ghi vào README.
 
@@ -186,6 +193,7 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 - [ ] Bấm "Mở" → ô hiện "Đang mở…" có `hx-trigger="every 2s"`; khi `running` thì ô hiện "Đang chạy", không còn `hx-trigger`.
 - [ ] "Không mở được" có `title` chứa lý do.
+- [ ] Profile không proxy đang chạy → ô ghi "Đang chạy · IP máy".
 - [ ] Mở nhiều 3 profile → cả 3 vào hàng đợi; tắt nhiều → cả 3 tắt.
 - [ ] Không có `browser.run` → không có nút, mọi POST trả 403; vẫn thấy cột trạng thái.
 
@@ -265,6 +273,7 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
   - tạo proxy e2e `host.docker.internal:<cổng>` và profile gán proxy đó;
   - "Mở" → chờ "Đang chạy" (tối đa 90 giây) → "Xem màn hình" thấy ảnh → "Tắt";
   - profile với proxy hỏng (`127.0.0.1:1`) → "Không mở được" kèm lý do;
+  - profile không proxy → "Mở" → "Đang chạy · IP máy" → "Tắt";
   - dọn dữ liệu e2e, tắt proxy tạm.
 - Bench theo rule một bench:
   1. lấy khóa;

@@ -1,7 +1,7 @@
 # Spec: browser-runtime — mở/tắt trình duyệt theo profile
 
 Module id: `browser-runtime` (xem `CAPABILITY-MAP.md`, D1, D2, D6, D8). Phụ thuộc: `profiles` (qua đó `proxies`).
-Trạng thái: **chờ duyệt** (viết ngày 2026-12-25).
+Trạng thái: **đã duyệt 2026-12-25** (D19). Câu hỏi 2 đổi theo ý bạn: profile chưa gán proxy vẫn mở được, bằng IP của máy.
 
 Quy ước chung theo `SPEC-core.md`; quyền theo `SPEC-identity.md`. Profile, fingerprint, thư mục dữ liệu theo
 `SPEC-profiles.md`. Spec này chỉ ghi phần riêng của `browser-runtime`.
@@ -11,7 +11,8 @@ Quy ước chung theo `SPEC-core.md`; quyền theo `SPEC-identity.md`. Profile, 
 Từ bảng profile, bấm "Mở" để chạy một trình duyệt Camoucat của profile đó, và "Tắt" để đóng nó:
 
 - trình duyệt dùng đúng fingerprint và thư mục dữ liệu của profile, nên cookie và đăng nhập còn lại giữa các lần mở;
-- luôn đi qua proxy của profile (D8); proxy không dùng được thì không mở;
+- profile có proxy thì luôn đi qua proxy đó (D8), proxy không dùng được thì không mở; profile chưa gán proxy thì mở bằng
+  IP của máy (D19);
 - chạy thật thì trình duyệt chạy ngầm (headless). Bật một biến môi trường thì có cửa sổ trên màn hình của máy chạy Docker
   (D2, không dùng noVNC);
 - không giới hạn số trình duyệt mở cùng lúc; máy thiếu tài nguyên thì từ chối mở và nói rõ thiếu gì (D6).
@@ -35,13 +36,17 @@ chạy ngầm.
    - mở ra một tab trống.
 
    Cảnh báo `LeakWarning` của Camoucat không bị tắt mà ghi vào log.
-2. **Trước khi mở, kiểm tra proxy** bằng đúng phép kiểm tra của `proxies` (một request qua proxy tới
+2. **Profile có proxy: trước khi mở, kiểm tra proxy** bằng đúng phép kiểm tra của `proxies` (một request qua proxy tới
    `SC_PROXY_CHECK_URL`), và cập nhật luôn trạng thái proxy trong kho.
    - Lỗi: không mở, báo "Proxy lỗi: <lý do>. Không mở trình duyệt để tránh lộ IP thật."
    - Được: truyền IP ra cho Camoucat (`geoip=<IP ra>`, tra offline bằng database GeoIP có sẵn), để múi giờ, ngôn ngữ, vị trí
      và IP WebRTC khớp với nước của proxy.
-3. **Profile chưa có proxy thì không mở được**, báo "Gán proxy cho profile trước khi mở". Như vậy app không bao giờ mở
-   trình duyệt bằng IP của máy chủ. Xem câu hỏi 2.
+3. **Profile chưa có proxy thì mở bằng IP của máy** (bạn chốt 2026-12-25, D19).
+   - Trước khi mở, tra IP ra của máy bằng chính phép kiểm tra của `proxies` nhưng không qua proxy (`check(None, ...)` tới
+     `SC_PROXY_CHECK_URL`). Sau đó truyền `geoip=<IP máy>`, để múi giờ, ngôn ngữ và vị trí khớp với IP thật.
+   - Tra lỗi (máy không ra được Internet) thì không mở, báo "Không tra được IP của máy: <lý do>".
+   - Ô trạng thái ghi "Đang chạy · IP máy", để không nhầm với profile có proxy.
+   - Profile **có** proxy mà proxy lỗi thì không bao giờ chuyển sang IP máy (D8).
 4. **Kiểm tra tài nguyên trước mỗi lần mở (D6).** Thiếu một trong ba thứ dưới đây thì từ chối, báo số còn và số cần, ví dụ
    "Máy còn 640 MB RAM trống, cần tối thiểu 1024 MB để mở thêm trình duyệt".
    - **RAM trống** ≥ `SC_BROWSER_MIN_FREE_MB` (mặc định 1024). Lấy số nhỏ hơn giữa phần còn lại theo giới hạn cgroup của
@@ -57,7 +62,7 @@ chạy ngầm.
    - Xong: "Đang chạy" kèm giờ mở và người mở.
    - Lỗi: pill đỏ "Không mở được", rê chuột xem lý do.
    - Tối đa `SC_BROWSER_LAUNCH_CONCURRENCY` (mặc định 3) lần mở chạy cùng lúc; các lần khác chờ đến lượt.
-   - Mỗi lần mở chờ tối đa `SC_BROWSER_LAUNCH_TIMEOUT` (mặc định 60) giây, tính cả bước kiểm tra proxy.
+   - Mỗi lần mở chờ tối đa `SC_BROWSER_LAUNCH_TIMEOUT` (mặc định 60) giây, tính cả bước kiểm tra proxy hoặc tra IP máy.
 7. **Trạng thái nằm trong bộ nhớ của tiến trình app**, không lưu database: Đang mở, Đang chạy, Đang tắt, Không mở được
    (kèm lý do, giữ đến lần mở sau).
    - App dùng đúng một tiến trình uvicorn, như hiện nay.
@@ -100,7 +105,7 @@ trong bộ nhớ (giả định 7).
 Qua `register_row_extension` của profiles:
 
 - **Cột "Trình duyệt":**
-  - "Đang chạy" (xanh) kèm giờ mở và người mở
+  - "Đang chạy" (xanh) kèm giờ mở và người mở; profile không có proxy thì thêm "· IP máy"
   - "Đang mở…" hoặc "Đang tắt…" (vàng)
   - "Không mở được" (đỏ), rê chuột xem lý do
   - "—" khi đang tắt
@@ -175,7 +180,7 @@ app/modules/browser_runtime/
   options.py           → camoucat_options(spec, exit_ip, settings)
   launcher.py          → Launcher thật (camoucat.async_api) và giao diện cho launcher giả
   runtime.py           → luồng nền, trạng thái từng profile, mở/tắt, giới hạn số lần mở cùng lúc, đóng khi app tắt
-  service.py           → runtime_of, các bước mở: tài nguyên → proxy → mở → mark_opened
+  service.py           → runtime_of, các bước mở: tài nguyên → proxy (hoặc IP máy) → mở → mark_opened
   routes.py
   templates/runtime/   → ô trạng thái, nút, thanh chọn nhiều, panel xem màn hình
 tests/unit/browser_runtime/, tests/integration/browser_runtime/, tests/linux/test_browser_runtime.py
@@ -185,20 +190,22 @@ e2e/test_browser_runtime.py
 Sửa ở chỗ khác:
 
 - `compose.yaml`: một volume cho socket X (giả định 10);
+- `proxies.checker.check`: nhận thêm `proxy_url=None`, nghĩa là kết nối thẳng (để tra IP máy, giả định 3). Chỉ thêm, không
+  đổi hành vi cũ;
 - `.env.example`, `README.md`: các biến mới, cách bật chế độ có cửa sổ trên Windows.
 
 ## Testing Strategy
 
 - **Unit:**
   - `resources`: đọc `/proc/meminfo` và cgroup từ file mẫu (giới hạn `max` và giới hạn có số); câu báo thiếu cho từng loại
-  - `options`: có proxy → `proxy` và `geoip` đúng; `headless` theo `SC_BROWSER_HEADED`; luôn có `telemetry=False`;
+  - `options`: có proxy → `proxy` và `geoip` đúng; không proxy → không có `proxy`, `geoip` là IP máy; `headless` theo `SC_BROWSER_HEADED`; luôn có `telemetry=False`;
     fingerprint và `user_data_dir` đúng
   - trạng thái: mở → đang chạy → tắt; mở lần hai bị từ chối; lỗi giữ lý do; giới hạn số lần mở cùng lúc; trình duyệt tự đóng
     thì rời danh sách
 - **Integration** (launcher giả):
   - route mở và tắt, hỏi lại trạng thái, mở nhiều, tắt nhiều
   - proxy lỗi → không gọi launcher, proxy được cập nhật sang `error`
-  - chưa có proxy → từ chối; thiếu tài nguyên → từ chối kèm số liệu
+  - chưa có proxy → tra IP máy rồi mở, không đụng kho proxy; tra lỗi → từ chối; thiếu tài nguyên → từ chối kèm số liệu
   - xóa profile đang chạy và "Tạo lại fingerprint" khi đang chạy đều bị chặn
   - quyền `browser.run`: không có thì không có nút, các route trả 403
   - app tắt thì mọi trình duyệt giả được đóng
@@ -206,11 +213,13 @@ Sửa ở chỗ khác:
   - mở profile qua proxy HTTP tạm: proxy ghi nhận request, server đích nhận request đi qua proxy
   - tắt rồi mở lại: cookie và localStorage còn; user agent, màn hình, số nhân, GPU, font giống lần trước
   - proxy chết: không mở, và server đích không nhận request nào
+  - không proxy: `SC_PROXY_CHECK_URL` trỏ vào server IP tạm, trình duyệt mở và nạp được trang của server tạm đi thẳng
   - chụp màn hình ra PNG hợp lệ
 - **e2e trên bench:**
   - e2e chạy một proxy HTTP tạm trên máy Windows; bench gọi tới nó qua `host.docker.internal`
   - tạo profile gán proxy đó, bấm "Mở", chờ "Đang chạy", "Xem màn hình" thấy ảnh, bấm "Tắt"
   - proxy hỏng: "Không mở được" kèm lý do
+  - profile không proxy: "Mở" → "Đang chạy · IP máy" → "Tắt"
   - tự dọn dữ liệu e2e
 - **Kiểm tra tay chế độ có cửa sổ** trên máy này (WSLg), ghi kết quả và ảnh vào báo cáo bench.
 - **Coverage:** giữ ngưỡng 80%. Phần chỉ chạy trên Linux được tính khi chạy trong image test.
@@ -218,12 +227,11 @@ Sửa ở chỗ khác:
 ## Boundaries (thêm cho browser-runtime)
 
 - **Luôn làm:**
-  - kiểm tra proxy ngay trước mỗi lần mở; lỗi thì không mở
+  - profile có proxy: kiểm tra proxy ngay trước mỗi lần mở; lỗi thì không mở
   - `telemetry=False`
   - đóng trình duyệt cho sạch khi app tắt
   - ghi log lý do mở thất bại, nhưng không ghi mật khẩu proxy
 - **Hỏi trước:**
-  - mở profile không có proxy
   - thêm giới hạn số trình duyệt
   - thêm cổng, service hay file compose
   - tự động thao tác trên trang web
@@ -240,7 +248,8 @@ Sửa ở chỗ khác:
 2. Tắt rồi mở lại cùng profile: cookie còn; user agent, màn hình, số nhân, GPU, font không đổi.
 3. Proxy chết: không mở, dòng báo "Không mở được: Proxy lỗi…", proxy chuyển sang "Lỗi" trong kho, không có request nào đi
    thẳng ra ngoài.
-4. Profile chưa có proxy: không mở, báo cần gán proxy.
+4. Profile chưa có proxy: mở bằng IP của máy, ô trạng thái ghi "IP máy", múi giờ theo IP máy. Máy không ra được Internet
+   thì không mở, báo lý do.
 5. Đặt `SC_BROWSER_MIN_FREE_MB` cao hơn RAM trống: từ chối, báo số MB còn và cần.
 6. Bấm "Mở" lần hai khi đang mở: bị từ chối. Mở 5 profile cùng lúc: không quá `SC_BROWSER_LAUNCH_CONCURRENCY` lần mở chạy
    song song, cả 5 cuối cùng đều chạy.
@@ -252,23 +261,15 @@ Sửa ở chỗ khác:
 11. Người không có `browser.run` không thấy nút Mở/Tắt và bị 403 ở các route.
 12. Gate xanh, coverage ≥ 80%; test Linux xanh; e2e đủ các module xanh trên bench.
 
-## Open Questions
+## Quyết định đã chốt (2026-12-25, D19)
 
-Mỗi câu có phương án đề xuất. Bạn trả lời "theo đề xuất" thì tôi chốt cả năm.
-
-1. **Ai thao tác trên trình duyệt?** Ở v1 chưa có tự động hóa, nên chạy ngầm thì không ai gõ vào trình duyệt được. Đề xuất:
-   - mặc định chạy ngầm, có "Xem màn hình" để xem nó đang ở đâu;
-   - bật `SC_BROWSER_HEADED=1` khi bạn muốn tự thao tác (ví dụ đăng nhập Gmail bằng tay với panel "Đăng nhập" của Gmail)
-     trên chính máy chạy Docker.
-
-   Như vậy chế độ có cửa sổ dùng được cả khi dùng thật trên máy Windows, không chỉ lúc dev.
-2. **Profile chưa có proxy có được mở không?** Đề xuất: không (giả định 3), để không bao giờ lộ IP máy chủ. Phương án khác:
-   cho mở bằng IP máy chủ, kèm cảnh báo và hộp xác nhận.
-3. **Ảnh canvas.** Khi fingerprint là Windows hoặc macOS mà máy chạy là Linux, Camoucat trả dữ liệu ngẫu nhiên cho canvas,
-   mỗi lần một khác, như Tor Browser hay LibreWolf. Lý do: ảnh canvas thật sẽ lộ máy Linux, và mọi profile trên cùng máy sẽ
-   có cùng một ảnh canvas. Trang web sẽ thấy "Firefox bảo mật cao". Đề xuất: giữ mặc định này. Phương án khác: chỉ dùng
-   fingerprint Linux, khi đó canvas cố định nhưng mọi profile có cùng ảnh canvas và cùng GPU của máy.
-4. **Ngưỡng tài nguyên.** Đề xuất: RAM trống 1024 MB, đĩa 1024 MB, `/dev/shm` 256 MB, tối đa 3 lần mở cùng lúc. Chưa đo
-   một trình duyệt Camoucat dùng bao nhiêu RAM. Task 5 sẽ đo trong image test, Task 9 ghi vào README; số đo cách xa ngưỡng thì
-   tôi báo lại.
-5. **"Mở đã chọn" và "Tắt đã chọn"** trong v1? Đề xuất: có.
+1. **Ai thao tác trên trình duyệt:** mặc định chạy ngầm, có "Xem màn hình". Bật `SC_BROWSER_HEADED=1` thì có cửa sổ trên
+   máy chạy Docker (WSLg) để bạn tự thao tác, ví dụ đăng nhập Gmail bằng tay.
+2. **Profile chưa có proxy:** vẫn mở được, bằng IP của máy (giả định 3). Bạn đổi so với đề xuất ban đầu. Profile có proxy
+   mà proxy lỗi thì vẫn không mở.
+3. **Ảnh canvas:** giữ mặc định của Camoucat (ngẫu nhiên mỗi lần mở khi hệ điều hành giả khác máy thật).
+4. **Ngưỡng tài nguyên:**
+   - RAM trống 1024 MB, đĩa 1024 MB, `/dev/shm` 256 MB, tối đa 3 lần mở cùng lúc;
+   - Task 5 đo RAM một trình duyệt, Task 9 ghi vào README;
+   - số đo cách xa ngưỡng thì báo bạn.
+5. **"Mở đã chọn" và "Tắt đã chọn":** có trong v1.
