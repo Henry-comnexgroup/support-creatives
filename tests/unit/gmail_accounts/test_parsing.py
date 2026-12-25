@@ -39,6 +39,43 @@ def test_the_first_separator_wins() -> None:
 
 
 @pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        # D35: spaces separate too, as sellers paste `email  password`
+        ("ten.mot@example.org  aB#cD#ef12", ParsedAccount("ten.mot@example.org", "aB#cD#ef12")),
+        ("a@example.org p", ParsedAccount("a@example.org", "p")),
+        ("a@example.org \t p", ParsedAccount("a@example.org", "p")),
+        ("a@example.org\u00a0p", ParsedAccount("a@example.org", "p")),  # a pasted no-break space
+        ("a@example.org | p", ParsedAccount("a@example.org", "p")),
+        ("a@example.org ;  p", ParsedAccount("a@example.org", "p")),
+        ("a@example.org : p", ParsedAccount("a@example.org", "p")),
+        ("a@example.org  p w", ParsedAccount("a@example.org", "p w")),
+        ("a@example.org  p|w", ParsedAccount("a@example.org", "p|w")),
+        ("a@example.org p:w;x,y", ParsedAccount("a@example.org", "p:w;x,y")),
+        ("a@example.org ||x", ParsedAccount("a@example.org", "|x")),
+        ("a@example.org||x", ParsedAccount("a@example.org", "|x")),
+        ("a@example.org|p w", ParsedAccount("a@example.org", "p w")),
+    ],
+)
+def test_spaces_separate_the_email_from_the_password(line: str, expected: ParsedAccount) -> None:
+    assert parse_line(line) == expected
+
+
+def test_a_line_of_only_an_email_and_spaces_has_no_password() -> None:
+    with pytest.raises(AccountLineError, match="Thiếu mật khẩu"):
+        parse_line("a@example.org    ")
+
+
+def test_parse_many_reads_space_separated_lines() -> None:
+    result = parse_many("a@example.org  p#1\nb@example.org\tp 2\n")
+
+    assert result.items == [
+        (1, ParsedAccount("a@example.org", "p#1")),
+        (2, ParsedAccount("b@example.org", "p 2")),
+    ]
+
+
+@pytest.mark.parametrize(
     ("line", "reason"),
     [
         ("khong-phai-email|pw", "Email không hợp lệ"),

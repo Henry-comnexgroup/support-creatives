@@ -1,7 +1,8 @@
 # Implementation Plan: sửa đổi D35 — dán nhiều proxy và nhiều Gmail một lần (support-creatives)
 
 Spec: `SPEC-amend-d35.md` (đã duyệt 2026-12-25, cả năm câu theo đề xuất). Bản đồ: `CAPABILITY-MAP.md` (D35). Chi tiết từng task:
-`tasks/d35-todo.md`. Trạng thái: **chờ duyệt**. Spec đổi thì sửa plan trước khi làm.
+`tasks/d35-todo.md`. Trạng thái: **đã duyệt** ngày 2026-12-25 (người dùng: "Duyệt làm tất cả các task"; chờ D34 thì theo dõi nhánh D34 rồi làm tiếp,
+không dừng). Spec đổi thì sửa plan trước khi làm.
 
 Plan nằm ở file riêng (không dùng `tasks/plan.md`), như các nhánh trước.
 
@@ -111,7 +112,7 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
 
 ### Phase 1: không cần code D34
 
-- [ ] Task 1: Dòng Gmail nhận dấu cách làm dấu ngăn
+- [x] Task 1: Dòng Gmail nhận dấu cách làm dấu ngăn
 - [ ] Task 2: `/proxies` nhập "Tự nhận" lưu kết quả dò loại; `import_and_check` ở `proxies.service`
 
 ### Checkpoint 1: sau Task 1–2
@@ -173,6 +174,9 @@ chạm chung `gmail_extension.py` và `routes.py`.
 | Bench `main` chưa có D34 lúc soát D35 | Vừa | Merge nhánh D35 vào bench mang theo commit D34; lấy khóa bench và báo session D34 qua người dùng nếu D34 đang soát |
 
 ## Open Questions
+
+**Đã chốt** ngày 2026-12-25: người dùng trả lời "Duyệt làm tất cả các task", nên chờ D34 thì **theo dõi nhánh D34 và làm tiếp**
+mỗi khi D34 có commit cần, không dừng. Câu hỏi cũ giữ lại để tra:
 
 1. Phase 1 (Task 1–2) bắt đầu ngay khi bạn duyệt plan. Sau đó, nếu D34 chưa commit Task 1 và Task 9, tôi dừng và báo. Đề xuất: **dừng và
    báo**, không tự theo dõi nhánh D34 rồi chạy tiếp. Cách khác: tôi theo dõi nhánh D34 và làm tiếp mỗi khi D34 có commit cần.

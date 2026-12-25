@@ -27,9 +27,9 @@ docstring đầu file ghi luật mới. Không đổi câu lỗi.
 
 **Acceptance criteria:**
 
-- [ ] `ten.mot@example.org  aB#cD#ef12` (hai dấu cách), một dấu cách, tab, `a@x.org | p`, `a@x.org ;  p` → đúng email và mật khẩu.
-- [ ] Mật khẩu có `#`, có dấu cách ở giữa, có `|` được giữ nguyên văn; `a@x.org||p` → `|p` như cũ.
-- [ ] Mọi test cũ của `tests/unit/gmail_accounts/test_parsing.py` xanh, không sửa ca nào; dòng chỉ có email → "Thiếu mật khẩu".
+- [x] `ten.mot@example.org  aB#cD#ef12` (hai dấu cách), một dấu cách, tab, `a@x.org | p`, `a@x.org ;  p` → đúng email và mật khẩu.
+- [x] Mật khẩu có `#`, có dấu cách ở giữa, có `|` được giữ nguyên văn; `a@x.org||p` → `|p` như cũ.
+- [x] Mọi test cũ của `tests/unit/gmail_accounts/test_parsing.py` xanh, không sửa ca nào; dòng chỉ có email → "Thiếu mật khẩu".
 
 **Verification:** `uv run pytest tests/unit/gmail_accounts/test_parsing.py tests/integration/gmail_accounts/test_import.py -q`;
 gate xanh.
@@ -69,7 +69,7 @@ gọi hàm mới; phản hồi và template giữ như cũ.
 ### Checkpoint 1: sau Task 1–2
 
 - [ ] Gate xanh
-- [ ] Báo người dùng; nếu D34 chưa commit Task 1 và Task 9 thì dừng ở đây (câu hỏi 1 của plan)
+- [ ] Nếu D34 chưa commit Task 1 và Task 9 thì theo dõi nhánh D34 rồi làm tiếp (câu hỏi 1 của plan, đã chốt)
 
 ---
 
@@ -128,7 +128,7 @@ code) đếm số `ProfileGmailAccount` của các profile dùng proxy đó thay
 ### Checkpoint 2: sau Task 3–4
 
 - [ ] Gate xanh; test của D34 vẫn xanh
-- [ ] Nếu D34 chưa commit Task 11–12 thì dừng và báo
+- [ ] Nếu D34 chưa commit Task 11–12 thì theo dõi nhánh D34 rồi làm tiếp
 
 ---
 
