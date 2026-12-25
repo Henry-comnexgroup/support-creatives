@@ -75,7 +75,7 @@ Task 11 và 12 không phụ thuộc nhau. Làm tuần tự trong một session v
 ## Task List
 
 ### Phase A: Ghi được frame
-- [ ] Task 9: File sniff ghi frame WebSocket (entry, session, fake, unit)
+- [x] Task 9: File sniff ghi frame WebSocket (entry, session, fake, unit)
 - [ ] Task 10: Kiểm với Camoucat thật (test Linux)
 
 ### Checkpoint A

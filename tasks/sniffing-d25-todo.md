@@ -45,21 +45,21 @@ Mỗi task: viết test hỏng trước, làm cho xanh, rồi commit qua `var/co
 
 **Acceptance criteria:**
 
-- [ ] `frame_line`:
+- [x] `frame_line`:
   - `"hi"` ra `text`, `payload_size: 2`. `b"\x00\xff\x01\x02"` ra `base64`, giải ra đúng 4 byte đó.
   - Frame dài hơn giới hạn thì cắt, `payload_truncated: true`, `payload_size` là kích thước gốc.
   - Chữ nhiều byte bị cắt giữa ký tự vẫn là UTF-8 hợp lệ.
-- [ ] Session với `FakeWebSocket`:
+- [x] Session với `FakeWebSocket`:
   - Phát `framesent`, `framereceived`, `socketerror`, `close` thì có các dòng `ws_frame` (`sent`, `received`), `ws_error`,
     `ws_close`, cùng `ws_id` bằng `id` của dòng mở kết nối và đúng thứ tự.
   - `meta.version == 2`; `end.ws_frames == 2`; `end.entries` chỉ đếm dòng `entry`.
-- [ ] Frame phát sau `stop()` không vào file. Sau `stop()`, `ws.listener_count() == 0`, cùng các kiểm tra page/context sẵn có.
+- [x] Frame phát sau `stop()` không vào file. Sau `stop()`, `ws.listener_count() == 0`, cùng các kiểm tra page/context sẵn có.
   Hàng đợi đầy (`queue_max` nhỏ) thì frame được đếm vào `dropped`.
 
 **Verification:**
 
-- [ ] `uv run pytest tests/unit/sniffing -q -p no:cacheprovider` xanh (gồm test WebSocket cũ đã đổi sang `FakeWebSocket`)
-- [ ] Gate xanh
+- [x] `uv run pytest tests/unit/sniffing -q -p no:cacheprovider` xanh (gồm test WebSocket cũ đã đổi sang `FakeWebSocket`)
+- [x] Gate xanh
 
 **Dependencies:** Chuẩn bị
 
