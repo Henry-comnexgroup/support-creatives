@@ -26,9 +26,9 @@ template, mỗi file một dòng), không tách được vì đổi macro làm m
 
 **Acceptance criteria:**
 
-- [ ] Đầu trang `/roles`, `/profiles`, `/xpaths`, `/_ui` chỉ có tiêu đề (và nút); không còn `p.sub` trong `.pg-h` ở trang nào.
-- [ ] Bảng trống của Tài khoản, Proxy, Gmail, Profile, XPath chỉ còn dòng chính, không còn dòng gợi ý.
-- [ ] Gọi `page_header("X", "y")` hay `empty_row(1, "a", "b")` thì lỗi render (test macro).
+- [x] Đầu trang `/roles`, `/profiles`, `/xpaths`, `/_ui` chỉ có tiêu đề (và nút); không còn `p.sub` trong `.pg-h` ở trang nào.
+- [x] Bảng trống của Tài khoản, Proxy, Gmail, Profile, XPath chỉ còn dòng chính, không còn dòng gợi ý.
+- [x] Gọi `page_header("X", "y")` hay `empty_row(1, "a", "b")` thì lỗi render (test macro).
 
 **Verification:** test mới `tests/integration/test_no_descriptions.py` (đầu trang, bảng trống; dùng `client` admin); gate xanh.
 
@@ -49,9 +49,9 @@ vào hàng lọc của `/media`, bên phải.
 
 **Acceptance criteria:**
 
-- [ ] Không trang nào trong các trang trên còn câu bị bỏ; tiêu đề, nút và dòng chính vẫn còn.
-- [ ] `/media` có "N tệp · X GB" trong `form.filters`, không còn dưới tiêu đề.
-- [ ] Dữ liệu nhóm K1 vẫn hiện: email dưới tên người dùng, mô tả XPath dưới mã, mô tả nhóm quyền dưới tên nhóm.
+- [x] Không trang nào trong các trang trên còn câu bị bỏ; tiêu đề, nút và dòng chính vẫn còn.
+- [x] `/media` có "N tệp · X GB" trong `form.filters`, không còn dưới tiêu đề.
+- [x] Dữ liệu nhóm K1 vẫn hiện: email dưới tên người dùng, mô tả XPath dưới mã, mô tả nhóm quyền dưới tên nhóm.
 
 **Verification:** thêm vào `tests/integration/test_no_descriptions.py` (đăng nhập dùng `anon_client`; 403 bằng `client_with()`;
 404, 500 theo test lỗi có sẵn); sửa `tests/integration/media/test_page.py` (dòng 36–37, 93); gate xanh.
@@ -66,8 +66,8 @@ vào hàng lọc của `/media`, bên phải.
 
 ### Checkpoint 1: D26
 
-- [ ] Gate xanh, coverage ≥ 80%
-- [ ] Mọi câu ở bảng "Bỏ" của spec có test chứng minh vắng mặt
+- [x] Gate xanh, coverage ≥ 80%
+- [x] Mọi câu ở bảng "Bỏ" của spec có test chứng minh vắng mặt
 
 ---
 

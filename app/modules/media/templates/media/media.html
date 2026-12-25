@@ -2,8 +2,7 @@
 {% from "_macros.html" import page_header, search_box %}
 {% block title %}Kho media{% endblock %}
 {% block content %}
-{{ page_header("Kho media", stats.label) }}
-<p class="media-note">{{ icon("info", "ico sm") }} Kho dùng chung: ai có quyền xem kho đều thấy các tệp này.</p>
+{{ page_header("Kho media") }}
 <form class="filters" id="media-filters" action="/media" method="get" hx-get="/media" hx-target="#media-grid" hx-push-url="true"
       hx-trigger="input changed delay:300ms from:find input[name=q], change from:find .seg">
   <fieldset class="seg" aria-label="Loại tệp">
@@ -12,6 +11,7 @@
     {% endfor %}
   </fieldset>
   {{ search_box(value=filters.q, placeholder="Tìm theo tên tệp") }}
+  <span class="muted media-stats">{{ stats.label }}</span>
 </form>
 <div id="media-grid">
   {% include "media/_grid.html" %}

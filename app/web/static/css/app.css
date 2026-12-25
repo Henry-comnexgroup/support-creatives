@@ -120,7 +120,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ac); }
 .pg { padding: 24px 32px 96px; max-width: 1320px; margin: 0 auto; }
 .pg-h { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; min-height: 32px; }
 .pg-h h1 { font-size: 20px; font-weight: 600; letter-spacing: -.015em; }
-.pg-h .sub { color: var(--fa); font-size: 13px; margin-top: 2px; }
 .ctrls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .box { border-top: 1px solid var(--ln); padding-top: 14px; min-width: 0; }
 .box + .box { margin-top: 32px; }
@@ -390,8 +389,7 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .mt:has(.mt-cap) .mt-dur { bottom: auto; top: 8px; right: auto; left: 8px; }
 
 /* ---------------- media: the store page ---------------- */
-.media-note { display: flex; align-items: center; gap: 6px; margin: -6px 0 14px; color: var(--mu); font-size: 13px; }
-.media-note .ico { color: var(--fa); }
+.media-stats { margin-left: auto; font-size: 13px; white-space: nowrap; }
 .seg { display: inline-flex; padding: 2px; margin: 0; border: 1px solid var(--ln); border-radius: var(--r); background: var(--bg); }
 .seg label { position: relative; }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }

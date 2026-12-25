@@ -4,7 +4,7 @@
   {% for a in page.items %}
   {% include "gmail/_row.html" %}
   {% else %}
-  {{ empty_row(7, "Chưa có tài khoản nào khớp bộ lọc.", "Thêm tài khoản hoặc dán danh sách email|mật khẩu của người bán.") }}
+  {{ empty_row(7, "Chưa có tài khoản nào khớp bộ lọc.") }}
   {% endfor %}
 {% endcall %}
 {{ pagination(page, "/gmail", params, target="#gmail-table") }}

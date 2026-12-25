@@ -24,7 +24,7 @@ def video(db: Session, minutes: int, name: str) -> MediaItem:
     return add_at(db, minutes, name, kind="video", format="mp4", mime="video/mp4")
 
 
-def test_the_page_shows_the_totals_the_shared_store_note_and_newest_first(
+def test_the_page_shows_the_totals_in_the_filter_row_and_newest_first(
     client: TestClient, db: Session
 ) -> None:
     old = add_at(db, 1, "cũ.jpg", size_bytes=1024**3)
@@ -33,8 +33,8 @@ def test_the_page_shows_the_totals_the_shared_store_note_and_newest_first(
     html = client.get("/media").text
 
     assert "<h1>Kho media</h1>" in html
-    assert "2 tệp · 1,0 GB" in html
-    assert "Kho dùng chung: ai có quyền xem kho đều thấy các tệp này." in html
+    assert '<span class="muted media-stats">2 tệp · 1,0 GB</span>' in html
+    assert "Kho dùng chung" not in html  # D26: no note under the title
     assert tile_ids(html) == [new.id, old.id]
     assert "/static/js/media.js" in html
 
@@ -90,8 +90,9 @@ def test_empty_store_and_empty_filter_say_different_things(client: TestClient, d
     no_match = client.get("/media?q=khong-co").text
 
     assert "Kho chưa có tệp nào." in empty
-    assert "Ảnh và video gửi trong Chat sẽ nằm ở đây." in empty
+    assert "Ảnh và video gửi trong Chat sẽ nằm ở đây." not in empty  # D26: no hint line
     assert "Không có tệp nào khớp bộ lọc." in no_match
+    assert "Thử bỏ bớt điều kiện lọc hoặc tìm tên khác." not in no_match
 
 
 def test_only_who_may_upload_fills_missing_thumbnails(client_with: OpenClient, db: Session) -> None:

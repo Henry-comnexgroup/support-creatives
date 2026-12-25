@@ -31,7 +31,7 @@ async def _http_error(request: Request, exc: StarletteHTTPException) -> Response
         if request.headers.get("hx-request") == "true":
             return hx_toast(Response(status_code=403), message, "error")
         return render(request, "errors/403.html", status_code=403, message=message)
-    return render(request, "errors/404.html", status_code=404, path=request.url.path)
+    return render(request, "errors/404.html", status_code=404)
 
 
 async def _server_error(request: Request, exc: Exception) -> Response:

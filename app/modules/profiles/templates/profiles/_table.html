@@ -8,7 +8,7 @@
   {% for row in page.items %}
   {% include "profiles/_row.html" %}
   {% else %}
-  {{ empty_row(columns | length, "Chưa có profile nào khớp bộ lọc.", "Thêm một profile để có một máy riêng với fingerprint cố định.") }}
+  {{ empty_row(columns | length, "Chưa có profile nào khớp bộ lọc.") }}
   {% endfor %}
 {% endcall %}
 {{ pagination(page, "/profiles", params, target="#profiles-table") }}

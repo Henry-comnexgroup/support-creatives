@@ -111,12 +111,12 @@ ngẫu nhiên ở `127.0.0.1`, không Docker, không cổng công khai; Chromium
 
 ### Phase 1: D26 — bỏ mô tả dưới tiêu đề
 
-- [ ] Task 1: Macro `page_header`/`empty_row` bỏ tham số mô tả, sửa mọi chỗ gọi
-- [ ] Task 2: Bỏ mô tả ở đăng nhập, trang lỗi, trang chủ, chat, đầu khối, kho; số liệu kho sang hàng lọc
+- [x] Task 1: Macro `page_header`/`empty_row` bỏ tham số mô tả, sửa mọi chỗ gọi
+- [x] Task 2: Bỏ mô tả ở đăng nhập, trang lỗi, trang chủ, chat, đầu khối, kho; số liệu kho sang hàng lọc
 
 ### Checkpoint 1: D26
 
-- [ ] Gate xanh; mọi câu ở bảng "Bỏ" của spec có test chứng minh vắng mặt
+- [x] Gate xanh; mọi câu ở bảng "Bỏ" của spec có test chứng minh vắng mặt
 
 ### Phase 2: D27 — nhóm Thành viên chỉ có Chat và Kho media
 
