@@ -83,6 +83,44 @@ def test_picking_a_gmail_and_ratio_is_saved(
     assert db.get(MuseConversation, conversation.id).gmail_account_id is None
 
 
+def test_a_new_conversation_makes_videos(muse_on: FastAPI, client_as, db: Session) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+
+    html = _picker(client_as(owner), conversation.id)
+
+    assert 'aria-label="Loại Muse"' in html
+    assert '<option value="video" selected>Video</option>' in html
+    assert '<option value="image">Ảnh</option>' in html
+
+
+def test_picking_the_kind_is_saved_and_kept_when_not_sent(
+    muse_on: FastAPI, client_as, db: Session, logins
+) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    gid = add_muse_gmail(muse_on, "a@gmail.com")
+    client = client_as(owner)
+
+    response = client.post(
+        f"/muse/conversations/{conversation.id}",
+        data={"gmail_account_id": str(gid), "ratio": "9:16", "kind": "image"},
+    )
+    assert response.status_code == 200
+    assert '<option value="image" selected>Ảnh</option>' in response.text
+    db.expire_all()
+    assert db.get(MuseConversation, conversation.id).kind == "image"
+    assert '<option value="image" selected>Ảnh</option>' in _picker(client, conversation.id)
+
+    client.post(  # a caller that does not send the kind keeps the stored one
+        f"/muse/conversations/{conversation.id}",
+        data={"gmail_account_id": str(gid), "ratio": "1:1"},
+    )
+    db.expire_all()
+    row = db.get(MuseConversation, conversation.id)
+    assert (row.kind, row.ratio) == ("image", "1:1")
+
+
 def test_picking_a_gmail_without_a_live_cookie_starts_its_login(
     muse_on: FastAPI, client_as, db: Session, logins
 ) -> None:
@@ -148,7 +186,13 @@ def test_bad_choices_are_refused(muse_on: FastAPI, client_as, db: Session) -> No
         f"/muse/conversations/{conversation.id}", data={"gmail_account_id": "999", "ratio": "9:16"}
     )
 
+    bad_kind = client.post(
+        f"/muse/conversations/{conversation.id}",
+        data={"gmail_account_id": "", "ratio": "9:16", "kind": "gif"},
+    )
+
     assert bad_ratio.status_code == 422 and "Khung chỉ nhận" in bad_ratio.text
+    assert bad_kind.status_code == 422 and "Loại chỉ nhận Video hoặc Ảnh" in bad_kind.text
     assert missing.status_code == 422 and "không dùng được cho Muse" in missing.text
 
 

@@ -99,7 +99,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
     `tests/integration/muse_bridge/test_models.py`
   - Dependencies: không
 
-- [ ] **T5: Ô Loại trên bộ chọn** (S)
+- [x] **T5: Ô Loại trên bộ chọn** (S)
   - Acceptance:
     - bộ chọn có ô "Loại" (Video / Ảnh) cạnh ô Khung, giá trị lấy từ `muse_conversations.kind`, hội thoại mới mặc định Video;
     - `POST /muse/conversations/{id}` nhận `kind`. Loại sai thì 422 "Loại chỉ nhận Video hoặc Ảnh";

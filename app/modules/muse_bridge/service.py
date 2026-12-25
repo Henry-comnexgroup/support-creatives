@@ -19,7 +19,14 @@ from app.modules.identity import clock
 from app.modules.media import service as media_service
 from app.modules.muse_bridge import errors, payload
 from app.modules.muse_bridge.client import AccountRestingError, ToolMuseClient, ToolMuseError
-from app.modules.muse_bridge.models import MAX_ERROR, RATIOS, MuseConversation, MuseJob
+from app.modules.muse_bridge.models import (
+    KINDS,
+    MAX_ERROR,
+    RATIOS,
+    MuseConversation,
+    MuseJob,
+    MuseKind,
+)
 from app.modules.muse_login import service as muse_login
 from app.modules.muse_login.errors import LoginFailed, NotEligible
 from app.web.render import LOCAL_TZ
@@ -113,13 +120,22 @@ def options(db: Session, cipher: Cipher) -> tuple[list[Choice], list[Unusable]]:
 
 
 def save_settings(
-    app: FastAPI, db: Session, user_id: int, conversation_id: int, gmail_id: int | None, ratio: str
+    app: FastAPI,
+    db: Session,
+    user_id: int,
+    conversation_id: int,
+    gmail_id: int | None,
+    ratio: str,
+    kind: str | None = None,
 ) -> MuseConversation:
-    """Store the conversation's Gmail and ratio. A Gmail without a live cookie starts logging in
-    in the background (the user approved this on 2026-12-25), unless it is already doing so."""
+    """Store the conversation's Gmail, ratio and kind (D36; None keeps the stored kind). A Gmail
+    without a live cookie starts logging in in the background (the user approved this on
+    2026-12-25), unless it is already doing so."""
     chat_service.owned_conversation(db, user_id, conversation_id)
     if ratio not in RATIOS:
         raise SettingsError("Khung chỉ nhận " + ", ".join(RATIOS) + ".")
+    if kind is not None and kind not in KINDS:
+        raise SettingsError("Loại chỉ nhận Video hoặc Ảnh.")
     account = None
     if gmail_id is not None:
         try:
@@ -128,6 +144,10 @@ def save_settings(
             raise SettingsError(f"Gmail này không dùng được cho Muse: {error}") from None
     row = settings_of(db, conversation_id) or MuseConversation(conversation_id=conversation_id)
     row.gmail_account_id, row.ratio = gmail_id, ratio
+    if kind is not None:
+        row.kind = kind
+    elif row.kind is None:
+        row.kind = MuseKind.VIDEO
     db.add(row)
     db.commit()
     if account is not None and account.state != "live":

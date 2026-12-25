@@ -96,7 +96,7 @@ task phải qua gate (khoảng 10 phút) trước khi commit.
 ### Phần 2: bridge, chat, MCP
 
 - [x] T4: Migration `0015_muse_image` và model (`kind`, `result_media_id`) (S)
-- [ ] T5: Ô Loại trên bộ chọn, lưu theo hội thoại (S)
+- [x] T5: Ô Loại trên bộ chọn, lưu theo hội thoại (S)
 - [ ] T6: Gửi việc ảnh và nhận ảnh về thành tin bên trái; Gửi lại theo loại đang chọn (M)
 - [ ] T7: Ghi chú "Không kèm ảnh tham chiếu" cho tin Video không có ảnh (XS)
 - [ ] T8: L3 nhãn ngắn trong ô chọn; L4 câu hết lượt khi không còn Gmail nào (S)

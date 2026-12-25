@@ -1,4 +1,5 @@
-{#- The Gmail picker (SPEC-muse-bridge, assumption 2). Video length is fixed at 10 seconds. -#}
+{#- The Gmail picker (SPEC-muse-bridge, assumption 2). Video length is fixed at 10 seconds. Loại (D36): a
+    send makes a video or an image. -#}
 {% if not configured %}
 <span class="muse-off">Chưa cấu hình tool-muse</span>
 {% else %}
@@ -15,6 +16,12 @@
         {% for u in unusable %}<option value="{{ u.gmail_id }}" disabled{% if u.gmail_id == selected %} selected{% endif %}>{{ u.label }}</option>{% endfor %}
       </optgroup>
       {% endif %}
+    </select>
+  </label>
+  <label class="muse-field">
+    <span>Loại</span>
+    <select name="kind" aria-label="Loại Muse">
+      {% for value, label in kinds %}<option value="{{ value }}"{% if value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
   </label>
   <label class="muse-field">
