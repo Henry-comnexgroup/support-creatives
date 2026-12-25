@@ -148,7 +148,7 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
 
 - [x] Task 9: Hai ô cạnh nhau, xếp dọc khi hẹp; nút "Nhập" đang chạy; test trình duyệt
 - [x] Task 10: Tài liệu và e2e
-- [ ] Task 11: Soát trên bench
+- [ ] Task 11: Soát trên bench (e2e 44 passed / 1 skipped trên bench 2026-12-26; chờ người dùng soát bằng dữ liệu thật)
 
 ### Checkpoint cuối
 
