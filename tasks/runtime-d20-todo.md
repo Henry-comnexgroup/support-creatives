@@ -137,9 +137,9 @@ của module gọi, không gọi từ trong vòng lặp của runtime (gọi nh�
 
 **Acceptance criteria:**
 
-- [ ] Launcher giả có `delay` → `wait_running` trả `RunState` "running" sau khi mở xong.
-- [ ] Launcher lỗi → `LaunchError` với đúng lý do của ô "Không mở được".
-- [ ] Không ai mở → `ProfileNotRunning`; launcher treo → `TimeoutError` sau `timeout`.
+- [x] Launcher giả có `delay` → `wait_running` trả `RunState` "running" sau khi mở xong.
+- [x] Launcher lỗi → `LaunchError` với đúng lý do của ô "Không mở được".
+- [x] Không ai mở → `ProfileNotRunning`; launcher treo → `TimeoutError` sau `timeout`.
 
 **Verification:** `uv run pytest tests/unit/browser_runtime/test_runtime_actions.py`, gate xanh.
 

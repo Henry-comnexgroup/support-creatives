@@ -10,6 +10,7 @@ per profile, cancelled when the browser closes.
 import asyncio
 import logging
 import threading
+import time
 from collections.abc import Awaitable, Callable, Coroutine
 from concurrent.futures import Future
 from dataclasses import dataclass
@@ -331,6 +332,32 @@ class BrowserRuntime:
         if handle is None or self._loop is None or not self._accepting:
             raise ProfileNotRunning(profile_id)
         return self._submit(self._run_action(profile_id, handle, action, timeout))
+
+    def wait_running(self, profile_id: int, timeout: float = 90, poll: float = 0.2) -> RunState:
+        """Block until the profile's browser is running and return its state.
+
+        The open failed: `LaunchError` with the reason the row shows. Nobody opened it (or it is
+        closing): `ProfileNotRunning`. Past `timeout`: `TimeoutError`. Call it from the module's own
+        thread, never from inside an action (that would block the runtime loop).
+        """
+        if self._thread is not None and threading.current_thread() is self._thread:
+            raise RuntimeError(
+                "wait_running blocks: call it outside the runtime loop, not in an action"
+            )
+        deadline = time.monotonic() + timeout
+        while True:
+            state = self.status(profile_id)
+            if state is None or state.state == "stopping":
+                raise ProfileNotRunning(profile_id)
+            if state.state == "running":
+                return state
+            if state.state == "failed":
+                raise LaunchError(state.reason or "Không mở được trình duyệt")
+            if time.monotonic() >= deadline:
+                raise TimeoutError(
+                    f"Trình duyệt của profile {profile_id} chưa chạy sau {_seconds(timeout)} giây"
+                )
+            time.sleep(poll)
 
     async def _run_action[T](
         self,

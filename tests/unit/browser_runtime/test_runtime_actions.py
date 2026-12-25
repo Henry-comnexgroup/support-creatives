@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from app.modules.browser_runtime.launcher import LaunchError
 from app.modules.browser_runtime.runtime import (
     BrowserRuntime,
     ProfileClosed,
@@ -257,3 +258,52 @@ def test_service_is_where_other_modules_import_from() -> None:
     assert service.ProfileNotRunning is runtime.ProfileNotRunning
     assert service.ProfileClosed is runtime.ProfileClosed
     assert callable(service.runtime_of)
+
+
+# ----- wait_running (Task 14) -----
+
+
+def test_wait_running_returns_the_state_once_the_browser_is_open(make_runtime) -> None:
+    runtime = make_runtime(FakeLauncher(delay=0.3))
+    runtime.submit_open(1, "an", ok_prepare())
+
+    state = runtime.wait_running(1, timeout=5)
+
+    assert state.state == "running" and state.actor == "an"
+
+
+def test_wait_running_raises_the_reason_when_the_open_fails(make_runtime) -> None:
+    runtime = make_runtime(FakeLauncher(failures={0: LaunchError("Proxy lỗi: hết hạn")}))
+    runtime.submit_open(1, "an", ok_prepare())
+
+    with pytest.raises(LaunchError) as error:
+        runtime.wait_running(1, timeout=5)
+    assert error.value.message == "Proxy lỗi: hết hạn"
+
+
+def test_wait_running_without_an_open_is_not_running(make_runtime) -> None:
+    runtime = make_runtime(FakeLauncher())
+
+    with pytest.raises(ProfileNotRunning):
+        runtime.wait_running(1, timeout=5)
+
+
+def test_wait_running_gives_up_after_its_timeout(make_runtime) -> None:
+    runtime = make_runtime(FakeLauncher(delay=3))
+    runtime.submit_open(1, "an", ok_prepare())
+
+    begin = time.monotonic()
+    with pytest.raises(TimeoutError):
+        runtime.wait_running(1, timeout=0.3)
+    assert time.monotonic() - begin < 2
+
+
+def test_wait_running_refuses_to_block_the_runtime_loop(make_runtime) -> None:
+    runtime = make_runtime(FakeLauncher())
+    running(runtime, 1)
+
+    async def blocks(context: Any) -> None:
+        runtime.wait_running(1)
+
+    with pytest.raises(RuntimeError, match="wait_running"):
+        runtime.submit_on(1, blocks).result(5)
