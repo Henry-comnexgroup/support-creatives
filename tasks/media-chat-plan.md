@@ -99,7 +99,7 @@ vì `origin/main` chưa có `core`/`identity` và migration phải nối sau `00
 - [x] Task 9: Bảng chat, migration `0009`, quyền, `naming.py`, service hội thoại (tạo, đổi tên, danh sách, chủ sở hữu)
 - [x] Task 10: Trang `/chat`: block cao hết vùng nội dung, cột hội thoại, tạo mới, đổi tên tại chỗ, menu
 - [x] Task 11: Gửi và hiện tin chữ: bong bóng hai phía, mốc giờ (`timeline.py`), đoạn tin cuối
-- [ ] Task 12: Tải tin cũ khi cuộn lên, hỏi tin mới mỗi 5 giây, nút "Tin mới ↓"
+- [x] Task 12: Tải tin cũ khi cuộn lên, hỏi tin mới mỗi 5 giây, nút "Tin mới ↓"
 
 ### Checkpoint 3: chat chữ
 

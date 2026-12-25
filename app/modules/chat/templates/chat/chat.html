@@ -16,13 +16,14 @@
       </div>
     </header>
     <div class="chat-scroll" id="chat-scroll">
-      <div class="chat-col" id="chat-messages">
+      <div class="chat-col" id="chat-messages" data-has-older="{{ 'true' if has_older else 'false' }}">
         {% if items %}
         {% include "chat/_messages.html" %}
         {% else %}
         <p class="chat-none">Chưa có tin nhắn. Gõ tin hoặc dán ảnh để bắt đầu.</p>
         {% endif %}
       </div>
+      <button type="button" class="chat-new" data-chat-new hidden>Tin mới {{ icon("arrow-down") }}</button>
     </div>
     {% include "chat/_composer.html" %}
     {% else %}

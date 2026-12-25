@@ -500,3 +500,6 @@ body.mv-open { overflow: hidden; }
 .composer-send:disabled { background: var(--ln2); color: var(--fa); cursor: default; }
 .composer-note { max-width: 760px; margin: 6px auto 0; padding: 0 16px; color: var(--rd); font-size: 12.5px; }
 .composer-note:empty { display: none; }
+.chat-new { position: sticky; bottom: 12px; display: flex; align-items: center; gap: 6px; margin: 0 auto; padding: 6px 14px; border: 1px solid var(--ln); border-radius: 999px; background: #fff; color: var(--ac2); font-size: 13px; font-weight: 500; box-shadow: var(--pop); cursor: pointer; }
+.chat-new[hidden] { display: none; }
+.chat-col.loading-older::before { content: "Đang tải tin cũ…"; display: block; padding: 4px 0 12px; color: var(--fa); font-size: 12px; text-align: center; }

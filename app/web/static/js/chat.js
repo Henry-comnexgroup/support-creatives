@@ -66,14 +66,47 @@
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
   }
 
-  function appendMessages(html) {
-    const list = $("#chat-messages");
-    if (!list) return;
-    const none = $(".chat-none", list);
-    if (none) none.remove();
-    list.insertAdjacentHTML("beforeend", html);
+  // Parse server HTML, leaving out messages already on screen (a poll may cross a send).
+  function fragment(html) {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    template.content.querySelectorAll(".msg[data-message-id]").forEach((message) => {
+      if (!document.getElementById(message.id)) return;
+      const mark = message.previousElementSibling;
+      if (mark && mark.classList.contains("chat-sep")) mark.remove();
+      message.remove();
+    });
+    return template.content;
+  }
+
+  function settle(list) {
     if (window.htmx) window.htmx.process(list);
     if (window.Media) window.Media.fillMissing(list);
+  }
+
+  function appendMessages(html) {
+    const list = $("#chat-messages");
+    if (!list) return 0;
+    const content = fragment(html);
+    const added = content.querySelectorAll(".msg").length;
+    if (!added) return 0;
+    const none = $(".chat-none", list);
+    if (none) none.remove();
+    list.append(content);
+    settle(list);
+    return added;
+  }
+
+  function lastMessageId() {
+    const ids = [...document.querySelectorAll("#chat-messages .msg[data-message-id]")].map((m) =>
+      Number(m.dataset.messageId),
+    );
+    return ids.length ? Math.max(...ids) : 0;
+  }
+
+  function nearBottom() {
+    const scroller = $("#chat-scroll");
+    return !scroller || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
   }
 
   function refreshConversations() {
@@ -181,4 +214,85 @@
   }
 
   document.addEventListener("DOMContentLoaded", setUpComposer);
+
+  // ---------- older messages, newer messages ----------
+  const POLL_MS = 5000;
+  let loadingOlder = false;
+  let polling = false;
+
+  function messagesUrl() {
+    const chat = $("#chat");
+    return chat && chat.dataset.conversationId ? `/chat/${chat.dataset.conversationId}/messages` : null;
+  }
+
+  async function loadOlder() {
+    const list = $("#chat-messages");
+    const scroller = $("#chat-scroll");
+    const first = list && $(".msg[data-message-id]", list);
+    if (loadingOlder || !first || list.dataset.hasOlder !== "true") return;
+    loadingOlder = true;
+    list.classList.add("loading-older");
+    try {
+      const response = await fetch(`${messagesUrl()}?before=${first.dataset.messageId}`, {
+        credentials: "same-origin",
+      });
+      if (!response.ok) return;
+      list.dataset.hasOlder = response.headers.get("X-Has-More") === "1" ? "true" : "false";
+      const content = fragment(await response.text());
+      const height = scroller.scrollHeight;
+      list.prepend(content);
+      scroller.scrollTop += scroller.scrollHeight - height; // keep the message being read in place
+      settle(list);
+    } finally {
+      loadingOlder = false;
+      list.classList.remove("loading-older");
+    }
+  }
+
+  function showNewButton(show) {
+    const button = $("[data-chat-new]");
+    if (button) button.hidden = !show;
+  }
+
+  async function poll() {
+    const url = messagesUrl();
+    if (!url || polling || document.visibilityState !== "visible") return;
+    polling = true;
+    try {
+      const response = await fetch(`${url}?after=${lastMessageId()}`, { credentials: "same-origin" });
+      if (!response.ok) return;
+      const html = await response.text();
+      const stayDown = nearBottom();
+      if (appendMessages(html)) {
+        if (stayDown) scrollToEnd();
+        else showNewButton(true);
+        refreshConversations();
+      }
+    } catch {
+      // offline for a moment: the next poll tries again
+    } finally {
+      polling = false;
+    }
+  }
+
+  function setUpMessages() {
+    const scroller = $("#chat-scroll");
+    if (!scroller || !messagesUrl()) return;
+    scroller.addEventListener("scroll", () => {
+      if (scroller.scrollTop < 120) loadOlder();
+      if (nearBottom()) showNewButton(false);
+    });
+    document.addEventListener("click", (event) => {
+      if (event.target.closest("[data-chat-new]")) {
+        scrollToEnd();
+        showNewButton(false);
+      }
+    });
+    setInterval(poll, POLL_MS);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") poll();
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", setUpMessages);
 })();

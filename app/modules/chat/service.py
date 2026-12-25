@@ -185,3 +185,51 @@ def timeline(db: Session, messages: list[Message], before: datetime | None) -> l
         )
         previous = message.created_at
     return result
+
+
+MAX_NEW = 200
+
+
+def _anchor(db: Session, conversation_id: int, message_id: int) -> Message:
+    message = db.get(Message, message_id)
+    if message is None or message.conversation_id != conversation_id:
+        raise ChatNotFoundError
+    return message
+
+
+def messages_before(
+    db: Session, user_id: int, conversation_id: int, before_id: int
+) -> tuple[list[Message], bool]:
+    """The page of messages just older than `before_id`, oldest first, and whether more remain."""
+    owned_conversation(db, user_id, conversation_id)
+    anchor = _anchor(db, conversation_id, before_id)
+    stmt = (
+        select(Message)
+        .where(
+            Message.conversation_id == conversation_id,
+            or_(
+                Message.created_at < anchor.created_at,
+                and_(Message.created_at == anchor.created_at, Message.id < anchor.id),
+            ),
+        )
+        .order_by(Message.created_at.desc(), Message.id.desc())
+        .limit(PAGE_SIZE + 1)
+    )
+    found = list(db.scalars(stmt))
+    return list(reversed(found[:PAGE_SIZE])), len(found) > PAGE_SIZE
+
+
+def messages_after(db: Session, user_id: int, conversation_id: int, after_id: int) -> list[Message]:
+    """Messages written since `after_id` was shown (by id, so a late incoming one is not missed)."""
+    owned_conversation(db, user_id, conversation_id)
+    stmt = (
+        select(Message)
+        .where(Message.conversation_id == conversation_id, Message.id > after_id)
+        .order_by(Message.created_at, Message.id)
+        .limit(MAX_NEW)
+    )
+    return list(db.scalars(stmt))
+
+
+def has_older(db: Session, message: Message) -> bool:
+    return previous_time(db, message) is not None

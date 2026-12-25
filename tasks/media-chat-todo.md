@@ -353,9 +353,9 @@ tests/browser/test_chat_send.py`, gate xanh.
 
 **Acceptance criteria:**
 
-- [ ] Hội thoại 200 tin: trang đầu 50 tin cuối; `before` trả đúng 50 tin kế, không trùng, không sót; `after` chỉ trả tin mới.
-- [ ] Mốc giờ không lặp hay mất ở chỗ nối giữa hai trang.
-- [ ] (Test trình duyệt) cuộn lên tải thêm mà tin đang nhìn không nhảy; tin thêm bằng `add_incoming` (bản tạm của service) hiện
+- [x] Hội thoại 200 tin: trang đầu 50 tin cuối; `before` trả đúng 50 tin kế, không trùng, không sót; `after` chỉ trả tin mới.
+- [x] Mốc giờ không lặp hay mất ở chỗ nối giữa hai trang.
+- [x] (Test trình duyệt) cuộn lên tải thêm mà tin đang nhìn không nhảy; tin thêm bằng `add_incoming` (bản tạm của service) hiện
       bên trái trong vòng 6 giây; đang đọc tin cũ thì thấy nút "Tin mới ↓".
 
 **Verification:** `uv run pytest tests/integration/chat/test_paging.py tests/browser/test_chat_scroll.py`, gate xanh.

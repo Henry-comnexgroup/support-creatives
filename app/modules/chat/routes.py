@@ -49,7 +49,11 @@ def _page(request: Request, db: Session, user: User, conversation: Conversation 
         before = service.previous_time(db, messages[0]) if messages else None
         items = service.timeline(db, messages, before)
     return render(
-        request, "chat/chat.html", items=items, **_sidebar_context(db, user, conversation)
+        request,
+        "chat/chat.html",
+        items=items,
+        has_older=bool(items) and service.has_older(db, items[0].message),
+        **_sidebar_context(db, user, conversation),
     )
 
 
@@ -119,4 +123,33 @@ def send(
     items = service.timeline(db, [message], service.previous_time(db, message))
     response = render(request, "chat/_messages.html", status_code=201, items=items)
     response.headers["HX-Trigger"] = CONVERSATIONS_CHANGED
+    return response
+
+
+@router.get("/{conversation_id}/messages", response_class=HTMLResponse)
+def message_page(
+    request: Request,
+    conversation_id: int,
+    db: DbSession,
+    user: CanChat,
+    before: int | None = None,
+    after: int | None = None,
+) -> Response:
+    """Older messages (?before=<id>, header X-Has-More) or newer ones (?after=<id>), as HTML."""
+    _owned(db, user, conversation_id)
+    if (before is None) == (after is None):
+        raise HTTPException(status_code=422, detail="Cần đúng một trong hai: before hoặc after")
+    more = False
+    try:
+        if before is not None:
+            messages, more = service.messages_before(db, user.id, conversation_id, before)
+        else:
+            messages = service.messages_after(db, user.id, conversation_id, after or 0)
+    except service.ChatNotFoundError:
+        raise HTTPException(status_code=404, detail="Không tìm thấy tin nhắn") from None
+    previous = service.previous_time(db, messages[0]) if messages else None
+    response = render(
+        request, "chat/_messages.html", items=service.timeline(db, messages, previous)
+    )
+    response.headers["X-Has-More"] = "1" if more else "0"
     return response
