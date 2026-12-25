@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     sniff_max_body_kb: int = 1024
     sniff_max_file_mb: int = 200
     sniff_queue_max: int = 2000
+    # muse-bridge (SPEC-muse-bridge.md): tool-muse is the second compose service; no token = no Muse
+    tool_muse_url: str = "http://tool-muse:8766"
+    tool_muse_token: str = Field(default="", repr=False)
+    tool_muse_poll_seconds: float = Field(default=5, ge=1, le=60)
 
     @model_validator(mode="after")
     def _require_valid_keys(self) -> "Settings":

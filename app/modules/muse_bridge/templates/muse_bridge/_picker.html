@@ -1,0 +1,25 @@
+{#- The Gmail picker (SPEC-muse-bridge, assumption 2). Video length is fixed at 10 seconds. -#}
+{% if not configured %}
+<span class="muse-off">Chưa cấu hình tool-muse</span>
+{% else %}
+<form class="muse-picker" hx-post="/muse/conversations/{{ conversation.id }}" hx-trigger="change" hx-target="#muse-tool">
+  <label class="muse-field">
+    <span>Gmail Muse</span>
+    <select name="gmail_account_id" aria-label="Gmail Muse">
+      <option value="">Không gửi Muse</option>
+      {% for c in choices %}
+      <option value="{{ c.account.gmail_id }}"{% if c.account.gmail_id == selected %} selected{% endif %}>{{ c.account.email }} · {{ c.label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="muse-field">
+    <span>Khung</span>
+    <select name="ratio" aria-label="Khung video">
+      {% for r in ratios %}<option value="{{ r }}"{% if r == ratio %} selected{% endif %}>{{ r }}</option>{% endfor %}
+    </select>
+  </label>
+</form>
+{% if warning %}<p class="muse-warn" role="alert">{{ warning }}</p>
+{% elif current and current.resting %}<p class="muse-warn">{{ current.account.email }} đang {{ current.label }}: gửi sẽ báo lỗi ngay.</p>{% endif %}
+{% if polling %}<div hidden hx-get="/muse/conversations/{{ conversation.id }}/picker" hx-trigger="every 2s" hx-target="#muse-tool"></div>{% endif %}
+{% endif %}

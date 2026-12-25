@@ -268,6 +268,24 @@ Module `muse-login` (D32, `SPEC-muse-login.md`) giữ phiên muse.ai của từn
   docker compose exec app python -m app.tools.muse reset  --email <gmail>   # Muse xóa dữ liệu agent, không hoàn tác
   ```
 
+## Muse: tạo video từ chat
+
+Module `muse-bridge` (D32, `SPEC-muse-bridge.md`) gửi tin chat sang `tool-muse` để tạo video trên muse.ai, rồi đưa video về
+chat. `tool-muse` (`SPEC-tool-muse.md`, thư mục `tools/tool-muse/`) là service thứ hai của `compose.yaml`: Google Chrome
+trên màn hình ảo, không mở cổng ra máy, app gọi qua `http://tool-muse:8766`.
+
+- **Cài:** đặt `SC_TOOL_MUSE_TOKEN` trong `.env` (`uv run python -m app.tools.genkeys` in một token), rồi
+  `docker compose up -d --build`. Thiếu token thì `tool-muse` không chạy và trang chat ghi "Chưa cấu hình tool-muse".
+  Soát Chrome trong image: `docker compose exec tool-muse python -m tool_muse selfcheck`.
+- **Dùng:** trong một hội thoại, chọn **Gmail Muse** và **Khung** ở đầu khung chat (cần quyền `muse.use`, nhóm `member`
+  có sẵn). Gmail chưa có cookie sống thì tự đăng nhập ngay. Gõ prompt, đính tối đa 9 ảnh JPG/PNG/WEBP, bấm Gửi. Dưới tin
+  hiện tiến độ ("Đang đăng nhập Muse…", "Đã gửi tool-muse", "Đang render · 45%"); xong thì video 10 giây hiện bên trái và
+  có trong `/media`. Hội thoại chưa chọn Gmail chỉ lưu tin như trước.
+- **Lỗi:** cookie hết hạn, hết lượt tuần, hết lượt theo thời gian hiện dưới tin kèm giờ dùng lại; chọn Gmail khác rồi bấm
+  **Gửi lại**. Hệ thống không tự chuyển Gmail. Lỗi khác hiện nguyên câu `tool-muse` báo.
+- **Gate của `tool-muse`:** `uv run --directory tools/tool-muse pytest` và
+  `uv run --directory tools/tool-muse ruff check .` (project uv riêng, ruff của repo bỏ qua thư mục này).
+
 ## Kiểm tra (gate)
 
 Phải xanh trước mỗi commit:

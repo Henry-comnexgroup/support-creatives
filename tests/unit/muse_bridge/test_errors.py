@@ -1,0 +1,65 @@
+"""muse-bridge B4: the sentences the user sees, and what goes on the Gmail."""
+
+from datetime import UTC, datetime
+
+from app.modules.muse_bridge.errors import blocked, classify
+
+EMAIL = "a@gmail.com"
+PICK = "Chọn Gmail khác rồi bấm Gửi lại."
+PICK_OR_RETRY = "Chọn Gmail khác, hoặc bấm Gửi lại để đăng nhập lại."
+# 01:00 UTC = 08:00 in Vietnam
+JAN_1 = datetime(2027, 1, 1, 1, 0, tzinfo=UTC)
+DEC_25 = datetime(2026, 12, 25, 7, 30, tzinfo=UTC)
+
+
+def test_logout_says_the_cookie_expired():
+    failure = classify({"errorKind": "logout", "error": "Muse đã đăng xuất"}, EMAIL)
+    assert failure.kind == "logout"
+    assert failure.text == "Cookie Muse của a@gmail.com đã hết hạn. " + PICK_OR_RETRY
+    assert failure.block_kind is None
+
+
+def test_weekly_quota_gives_the_day_in_vietnam_time():
+    job = {
+        "errorKind": "quota",
+        "limitReason": "limit tuần",
+        "limitUntil": JAN_1.timestamp(),
+        "limitMsg": "weekly limit",
+    }
+    failure = classify(job, EMAIL)
+    assert (failure.kind, failure.block_kind, failure.until) == ("quota_week", "week", JAN_1)
+    assert (
+        failure.text == "a@gmail.com đã hết lượt video tuần này, dùng lại từ 01/01 08:00. " + PICK
+    )
+    assert failure.muse_message == "weekly limit"
+
+
+def test_other_quotas_give_the_time_first():
+    for reason in ("Muse hẹn giờ", "limit 24 giờ", "chưa rõ loại limit, tạm 24 giờ"):
+        job = {"errorKind": "quota", "limitReason": reason, "limitUntil": DEC_25.timestamp()}
+        failure = classify(job, EMAIL)
+        assert (failure.kind, failure.block_kind) == ("quota_time", "time")
+        assert failure.text == "a@gmail.com đang hết lượt, dùng lại từ 14:30 25/12. " + PICK
+
+
+def test_a_quota_without_a_date_does_not_invent_one():
+    failure = classify({"errorKind": "quota", "limitReason": "limit tuần", "limitUntil": 0}, EMAIL)
+    assert failure.until is None
+    assert "dùng lại từ" not in failure.text
+
+
+def test_other_errors_keep_tool_muses_words_cut_at_500():
+    assert (
+        classify({"errorKind": "refusal", "error": "Muse từ chối nội dung"}, EMAIL).text
+        == "Muse từ chối nội dung"
+    )
+    assert classify({"errorKind": "", "error": ""}, EMAIL).text == "tool-muse báo lỗi không rõ"
+    long = classify({"errorKind": "toolfail", "error": "x" * 900}, EMAIL)
+    assert (long.kind, len(long.text)) == ("other", 500)
+
+
+def test_blocked_by_muse_login_uses_the_same_sentences():
+    assert blocked("week", EMAIL, JAN_1).text.startswith(
+        "a@gmail.com đã hết lượt video tuần này, dùng lại từ 01/01 08:00"
+    )
+    assert blocked("time", EMAIL, DEC_25).kind == "quota_time"

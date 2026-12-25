@@ -1,0 +1,201 @@
+"""muse-bridge B7: a chat message goes to tool-muse (steps 4.1-4.6 of SPEC-muse-bridge.md)."""
+
+import base64
+import json
+from collections.abc import Callable
+from datetime import timedelta
+
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.modules.chat.models import Message
+from app.modules.chat.service import create_conversation
+from app.modules.identity import clock
+from app.modules.identity.models import User
+from app.modules.muse_bridge.models import MuseConversation, MuseJob
+from app.modules.muse_login.errors import LoginFailed
+from app.modules.muse_login.models import MuseAccountRow
+from tests.integration.chat.conftest import member
+from tests.integration.muse_bridge.conftest import COOKIES, Bridge, add_muse_gmail, store
+
+
+def _conversation(
+    bridge: Bridge, db: Session, gmail_id: int | None, ratio: str = "9:16"
+) -> tuple[User, int]:
+    owner = member(bridge.app)
+    conversation = create_conversation(db, owner.id)
+    db.add(
+        MuseConversation(conversation_id=conversation.id, gmail_account_id=gmail_id, ratio=ratio)
+    )
+    db.commit()
+    return owner, conversation.id
+
+
+def _send(client: TestClient, conversation_id: int, body: str, media: list[int] = ()) -> Message:
+    response = client.post(
+        f"/chat/{conversation_id}/messages",
+        data={"body": body, "media_ids": [str(m) for m in media]},
+    )
+    assert response.status_code == 201, response.text
+    return response
+
+
+def _message(db: Session) -> Message:
+    db.expire_all()
+    return db.scalars(select(Message).order_by(Message.id.desc())).first()
+
+
+def test_a_message_goes_to_tool_muse_with_its_images_in_order(
+    bridge: Bridge, client_as: Callable[[User], TestClient], db: Session
+) -> None:
+    gid = add_muse_gmail(bridge.app, "a@gmail.com")
+    owner, cid = _conversation(bridge, db, gid, ratio="16:9")
+    first, second = store(bridge.app, "1.jpg"), store(bridge.app, "2.png", "bars.png")
+
+    _send(client_as(owner), cid, "Cảnh A: vuốt quai", [first, second])
+    bridge.drain()
+
+    account = bridge.fake.accounts["gmail-" + str(gid)]
+    assert (account["name"], account["cookies"]) == ("a@gmail.com", COOKIES)
+    assert account["proxy"].startswith("socks5://u:p@10.0.0.1:")
+    [job] = bridge.fake.submitted()
+    assert (job["account_id"], job["prompt"], job["duration"], job["ratio"]) == (
+        f"gmail-{gid}",
+        "Cảnh A: vuốt quai",
+        10,
+        "16:9",
+    )
+    assert job["images"][0].startswith("data:image/jpeg;base64,") and job["images"][1].startswith(
+        "data:image/png;base64,"
+    )
+    assert base64.b64decode(job["images"][1].split(",", 1)[1]).startswith(b"\x89PNG")
+    message = _message(db)
+    assert (message.status, message.delivery_note) == ("sending", "Đã gửi tool-muse")
+    assert job["ref"] == f"msg-{message.id}"
+    stored = db.scalars(select(MuseJob)).one()
+    assert (stored.status, stored.runner_job_id, stored.gmail_account_id) == ("queued", "j-1", gid)
+
+
+def test_a_conversation_without_a_gmail_stays_saved(bridge: Bridge, client_as, db: Session) -> None:
+    owner, cid = _conversation(bridge, db, None)
+    _send(client_as(owner), cid, "chỉ lưu")
+    bridge.drain()
+    assert _message(db).status == "saved"
+    assert bridge.fake.requests == []
+
+
+def test_what_muse_cannot_take_fails_before_tool_muse(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    owner, cid = _conversation(bridge, db, add_muse_gmail(bridge.app))
+    clip = store(bridge.app, "clip.mp4", "clip.mp4")
+    _send(client_as(owner), cid, "có video", [clip])
+    bridge.drain()
+    message = _message(db)
+    assert message.status == "failed"
+    assert message.error == "Muse chỉ nhận ảnh tham chiếu, không nhận video: clip.mp4"
+    assert bridge.fake.requests == []
+
+
+def test_a_resting_gmail_fails_at_once_with_the_quota_sentence(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    until = clock.now() + timedelta(days=2)
+    gid = add_muse_gmail(bridge.app, "a@gmail.com", blocked_until=until, block_kind="week")
+    owner, cid = _conversation(bridge, db, gid)
+    _send(client_as(owner), cid, "cảnh A")
+    bridge.drain()
+    message = _message(db)
+    assert message.status == "failed"
+    assert message.error.startswith("a@gmail.com đã hết lượt video tuần này, dùng lại từ ")
+    assert bridge.fake.requests == []
+    assert db.scalars(select(MuseJob)).one().error_kind == "quota_week"
+
+
+def test_tool_muse_problems_are_shown(bridge: Bridge, client_as, db: Session) -> None:
+    gid = add_muse_gmail(bridge.app)
+    owner, cid = _conversation(bridge, db, gid)
+    client = client_as(owner)
+    cases = [
+        (
+            lambda: setattr(bridge.fake, "down", True),
+            "Không kết nối được tool-muse ở http://tool-muse:8766",
+        ),
+        (
+            lambda: setattr(bridge.fake, "token", "x" * 32),
+            "Token tool-muse không khớp (SC_TOOL_MUSE_TOKEN)",
+        ),
+        (lambda: setattr(bridge.fake, "muse_ok", False), "tool-muse chưa nạp được engine Muse."),
+    ]
+    for setup, text in cases:
+        bridge.fake.down, bridge.fake.token, bridge.fake.muse_ok = False, "t" * 32, True
+        setup()
+        _send(client, cid, "cảnh A")
+        bridge.drain()
+        assert (_message(db).status, _message(db).error) == ("failed", text)
+
+
+def test_a_failed_login_is_shown(bridge: Bridge, client_as, db: Session, monkeypatch) -> None:
+    def broken(app, gmail_id, on_stage=None):  # type: ignore[no-untyped-def]
+        raise LoginFailed("Sai mật khẩu")
+
+    monkeypatch.setattr("app.modules.muse_login.service.ensure_cookies", broken)
+    owner, cid = _conversation(bridge, db, add_muse_gmail(bridge.app))
+    _send(client_as(owner), cid, "cảnh A")
+    bridge.drain()
+    assert _message(db).error == "Đăng nhập Muse lỗi: Sai mật khẩu"
+
+
+def test_a_dead_session_in_tool_muse_logs_in_again_once(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    gid = add_muse_gmail(bridge.app)
+    owner, cid = _conversation(bridge, db, gid)
+    bridge.fake.accounts[f"gmail-{gid}"] = {"id": f"gmail-{gid}", "status": "die"}
+
+    original = bridge.fake._handle
+
+    def revive(request):  # tool-muse marks the account alive again once it gets the new cookie
+        response = original(request)
+        if request.method == "PUT" and len(bridge.logins) >= 2:
+            bridge.fake.accounts[f"gmail-{gid}"]["status"] = ""
+        return response
+
+    bridge.fake._handle = revive
+    bridge.app.state.tool_muse_transport = bridge.fake.transport()
+    _send(client_as(owner), cid, "cảnh A")
+    bridge.drain()
+
+    assert bridge.logins == [gid, gid]
+    assert db.get(MuseAccountRow, gid).state == "expired"  # marked before logging in again
+    assert len(bridge.fake.submitted()) == 1
+
+
+def test_a_409_from_tool_muse_rests_the_gmail(bridge: Bridge, client_as, db: Session) -> None:
+    gid = add_muse_gmail(bridge.app, "a@gmail.com")
+    owner, cid = _conversation(bridge, db, gid)
+    until = (clock.now() + timedelta(hours=3)).timestamp()
+    bridge.fake.accounts[f"gmail-{gid}"] = {"id": f"gmail-{gid}", "status": ""}
+    bridge.fake.rest(
+        f"gmail-{gid}", "quota", until=until, reason="Muse hẹn giờ", msg="try again in 3 hours"
+    )
+
+    _send(client_as(owner), cid, "cảnh A")
+    bridge.drain()
+
+    assert _message(db).error.startswith("a@gmail.com đang hết lượt, dùng lại từ ")
+    row = db.get(MuseAccountRow, gid)
+    assert (row.block_kind, row.block_message) == ("time", "try again in 3 hours")
+    assert row.blocked_until is not None
+
+
+def test_requests_never_carry_secrets_in_logs(
+    bridge: Bridge, client_as, db: Session, caplog
+) -> None:
+    owner, cid = _conversation(bridge, db, add_muse_gmail(bridge.app))
+    _send(client_as(owner), cid, "cảnh A", [store(bridge.app, "1.jpg")])
+    bridge.drain()
+    text = caplog.text
+    assert "t" * 32 not in text and "hatch_sess" not in text and "base64," not in text
+    assert json.loads(bridge.fake.requests[-1].content)["ref"].startswith("msg-")

@@ -1,0 +1,176 @@
+"""muse-bridge B6: the Gmail picker in the chat header."""
+
+from collections.abc import Callable
+from datetime import timedelta
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.modules.chat.service import create_conversation
+from app.modules.identity import clock
+from app.modules.identity.models import User
+from app.modules.muse_bridge.models import MuseConversation
+from tests.integration.chat.conftest import member
+from tests.integration.muse_bridge.conftest import add_muse_gmail
+
+
+def _picker(client: TestClient, conversation_id: int) -> str:
+    response = client.get(f"/muse/conversations/{conversation_id}/picker")
+    assert response.status_code == 200
+    return response.text
+
+
+def test_the_chat_header_loads_the_picker(
+    muse_on: FastAPI, client_as: Callable[[User], TestClient], db: Session
+) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+
+    html = client_as(owner).get(f"/chat/{conversation.id}").text
+
+    assert f'hx-get="/muse/conversations/{conversation.id}/picker"' in html
+
+
+def test_gmails_are_listed_with_their_state(muse_on: FastAPI, client_as, db: Session) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    now = clock.now()
+    add_muse_gmail(muse_on, "a@gmail.com", state="live")
+    add_muse_gmail(muse_on, "b@gmail.com", state="none")
+    add_muse_gmail(muse_on, "c@gmail.com", state="expired")
+    add_muse_gmail(muse_on, "d@gmail.com", state="login_failed", message="sai mật khẩu")
+    add_muse_gmail(muse_on, "e@gmail.com", blocked_until=now + timedelta(days=3), block_kind="week")
+
+    html = _picker(client_as(owner), conversation.id)
+
+    assert "a@gmail.com · sẵn sàng" in html
+    assert "b@gmail.com · chưa có cookie" in html
+    assert "c@gmail.com · cookie hết hạn" in html
+    assert "d@gmail.com · đăng nhập lỗi: sai mật khẩu" in html
+    assert "e@gmail.com · hết lượt tuần tới" in html
+    assert '<option value="">Không gửi Muse</option>' in html
+
+
+def test_picking_a_gmail_and_ratio_is_saved(
+    muse_on: FastAPI, client_as, db: Session, logins
+) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    gid = add_muse_gmail(muse_on, "a@gmail.com")
+    client = client_as(owner)
+
+    response = client.post(
+        f"/muse/conversations/{conversation.id}",
+        data={"gmail_account_id": str(gid), "ratio": "16:9"},
+    )
+
+    assert response.status_code == 200
+    db.expire_all()
+    row = db.get(MuseConversation, conversation.id)
+    assert (row.gmail_account_id, row.ratio) == (gid, "16:9")
+    assert f'<option value="{gid}" selected>' in response.text
+    assert logins == []  # already live: no login
+
+    client.post(
+        f"/muse/conversations/{conversation.id}", data={"gmail_account_id": "", "ratio": "9:16"}
+    )
+    db.expire_all()
+    assert db.get(MuseConversation, conversation.id).gmail_account_id is None
+
+
+def test_picking_a_gmail_without_a_live_cookie_starts_its_login(
+    muse_on: FastAPI, client_as, db: Session, logins
+) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    gid = add_muse_gmail(muse_on, state="none")
+
+    client_as(owner).post(
+        f"/muse/conversations/{conversation.id}",
+        data={"gmail_account_id": str(gid), "ratio": "9:16"},
+    )
+
+    assert logins == [gid]
+
+
+def test_while_logging_in_the_picker_says_so_and_asks_again(
+    muse_on: FastAPI, client_as, db: Session, monkeypatch
+) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    gid = add_muse_gmail(muse_on, "a@gmail.com", state="none")
+    db.add(MuseConversation(conversation_id=conversation.id, gmail_account_id=gid))
+    db.commit()
+    monkeypatch.setattr("app.modules.muse_login.service.login_running", lambda g: g == gid)
+
+    html = _picker(client_as(owner), conversation.id)
+
+    assert "a@gmail.com · đang đăng nhập…" in html
+    assert 'hx-trigger="every 2s"' in html
+
+
+def test_a_resting_gmail_can_be_picked_with_a_warning(
+    muse_on: FastAPI, client_as, db: Session, logins
+) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    gid = add_muse_gmail(
+        muse_on, "e@gmail.com", blocked_until=clock.now() + timedelta(hours=2), block_kind="time"
+    )
+
+    html = (
+        client_as(owner)
+        .post(
+            f"/muse/conversations/{conversation.id}",
+            data={"gmail_account_id": str(gid), "ratio": "9:16"},
+        )
+        .text
+    )
+
+    assert "e@gmail.com đang hết lượt tới" in html
+    assert "gửi sẽ báo lỗi ngay" in html
+
+
+def test_bad_choices_are_refused(muse_on: FastAPI, client_as, db: Session) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    client = client_as(owner)
+
+    bad_ratio = client.post(
+        f"/muse/conversations/{conversation.id}", data={"gmail_account_id": "", "ratio": "4:5"}
+    )
+    missing = client.post(
+        f"/muse/conversations/{conversation.id}", data={"gmail_account_id": "999", "ratio": "9:16"}
+    )
+
+    assert bad_ratio.status_code == 422 and "Khung chỉ nhận" in bad_ratio.text
+    assert missing.status_code == 422 and "không dùng được cho Muse" in missing.text
+
+
+def test_without_a_token_the_picker_says_tool_muse_is_not_set_up(
+    app: FastAPI, client_as, db: Session
+) -> None:
+    owner = member(app)
+    conversation = create_conversation(db, owner.id)
+    client = client_as(owner)
+
+    assert "Chưa cấu hình tool-muse" in _picker(client, conversation.id)
+    assert (
+        client.post(f"/muse/conversations/{conversation.id}", data={"ratio": "9:16"}).status_code
+        == 409
+    )
+
+
+def test_permissions_and_ownership(muse_on: FastAPI, client_as, make_user, db: Session) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    stranger = client_as(member(muse_on))
+    no_muse = client_as(make_user(roles=()))
+
+    assert stranger.get(f"/muse/conversations/{conversation.id}/picker").status_code == 404
+    assert no_muse.get(f"/muse/conversations/{conversation.id}/picker").status_code == 403
+    assert (
+        no_muse.post(f"/muse/conversations/{conversation.id}", data={"ratio": "9:16"}).status_code
+        == 403
+    )

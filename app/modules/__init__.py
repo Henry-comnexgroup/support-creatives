@@ -13,6 +13,7 @@ from app.modules import (
     gmail_accounts,
     identity,
     media,
+    muse_bridge,
     muse_login,
     profiles,
     proxies,
@@ -31,6 +32,7 @@ MODULES: tuple[ModuleType, ...] = (
     sniffing,
     media,
     chat,
+    muse_bridge,
 )
 
 

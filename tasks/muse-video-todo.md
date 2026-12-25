@@ -9,7 +9,7 @@ Gate (trước mỗi commit):
 
 ## Phần 1: tool-muse (nhánh `vu-diep/tool-muse`, worktree riêng cắt từ `origin/main`)
 
-- [ ] **M1: Project `tools/tool-muse` và nhập nguyên văn code gốc** (S)
+- [x] **M1: Project `tools/tool-muse` và nhập nguyên văn code gốc** (S) — nhánh `vu-diep/tool-muse`, commit 9cdcf55, 27894a5
   - Acceptance:
     - `tools/tool-muse/pyproject.toml` (Python 3.12, `playwright==1.66.*`, `httpx2[socks]`; dev: `pytest`, `ruff` line-length
       150), `uv.lock`, `src/tool_muse/__init__.py`, README ngắn;
@@ -21,7 +21,7 @@ Gate (trước mỗi commit):
   - Files: `tools/tool-muse/{pyproject.toml,uv.lock,README.md}`, `tools/tool-muse/src/tool_muse/**` (chép), `pyproject.toml`
   - Dependencies: không
 
-- [ ] **M2: Rút gọn engine, bỏ Dola và phần riêng Windows** (M)
+- [x] **M2: Rút gọn engine, bỏ Dola và phần riêng Windows** (M) — nhánh `vu-diep/tool-muse`, commit 592fec6, 6ed351e
   - Acceptance:
     - `muse.py` không còn tạo ảnh, kéo Library, đăng nhập tay, Mở trình duyệt, đăng xuất, Xem trực tiếp, khung đầu–cuối, nối
       dài, gửi tiếp thread; không import `dola`, `state`, `refsets`;
@@ -35,7 +35,7 @@ Gate (trước mỗi commit):
     `tests/{test_engine_pure,test_proc}.py`
   - Dependencies: M1
 
-- [ ] **M3: Nhận hết lượt trước lỗi máy chủ, và log sạch** (S)
+- [x] **M3: Nhận hết lượt trước lỗi máy chủ, và log sạch** (S) — nhánh `vu-diep/tool-muse`, commit c200d77
   - Acceptance:
     - mẫu hết lượt mạnh thắng mẫu lỗi máy chủ, kiểm ở mọi lần đọc trang. Đúng câu Muse trả lời ở S3 ra `quota`, và
       `limit_until` ra "limit tuần";
@@ -45,7 +45,7 @@ Gate (trước mỗi commit):
   - Files: `src/tool_muse/engine/muse.py`, `src/tool_muse/redact.py`, `tests/{test_quota,test_redact}.py`
   - Dependencies: M2
 
-- [ ] **M4: Runner: nick do hệ thống đặt mã, việc gắn đúng nick, lỗi phân loại** (M)
+- [x] **M4: Runner: nick do hệ thống đặt mã, việc gắn đúng nick, lỗi phân loại** (M) — nhánh `vu-diep/tool-muse`, commit a2983ea
   - Acceptance:
     - `config.py` đọc biến môi trường của spec; thiếu `SC_TOOL_MUSE_TOKEN` thì không chạy và ghi rõ lý do;
     - upsert nick (`changed` rỗng khi không đổi; cookie mới gỡ "hết phiên"; proxy mới kiểm rồi mới đổi; thiếu `hatch_sess` là
@@ -60,10 +60,10 @@ Gate (trước mỗi commit):
 
 ### Checkpoint 1: sau M1–M4
 
-- [ ] Gate của `tool-muse` xanh; gate của app không đổi
-- [ ] Câu hết lượt của S3 ra `quota` loại tuần ngay ở lần đọc đầu
+- [x] Gate của `tool-muse` xanh; gate của app không đổi
+- [x] Câu hết lượt của S3 ra `quota` loại tuần ngay ở lần đọc đầu
 
-- [ ] **M5: API HTTP có token** (S)
+- [x] **M5: API HTTP có token** (S) — nhánh `vu-diep/tool-muse`, commit 8cfcdb5
   - Acceptance:
     - đủ các request ở bảng API của spec, đúng mã trả (200, 400, 401, 403, 404, 409) và dạng JSON;
     - thiếu hoặc sai token → 401; Host khác `tool-muse`/`localhost`/`127.0.0.1` → 403; có `Origin` → 403;
@@ -72,7 +72,7 @@ Gate (trước mỗi commit):
   - Files: `src/tool_muse/server.py`, `src/tool_muse/__main__.py`, `tests/test_server.py`
   - Dependencies: M3, M4
 
-- [ ] **M6: Image, service trong compose, token** (M)
+- [x] **M6: Image, service trong compose, token** (M) — nhánh `vu-diep/tool-muse`, commit 085fecd
   - Acceptance:
     - `tools/tool-muse/Dockerfile`: `python:3.12-slim-bookworm`, `xvfb`, `xauth`, `libatomic1`, `fonts-liberation`, uv,
       `playwright install --with-deps chrome`, user `app`, lệnh `xvfb-run -a … python -m tool_muse serve`; có `.dockerignore`;
@@ -90,12 +90,12 @@ Gate (trước mỗi commit):
 
 ### Checkpoint 2: sau M5–M6
 
-- [ ] Gate xanh cả hai; image dựng được; `selfcheck` chạy trong container
+- [x] Gate xanh cả hai; image dựng được; `selfcheck` chạy trong container (2026-12-25: Chrome 159, user app, Xvfb)
 - [ ] Mở PR hoặc merge `vu-diep/tool-muse` vào nhánh ticket trước B6 (hỏi bạn chọn cách)
 
 ## Phần 2: muse-bridge (nhánh `vu-diep/select-gmail-per-chat`, sau checkpoint 1 của `muse-login`)
 
-- [ ] **B1: Khung module, bảng và quyền** (M)
+- [x] **B1: Khung module, bảng và quyền** (M) — commit 4030059
   - Acceptance:
     - `app/modules/muse_bridge/` có `register(app)`, `permissions.py` (`muse.use`, mặc định `member` + `admin`), `models.py`;
       module đứng sau `chat` và `muse_login` trong `MODULES`;
@@ -107,7 +107,7 @@ Gate (trước mỗi commit):
     `migrations/versions/0013_muse_bridge.py`, `app/modules/chat/models.py`, `tests/integration/muse_bridge/test_models.py`
   - Dependencies: `muse-login` T1
 
-- [ ] **B2: Chat C1–C2: handler theo hội thoại, ghi chú dưới tin** (M)
+- [x] **B2: Chat C1–C2: handler theo hội thoại, ghi chú dưới tin** (M) — commit 14424d9
   - Acceptance:
     - `register_outgoing_handler(handler, applies=None)`: tin chỉ `sending` khi có handler áp dụng cho hội thoại đó, không thì
       `saved`; handler cũ (không có `applies`) chạy như trước;
@@ -119,7 +119,7 @@ Gate (trước mỗi commit):
     `tests/integration/chat/test_delivery.py`
   - Dependencies: B1
 
-- [ ] **B3: Chat C3–C5: hỏi lại trạng thái, nút Gửi lại, chỗ gắn bộ chọn** (M)
+- [x] **B3: Chat C3–C5: hỏi lại trạng thái, nút Gửi lại, chỗ gắn bộ chọn** (M) — commit ee6b9c6
   - Acceptance:
     - trang đang mở hỏi lại trạng thái các tin gửi chưa xong cùng nhịp 5 giây (route trả mã tin, trạng thái, ghi chú, lỗi);
       `chat.js` cập nhật dòng dưới bong bóng mà không tải lại tin;
@@ -131,7 +131,7 @@ Gate (trước mỗi commit):
     `app/web/static/js/chat.js`, `tests/integration/chat/test_status_poll.py`
   - Dependencies: B2
 
-- [ ] **B4: Logic thuần: câu lỗi và kiểm tệp** (S)
+- [x] **B4: Logic thuần: câu lỗi và kiểm tệp** (S) — commit 40ff9c0
   - Acceptance:
     - `errors.classify`: `logout`, `quota` + "limit tuần" → tuần, `quota` khác → theo thời gian, 409 → cùng cách, lỗi khác cắt
       500 ký tự; câu có email và giờ Việt Nam đúng mẫu của spec;
@@ -141,7 +141,7 @@ Gate (trước mỗi commit):
   - Files: `app/modules/muse_bridge/{errors,payload}.py`, `tests/unit/muse_bridge/{test_errors,test_payload}.py`
   - Dependencies: không (làm bất cứ lúc nào)
 
-- [ ] **B5: Client `tool-muse` và `tool-muse` giả** (S)
+- [x] **B5: Client `tool-muse` và `tool-muse` giả** (S) — commit aee9c99
   - Acceptance:
     - `ToolMuseClient` gọi đủ API của spec, mọi request có `Authorization: Bearer`, không có `Origin`; timeout riêng cho
       `POST /jobs`;
@@ -155,10 +155,10 @@ Gate (trước mỗi commit):
 
 ### Checkpoint 3: sau B1–B5
 
-- [ ] Gate của app xanh, coverage ≥ 80%
-- [ ] Hội thoại chưa chọn Gmail gửi "hello" vẫn `saved` (success criteria 1)
+- [x] Gate của app xanh, coverage ≥ 80%
+- [x] Hội thoại chưa chọn Gmail gửi "hello" vẫn `saved` (success criteria 1)
 
-- [ ] **B6: Bộ chọn Gmail và khung** (M)
+- [x] **B6: Bộ chọn Gmail và khung** (M) — commit a180b37
   - Acceptance:
     - bộ chọn trong `conversation_tools` (cần `muse.use`): danh sách `eligible_accounts` kèm nhãn trạng thái của spec; ô khung
       9:16/16:9/1:1; lưu theo hội thoại; `POST /muse/conversations/{id}`;
@@ -170,7 +170,7 @@ Gate (trước mỗi commit):
     `tests/integration/muse_bridge/test_picker.py`
   - Dependencies: B1, B3, `muse-login` T5; nhánh ticket đã merge `vu-diep/tool-muse`
 
-- [ ] **B7: Gửi việc** (M)
+- [x] **B7: Gửi việc** (M) — commit 248452d
   - Acceptance:
     - handler đăng ký với `applies` (hội thoại đã chọn Gmail), chỉ đưa vào hàng đợi rồi trả ngay;
     - luồng gửi làm đúng bước 4.1–4.6 của spec: mốc hết lượt → `/health` → `ensure_cookies` (ghi chú "Đang đăng nhập…") →
@@ -182,7 +182,7 @@ Gate (trước mỗi commit):
     `tests/integration/muse_bridge/{conftest,test_send}.py`
   - Dependencies: B4, B5, B6
 
-- [ ] **B8: Theo dõi việc, video về, ba lỗi** (M)
+- [x] **B8: Theo dõi việc, video về, ba lỗi** (M) — commit 42eb6ee
   - Acceptance:
     - vòng theo dõi hỏi `GET /jobs?ids=` theo `SC_TOOL_MUSE_POLL_SECONDS`, ghi `stage` và `progress` vào ghi chú;
     - `done`: video vào kho (`source="incoming"`, tên `muse-<hội thoại>-<tin>.mp4`), `add_incoming` với `external_id`, tin gửi
@@ -195,7 +195,7 @@ Gate (trước mỗi commit):
   - Files: `app/modules/muse_bridge/{worker,service}.py`, `tests/integration/muse_bridge/test_track.py`
   - Dependencies: B7
 
-- [ ] **B9: Gửi lại, README, e2e** (S)
+- [x] **B9: Gửi lại, README, e2e** (S) — commit 6d3ceff
   - Acceptance:
     - "Gửi lại" gửi đúng chữ và ảnh của tin bằng Gmail và khung đang chọn, tạo việc mới; gửi bằng Gmail còn trong mốc hết lượt
       thì báo ngay, không gọi `tool-muse`;
@@ -209,8 +209,8 @@ Gate (trước mỗi commit):
 
 ### Checkpoint 4: sau B6–B9
 
-- [ ] Gate xanh, coverage ≥ 80%
-- [ ] Success criteria 1–7 của `SPEC-muse-bridge.md` có test integration với `tool-muse` giả
+- [x] Gate xanh, coverage ≥ 80% (1656 passed, 97,5%)
+- [x] Success criteria 1–7 của `SPEC-muse-bridge.md` có test integration với `tool-muse` giả
 
 - [ ] **B10: Soát trên bench** (theo luật một bench)
   - Acceptance:

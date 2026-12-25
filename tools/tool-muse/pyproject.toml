@@ -1,0 +1,52 @@
+[project]
+name = "tool-muse"
+version = "0.1.0"
+description = "Bộ chạy TOOL-MUSE rút gọn: tạo video trên muse.ai cho support-creatives (SPEC-tool-muse.md)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "playwright==1.66.*",
+    "httpx2[socks]>=2.18,<2.19",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2,<9.3",
+    "pytest-cov>=7.1,<7.2",
+    "ruff>=0.17,<0.18",
+]
+
+[tool.uv]
+package = false
+
+# Dòng dài 150 như code gốc của TOOL-MUSE, để bản rút gọn còn so được với bản gốc.
+[tool.ruff]
+line-length = 150
+target-version = "py312"
+
+[tool.ruff.lint]
+# Luật của repo gốc, thêm BLE: code TOOL-MUSE đã đánh dấu từng chỗ bắt mọi lỗi bằng "noqa: BLE001".
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "S", "N", "RUF", "BLE"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+# Tệp lấy từ TOOL-MUSE giữ kiểu viết gốc: try/except bỏ qua có ghi chú lý do, chữ tiếng Việt có "–" "×",
+# sha1 chỉ làm dấu (không bảo mật), ffprobe gọi bằng đường dẫn tìm được. Code mới không được bỏ qua các luật này.
+"tool_muse/{engine/muse.py,engine/browser.py,engine/base.py,bridges.py,files.py,proxycheck.py}" = [
+    "S110", "S112", "SIM105", "RUF001", "RUF002", "RUF003", "S324", "S603", "S607", "E731", "N818",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+
+[tool.coverage.run]
+source = ["tool_muse"]
+# Ngưỡng 80% đo trên runner, server, config, files, redact (SPEC-tool-muse.md). Engine lái trình duyệt, cầu nối SOCKS5 và kiểm proxy
+# cần trình duyệt / mạng thật: có test cho phần logic thuần, phần còn lại kiểm trên bench và bằng selfcheck trong image.
+omit = ["tool_muse/engine/*", "tool_muse/bridges.py", "tool_muse/proxycheck.py", "tool_muse/__main__.py"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true
