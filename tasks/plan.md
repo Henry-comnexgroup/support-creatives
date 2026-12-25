@@ -81,7 +81,7 @@ commit mới thì rebase lại, giữ bản của profiles cho `tasks/*` và g�
 ### Checkpoint cuối
 
 - [x] Đủ 9 tiêu chí trong `SPEC-profiles.md` → Success Criteria
-- [ ] Bạn soát bench rồi mới push và mở PR
+- [x] Bạn soát bench rồi mới push và mở PR
 
 ## Risks and Mitigations
 
