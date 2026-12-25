@@ -1,6 +1,8 @@
 # Spec: sửa đổi D34 — thêm Gmail là xong: profile và proxy tự tạo, tự gắn
 
-Trạng thái: **bản nháp, chờ duyệt** (2026-12-25). Chưa có plan, chưa có code.
+Trạng thái: **đã duyệt** ngày 2026-12-25, cả bảy câu hỏi theo đề xuất. Lúc lên plan chốt thêm bốn chi tiết, có ghi "(plan)":
+ô Proxy thành bốn lựa chọn, dòng proxy không ghi loại thì dò loại, kiểm sống áp cho mọi việc trên một Gmail, chọn proxy trong kho
+cần cùng quyền như form profile. Plan: `tasks/d34-plan.md`, `tasks/d34-todo.md`.
 
 Nhánh `vu-diep/xu-ly-gmail-voi-profile-proxy`, cắt từ `origin/main` (`26039a6`). Số D34 vì D32 là Muse (nhánh
 `vu-diep/select-gmail-per-chat`) và D33 là bản nháp MCP (nhánh `vu-diep/mcp`). Nếu bản MCP không dùng D33 thì vẫn giữ D34, không dồn số.
@@ -76,22 +78,29 @@ Thứ tự mới, chỉ cho form **thêm** (form sửa giữ nguyên):
 |---|---|---|
 | Chính | Email, Mật khẩu | như hiện nay |
 | Profile và proxy (cần `profiles.manage`) | ☑ "Tạo profile riêng cho Gmail này" | mặc định bật; tắt thì các ô dưới khóa lại và Gmail chỉ được lưu như hiện nay |
-| | Proxy: "Tự chọn proxy đang sống" (mặc định) · "Không gắn proxy" · các proxy trong kho | danh sách proxy cần `proxies.view`, dùng lại bộ chọn proxy của form profile (`data-picker="proxy"`), mỗi dòng có tên, nước, trạng thái |
-| | "Hoặc dán proxy mới" | cần `proxies.manage`; nhận 4 định dạng của trang Proxy (D15); có chữ thì ô này thắng ô chọn (câu hỏi 1) |
+| | Proxy, bốn lựa chọn (plan): (•) "Tự chọn proxy đang sống" (mặc định) · ( ) "Chọn trong kho" · ( ) "Dán proxy mới" · ( ) "Không gắn proxy" | chọn một lựa chọn thì hiện ô của nó |
+| | "Chọn trong kho": bộ chọn proxy của form profile (`data-picker="proxy"`, tìm qua `/profiles/_proxy-options`) | cùng quyền như form profile (`profiles.manage`), mỗi dòng có tên, nước, trạng thái |
+| | "Dán proxy mới": một dòng | cần `proxies.manage` (không có thì không có lựa chọn này, gửi lên thì 403); nhận 4 định dạng của trang Proxy (D15) (câu hỏi 1) |
 | Thông tin khác (thu gọn, câu hỏi 7) | Email khôi phục, SĐT khôi phục, Khóa 2FA, Mã dự phòng, Trạng thái, Ghi chú | mở ra mới thấy; có lỗi ở ô nào trong này thì tự mở |
 
 Proxy dán vào:
 
-- đã có trong kho (cùng scheme, host, cổng, tên đăng nhập) thì dùng proxy đó, không thêm bản trùng;
-- chưa có thì thêm vào kho như trang Proxy, kiểm tra ngay như nút "Kiểm tra" (tối đa `SC_PROXY_CHECK_TIMEOUT` giây);
-- kiểm tra lỗi thì **vẫn gắn** (người dùng đã chọn rõ proxy này) và báo "Proxy … đang lỗi: <lý do>";
+- đã có trong kho (cùng host, cổng, tên đăng nhập; dòng có ghi loại thì cùng loại) thì dùng proxy đó, không thêm bản trùng;
+- chưa có, dòng **không ghi loại** (plan): dò loại như trang Proxy (`detect_scheme`); dò không ra thì báo lý do dưới ô, không lưu
+  gì cả (không biết loại thì không lưu được proxy);
+- chưa có, dòng **có ghi loại** (`socks5://…`): thêm vào kho, kiểm tra ngay như nút "Kiểm tra" (tối đa `SC_PROXY_CHECK_TIMEOUT`
+  giây); lỗi thì **vẫn gắn** (người dùng đã chọn rõ proxy này) và báo "Proxy … đang lỗi: <lý do>";
 - dòng sai định dạng thì báo dưới ô bằng đúng câu của trang Proxy, không lưu gì cả.
+
+Proxy được kiểm tra và dò loại **trước** khi lưu Gmail, nên lỗi ở ô proxy thì không có Gmail nào được lưu.
 
 Bấm "Thêm tài khoản", thành công thì thông báo một dòng, ví dụ "Đã thêm a@gmail.com · profile “a@gmail.com” · proxy US
 203.0.113.5", kèm câu cảnh báo của giả định 5 nếu có.
 
-Tự chọn proxy (câu hỏi 6): proxy được chọn được kiểm tra ngay; lỗi thì ghi trạng thái "Lỗi" cho proxy đó và thử proxy kế tiếp,
-tối đa 3 proxy; cả 3 đều lỗi thì làm như giả định 5.
+Tự chọn proxy (câu hỏi 6) cho **việc trên một Gmail** (form thêm, "Tạo profile" ở một dòng, "Gắn proxy"; plan): 3 proxy đứng đầu
+theo giả định 4 được kiểm tra **cùng lúc** (chờ tối đa một lần `SC_PROXY_CHECK_TIMEOUT`, mặc định 10 giây); proxy đứng đầu mà sống
+thì được gắn; proxy lỗi được ghi "Lỗi" như nút "Kiểm tra"; cả 3 đều lỗi thì làm như giả định 5. Nút đang chờ thì hiện đang chạy.
+Việc trên nhiều Gmail (nhập danh sách, "Tạo profile đã chọn") dùng trạng thái đã lưu, không kiểm lại.
 
 ### 2. Nhập danh sách (`/gmail/import`)
 
@@ -131,12 +140,19 @@ profile.
 class AccountExtension:
     """What another module adds to adding, importing, listing and deleting accounts."""
 
+    view_permission: str            # sees the column and the filter ("profiles.view")
+    manage_permission: str          # gets the form part, the import option, the delete plan ("profiles.manage")
+    header: str                     # the column's title
+    cell_template: str              # one cell per row (gets `a` and `info`)
+    bulk_template: str              # buttons added to the bulk bar
     form_template: str              # rendered inside the add panel (gets `ext_values`, `ext_errors`)
     import_template: str            # one option in the import panel
-    cell_template: str              # one column of the table (gets `a`)
-    read: Callable[[FormData], Any]                         # the panel's own fields -> its options
-    after_create: Callable[[ExtContext, GmailAccount, Any], list[str]]       # -> notes for the toast
-    after_import: Callable[[ExtContext, list[GmailAccount], Any], list[str]]
+    rows: Callable[[Session, list[int]], dict[int, RowInfo]]                 # one query per page, not per row
+    held_ids: Callable[[Session], frozenset[int]]                            # the "Profile: Có / Chưa có" filter
+    prepare: Callable[[ExtContext, FormData], Awaitable[Any]]                # checks the form part before the account is saved;
+                                                                             # raises ExtFormError(errors) to show them in the panel
+    after_create: Callable[[ExtContext, GmailAccount, Any], Awaitable[list[str]]]   # -> notes for the toast
+    after_import: Callable[[ExtContext, list[int], FormData], list[str]]
     before_delete: Callable[[ExtContext, GmailAccount], DeletePlan]           # allow, refuse(reason) or also(label, run)
 
 def register_extension(extension: AccountExtension) -> Callable[[], None]: ...
@@ -175,8 +191,9 @@ app/modules/gmail_accounts/service.py           → AccountExtension, register_e
 app/modules/gmail_accounts/routes.py            → đọc ô của phần gắn, gộp thông báo, lọc Profile, xóa theo DeletePlan
 app/modules/gmail_accounts/templates/gmail/{_panel,_import_panel,_import_result,_table,_row,gmail}.html
                                                 → chỗ gắn, mục "Thông tin khác" thu gọn, cột, nút "Tạo profile đã chọn"
-app/modules/profiles/autosetup.py (mới)         → pick_proxies, tên profile theo email, tạo profile cho một/nhiều Gmail
-app/modules/profiles/__init__.py                → đăng ký phần gắn
+app/modules/profiles/autosetup.py (mới)         → pick_proxies, tên profile theo email, tạo profile cho một/nhiều Gmail, kiểm sống
+app/modules/profiles/gmail_extension.py (mới)   → AccountExtension của profiles: cột, form, nhập, xóa
+app/modules/profiles/__init__.py                → đăng ký phần gắn (không sửa profiles/service.py để tránh xung đột với nhánh Muse)
 app/modules/profiles/routes.py                  → POST /profiles/from-gmail (một hoặc nhiều id), POST /profiles/{id}/auto-proxy
 app/modules/profiles/templates/profiles/{_gmail_setup,_gmail_import_option,_gmail_cell}.html (mới)
 app/modules/proxies/service.py                  → alive_proxies (trạng thái ok, kèm số profile dùng), find_or_add từ một dòng
@@ -226,7 +243,8 @@ Viết test hỏng trước (TDD). Không xóa test cũ; test của form Gmail c
   - tự chọn với proxy kiểm tra lỗi (checker giả) → proxy đó thành "Lỗi", proxy kế được gắn; 3 proxy lỗi → không proxy, có cảnh báo;
   - tắt ô → chỉ có Gmail, như hiện nay;
   - người không có `profiles.manage` → form không có phần "Profile và proxy"; gửi kèm các ô đó vẫn chỉ tạo Gmail;
-    không có `proxies.view` → không có danh sách proxy; không có `proxies.manage` → không có ô dán, gửi kèm thì 403;
+    không có `proxies.manage` → không có lựa chọn "Dán proxy mới", gửi lên thì 403;
+  - dán dòng không ghi loại mà dò không ra loại (proxy thử nghiệm tắt) → 422, lý do dưới ô, không có Gmail, không có proxy;
   - tạo profile lỗi (fingerprint giả ném lỗi) → Gmail vẫn được lưu, thông báo "chưa tạo được profile", bảng có nút "Tạo profile".
 - **integration, nhập danh sách:** 4 dòng mới + 1 dòng trùng, 2 proxy sống → 4 profile chia 2/2, dòng trùng không tạo profile;
   tắt ô → không tạo profile.
@@ -247,7 +265,7 @@ Viết test hỏng trước (TDD). Không xóa test cũ; test của form Gmail c
 ## Boundaries
 
 - **Luôn làm:**
-  - kiểm quyền ở server cho mọi route và mọi ô mới (`gmail.manage` + `profiles.manage`; `proxies.view` để liệt kê,
+  - kiểm quyền ở server cho mọi route và mọi ô mới (`gmail.manage` + `profiles.manage`; `profiles.view` để thấy cột Profile;
     `proxies.manage` để dán proxy mới); ẩn nút chỉ để giao diện gọn
   - tạo profile qua `create_profile`, thêm proxy qua hàm của `proxies.service`, không chép lại luật kiểm tra
   - giữ `gmail-accounts` không import `profiles`
@@ -283,7 +301,7 @@ Viết test hỏng trước (TDD). Không xóa test cũ; test của form Gmail c
 
 ## Open Questions
 
-Mỗi câu có đề xuất; trả lời "theo đề xuất" là chốt cả bảy câu.
+**Đã chốt** ngày 2026-12-25: người dùng duyệt spec, cả bảy câu theo đề xuất. Nội dung giữ lại bên dưới để tra.
 
 1. **"Nếu có proxy thì dùng"** nghĩa là gì? Đề xuất: lúc thêm Gmail, bạn **chọn một proxy trong kho hoặc dán một proxy mới**; dán
    proxy mới thì hệ thống thêm nó vào kho rồi gắn. Hay chỉ cần một trong hai cách?
