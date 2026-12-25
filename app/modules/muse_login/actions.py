@@ -26,9 +26,11 @@ LOGIN_CODES = (
     "login.password_confirm",
     "login.error_login",
 )
-LOGOUT_CODES = ("settings.settings", "logout.logout")
+# settings.settings (the dock's ≡ button) only opens a menu; its "Settings" item opens the dialog
+SETTINGS_CODES = ("settings.settings", "settings.menu_settings")
+LOGOUT_CODES = (*SETTINGS_CODES, "logout.logout")
 RESET_CODES = (
-    "settings.settings",
+    *SETTINGS_CODES,
     "settings.data_controls",
     "settings.reset_muse",
     "settings.input_agent_name",
@@ -179,6 +181,15 @@ async def login(plan: LoginPlan, context: Any) -> list[cookie_rules.Cookie]:
         raise LoginFailed(str(error)) from None
 
 
+# ----- the Settings dialog (logout and reset) -----
+
+
+async def _open_settings(page: Any, xpaths: dict[str, str], timing: Timing) -> None:
+    """The dock's ≡ button, then the "Settings" item of the menu it opens (muse.ai, 2026-12-25)."""
+    for code in SETTINGS_CODES:
+        await (await visible(page, xpaths, code, timing, ActionFailed)).click()
+
+
 # ----- logout -----
 
 
@@ -202,7 +213,7 @@ async def logout(plan: ActionPlan, context: Any) -> None:
     try:
         await page.goto(plan.base_url)
         await require_session(page, plan.target, timing, ActionFailed)
-        await (await visible(page, xpaths, "settings.settings", timing, ActionFailed)).click()
+        await _open_settings(page, xpaths, timing)
         await (await visible(page, xpaths, "logout.logout", timing, ActionFailed)).click()
         if not await _session_ended(page, timing):
             raise ActionFailed(f"Đã bấm Log out nhưng Muse vẫn đăng nhập sau {timing.check:g} giây")
@@ -249,7 +260,7 @@ async def reset(plan: ActionPlan, context: Any) -> str:
     try:
         await page.goto(plan.base_url)
         await require_session(page, plan.target, timing, ActionFailed)
-        await (await visible(page, xpaths, "settings.settings", timing, ActionFailed)).click()
+        await _open_settings(page, xpaths, timing)
         await (await visible(page, xpaths, "settings.data_controls", timing, ActionFailed)).click()
         row = await visible(page, xpaths, "settings.reset_muse", timing, ActionFailed)
         name = agent_name_from(await row.inner_text())

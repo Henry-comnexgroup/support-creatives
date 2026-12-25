@@ -88,7 +88,8 @@ Module tiếp quản code người dùng đã viết:
    1. mở một tab mới và vào `https://muse.ai/`. Dùng tab mới để không làm hỏng tab người dùng đang dùng; tab được đóng khi xong,
       kể cả khi lỗi;
    2. kiểm điều kiện ở giả định 7;
-   3. bấm `settings.settings`;
+   3. bấm `settings.settings` (nút ≡ ở dock, chỉ mở một menu nhỏ), rồi chờ `settings.menu_settings` (mục "Settings" của menu)
+      hiện và bấm, để mở hộp Settings. Bước thứ hai thêm ngày 2026-12-25 sau khi soát trên bench, người dùng duyệt;
    4. chờ `logout.logout` hiện rồi bấm;
    5. kiểm: chờ tối đa 15 giây cho `/api/session` thôi trả 200. Vẫn 200 thì báo `ActionFailed("Đã bấm Log out nhưng Muse vẫn
       đăng nhập sau 15 giây")`;
@@ -96,7 +97,7 @@ Module tiếp quản code người dùng đã viết:
       đồ); mở profile bằng tay cũng đăng nhập lại (giả định 6).
 9. **Reset agent (mục 3 của yêu cầu):**
    1. tab mới và kiểm điều kiện, như bước 1–2 của đăng xuất;
-   2. bấm `settings.settings`;
+   2. mở hộp Settings như bước 3 của đăng xuất (`settings.settings` rồi `settings.menu_settings`);
    3. chờ `settings.data_controls` hiện rồi bấm;
    4. chờ `settings.reset_muse` hiện (lấy phần tử khớp đầu tiên), đọc dòng đầu của chữ bên trong (phần tử có thể kèm dòng mô tả)
       và bỏ khoảng trắng hai đầu. Cắt chữ "Reset"
@@ -112,12 +113,13 @@ Module tiếp quản code người dùng đã viết:
    9. xong: trả tên agent. Không đổi cookie hay trạng thái trong database.
 10. **Chờ phần tử:** mỗi bước chờ tối đa 10 giây (code hiện có dùng 5 giây; bảng Settings có hiệu ứng mở). Không thấy thì lỗi nêu
     **mã** XPath, không nêu giá trị, ví dụ "Không thấy settings.data_controls sau 10 giây", để admin sửa giá trị trong kho mà
-    không phải sửa code. Mã chưa có trong kho thì báo `XPathNotFound` với đủ danh sách mã thiếu, trước khi mở trình duyệt. Cả sáu
-    mã đã có trên bench (soát ngày 2026-12-25):
+    không phải sửa code. Mã chưa có trong kho thì báo `XPathNotFound` với đủ danh sách mã thiếu, trước khi mở trình duyệt. Bảy
+    mã trên bench (soát ngày 2026-12-25; `settings.menu_settings` tạo lúc soát):
 
     | Mã | Giá trị trên bench |
     |---|---|
-    | `settings.settings` | `//button[@aria-label="Settings"]` |
+    | `settings.settings` | `//button[@aria-label="Settings"]` (nút ≡ ở dock, `data-testid="hatch-dock-more"`) |
+    | `settings.menu_settings` | `//*[@role="menuitem"][@data-pel-click="settings_nav_click"]` |
     | `logout.logout` | `//button//*[text() = "Log out"]` |
     | `settings.data_controls` | `//button//*[text() = "Data controls"]` |
     | `settings.reset_muse` | `//*[starts-with(text(), "Reset")]` |
@@ -287,7 +289,7 @@ async def reset(xpaths: dict[str, str], account: MuseAccount, base_url: str, con
     try:
         await page.goto(base_url)
         await require_session(page, account)  # fetch /api/session trong tab; NotLoggedIn
-        await (await visible(page, xpaths, "settings.settings")).click()
+        await open_settings(page, xpaths)  # settings.settings, then settings.menu_settings
         await (await visible(page, xpaths, "settings.data_controls")).click()
         row = await visible(page, xpaths, "settings.reset_muse")
         name = agent_name_from(await row.inner_text())  # "Reset Muse" → "Muse"; ActionFailed
@@ -325,13 +327,13 @@ async def reset(xpaths: dict[str, str], account: MuseAccount, base_url: str, con
     - module tự mở (`actor=None`): hook không chạy
     - profile không đủ điều kiện: hook ghi log, không mở tab nào
   - đăng xuất:
-    - đã đăng nhập: bấm đúng thứ tự `settings.settings` → `logout.logout`; cookie trong database bị xóa, trạng thái `none`; tab
+    - đã đăng nhập: bấm đúng thứ tự `settings.settings` → `settings.menu_settings` → `logout.logout`; cookie trong database bị xóa, trạng thái `none`; tab
       của module được đóng
     - `/api/session` không trả 200: `NotLoggedIn`, không bấm gì; database đang `live` thì thành `expired`
     - không thấy `logout.logout`: `ActionFailed` nêu mã, không nêu giá trị XPath
     - bấm xong mà `/api/session` vẫn 200 sau 15 giây: `ActionFailed`, cookie vẫn còn
   - reset:
-    - đã đăng nhập, chữ "Reset Muse": bấm `settings.settings` → `settings.data_controls` → `settings.reset_muse`, điền "Muse" vào
+    - đã đăng nhập, chữ "Reset Muse": bấm `settings.settings` → `settings.menu_settings` → `settings.data_controls` → `settings.reset_muse`, điền "Muse" vào
       `settings.input_agent_name`, bấm phần tử cuối của `settings.button_reset`; trả "Muse"; cookie và trạng thái không đổi
     - chữ không bắt đầu bằng "Reset": `ActionFailed`, không bấm `settings.reset_muse`
     - nút Reset bị khóa quá 10 giây: `ActionFailed`, không bấm
@@ -342,7 +344,7 @@ async def reset(xpaths: dict[str, str], account: MuseAccount, base_url: str, con
     - thiếu mã XPath: `XPathNotFound` liệt kê đủ mã, trình duyệt không được mở
     - không có cookie hay mật khẩu nào trong log (`caplog`)
 - **Linux** (container tạm, Camoucat thật, server tạm trên `127.0.0.1` như `tests/linux/test_browser_runtime.py`): một trang
-  giả có Settings → Log out và Settings → Data controls → "Reset Muse" → hộp xác nhận (ô tên, nút Reset khóa tới khi tên khớp),
+  giả có ≡ → menu Settings → Log out và ≡ → menu Settings → Data controls → "Reset Muse" → hộp xác nhận (ô tên, nút Reset khóa tới khi tên khớp),
   cùng `/api/session` trả 200 hoặc 401. Kiểm các action với ngữ nghĩa thật của Playwright: `wait_for`, `is_enabled`, phần tử
   cuối khi nhiều phần tử khớp, `inner_text`, `fetch` trong tab. Địa chỉ muse.ai là tham số của action (mặc định
   `https://muse.ai`) để test trỏ được về server tạm.
@@ -382,9 +384,9 @@ async def reset(xpaths: dict[str, str], account: MuseAccount, base_url: str, con
 5. Profile có 2 Gmail, hoặc profile chưa có proxy: `NotEligible` với đúng lý do, cho cả ba việc.
 6. Bấm Mở P1 trên trang profile: sau khi "Đang chạy", cookie được làm mới; việc mở không bao giờ hỏng vì đăng nhập. Module tự mở
    P1 thì không có lần đăng nhập tự động nào chen vào.
-7. A đang đăng nhập: `logout` bấm Settings rồi Log out; muse.ai về trang đăng nhập; cookie trong database bị xóa, trạng thái
+7. A đang đăng nhập: `logout` bấm ≡, mục Settings của menu, rồi Log out; muse.ai về trang đăng nhập; cookie trong database bị xóa, trạng thái
    `none`. A chưa đăng nhập: `NotLoggedIn`, không bấm gì.
-8. A đang đăng nhập, agent tên "Muse": `reset_agent` bấm Settings → Data controls → "Reset Muse", điền "Muse", chờ nút Reset hết
+8. A đang đăng nhập, agent tên "Muse": `reset_agent` bấm ≡ → Settings → Data controls → "Reset Muse", điền "Muse", chờ nút Reset hết
    khóa rồi bấm, hộp xác nhận đóng; trả "Muse"; A vẫn đăng nhập, cookie không đổi.
 9. Một mã XPath sai (không thấy phần tử): lỗi nêu đúng mã đó; P1 được đóng nếu module đã mở nó.
 10. Gate xanh, coverage ≥ 80%.

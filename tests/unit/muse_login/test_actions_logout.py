@@ -36,7 +36,7 @@ def test_logout_clicks_settings_then_log_out_in_a_tab_of_its_own() -> None:
 
     run(site)
 
-    assert site.clicks() == ["settings.settings", "logout.logout"]
+    assert site.clicks() == ["settings.settings", "settings.menu_settings", "logout.logout"]
     assert site.status == 401
 
 
@@ -55,7 +55,7 @@ def test_a_missing_log_out_button_names_its_code() -> None:
 
     with pytest.raises(ActionFailed, match=r"^Không thấy logout\.logout sau 0\.05 giây$"):
         run(site)
-    assert site.clicks() == ["settings.settings"]
+    assert site.clicks() == ["settings.settings", "settings.menu_settings"]
 
 
 def test_still_logged_in_after_the_click_fails() -> None:
@@ -74,3 +74,12 @@ def test_the_check_waits_through_the_page_change_after_the_click() -> None:
     run(site)
 
     assert site.status == 401
+
+
+def test_the_settings_menu_item_missing_names_its_code() -> None:
+    site = logged_in_site()
+    site.hide("settings.menu_settings")
+
+    with pytest.raises(ActionFailed, match=r"^Không thấy settings\.menu_settings sau 0\.05 giây$"):
+        run(site)
+    assert site.clicks() == ["settings.settings"]

@@ -37,6 +37,7 @@ BENCH_XPATHS = {
     "login.password_confirm": '//button[@data-pel-click="login_password_confirm_click"]',
     "login.error_login": '//form//*[@role="alert"]',
     "settings.settings": '//button[@aria-label="Settings"]',
+    "settings.menu_settings": '//*[@role="menuitem"][@data-pel-click="settings_nav_click"]',
     "logout.logout": '//button//*[text() = "Log out"]',
     "settings.data_controls": '//button//*[text() = "Data controls"]',
     "settings.reset_muse": '//*[starts-with(text(), "Reset")]',

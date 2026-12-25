@@ -17,6 +17,7 @@ def settings_page(site: MuseSite) -> MuseSite:
     site.status = 200
     site.show(
         "settings.settings",
+        "settings.menu_settings",
         "settings.data_controls",
         "settings.input_agent_name",
         **{
