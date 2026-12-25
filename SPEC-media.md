@@ -1,7 +1,7 @@
 # Spec: media — kho media (ảnh và video)
 
-Module id: `media` (xem `CAPABILITY-MAP.md`, D21). Phụ thuộc: `identity`. Module dùng đầu tiên: `chat` (`SPEC-chat.md`).
-Trạng thái: **đã duyệt** ngày 2026-12-25 (D21): bản đồ module, Q1–Q6 theo đề xuất, giả định 4 và 6 theo câu trả lời của người
+Module id: `media` (xem `CAPABILITY-MAP.md`, D24). Phụ thuộc: `identity`. Module dùng đầu tiên: `chat` (`SPEC-chat.md`).
+Trạng thái: **đã duyệt** ngày 2026-12-25 (D24; số D21 đã thuộc sniffing): bản đồ module, Q1–Q6 theo đề xuất, giả định 4 và 6 theo câu trả lời của người
 dùng, hai câu hỏi mở theo đề xuất.
 
 Quy ước chung theo `SPEC-core.md`; quyền, đăng nhập, CSRF theo `SPEC-identity.md`. Spec này chỉ ghi phần riêng của `media`.

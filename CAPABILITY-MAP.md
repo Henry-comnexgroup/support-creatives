@@ -47,7 +47,7 @@ Nhánh riêng: `identity` → `media` → `chat` (không phụ thuộc `profiles
 | D16 | Gmail: nhận mọi địa chỉ email (cả Google Workspace); dán danh sách dạng `email\|mật khẩu` (dấu ngăn tự nhận), email trùng thì bỏ qua; member mặc định có quyền xem, quản lý và xem bí mật (mật khẩu, mã 2FA); bốn trạng thái Chưa dùng, Đang dùng, Cần xác minh, Bị khóa. | gmail-accounts |
 | D17 | XPath: chỉ admin dùng được (hai quyền `xpaths.view`/`xpaths.manage` không cấp mặc định); mã định danh chữ thường, phân cấp bằng dấu chấm, không đổi sau khi tạo; nhóm là đoạn đầu của mã; giá trị là XPath 1.0, kiểm tra bằng `lxml` khi lưu; lịch sử đổi giá trị giữ mãi và có "Dùng lại"; v1 chưa nhập/xuất danh sách, code chưa khai báo trước các mã cần (cân nhắc ở browser-runtime). | xpaths |
 | D18 | Profile: kho dùng chung (ai có `profiles.view` thấy mọi profile); `member` mặc định có `profiles.view`/`profiles.manage`; fingerprint sinh một lần lúc tạo, lưu nén trong database, chỉ sinh lại khi bấm "Tạo lại fingerprint"; thư mục dữ liệu riêng theo `data_key` ngẫu nhiên; màn hình giả tối đa 1920×1080; mỗi Gmail thuộc tối đa 1 profile; nhân bản chép hệ điều hành, proxy, ghi chú (fingerprint mới, thư mục trống, không Gmail); v1 chưa có thẻ và chưa tạo hàng loạt. | profiles |
-| D21 | Kho media (2026-12-25): kho dùng chung (ai có `media.view` thấy mọi tệp); tệp giữ nguyên bản gốc, không giới hạn dung lượng; chỉ nhận ảnh và video, nhận biết theo nội dung tệp; trùng nội dung (SHA-256) chỉ giữ một bản; v1 không xóa; trang `/media` dạng lưới: lọc ảnh/video, tìm theo tên, trình chiếu, tải về; không zip. D19, D20 đã có ở nhánh `feat/browser-runtime`. | media |
+| D24 | Kho media (2026-12-25; số D21 đã thuộc sniffing nên đổi sang D24): kho dùng chung (ai có `media.view` thấy mọi tệp); tệp giữ nguyên bản gốc, không giới hạn dung lượng; chỉ nhận ảnh và video, nhận biết theo nội dung tệp; trùng nội dung (SHA-256) chỉ giữ một bản; v1 không xóa; trang `/media` dạng lưới: lọc ảnh/video, tìm theo tên, trình chiếu, tải về; không zip. D19, D20 ở `feat/browser-runtime`, D21 ở `feat/sniffing`, D23 ở runtime (SOCKS5). | media |
 | D22 | Chat (2026-12-25): nhiều hội thoại, riêng từng người; mỗi hội thoại có tên không trùng trong danh sách của người đó, hệ thống đặt "Hội thoại N" lúc tạo, người dùng đổi được; mỗi tin tối đa 10 ảnh/video; khung chat chỉ hiện ảnh đại diện, bấm vào mở trình chiếu các tệp của hội thoại (để xem lại các bản trước rồi nhắn yêu cầu sửa), trình chiếu có nút "Đưa vào tin nhắn"; tải về ở ô ảnh đại diện và trong trình chiếu; v1 "Gửi" chỉ lưu tin, tin nhận để soát giao diện đến từ lệnh demo; để sau: thẻ tệp tài liệu, nút gợi ý trả lời, thả cảm xúc, micro. | chat |
 
 ## Giả định chờ xác nhận ở spec của module tương ứng
@@ -56,7 +56,7 @@ Nhánh riêng: `identity` → `media` → `chat` (không phụ thuộc `profiles
 - **profiles:** đã chốt ở D18 và `SPEC-profiles.md` (mỗi Gmail thuộc tối đa 1 profile; proxy dùng chung nhiều profile ở D15).
 - **xpaths:** đã chốt ở D17 và `SPEC-xpaths.md`.
 - **browser-runtime:** proxy của profile không kết nối được thì từ chối mở trình duyệt, không bao giờ mở bằng kết nối thẳng (tránh lộ IP thật).
-- **media, chat:** đã chốt ở D21, D22 và `SPEC-media.md`, `SPEC-chat.md`.
+- **media, chat:** đã chốt ở D24, D22 và `SPEC-media.md`, `SPEC-chat.md`.
 
 ## Để sau (chưa thuộc module nào trong thứ tự làm)
 
@@ -81,5 +81,5 @@ Nhánh riêng: `identity` → `media` → `chat` (không phụ thuộc `profiles
 | `SPEC-xpaths.md` | Đã duyệt 2026-12-25; code xong, PR #5 (`feat/xpaths` → `feat/gmail-accounts`, xếp chồng để migration nối tiếp `0004`) |
 | `SPEC-profiles.md` | Đã duyệt 2026-12-25; code xong, đã soát trên bench, PR #6 mở (nhánh `feat/profiles`, xếp chồng lên `feat/xpaths`, migration `0006`) |
 | `SPEC-browser-runtime.md` | Chưa viết |
-| `SPEC-media.md` | Đã duyệt 2026-12-25 (D21); code xong (Task 1–8, nhánh `feat/media`), chờ soát trên bench cùng chat; plan `tasks/media-chat-plan.md` |
+| `SPEC-media.md` | Đã duyệt 2026-12-25 (D24); code xong (Task 1–8, nhánh `feat/media`), chờ soát trên bench cùng chat; plan `tasks/media-chat-plan.md` |
 | `SPEC-chat.md` | Đã duyệt 2026-12-25 (D22); code xong (Task 9–16, nhánh `feat/chat` xếp chồng lên `feat/media`), chờ soát trên bench |

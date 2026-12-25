@@ -1,6 +1,6 @@
 # Implementation Plan: media + chat (support-creatives)
 
-Spec: `SPEC-media.md` (D21), `SPEC-chat.md` (D22), cả hai đã duyệt 2026-12-25. Bản đồ: `CAPABILITY-MAP.md`. Chi tiết từng task:
+Spec: `SPEC-media.md` (D24), `SPEC-chat.md` (D22), cả hai đã duyệt 2026-12-25. Bản đồ: `CAPABILITY-MAP.md`. Chi tiết từng task:
 `tasks/media-chat-todo.md`. Trạng thái: **đã duyệt** ngày 2026-12-25 (cả hai câu hỏi theo đề xuất). Spec đổi thì sửa plan trước khi làm.
 
 Plan nằm ở file riêng (không dùng `tasks/plan.md`) vì các nhánh khác cũng sửa `tasks/plan.md`; tên riêng tránh xung đột khi
