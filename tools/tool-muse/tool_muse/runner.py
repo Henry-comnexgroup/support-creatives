@@ -39,6 +39,8 @@ RATIOS = ("9:16", "16:9", "1:1", "4:3", "3:4", "21:9")
 ACCOUNT_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 IMAGE_DATA_RE = re.compile(r"^data:image/(jpeg|png|webp);base64,(.+)$", re.S)
 IMAGE_EXT = {"jpeg": ".jpg", "png": ".png", "webp": ".webp"}
+KINDS = ("video", "image")  # D36: việc tạo video (mặc định) hoặc tạo ảnh
+RESULT_TYPES = {".mp4": "video/mp4", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
 WEEKLY_REASON = "limit tuần"
 
 # Muse báo hết lượt: "try again in 5 hours", "reached its video limit for the last 24 hours", "weekly limit"…
@@ -176,14 +178,17 @@ class Runner:
         self._dirty = True
 
     # ------------------------------------------------------------------ nick
-    def _cooling(self, acc: dict) -> dict:
-        """Mốc nghỉ còn hiệu lực: hết lượt giữ tới hạn; hết phiên giữ tới khi có cookie mới."""
+    def _cooling(self, acc: dict, kind: str = "video") -> dict:
+        """Mốc nghỉ còn hiệu lực cho một loại việc: hết phiên (giữ tới khi có cookie mới) chặn cả hai loại; hết lượt video
+        (`cool`) chỉ chặn video, hết lượt ảnh (`imageCool`) chỉ chặn ảnh, giữ tới hạn (D36: Muse tính hai lượt riêng)."""
         cool = acc.get("cool") or {}
-        if not cool:
-            return {}
         if cool.get("kind") == "logout":
-            return cool if cool.get("ck") == acc.get("cookieDigest") else {}
-        return cool if (cool.get("until") or 0) > time.time() else {}
+            if cool.get("ck") == acc.get("cookieDigest"):
+                return cool
+            cool = {}
+        if kind == "image":
+            cool = acc.get("imageCool") or {}
+        return cool if cool and (cool.get("until") or 0) > time.time() else {}
 
     @staticmethod
     def _limit_info(cool: dict) -> dict:
@@ -192,7 +197,8 @@ class Runner:
             error = "Muse đã đăng xuất nick này (cookie hết hạn) — cần cookie mới."
         else:
             when = time.strftime("%d/%m %H:%M", time.localtime(cool.get("until") or 0))
-            error = f"Nick hết lượt ({cool.get('reason') or ''}) tới {when}."
+            what = "lượt ảnh" if cool.get("what") == "image" else "lượt"
+            error = f"Nick hết {what} ({cool.get('reason') or ''}) tới {when}."
         return {
             "error": error,
             "errorKind": kind,
@@ -280,6 +286,12 @@ class Runner:
         country = result.get("country") or ""
         return f"IP ra {country}, không phải Mỹ: Muse có thể chặn tạo video." if country and country != "US" else ""
 
+    def _image_limit(self, acc: dict) -> dict:
+        cool = acc.get("imageCool") or {}
+        if not cool or (cool.get("until") or 0) <= time.time():
+            return {}
+        return {"limitUntil": cool.get("until") or 0, "limitReason": cool.get("reason") or "", "limitMsg": cool.get("msg") or ""}
+
     def account_view(self, aid: str) -> dict:
         with self.lock:
             acc = self.accounts.get(aid)
@@ -296,6 +308,7 @@ class Runner:
                 "limitKind": info["errorKind"],
                 "limitReason": info["limitReason"],
                 "limitMsg": info["limitMsg"],
+                "imageLimit": self._image_limit(acc),
                 "busy": aid in self.busy,
                 "proxyExit": acc.get("proxyExit") or {},
             }
@@ -353,17 +366,22 @@ class Runner:
                 decoded.append((IMAGE_EXT[m.group(1)], base64.b64decode(m.group(2), validate=False)))
             except (binascii.Error, ValueError):
                 raise ValueError(f"Ảnh {k}: base64 hỏng.") from None
-        try:
-            duration = int(spec.get("duration") or 10)
-        except (TypeError, ValueError):
-            raise ValueError("Thời lượng phải là số giây.") from None
-        if not 4 <= duration <= 30:
-            raise ValueError("Thời lượng từ 4 tới 30 giây.")
+        kind = str(spec.get("kind") or "video")
+        if kind not in KINDS:
+            raise ValueError("Loại chỉ nhận " + ", ".join(KINDS) + ".")
+        duration = 0  # ảnh không có thời lượng
+        if kind == "video":
+            try:
+                duration = int(spec.get("duration") or 10)
+            except (TypeError, ValueError):
+                raise ValueError("Thời lượng phải là số giây.") from None
+            if not 4 <= duration <= 30:
+                raise ValueError("Thời lượng từ 4 tới 30 giây.")
         ratio = str(spec.get("ratio") or "9:16")
         if ratio not in RATIOS:
             raise ValueError("Khung chỉ nhận " + ", ".join(RATIOS) + ".")
         with self.lock:
-            cool = self._cooling(acc)
+            cool = self._cooling(acc, kind)
         if cool:
             raise AccountRestingError(self._limit_info(cool))
         jid = "j-" + uuid.uuid4().hex[:12]
@@ -386,6 +404,7 @@ class Runner:
             "limitUntil": 0,
             "limitReason": "",
             "limitMsg": "",
+            "kind": kind,
             "prompt": prompt,
             "duration": duration,
             "ratio": ratio,
@@ -412,6 +431,7 @@ class Runner:
         r = j.get("result") or {}
         return {
             "id": j["id"],
+            "kind": j.get("kind") or "video",
             "status": j["status"],
             "stage": j.get("stage") or "",
             "progress": j.get("progress", 0),
@@ -425,6 +445,7 @@ class Runner:
             "duration": r.get("duration"),
             "width": r.get("width"),
             "height": r.get("height"),
+            "contentType": self._result_type(r) if r else "",
             "ref": j.get("ref") or "",
             "attempts": j.get("attempts", 0),
         }
@@ -433,15 +454,38 @@ class Runner:
         with self.lock:
             return [self.job_view(self.jobs[i]) for i in ids if i in self.jobs]
 
-    def video_path(self, jid: str) -> str:
+    @staticmethod
+    def _result_type(result: dict) -> str:
+        ctype = str(result.get("contentType") or "")
+        if ctype:
+            return ctype
+        return RESULT_TYPES.get(os.path.splitext(str(result.get("path") or result.get("file") or ""))[1].lower(), "application/octet-stream")
+
+    def result_file(self, jid: str) -> tuple[str, str]:
+        """Tệp kết quả của việc đã xong (video hoặc ảnh) và Content-Type của nó."""
         with self.lock:
             j = self.jobs.get(jid)
             if j is None:
                 raise NotFoundError("Không có việc này.")
-            path = (j.get("result") or {}).get("path") or ""
+            r = dict(j.get("result") or {})
+        path = r.get("path") or ""
         if j["status"] != "done" or not os.path.isfile(path):
-            raise NotFoundError("Việc chưa có video.")
-        return path
+            raise NotFoundError("Việc chưa có kết quả.")
+        return path, self._result_type(r)
+
+    def video_path(self, jid: str) -> str:
+        """Tên cũ, chỉ cho việc video (GET /jobs/{id}/video)."""
+        with self.lock:
+            j = self.jobs.get(jid)
+            if j is None:
+                raise NotFoundError("Không có việc này.")
+            kind = j.get("kind") or "video"
+        if kind != "video":
+            raise NotFoundError("Việc này không có video.")
+        try:
+            return self.result_file(jid)[0]
+        except NotFoundError:
+            raise NotFoundError("Việc chưa có video.") from None
 
     def ack(self, jid: str) -> None:
         """Hệ thống đã lưu video (hoặc đã nhận lỗi) → xóa video, ảnh và việc khỏi tool-muse."""
@@ -505,14 +549,16 @@ class Runner:
                     for j in jobs:
                         self._fail(j, "Nick không còn trong tool-muse.", "other")
                     continue
-                cool = self._cooling(acc)
-                if cool:
-                    info = self._limit_info(cool)
-                    for j in jobs:  # hết lượt / hết phiên → báo ngay, không chờ
+                ready = []
+                for j in jobs:
+                    cool = self._cooling(acc, j.get("kind") or "video")
+                    if cool:  # hết lượt (của đúng loại việc) / hết phiên → báo ngay, không chờ
+                        info = self._limit_info(cool)
                         self._fail(j, info["error"], info["errorKind"], info)
-                    continue
-                if aid not in self.busy:
-                    starts.append((acc, jobs[:BATCH_MAX]))
+                    else:
+                        ready.append(j)
+                if ready and aid not in self.busy:
+                    starts.append((acc, ready[:BATCH_MAX]))
         for acc, jobs in starts:
             self.start_batch(acc, jobs)
 
@@ -538,7 +584,7 @@ class Runner:
                 self.cancels[j["id"]] = threading.Event()
                 t = {
                     "id": j["id"],
-                    "kind": "video",
+                    "kind": j.get("kind") or "video",
                     "prompt": j["prompt"],
                     "duration": j["duration"],
                     "ratio": j["ratio"],
@@ -554,7 +600,9 @@ class Runner:
                 tasks.append(t)
             self.touch()
             wrapped = self._wrap(acc)
-        self.log(f"lô {bid}: {len(tasks)} video trên nick {acc['id']}")
+        images = sum(1 for t in tasks if t["kind"] == "image")
+        what = f"{len(tasks) - images} video, {images} ảnh" if images else f"{len(tasks)} video"
+        self.log(f"lô {bid}: {what} trên nick {acc['id']}")
         self.spawn(self.run_batch, bid, acc["id"], wrapped, tasks)
 
     def run_batch(self, bid: str, aid: str, wrapped: dict, tasks: list) -> None:
@@ -582,7 +630,8 @@ class Runner:
                 j = self.jobs.get(tid)
                 if not j:
                     return
-                r = {k: v for k, v in dict(result or {}).items() if k in ("file", "path", "sizeMb", "duration", "width", "height")}
+                keep = ("file", "path", "sizeMb", "duration", "width", "height", "contentType")
+                r = {k: v for k, v in dict(result or {}).items() if k in keep}
                 j.update(status="done", progress=100, stage="", result=r, finishedAt=time.time(), holdUntil=0, error="", errorKind="")
                 if (result or {}).get("conv"):
                     j["conv"] = result["conv"]
@@ -629,12 +678,15 @@ class Runner:
         acc = self.accounts.get(aid) or {}
         now = time.time()
         if kind == "quota":
-            prev = acc.get("cool") or {}
+            field = "imageCool" if j.get("kind") == "image" else "cool"  # D36: lượt ảnh và lượt video tính riêng
+            prev = acc.get(field) or {}
             if not (prev.get("kind") == "quota" and (prev.get("until") or 0) > now):  # cả lô cùng báo → chỉ ghi lần đầu
                 until, label = limit_until(msg, now)
-                acc["cool"] = {"until": until, "reason": label, "kind": "quota", "msg": msg[:600], "at": now}
+                acc[field] = {"until": until, "reason": label, "kind": "quota", "msg": msg[:600], "at": now}
+                if field == "imageCool":
+                    acc[field]["what"] = "image"
                 self.spawn(self._save_accounts)
-            info = self._limit_info(acc["cool"]) if acc else {"errorKind": "quota"}
+            info = self._limit_info(acc[field]) if acc else {"errorKind": "quota"}
             self._fail(j, "Muse báo hết lượt: " + msg, "quota", info)
             return
         if kind == "logout":

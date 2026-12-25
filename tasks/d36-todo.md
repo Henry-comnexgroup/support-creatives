@@ -39,7 +39,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 
 ## Phần 1: tool-muse
 
-- [ ] **T2: API việc ảnh** (S)
+- [x] **T2: API việc ảnh** (S)
   - Acceptance:
     - `POST /jobs` nhận `kind` (`video` mặc định, hoặc `image`). Loại khác thì 400 "Loại chỉ nhận video, image". Việc `image` bỏ
       qua `duration`. `ratio` và ảnh kèm kiểm như video;
