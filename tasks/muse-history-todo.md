@@ -5,7 +5,7 @@ Plan: `tasks/muse-history-plan.md`. Spec: `SPEC-muse-history.md`. Nhánh `vu-die
 
 Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check . ; uv run pytest --cov`
 
-- [ ] **H1: `history.py` thuần, dựng prompt và ảnh** (S)
+- [x] **H1: `history.py` thuần, dựng prompt và ảnh** (S)
   - Acceptance:
     - `Turn(body, images, outcome)` với `outcome` là `video` hoặc `no_video`; `Built(prompt, images, messages, dropped_images)`;
     - `build(history, current)` ghép lời dẫn → tin cũ theo thời gian → tin hiện tại, như ví dụ ở spec mục Hành vi 2;
@@ -16,7 +16,7 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
   - Files: `app/modules/muse_bridge/history.py`, `tests/unit/muse_bridge/test_history.py`
   - Dependencies: không
 
-- [ ] **H2: Lấy tin cũ của hội thoại** (S)
+- [x] **H2: Lấy tin cũ của hội thoại** (S)
   - Acceptance:
     - `service.history_of(db, message) -> list[Turn]`: tin `out` cùng hội thoại, `id` nhỏ hơn tin đang gửi, tối đa 20 gần nhất;
     - lấy `sent` (outcome `video`) và `failed` có việc cuối `error_kind = "other"` (outcome `no_video`); bỏ `failed` vì
@@ -26,7 +26,7 @@ Gate (trước mỗi commit): `uv run ruff check . ; uv run ruff format --check 
   - Files: `app/modules/muse_bridge/service.py`, `tests/integration/muse_bridge/test_history_query.py`
   - Dependencies: không (có thể song song H1)
 
-- [ ] **H3: Nối vào `send()` và ghi chú dưới tin** (M)
+- [x] **H3: Nối vào `send()` và ghi chú dưới tin** (M)
   - Acceptance:
     - sau `payload.check`, gọi `history.build`; `client.submit` nhận prompt và ảnh đã dựng;
     - ghi chú "Đã kèm lịch sử N tin, M ảnh (bớt K ảnh cũ)" qua `Stage` khi có lịch sử; không ghi khi không có;

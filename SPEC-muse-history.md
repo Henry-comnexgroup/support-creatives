@@ -21,7 +21,7 @@ chối** trong lịch sử.
 ## Giả định (sửa ngay nếu sai)
 
 1. "Lịch sử" lấy từ bảng `chat_messages` của hội thoại, không lấy từ Muse.
-2. Tin cũ được tính: tin gửi `sent` (có video), và tin `failed` có việc cuối `error_kind = "other"` (Muse từ chối hoặc lỗi nội
+2. Tin cũ được tính: tin gửi `sent` (có video), và tin `failed` có việc cuối `error_kind = "other"` **đã tới tool-muse** (`runner_job_id` có; Muse từ chối hoặc lỗi nội
    dung), ghi là "Muse produced no video". Không tính: tin `failed` vì `logout`/`quota_*` (lỗi do Gmail, người dùng gửi lại cùng
    nội dung), tin `saved`/`sending`, chính tin đang gửi. Tin nhận (video) chỉ xuất hiện dưới dạng một dòng chữ, vì Muse không
    nhận video làm tham chiếu.
@@ -53,7 +53,7 @@ chối** trong lịch sử.
    - phần còn lại điền bằng ảnh của tin cũ, **mới nhất trước**; hết chỗ thì bỏ ảnh cũ nhất, và tin chữ vẫn giữ, kèm
      "(reference image omitted)" ở chỗ ảnh đó;
    - prompt quá dài: bỏ tin cũ nhất trước, giữ ít nhất tin hiện tại; lời dẫn nói rõ "earlier messages omitted".
-5. **Ghi chú dưới tin** (`delivery_note`): "Đã kèm lịch sử N tin, M ảnh (bớt K ảnh cũ)" khi gửi; giữ cho tới khi xong.
+5. **Ghi chú dưới tin** (`delivery_note`): "Đã kèm lịch sử N tin, M ảnh (bớt K ảnh cũ)" ngay khi dựng xong, và "Đã gửi tool-muse · đã kèm lịch sử …" sau khi gửi; tracker ghi đè bằng tiến trình như thường.
 6. **Gửi lại** dùng chung luật: người dùng đổi Gmail rồi bấm "Gửi lại" trên tin lỗi thì tin đó mang lịch sử các tin **trước nó**.
 7. Không đổi: thời lượng 10 giây, khung, xử lý lỗi, theo dõi, giao video về chat.
 
@@ -84,7 +84,7 @@ Hàm thuần, kiểu rõ, chữ người dùng thấy bằng tiếng Việt, ch�
 class Built:
     prompt: str
     images: list[MediaItem]
-    messages: int      # số tin cũ đã đưa vào
+    messages: int  # số tin cũ đã đưa vào
     dropped_images: int
 
 

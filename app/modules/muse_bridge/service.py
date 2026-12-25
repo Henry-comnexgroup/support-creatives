@@ -243,9 +243,13 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
                 account = muse_login.muse_account(db, app.state.cipher, gmail_id)
             except NotEligible as error:
                 raise _StopError(_other(f"Gmail này không dùng được cho Muse: {error}")) from None
+            built = history.build(
+                history_of(db, db.get(Message, message_id)), content.prompt, content.images
+            )
             paths = [
-                media_service.open_original(app.state.settings, item)[0] for item in content.images
+                media_service.open_original(app.state.settings, item)[0] for item in built.images
             ]
+        carried = history_note(built, len(content.images))
         if account.blocked_until is not None and account.blocked_until > clock.now():
             raise _StopError(
                 errors.blocked(account.block_kind, account.email, account.blocked_until)
@@ -257,6 +261,8 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
         if not health.get("museOk"):
             raise _StopError(_other("tool-muse chưa nạp được engine Muse."))
         stage = Stage(app, message_id)
+        if carried:
+            stage(carried)
         account_id = f"{ACCOUNT_PREFIX}{gmail_id}"
         cookies = _login(app, gmail_id, stage)
         try:
@@ -269,12 +275,11 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
                 cookies = _login(app, gmail_id, stage)
                 client.put_account(account_id, account.email, cookies, account.proxy_url)
             images = [
-                payload.data_url(path, item)
-                for path, item in zip(paths, content.images, strict=True)
+                payload.data_url(path, item) for path, item in zip(paths, built.images, strict=True)
             ]
             runner_id = client.submit(
                 account_id,
-                content.prompt,
+                built.prompt,
                 images,
                 duration=payload.DURATION,
                 ratio=ratio,
@@ -296,7 +301,8 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
         if job is not None:
             job.runner_job_id, job.status = runner_id, "queued"
             db.commit()
-        chat_service.set_delivery(db, message_id, "sending", note="Đã gửi tool-muse")
+        sent = "Đã gửi tool-muse" + (f" · {carried[0].lower()}{carried[1:]}" if carried else "")
+        chat_service.set_delivery(db, message_id, "sending", note=sent)
 
 
 # ---------- history (SPEC-muse-history.md) ----------
@@ -342,6 +348,14 @@ def history_of(db: Session, message: Message) -> list[history.Turn]:
         if earlier.body.strip():
             turns.append(history.Turn(earlier.body.strip(), images, outcome))
     return turns
+
+
+def history_note(built: history.Built, own_images: int) -> str:
+    """The note under a message that carries earlier messages ("" when it carries none)."""
+    if not built.messages:
+        return ""
+    note = f"Đã kèm lịch sử {built.messages} tin, {len(built.images) - own_images} ảnh"
+    return note + (f" (bớt {built.dropped_images} ảnh cũ)" if built.dropped_images else "")
 
 
 # ---------- tracking (B8) ----------
