@@ -31,6 +31,13 @@ def row(page: Page, name: str):  # type: ignore[no-untyped-def]
     return page.locator(f'tr[data-profile-row="{name}"]')
 
 
+def close_panel(page: Page) -> None:
+    """Escape only works once the panel is open, and it opens a moment after the answer lands."""
+    expect(page.locator("#panel")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator("#panel")).to_be_hidden()
+
+
 def confirm(page: Page) -> None:
     expect(page.locator("#confirm-dialog")).to_be_visible()
     page.locator("#confirm-ok").click()
@@ -98,7 +105,7 @@ def test_add_a_profile_with_a_proxy_and_two_gmail_accounts_and_regenerate_its_fi
         page.click("#add-profile")
         page.fill("#panel #f-gmail-q", f"e2e-{t}")
         expect(page.locator("#panel .picker-results .none")).to_contain_text("Không tìm thấy")
-        page.keyboard.press("Escape")
+        close_panel(page)
 
         # the edit panel shows the fingerprint; "Tạo lại fingerprint" swaps only that block
         created.get_by_role("button", name=f"Sửa {name}").click()
@@ -113,7 +120,7 @@ def test_add_a_profile_with_a_proxy_and_two_gmail_accounts_and_regenerate_its_fi
         expect(fp.locator("dd").nth(1)).not_to_have_text(before, timeout=SLOW)
         expect(page.locator("#toasts .toast").last).to_contain_text("Đã tạo lại fingerprint")
         expect(page.locator("#panel #f-notes")).to_have_value(f"chưa lưu {t}")  # not lost
-        page.keyboard.press("Escape")
+        close_panel(page)
         expect(row(page, name)).to_contain_text("macOS")
     finally:
         clean_up(page, base_url, t)
@@ -138,7 +145,7 @@ def test_clone_opens_the_copy_and_delete_removes_one_row_then_many(
         confirm(page)
         expect(page.locator("#panel #f-name")).to_have_value(copy, timeout=SLOW)
         expect(page.locator("#panel #f-notes")).to_have_value("ghi chú gốc")
-        page.keyboard.press("Escape")
+        close_panel(page)
         expect(row(page, copy)).to_be_visible()
 
         row(page, copy).get_by_role("button", name=f"Xóa {copy}").click()

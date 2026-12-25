@@ -153,6 +153,7 @@ def test_the_row_offers_clone_and_says_what_is_copied(
     html = client.get("/profiles").text
 
     assert f'hx-post="/profiles/{profile_id}/clone"' in html
+    assert 'data-confirm-tone="primary"' in html  # copying destroys nothing: not a red button
     assert 'hx-target="#panel-body"' in html
     assert "Không chép" in html or "không chép" in html
 

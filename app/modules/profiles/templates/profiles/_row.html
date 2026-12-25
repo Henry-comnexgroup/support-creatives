@@ -24,7 +24,7 @@
     {% for ext in extensions %}{% if ext.actions %}{% include ext.actions %}{% endif %}{% endfor %}
     {% if can("profiles.manage") %}
     {{ icon_button("pencil", "Sửa " ~ p.name, attrs={"hx-get": "/profiles/%d/edit" % p.id, "hx-target": "#panel-body"}) }}
-    {{ icon_button("copy", "Nhân bản " ~ p.name, attrs={"hx-post": "/profiles/%d/clone" % p.id, "hx-target": "#panel-body", "hx-confirm": "Nhân bản " ~ p.name ~ "? Được chép: hệ điều hành, proxy và ghi chú. Không chép: fingerprint (bản sao có fingerprint mới), cookie và đăng nhập (bản sao có thư mục dữ liệu trống), tài khoản Gmail (mỗi Gmail chỉ thuộc một profile).", "data-confirm-ok": "Nhân bản"}) }}
+    {{ icon_button("copy", "Nhân bản " ~ p.name, attrs={"hx-post": "/profiles/%d/clone" % p.id, "hx-target": "#panel-body", "hx-confirm": "Nhân bản " ~ p.name ~ "? Được chép: hệ điều hành, proxy và ghi chú. Không chép: fingerprint (bản sao có fingerprint mới), cookie và đăng nhập (bản sao có thư mục dữ liệu trống), tài khoản Gmail (mỗi Gmail chỉ thuộc một profile).", "data-confirm-ok": "Nhân bản", "data-confirm-tone": "primary"}) }}
     {{ icon_button("trash-2", "Xóa " ~ p.name, "danger", attrs={"hx-post": "/profiles/%d/delete" % p.id, "hx-swap": "none", "hx-confirm": "Xóa profile " ~ p.name ~ "? Thư mục dữ liệu của nó bị xóa theo, nên cookie và đăng nhập trong đó mất, không khôi phục được. Proxy được giữ lại; Gmail gán cho profile này thành chưa có chủ.", "data-confirm-ok": "Xóa"}) }}
     {% endif %}
   </td>
