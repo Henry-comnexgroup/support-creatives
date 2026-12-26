@@ -133,7 +133,10 @@ IDLE_SETTLE_SEC = 45  # agent đã dừng mà chưa thấy thẻ → ở lại t
 # D41 (N12, spike S1-S2 26/12): thẻ video của Muse KHÔNG có <video> cho tới khi được bấm mở (chỉ có chữ "Video duration: 0:10").
 # Bấm mở → thẻ dựng <video> blob (10 s, 1080×1920) trong ~12 s. Thẻ chưa mở = "thẻ chờ mở": mở ra rồi lấy video, TRƯỚC khi xếp
 # loại từ chối / im (Muse hay gửi video thay thế kèm câu "công cụ … từ chối").
-CARD_OPEN_SEC = 30  # sau khi bấm mở, chờ <video> của thẻ có src tối đa chừng này
+CARD_OPEN_SEC = 40  # từ lúc thẻ chờ mở hiện ra (trên lần nạp trang này), chờ <video> của thẻ có src tối đa chừng này
+# bench 26/12 (D41 T8): bấm ngay khi thẻ vừa hiện thì Muse bỏ qua; bấm sau 8 s thì 2 s sau có src → chờ rồi mới bấm, bấm lại nếu chưa mở
+CARD_CLICK_DELAY = 5  # thẻ hiện ra được chừng này giây mới bấm
+CARD_RECLICK_SEC = 6  # đã bấm mà chừng này giây chưa có src → bấm lại
 CARD_SETTLE_SEC = 60  # chữ "Video duration" đã có mà phần tử thẻ chưa hiện → chờ thẻ tối đa chừng này
 BRIEF_MARK = "Video brief:"  # D41 T5: có trong mọi câu lệnh video (VIDEO_TEMPLATE), không có trong lời nhắc
 VIDEO_MARK_RE = re.compile(r"Video duration:?\s*\d+:\d{2}", re.I)
@@ -505,7 +508,8 @@ class _Job:
         self.idle_visits = 0  # số lần thăm liên tiếp thấy agent đã dừng mà chưa có thẻ
         self.card_wait_from = 0.0  # D41: lúc bắt đầu chờ thẻ chờ mở / chữ "Video duration"
         self.card_opened = False  # D41: đã bấm mở thẻ chưa
-        self.card_opened_nav = None  # D41: lần nạp trang (tab["nav"]) lúc bấm — tab nạp lại thì thẻ lại đóng, bấm lại
+        self.card_seen_nav = None  # D41: lần nạp trang (tab["nav"]) thấy thẻ chờ mở — tab nạp lại thì thẻ lại đóng, đếm lại
+        self.card_clicked_at = 0.0  # D41: lần bấm mở gần nhất (trên lần nạp trang này)
         self.visiting = False  # đang có tab ghé thread này
         self.result = None  # kết quả sau khi tải về (_visit → "done")
 
@@ -1467,21 +1471,23 @@ class MuseEngine(Engine):
 
     def _unopened_card(self, page, job: _Job, st: dict, last: str, now: float, nav: float) -> str:
         """D41 (N12): "open" khi đang mở thẻ chờ mở (ở lại tab), "settle" khi chờ thẻ của chữ "Video duration", "" khi hết hạn
-        (xếp loại như trước)."""
+        (xếp loại như trước). Thẻ hiện được CARD_CLICK_DELAY giây mới bấm; chưa mở thì bấm lại sau CARD_RECLICK_SEC."""
         pending = self._pending_cards(st)
         if pending:
-            job.card_wait_from = job.card_wait_from or now
+            if job.card_seen_nav != nav:  # thẻ hiện trên lần nạp trang này: đếm lại từ đầu
+                job.card_seen_nav, job.card_wait_from, job.card_clicked_at = nav, now, 0.0
             if now - job.card_wait_from >= CARD_OPEN_SEC:
-                _dbg("muse: thẻ video không nạp được sau khi mở", int(now - job.card_wait_from), "giây:", job.conv)
+                _dbg("muse: thẻ video không mở được sau", int(now - job.card_wait_from), "giây:", job.conv)
                 return ""
-            if job.card_opened_nav != nav:  # chưa bấm trên lần nạp trang này
+            due = not job.card_clicked_at or now - job.card_clicked_at >= CARD_RECLICK_SEC
+            if now - job.card_wait_from >= CARD_CLICK_DELAY and due:
                 try:
                     self._open_card(page, pending[-1])
                 except Exception as e:
                     if _closed_err(e):
                         raise
                     _dbg("muse: bấm mở thẻ video lỗi:", str(e)[:120])
-                job.card_opened, job.card_opened_nav = True, nav
+                job.card_opened, job.card_clicked_at = True, now
             job.on_progress(86, f"Đang mở {_what(job.want)}")
             return "open"
         if VIDEO_MARK_RE.search(last or ""):
@@ -1833,7 +1839,7 @@ class MuseEngine(Engine):
         if st.get("userIdx", -1) < 0:
             return [], st, False
         t1 = time.time()
-        opened = False
+        seen_at, clicked_at = 0.0, 0.0  # D41: thẻ chờ mở hiện lúc nào, bấm lần gần nhất lúc nào
         while True:
             mine = [c for c in st.get(_cards_key(want)) or [] if c.get("src") and c.get("idx", -1) > st["userIdx"]]
             if mine and not st.get("busy") and not st.get("approval"):
@@ -1841,16 +1847,20 @@ class MuseEngine(Engine):
             if st.get("busy") or st.get("approval"):
                 return [], st, bool(mine)  # agent còn chạy → người gọi xếp "working"
             pending = self._pending_cards(st) if want != "image" else []
-            if pending and not opened:  # D41 (N12): thẻ chưa mở thì không có <video> → bấm mở rồi chờ src
-                opened = True
-                try:
-                    self._open_card(page, pending[-1])
-                except Exception as e:
-                    if _closed_err(e):
-                        raise
-                    _dbg("muse: bấm mở thẻ video lỗi (dò lại):", str(e)[:120])
-                t1 = time.time()
-            if time.time() - t1 > wait_card:
+            now = time.time()
+            if pending:  # D41 (N12): thẻ chưa mở thì không có <video> → chờ rồi bấm mở, bấm lại nếu chưa mở
+                seen_at = seen_at or now
+                if now - seen_at > CARD_OPEN_SEC:
+                    return [], st, False
+                if now - seen_at >= CARD_CLICK_DELAY and (not clicked_at or now - clicked_at >= CARD_RECLICK_SEC):
+                    try:
+                        self._open_card(page, pending[-1])
+                    except Exception as e:
+                        if _closed_err(e):
+                            raise
+                        _dbg("muse: bấm mở thẻ video lỗi (dò lại):", str(e)[:120])
+                    clicked_at = now
+            elif now - t1 > wait_card:
                 return [], st, False
             page.wait_for_timeout(2000)
             st = self._state(page, marker)
