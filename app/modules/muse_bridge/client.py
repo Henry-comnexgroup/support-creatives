@@ -94,8 +94,12 @@ class ToolMuseClient:
         ref: str,
         kind: str = "video",
         duration: int | None = None,
+        recheck: str | None = None,
     ) -> str:
-        """A video job (with its duration) or an image job (D36: no duration)."""
+        """A video job (with its duration) or an image job (D36: no duration).
+
+        `recheck` (D41): the muse.ai thread of an earlier job; tool-muse only looks there and takes
+        the video it holds."""
         body: dict[str, Any] = {
             "account_id": account_id,
             "prompt": prompt,
@@ -106,6 +110,8 @@ class ToolMuseClient:
         }
         if kind == "video":
             body["duration"] = duration
+        if recheck:
+            body["recheck"] = recheck
         return str(self._call("POST", "/jobs", json=body, timeout=JOB_TIMEOUT)["id"])
 
     def jobs(self, ids: list[str]) -> list[dict[str, Any]]:

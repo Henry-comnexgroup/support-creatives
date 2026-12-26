@@ -6,6 +6,10 @@
     docker compose exec app python -m app.tools.muse recover --kind muse_session_broken \
         --email a@gmail.com
     docker compose exec app python -m app.tools.muse audit
+    docker compose exec app python -m app.tools.muse recover-video --job 48,50
+
+`recover-video` (D41) fetches the video Muse made in the thread of failed video jobs: tool-muse
+only looks at the thread (sends nothing, spends no quota); the running app delivers the video.
 
 `audit` (antidetect-audit F0) lists every Gmail with a Muse row and the marks its stored cookies
 carry: the session, `hatch_vml`, Meta's checkpoint. It reads cookie names only, opens no browser.
@@ -28,7 +32,7 @@ from app.modules.muse_login import service
 from app.modules.muse_login.errors import MuseError
 from app.modules.xpaths.service import XPathNotFound
 
-ACTIONS = ("login", "logout", "reset", "recover", "audit")
+ACTIONS = ("login", "logout", "reset", "recover", "audit", "recover-video")
 EXPECTED = (MuseError, XPathNotFound, LaunchError, ProfileClosed, ProfileNotRunning, TimeoutError)
 
 
@@ -79,7 +83,10 @@ def main(argv: list[str] | None = None, *, app: FastAPI | None = None) -> int:
     parser.add_argument(
         "--kind", default="", help="recover: the error kind, e.g. muse_session_broken"
     )
+    parser.add_argument("--job", default="", help="recover-video: muse job ids, comma separated")
     args = parser.parse_args(argv)
+    if args.action == "recover-video":
+        return _recover_videos(args.job, app)
     if args.action != "audit" and not (args.email or "").strip():
         parser.error(f"--email là bắt buộc với {args.action}")
     email = (args.email or "").strip()
@@ -110,6 +117,38 @@ def main(argv: list[str] | None = None, *, app: FastAPI | None = None) -> int:
             for hook in list(app.state.shutdown_hooks):
                 hook()
             app.state.engine.dispose()
+
+
+def _recover_videos(jobs: str, app: FastAPI | None) -> int:
+    """D41 T5: one line per job; 1 when any job could not be sent to tool-muse."""
+    from app.modules.muse_bridge import service as bridge
+    from app.modules.muse_bridge.worker import worker_of
+
+    ids = [int(part) for part in jobs.replace(" ", "").split(",") if part.isdigit()]
+    if not ids:
+        print("recover-video cần --job <id>[,<id>…]", file=sys.stderr)
+        return 2
+    own_app = app is None
+    if app is None:
+        from app.main import create_app
+
+        app = create_app()
+    client = worker_of(app).client()
+    failed = 0
+    try:
+        for job_id in ids:
+            try:
+                print(bridge.recover_video(app, job_id, client))
+            except bridge.RecoverError as error:
+                failed += 1
+                print(f"Lỗi: {error}", file=sys.stderr)
+    finally:
+        client.close()
+        if own_app:
+            for hook in list(app.state.shutdown_hooks):
+                hook()
+            app.state.engine.dispose()
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
