@@ -1,5 +1,7 @@
 """D37: the virtual screens of SC_BROWSER_DISPLAY=stream, with stand-in processes."""
 
+import io
+import os
 import subprocess
 
 import pytest
@@ -141,3 +143,85 @@ def test_stop_process_terminates_then_kills_one_that_hangs() -> None:
 
 def test_free_port_is_a_local_port_number() -> None:
     assert 0 < display.free_port() < 65536
+
+
+# ----- the real starters, subprocess, select and socket stood in for (Linux runs them) -----
+
+
+class StartedProc(Proc):
+    """What subprocess.Popen gives back; for Xvfb it also writes the display to -displayfd."""
+
+    def __init__(self, argv: list[str], **kwargs: object) -> None:
+        super().__init__(argv[0])
+        self.argv, self.kwargs = argv, kwargs
+        if argv[0] == display.XVFB and Popen.number is not None:
+            fd = int(argv[argv.index("-displayfd") + 1])
+            os.write(fd, f"{Popen.number}\n".encode())
+        if Popen.dies:
+            self.code = 1
+
+
+class Popen:
+    number: int | None = 42
+    dies = False
+    made: list[StartedProc] = []  # noqa: RUF012 - reset by the fixture
+
+    def __new__(cls, argv: list[str], **kwargs: object) -> StartedProc:  # type: ignore[misc]
+        proc = StartedProc(argv, **kwargs)
+        cls.made.append(proc)
+        return proc
+
+
+@pytest.fixture
+def popen(monkeypatch: pytest.MonkeyPatch) -> type[Popen]:
+    Popen.number, Popen.dies, Popen.made = 42, False, []
+    monkeypatch.setattr(display.subprocess, "Popen", Popen)
+    monkeypatch.setattr(display.select, "select", lambda r, w, x, timeout: (r, w, x))
+    monkeypatch.setattr(display, "START_TIMEOUT", 0.3)
+    return Popen
+
+
+def test_start_xvfb_reads_the_display_it_picked(popen: type[Popen]) -> None:
+    proc, screen = display.start_xvfb(1920, 1080)
+
+    assert screen == ":42"
+    assert proc.argv[:2] == ["Xvfb", "-displayfd"]  # type: ignore[attr-defined]
+    assert proc.argv[3:] == ["-screen", "0", "1920x1080x24", "-nolisten", "tcp"]  # type: ignore[attr-defined]
+
+
+def test_start_xvfb_that_names_no_display_is_stopped_and_fails(popen: type[Popen]) -> None:
+    popen.number = None
+
+    with pytest.raises(LaunchError, match="Xvfb không báo số màn hình"):
+        display.start_xvfb(1920, 1080)
+
+    assert popen.made[0].calls == ["terminate"]
+
+
+def test_start_vnc_listens_on_localhost_only(popen: type[Popen], monkeypatch) -> None:
+    monkeypatch.setattr(display.socket, "create_connection", lambda *_a, **_k: io.BytesIO())
+
+    proc, port = display.start_vnc(":42")
+
+    argv = proc.argv  # type: ignore[attr-defined]
+    assert argv[:3] == ["x11vnc", "-display", ":42"]
+    assert "-localhost" in argv and argv[argv.index("-rfbport") + 1] == str(port)
+    assert "-nopw" in argv and "-shared" in argv
+
+
+def test_start_vnc_that_dies_fails(popen: type[Popen]) -> None:
+    popen.dies = True
+
+    with pytest.raises(LaunchError, match="x11vnc không mở cổng"):
+        display.start_vnc(":42")
+
+
+@pytest.mark.parametrize("starter", ["xvfb", "vnc"])
+def test_a_missing_program_fails_with_its_name(monkeypatch, starter: str) -> None:
+    def missing(*_a: object, **_k: object) -> None:
+        raise FileNotFoundError("No such file or directory")
+
+    monkeypatch.setattr(display.subprocess, "Popen", missing)
+
+    with pytest.raises(LaunchError, match="Xvfb" if starter == "xvfb" else "x11vnc"):
+        display.start_xvfb(1920, 1080) if starter == "xvfb" else display.start_vnc(":1")
