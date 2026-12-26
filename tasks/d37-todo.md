@@ -90,7 +90,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
     (hành động `open_home`), `tests/integration/muse_login/…`, `tests/integration/muse_bridge/test_picker.py`
   - Dependencies: T2
 
-- [ ] **T4: tool-muse: lỗi `checkpoint` khi mở muse.ai** (M)
+- [x] **T4: tool-muse: lỗi `checkpoint` khi mở muse.ai** (M): test tool-muse 117 passed, ruff sạch
   - Acceptance:
     - `engine/muse.py`:
       - có `Checkpoint(RuntimeError)` với `kind = "checkpoint"`;

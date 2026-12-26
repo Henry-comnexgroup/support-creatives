@@ -35,6 +35,7 @@ import signal
 import tempfile
 import threading
 import time
+from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
 
@@ -68,6 +69,10 @@ def _dbg(*a) -> None:
 
 # ------------------------------------------------------------------ HẰNG SỐ
 HOME_URL = "https://muse.ai/"
+# D37: Meta giữ tài khoản ở bước xác minh thì muse.ai chuyển tab sang auth.meta.com ("Confirm you're human", nhập mã, chọn tài khoản)
+AUTH_HOST = "auth.meta.com"
+AUTH_SETTLE_SEC = 5  # tab nằm ở auth.meta.com chừng này giây thì thôi chờ ô soạn tin
+CHECKPOINT_TEXT = "Meta đang bắt xác minh tài khoản (auth.meta.com); cần người làm tay."
 THREAD_NEW_URL = "https://muse.ai/thread/new"  # "New side chat": hội thoại trống, cùng ô soạn / ô chọn tệp (đo 20/10)
 SESSION_URL = "https://muse.ai/api/session?vm_state=live"  # 200 = còn đăng nhập · 401 = hết phiên
 COMPOSER = 'textarea[aria-label="Message"]'
@@ -339,6 +344,17 @@ class Refused(RuntimeError):
     """Muse từ chối nội dung — đổi tài khoản không giúp gì."""
 
     kind = "refusal"
+
+
+class Checkpoint(RuntimeError):
+    """D37: Meta giữ tài khoản ở bước xác minh (auth.meta.com) — người phải làm tay; nick nghỉ tới khi có cookie mới, không thử lại."""
+
+    kind = "checkpoint"
+
+
+def on_auth(url: str) -> bool:
+    """Tab đang ở trang xác minh / đăng nhập của Meta (auth.meta.com) chứ không phải muse.ai (D37)."""
+    return (urlsplit(url or "").hostname or "").lower() == AUTH_HOST
 
 
 def _want(task: dict) -> str:
@@ -721,6 +737,9 @@ class MuseEngine(Engine):
             _dbg("muse: trang báo chưa đăng nhập → nạp lại cookie, tải lại")
             page.reload(wait_until="domcontentloaded", timeout=60000)
             st = self._wait_page(page, wait_ms)
+        if not st.get("hasComposer") and on_auth(page.url):
+            ctx.close()
+            raise Checkpoint(CHECKPOINT_TEXT)
         if st.get("login") and not st.get("hasComposer"):
             ctx.close()
             raise LoggedOut("Tài khoản chưa đăng nhập trên muse.ai (DIE) — phiên đã hết hạn, dán cookie mới cho tài khoản này.")
@@ -738,7 +757,11 @@ class MuseEngine(Engine):
             st = self._wait_page(page, 45000)
             if st.get("hasComposer") and not st.get("login"):
                 return True
+            if on_auth(page.url):
+                raise Checkpoint(CHECKPOINT_TEXT)
             _dbg("muse: thread/new không hiện ô soạn → dùng hội thoại hiện tại")
+        except Checkpoint:
+            raise
         except Exception as e:
             if _closed_err(e):
                 raise
@@ -757,6 +780,8 @@ class MuseEngine(Engine):
         try:
             page.goto(HOME_URL, wait_until="domcontentloaded", timeout=60000)
             st = self._wait_page(page, 45000)
+            if not st.get("hasComposer") and on_auth(page.url):
+                raise Checkpoint(CHECKPOINT_TEXT)
             if st.get("login") and not st.get("hasComposer"):
                 raise LoggedOut("Muse đã đăng xuất tài khoản này giữa chừng (DIE) — dán cookie mới cho tài khoản này.")
             return page
@@ -770,6 +795,7 @@ class MuseEngine(Engine):
     def _wait_page(self, page, wait_ms: int) -> dict:
         t0 = time.time()
         st: dict = {}
+        auth_since = 0.0
         while time.time() - t0 < wait_ms / 1000:
             try:
                 st = self._state(page)
@@ -779,6 +805,12 @@ class MuseEngine(Engine):
                 st = {}
             if st.get("hasComposer") or st.get("login"):
                 break
+            if on_auth(page.url):  # D37: Meta giữ tài khoản → không chờ ô soạn tin cho hết giờ
+                auth_since = auth_since or time.time()
+                if time.time() - auth_since >= AUTH_SETTLE_SEC:
+                    break
+            else:
+                auth_since = 0.0
             page.wait_for_timeout(1000)
         if st.get("hasComposer"):
             page.wait_for_timeout(1500)  # trang vẽ nốt bảng trạng thái / lịch sử
