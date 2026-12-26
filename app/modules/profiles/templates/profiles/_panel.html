@@ -25,7 +25,7 @@
     <div class="field{% if errors.proxy_id %} invalid{% endif %}" data-picker="proxy">
       <label for="f-proxy-q">Proxy</label>
       <input type="hidden" name="proxy_id" value="{{ form.proxy_id if form.proxy_id is not none else '' }}">
-      <div class="picked" data-picked>{{ chosen_proxy_text or "Không dùng proxy" }}</div>
+      <div class="picked-box" data-picked>{{ chosen_proxy_text or "Không dùng proxy" }}</div>
       <p class="help warn" data-picker-warn{% if not (chosen_proxy and chosen_proxy.status == "error") %} hidden{% endif %}>Proxy này đang lỗi ở lần kiểm tra gần nhất, trình duyệt sẽ không mở được qua nó cho tới khi proxy chạy lại.</p>
       <input id="f-proxy-q" type="search" name="q" data-picker-search autocomplete="off" placeholder="Gõ để tìm theo tên, host, IP ra hoặc quốc gia"
              hx-get="/profiles/_proxy-options" hx-trigger="input changed delay:250ms, focus" hx-target="next [data-picker-results]" hx-swap="innerHTML">
