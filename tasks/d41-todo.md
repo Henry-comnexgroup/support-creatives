@@ -62,10 +62,13 @@ S1 → T1 → T2 → T3 → T5a (tool-muse) → CP-A → T4 (muse-login) → T5b
 
 ### Checkpoint B
 
-- [ ] Gate app và tool-muse đầy đủ xanh.
+- [x] Gate app và tool-muse đầy đủ xanh (app 2354 passed, coverage 97,28%; tool-muse 197).
 
-- [ ] **T7: bench** (M): khóa; merge; build lại; e2e toàn bộ; nhả khóa sau T8.
-- [ ] **T8: test lại** (M)
+- [x] **T7: bench** (M): khóa; merge; build lại; e2e toàn bộ; nhả khóa sau T8.
+- [x] **T8: test lại** (M)
   - `recover-video` cho job 48, 50–56; ghi lấy lại được bao nhiêu và ở hội thoại nào.
   - 1 lượt video mới trên #23 (chat 44) và 1 trên #24 (chat 50): nhận được video, hoặc video thay thế có ghi chú.
   - Ghi kết quả vào `SPEC-amend-d41.md`; hỏi trước khi push và mở PR.
+
+- [x] **T1b** (`2b932e8`): bấm thẻ 5 giây sau khi hiện, bấm lại mỗi 6 giây (tìm ra ở T8: bấm ngay bị Muse bỏ qua).
+- Kết quả T7–T8 và lỗi còn lại N14, N15: mục "Kết quả bench và test lại" của spec.
