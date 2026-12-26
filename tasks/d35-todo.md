@@ -503,11 +503,14 @@ rồi gate đầy đủ.
 - Gmail mới có trong bộ chọn Gmail Muse (không chọn nó);
 - tự dọn Gmail kèm profile.
 
+Lúc làm: bộ chọn Muse chỉ kiểm các Gmail đã nhận proxy (Muse cần profile có proxy), nên e2e vẫn đúng trên bench không có proxy
+sống. `SPEC-proxies.md` có nhắc cờ `check_known_schemes`, đã sửa.
+
 **Acceptance criteria:**
 
-- [ ] Tài liệu không còn mô tả ô Proxy như đang có; mọi chỗ bị bỏ trỏ về Sửa đổi 1.
-- [ ] e2e tự bỏ qua phần bộ chọn Muse khi app không có Muse. Chạy thật ở Task 16.
-- [ ] Gate xanh.
+- [x] Tài liệu không còn mô tả ô Proxy như đang có; mọi chỗ bị bỏ trỏ về Sửa đổi 1.
+- [x] e2e tự bỏ qua phần bộ chọn Muse khi app không có Muse. Chạy thật ở Task 16.
+- [x] Gate xanh.
 
 **Verification:** gate xanh; đọc lại diff tài liệu.
 

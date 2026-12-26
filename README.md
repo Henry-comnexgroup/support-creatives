@@ -119,11 +119,10 @@ Kho tài khoản Gmail, chỉ để lưu trữ: app không tự đăng nhập ha
   dấu cách (D35, ví dụ `ten@example.org  mat-khau`); mật khẩu có chứa các ký tự này vẫn đúng. Email đã có thì bỏ qua, không ghi
   đè. Email khôi phục và khóa 2FA thêm sau ở phần Sửa. Danh sách dòng lỗi không in lại mật khẩu.
   - Tài khoản mới mang trạng thái chọn ở ô "Trạng thái của tài khoản mới", mặc định **Đang dùng** (D35).
-  - **Dán proxy cùng lúc (D35)**, cho người có thêm `profiles.manage` và `proxies.manage`: ô "Danh sách proxy" nằm cạnh ô Gmail,
-    mỗi dòng một proxy (4 dạng của trang Proxy, không ghi loại thì tự nhận). Mọi proxy dán vào được kiểm tra ngay (proxy đã có
-    thì kiểm lại, chờ tối đa `SC_PROXY_CHECK_TIMEOUT` giây cho mỗi đợt `SC_PROXY_CHECK_CONCURRENCY` proxy), rồi các proxy
-    "Hoạt động" được chia cho Gmail mới: proxy chưa có Gmail nào trước, hết thì dùng chung proxy đang ít Gmail nhất. Bảng kết
-    quả ghi proxy của từng Gmail.
+  - **Proxy cho Gmail mới (D35)**, cho người có thêm `profiles.manage`: mỗi Gmail mới có profile riêng gắn một proxy
+    "Hoạt động" trong kho: proxy chưa có Gmail nào trước, hết thì dùng chung proxy đang ít Gmail nhất. Bảng kết quả ghi proxy
+    của từng Gmail. Panel chỉ có ô Gmail: nhập proxy trước ở trang Proxy ("Nhập danh sách", để "Tự nhận" thì proxy sống vào kho
+    là "Hoạt động" luôn).
 - Bốn trạng thái đặt bằng tay: Chưa dùng, Đang dùng, Cần xác minh, Bị khóa. Chọn nhiều dòng để đổi trạng thái hoặc xóa.
 - Mật khẩu, khóa 2FA và mã dự phòng được mã hóa khi lưu bằng `SC_ENCRYPTION_KEY`. Mất khóa này thì không giải mã lại được,
   nên sao lưu cùng `.env`.

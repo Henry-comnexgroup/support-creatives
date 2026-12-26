@@ -143,6 +143,10 @@ nghĩa là **profile riêng của Gmail đó (D34) dùng proxy đó**. Không th
 
 Người dùng: quản trị viên, hoặc nhóm quyền có `gmail.manage` + `profiles.manage` + `proxies.manage`.
 
+**Sửa đổi 1 (2026-12-26):** panel không còn ô dán proxy, nên ý "dán cả danh sách proxy" và gạch đầu dòng đầu tiên bỏ; proxy lấy từ
+kho, nhập ở `/proxies` (nhóm quyền cần `gmail.manage` + `profiles.manage`). Mọi chỗ bên dưới ghi "Bỏ bởi Sửa đổi 1" là phần không
+còn áp dụng.
+
 **Ngoài phạm vi:** một ô dán trộn lẫn proxy và Gmail (câu hỏi 3); tự đổi proxy cho Gmail đã có; gắn proxy theo nước; nhập file.
 
 ## Quyết định và giả định
@@ -155,9 +159,9 @@ Người dùng: quản trị viên, hoặc nhóm quyền có `gmail.manage` + `p
    "chưa có Gmail nào gắn"), rồi độ trễ thấp hơn, rồi `id` nhỏ hơn; trong một lượt, Gmail vừa gắn được cộng ngay để chia đều.
    Đây là sửa nhỏ giả định 4 của D34 (đếm Gmail thay vì đếm profile), áp cho **mọi** chỗ tự chọn của D34 để chỉ có một luật.
    Hai cách đếm chỉ khác nhau ở profile tạo tay có 0 hoặc nhiều Gmail.
-4. **Hai ô dán trong cùng panel** (câu hỏi 3): ô "Proxy" và ô "Gmail", mỗi ô mỗi dòng một mục. Một trong hai ô được để trống. Tách
+4. **Bỏ bởi Sửa đổi 1** (2026-12-26, xem đầu file). **Hai ô dán trong cùng panel** (câu hỏi 3): ô "Proxy" và ô "Gmail", mỗi ô mỗi dòng một mục. Một trong hai ô được để trống. Tách
    ô vì dòng proxy `user:pass@host:port` có `@`, tên đăng nhập proxy có thể là một email, nên đoán loại dòng sẽ có lúc sai.
-5. **Proxy dán vào được kiểm tra ngay trong lượt nhập** (câu hỏi 4), trước khi chia cho Gmail, kết quả lưu như nút "Kiểm tra":
+5. **Bỏ bởi Sửa đổi 1** (2026-12-26, xem đầu file). **Proxy dán vào được kiểm tra ngay trong lượt nhập** (câu hỏi 4), trước khi chia cho Gmail, kết quả lưu như nút "Kiểm tra":
    - dòng không ghi loại, proxy chưa có trong kho: dò loại như trang Proxy (thử socks5, http, https cùng lúc); dò ra thì lưu với
      trạng thái "Hoạt động" kèm IP ra, nước, độ trễ; không dò ra thì **không lưu** (không biết loại) và báo ở dòng lỗi, như trang
      Proxy hiện nay;
@@ -186,6 +190,9 @@ Người dùng: quản trị viên, hoặc nhóm quyền có `gmail.manage` + `p
 
 ### Panel "Nhập danh sách" ở `/gmail`
 
+**Sửa đổi 1 (2026-12-26):** bỏ dòng "Proxy" của bảng dưới, panel rộng và câu "Dán ít nhất một dòng proxy hoặc Gmail."; panel có
+độ rộng thường, ô Gmail trống → "Dán ít nhất một dòng email|mật khẩu." (D16); bước (1)–(2) của thứ tự xử lý chỉ còn đọc ô Gmail.
+
 Panel rộng hơn, hai ô dán cạnh nhau (màn hình hẹp thì xếp dọc):
 
 | Phần | Ô | Quyền | Ghi chú |
@@ -203,10 +210,10 @@ proxy cho các Gmail mới theo thứ tự dòng (giả định 3), proxy sống
 
 ### Bảng kết quả
 
-- **Proxy:** thêm mới, trùng (đã kiểm lại), dòng lỗi; trong số proxy vừa kiểm: sống N, lỗi M.
+- **Bỏ bởi Sửa đổi 1** (2026-12-26, xem đầu file). **Proxy:** thêm mới, trùng (đã kiểm lại), dòng lỗi; trong số proxy vừa kiểm: sống N, lỗi M.
 - **Gmail:** thêm mới (kèm trạng thái đã đặt), trùng (bỏ qua), dòng lỗi.
 - **Profile:** tạo N; M profile chưa có proxy (hết proxy sống), kèm câu hướng dẫn của D34.
-- **Bảng chia proxy** (cả khi ô Proxy để trống): email → proxy (tên hoặc `host:cổng`, nước), proxy vừa dán có nhãn "mới", Gmail
+- **Bảng chia proxy:** email → proxy (tên hoặc `host:cổng`, nước), Gmail
   không có proxy ghi "Chưa có proxy". Chỉ có các Gmail được tạo profile: D34 giới hạn 100 profile mỗi lần nhập (người dùng chọn
   2026-12-26), nên bảng tối đa 100 dòng; Gmail còn lại có câu hướng dẫn của D34 (thay cho mức cắt 200 dòng của bản nháp).
 - Dòng lỗi chỉ hiện số dòng kèm email (ô Gmail) hoặc `host:cổng` (ô Proxy) khi đọc được; **không bao giờ** hiện mật khẩu Gmail hay
@@ -214,31 +221,36 @@ proxy cho các Gmail mới theo thứ tự dòng (giả định 3), proxy sống
 
 ## Hợp đồng giữa các module
 
-Ranh giới giữ như D34: `gmail-accounts` không import `profiles` hay `proxies`; ô Proxy và việc chia proxy thuộc `profiles` (module
-đã phụ thuộc `gmail-accounts` và `proxies`).
+Ranh giới giữ như D34: `gmail-accounts` không import `profiles` hay `proxies`; việc chia proxy thuộc `profiles` (module đã phụ
+thuộc `gmail-accounts` và `proxies`).
+
+Hợp đồng sau Sửa đổi 1 (bản đầu có thêm chỗ gắn `import_input_template`, `prepare_import`, `ExtContext.prepared` chạy trước khi
+lưu Gmail và cờ `check_known_schemes`; cả hai bỏ cùng ô Proxy):
 
 ```python
-# app/modules/gmail_accounts/service.py (D34) — thêm một chỗ gắn chạy TRƯỚC khi lưu Gmail
-@dataclass(frozen=True, slots=True)
-class AccountExtension:
-    ...
-    import_input_template: str = ""  # ô của phần gắn, cạnh ô Gmail
-    prepare_import: Callable[[ExtContext, FormValues], Awaitable[Any]] | None = None
-    # đọc và kiểm tra phần của nó (ô Proxy); ném ExtFormError để trả 422 mà chưa lưu gì;
-    # giá trị trả về tới after_import (D34, chữ ký giữ nguyên) qua ctx.prepared
-    import_result_template: str = ""  # phần kết quả, nhận giá trị đó làm `info`
+# app/modules/gmail_accounts/service.py (D34): after_import trả thêm phần kết quả của nó
+@dataclass(slots=True)
+class ImportPart:
+    notes: list[str] = field(default_factory=list)  # dòng cho bảng kết quả
+    info: Any = None  # khác None thì render import_result_template với `info`
 
-def import_accounts(db, cipher, text, status="active") -> ImportResult: ...   # trạng thái do panel chọn
 
-# app/modules/proxies/service.py — dùng chung cho /proxies và ô Proxy, không để luật nhập nằm trong routes
-async def import_and_check(state, parsed: ParseResult, *, check_known_schemes: bool = False) -> ImportResult:
-    """Add the pasted proxies, detect "auto" types, save every check result; ids in line order."""
+AfterImport = Callable[[ExtContext, list[int], FormValues], ImportPart]
 
-# app/modules/profiles/autosetup.py (D34) — đếm Gmail thay vì profile
-def load_candidates(db: Session) -> list[Candidate]:  # users = Gmail trong các profile dùng proxy đó
+
+# trạng thái do panel chọn
+def import_accounts(db, cipher, text, status="active") -> ImportResult: ...
+
+
+# app/modules/proxies/service.py: luật nhập của /proxies, không nằm trong routes
+async def import_and_check(state, parsed: ParseResult) -> ImportResult:
+    """Add the pasted proxies; an "auto" line gets the first type that works and keeps that check."""
+
+
+# app/modules/profiles/autosetup.py (D34): đếm Gmail thay vì profile;
+# users = số Gmail trong các profile dùng proxy đó
+def load_candidates(db: Session) -> list[Candidate]: ...
 ```
-
-Tên và chữ ký cụ thể chốt ở plan.
 
 ## Tech Stack
 
@@ -309,8 +321,8 @@ Viết test hỏng trước (TDD). Không xóa test cũ. Không gọi mạng th�
 - **unit, chọn proxy:** đếm theo Gmail: proxy của profile tạo tay không có Gmail tính là 0; profile có 3 Gmail tính 3; chưa có Gmail
   trước, rồi ít Gmail, độ trễ, `id`; bỏ "Lỗi", "Chưa kiểm tra", VN.
 - **integration, proxies:** `/proxies/import` với dòng "Tự nhận" dò ra loại → lưu "Hoạt động" kèm IP, nước, độ trễ; dòng có ghi loại
-  → vẫn "Chưa kiểm tra"; `import_and_check(check_known_schemes=True)` kiểm cả dòng có ghi loại và dòng trùng.
-- **integration, panel nhập:**
+  → vẫn "Chưa kiểm tra". (Bản đầu có thêm `import_and_check(check_known_schemes=True)`: bỏ bởi Sửa đổi 1.)
+- **integration, panel nhập** (các ý về ô Proxy bỏ bởi Sửa đổi 1; test của sửa đổi theo Success Criteria của nó ở đầu file):
   - Success Criteria 1 và 2 (dưới đây) bằng checker giả;
   - chỉ ô Proxy → chỉ thêm proxy; chỉ ô Gmail → như D34 kèm trạng thái đã chọn; cả hai trống → 422; một ô quá 5.000 dòng → 422,
     không có gì được lưu;
@@ -319,8 +331,9 @@ Viết test hỏng trước (TDD). Không xóa test cũ. Không gọi mạng th�
     không có ô Proxy, không tạo profile, Gmail vẫn nhập được với trạng thái đã chọn;
   - tắt ô "Tạo profile" → proxy và Gmail vào kho, không profile;
   - bảng kết quả không chứa mật khẩu Gmail, mật khẩu proxy (kiểm bằng chuỗi mật khẩu trong test).
-- **browser:** hai ô cạnh nhau trên màn hình rộng, xếp dọc trên màn hình hẹp; nút "Nhập" hiện đang chạy khi chờ kiểm tra.
-- **e2e trên bench** (sau khi mọi task xong): dán `http://127.0.0.1:1` vào ô Proxy và 2 Gmail `e2e-<mã>@example.com  p#1` (hai dấu
+- **browser:** hai ô cạnh nhau trên màn hình rộng, xếp dọc trên màn hình hẹp; nút "Nhập" hiện đang chạy khi chờ kiểm tra. (Sửa
+  đổi 1: một ô, panel độ rộng thường; nút chờ trong lúc tạo profile.)
+- **e2e trên bench** (sau khi mọi task xong; Sửa đổi 1 thay bằng e2e chỉ dán Gmail): dán `http://127.0.0.1:1` vào ô Proxy và 2 Gmail `e2e-<mã>@example.com  p#1` (hai dấu
   cách) vào ô Gmail → proxy đó "Lỗi" và không được gắn; 2 Gmail "Đang dùng", có profile; nếu bench có proxy sống thì profile dùng nó,
   không thì báo "chưa có proxy"; Gmail mới có trong bộ chọn Gmail Muse của chat (không chọn nó). Tự dọn dữ liệu.
 - **Coverage:** giữ ngưỡng 80%.
@@ -349,14 +362,14 @@ Viết test hỏng trước (TDD). Không xóa test cũ. Không gọi mạng th�
 
 1. Dán `ten.mot@example.org  aB#cD#ef12` (hai dấu cách) → thêm Gmail `ten.mot@example.org`, mật khẩu lưu đúng `aB#cD#ef12`; mọi dòng
    mẫu của D16 vẫn ra kết quả cũ.
-2. Kho có sẵn proxy A ("Hoạt động", đã gắn 1 Gmail) và B ("Lỗi"). Dán vào ô Proxy C, D (sống, dạng `host:port:user:pass`) và E (chết,
+2. (Thay bởi Success Criteria 2 của Sửa đổi 1.) Kho có sẵn proxy A ("Hoạt động", đã gắn 1 Gmail) và B ("Lỗi"). Dán vào ô Proxy C, D (sống, dạng `host:port:user:pass`) và E (chết,
    `http://…`), vào ô Gmail 5 dòng, để mặc định → kho thêm C, D "Hoạt động" và E "Lỗi"; 5 Gmail "Đang dùng", mỗi Gmail một profile;
    Gmail 1 và 2 nhận C và D (chưa có Gmail nào), Gmail 3–5 mỗi proxy A, C, D thêm một; B và E không nhận Gmail nào. Bảng kết quả ghi
    đúng từng email → proxy.
-3. Dán lại một proxy đã có → không thêm dòng mới, trạng thái của nó được kiểm lại và cập nhật.
+3. **Bỏ bởi Sửa đổi 1** (2026-12-26, xem đầu file). Dán lại một proxy đã có → không thêm dòng mới, trạng thái của nó được kiểm lại và cập nhật.
 4. Ở `/proxies`, nhập `host:port:user:pass` với loại "Tự nhận", proxy sống → trạng thái "Hoạt động" ngay sau khi nhập, không phải bấm
    "Kiểm tra".
-5. Người không có `proxies.manage` vẫn nhập được Gmail, không thấy ô Proxy, gửi ô Proxy thì 403.
+5. **Bỏ bởi Sửa đổi 1** (2026-12-26, xem đầu file). Người không có `proxies.manage` vẫn nhập được Gmail, không thấy ô Proxy, gửi ô Proxy thì 403.
 6. Không trang hay log nào chứa mật khẩu Gmail hay mật khẩu proxy vừa dán.
 7. Gate xanh, coverage ≥ 80%; bộ test trên image Linux xanh; e2e xanh trên bench; trên bench, Gmail nhập theo mục 2 hiện trong bộ
    chọn Gmail Muse.
