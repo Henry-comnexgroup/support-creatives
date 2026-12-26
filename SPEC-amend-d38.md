@@ -1,6 +1,6 @@
 # Spec: sửa đổi D38 — nhập Gmail kèm mã và cookie Muse, đăng nhập Muse bằng cookie trước
 
-Trạng thái: **bản nháp lần 2, chờ duyệt** (2026-12-26). Lần 2 thêm phần người dùng sửa: bảng danh sách bỏ cột "Email khôi
+Trạng thái: **đã duyệt** ngày 2026-12-26, cả 6 câu hỏi mở theo đề xuất ("duyệt làm tất cả các task"). Plan: `tasks/d38-plan.md`, `tasks/d38-todo.md`. Lần 2 thêm phần người dùng sửa: bảng danh sách bỏ cột "Email khôi
 phục" và "2FA", thêm cột "Cookie" có nút sao chép. Nhánh `vu-diep/import-và-sử-dụng-cookie-mặc-định-của-gmail`, cắt từ
 `origin/main` `ae12d32`.
 
