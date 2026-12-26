@@ -40,3 +40,46 @@ def test_a_batch_fills_the_least_used_proxy_first() -> None:
 def test_no_candidate_means_no_proxy() -> None:
     assert pick_proxies([], 3) == [None, None, None]
     assert pick_proxies([Candidate(1, users=0)], 0) == []
+
+
+# ----- antidetect-audit T9: at most N Gmail per proxy, other /24 first -----
+
+
+def test_a_full_proxy_is_never_picked_and_none_is_left_when_all_are_full() -> None:
+    candidates = [Candidate(1, users=2), Candidate(2, users=1)]
+
+    assert pick_proxies(candidates, 3, cap=2) == [2, None, None]
+    assert pick_proxies([Candidate(1, users=5)], 1, cap=2) == [None]
+
+
+def test_a_batch_stops_at_the_cap() -> None:
+    assert pick_proxies([Candidate(1, users=0), Candidate(2, users=0)], 5, cap=2) == [
+        1,
+        2,
+        1,
+        2,
+        None,
+    ]
+
+
+def test_rank_leaves_out_the_full_proxies() -> None:
+    candidates = [Candidate(1, users=2), Candidate(2, users=0), Candidate(3, users=1)]
+
+    assert [c.proxy_id for c in rank(candidates, cap=2)] == [2, 3]
+    assert [c.proxy_id for c in rank(candidates)] == [2, 3, 1]  # no cap: as before
+
+
+def test_a_proxy_whose_24_already_reaches_gmail_comes_after_one_in_a_free_24() -> None:
+    crowded_net = Candidate(1, users=0, subnet="203.0.113.0/24", subnet_users=1)
+    free_net = Candidate(2, users=0, latency_ms=900, subnet="198.51.100.0/24")
+
+    assert pick_proxies([crowded_net, free_net], 2) == [2, 1]
+    assert [c.proxy_id for c in rank([crowded_net, free_net])] == [2, 1]
+
+
+def test_picking_a_proxy_weighs_on_the_others_of_its_24() -> None:
+    first = Candidate(1, users=0, subnet="203.0.113.0/24")
+    same_net = Candidate(2, users=0, subnet="203.0.113.0/24")
+    other_net = Candidate(3, users=0, subnet="198.51.100.0/24")
+
+    assert pick_proxies([first, same_net, other_net], 3) == [1, 3, 2]

@@ -7,9 +7,9 @@ on purpose: the Muse branch edits that file.
 """
 
 import asyncio
-import heapq
 import itertools
 import logging
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -42,8 +42,8 @@ logger = logging.getLogger(__name__)
 AUTO_NOTE = "Tạo tự động khi thêm Gmail"
 SKIPPED_COUNTRIES = frozenset({"VN"})  # Muse refuses Vietnamese IPs (D32); pick them by hand
 NO_LIVE_PROXY = (
-    "Chưa có proxy sống nên profile “{name}” chưa có proxy. "
-    "Kiểm tra lại proxy ở trang Proxy rồi bấm Gắn proxy."
+    "Chưa có proxy sống còn chỗ nên profile “{name}” chưa có proxy. "
+    "Kiểm tra lại hoặc thêm proxy ở trang Proxy rồi bấm Gắn proxy."
 )
 
 
@@ -52,44 +52,69 @@ NO_LIVE_PROXY = (
 
 @dataclass(frozen=True, slots=True)
 class Candidate:
-    """A live proxy and how many Gmail accounts already reach it through their profile."""
+    """A live proxy and how many Gmail accounts already reach it through their profile.
+
+    `subnet` is the /24 of its exit IP, and `subnet_users` the Gmail accounts reaching the other
+    proxies of that /24 (antidetect-audit F2: sites link accounts by the block too).
+    """
 
     proxy_id: int
     users: int
     latency_ms: int | None = None
     country_code: str | None = None
+    subnet: str | None = None
+    subnet_users: int = 0
 
 
 def _usable(candidates: Iterable[Candidate]) -> list[Candidate]:
     return [c for c in candidates if (c.country_code or "").upper() not in SKIPPED_COUNTRIES]
 
 
-def _key(users: int, candidate: Candidate) -> tuple[int, bool, int, int]:
+def _key(users: int, neighbours: int, candidate: Candidate) -> tuple[int, int, bool, int, int]:
     latency = candidate.latency_ms
-    return (users, latency is None, latency or 0, candidate.proxy_id)
+    return (users + neighbours, users, latency is None, latency or 0, candidate.proxy_id)
 
 
-def rank(candidates: Iterable[Candidate]) -> list[Candidate]:
-    """Best first: no account yet, then fewest accounts, faster, older. Never Vietnamese."""
-    return sorted(_usable(candidates), key=lambda c: _key(c.users, c))
+def _has_room(users: int, cap: int | None) -> bool:
+    return cap is None or users < cap
 
 
-def pick_proxies(candidates: Iterable[Candidate], count: int) -> list[int | None]:
-    """A proxy for each of `count` new profiles, spread so the least used one fills up first."""
-    heap = [(_key(c.users, c), c) for c in _usable(candidates)]
-    if not heap:
-        return [None] * count
-    heapq.heapify(heap)
+def rank(candidates: Iterable[Candidate], cap: int | None = None) -> list[Candidate]:
+    """Best first: fewest accounts on it and its /24, then on it alone, faster, older. Never
+    Vietnamese; never a proxy that already has `cap` accounts (SC_MAX_GMAIL_PER_PROXY)."""
+    usable = [c for c in _usable(candidates) if _has_room(c.users, cap)]
+    return sorted(usable, key=lambda c: _key(c.users, c.subnet_users, c))
+
+
+def pick_proxies(
+    candidates: Iterable[Candidate], count: int, cap: int | None = None
+) -> list[int | None]:
+    """A proxy for each of `count` new profiles, spread so the least used one fills up first.
+
+    Each pick counts on the proxy and on the others of its /24. Once every proxy has `cap`
+    accounts, the rest get None (no proxy), as when there is no live proxy at all.
+    """
+    pool = _usable(candidates)
+    users = {c.proxy_id: c.users for c in pool}
+    neighbours = {c.proxy_id: c.subnet_users for c in pool}
     picked: list[int | None] = []
     for _ in range(count):
-        key, candidate = heapq.heappop(heap)
-        picked.append(candidate.proxy_id)
-        heapq.heappush(heap, (_key(key[0] + 1, candidate), candidate))
+        open_ = [c for c in pool if _has_room(users[c.proxy_id], cap)]
+        if not open_:
+            picked.append(None)
+            continue
+        best = min(open_, key=lambda c: _key(users[c.proxy_id], neighbours[c.proxy_id], c))
+        picked.append(best.proxy_id)
+        users[best.proxy_id] += 1
+        for other in pool:
+            if other is not best and best.subnet is not None and other.subnet == best.subnet:
+                neighbours[other.proxy_id] += 1
     return picked
 
 
 def load_candidates(db: Session) -> list[Candidate]:
-    """Every live proxy with the number of Gmail accounts in the profiles that use it.
+    """Every live proxy with the number of Gmail accounts in the profiles that use it, and the
+    number reaching the other proxies (live or not) of its /24.
 
     A profile holding no account adds nothing: its proxy still has "no Gmail on it" (D35).
     """
@@ -100,10 +125,25 @@ def load_candidates(db: Session) -> list[Candidate]:
         .group_by(Profile.proxy_id)
     )
     users: dict[int, int] = {proxy_id: count for proxy_id, count in db.execute(stmt)}
-    return [
-        Candidate(proxy.id, users.get(proxy.id, 0), proxy.latency_ms, proxy.country_code)
-        for proxy in proxy_service.alive_proxies(db)
-    ]
+    per_subnet: Counter[str] = Counter()
+    for proxy_id, proxy in proxy_service.get_proxies(db, list(users)).items():
+        if subnet := proxy_service.subnet_of(proxy.exit_ip):
+            per_subnet[subnet] += users[proxy_id]
+    candidates = []
+    for proxy in proxy_service.alive_proxies(db):
+        own = users.get(proxy.id, 0)
+        subnet = proxy_service.subnet_of(proxy.exit_ip)
+        candidates.append(
+            Candidate(
+                proxy.id,
+                own,
+                proxy.latency_ms,
+                proxy.country_code,
+                subnet,
+                per_subnet[subnet] - own if subnet else 0,
+            )
+        )
+    return candidates
 
 
 LIVE_TRIES = 3
@@ -125,7 +165,7 @@ async def pick_live(state: Any) -> int | None:
 
     def load() -> list[tuple[int, str]]:
         with state.sessionmaker() as db:
-            top = rank(load_candidates(db))[:LIVE_TRIES]
+            top = rank(load_candidates(db), state.settings.max_gmail_per_proxy)[:LIVE_TRIES]
             proxies = proxy_service.get_proxies(db, [c.proxy_id for c in top])
             return [
                 (c.proxy_id, proxy_service.proxy_url(proxies[c.proxy_id], state.cipher))
@@ -253,8 +293,8 @@ def summary(db: Session, result: SetupResult) -> tuple[str, str]:
         parts.append(f"Bỏ qua {result.skipped} Gmail đã có profile.")
     if result.without_proxy:
         parts.append(
-            f"{result.without_proxy} profile chưa có proxy vì hết proxy sống: "
-            "kiểm tra lại proxy ở trang Proxy rồi bấm Gắn proxy."
+            f"{result.without_proxy} profile chưa có proxy vì hết proxy sống còn chỗ: "
+            "kiểm tra lại hoặc thêm proxy ở trang Proxy rồi bấm Gắn proxy."
         )
     if failed:
         shown = "; ".join(f"{email}: {reason}" for _gmail_id, email, reason in failed[:5])
@@ -286,7 +326,7 @@ def create_for_gmails(
     todo = [accounts[i] for i in wanted if i in accounts and i not in taken]
     result.skipped = sum(1 for i in wanted if i in taken)
     if isinstance(checked, Unchecked) or len(todo) != 1:
-        proxies = pick_proxies(load_candidates(db), len(todo))
+        proxies = pick_proxies(load_candidates(db), len(todo), settings.max_gmail_per_proxy)
     else:
         proxies = [checked]
     for account, proxy_id in zip(todo, proxies, strict=True):

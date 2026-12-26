@@ -1,6 +1,7 @@
 """Proxies: create, edit, delete, import; Playwright settings and usage for other modules."""
 
 import asyncio
+import ipaddress
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -76,6 +77,19 @@ def register_usage_counter(counter: UsageCounter) -> Callable[[], None]:
 
 def usage_count(db: Session, proxy_id: int) -> int:
     return sum(counter(db, proxy_id) for counter in _usage_counters)
+
+
+def subnet_of(ip: str | None) -> str | None:
+    """The block an exit IP belongs to: its /24 (IPv4) or /64 (IPv6); None without a valid IP.
+
+    Sites link accounts by the block as well as by the address (antidetect-audit F2).
+    """
+    try:
+        address = ipaddress.ip_address((ip or "").strip())
+    except ValueError:
+        return None
+    prefix = 24 if address.version == 4 else 64
+    return str(ipaddress.ip_network(f"{address}/{prefix}", strict=False))
 
 
 # ---------- secrets and connection details ----------

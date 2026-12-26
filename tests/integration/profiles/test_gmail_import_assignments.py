@@ -137,7 +137,7 @@ def test_without_a_live_proxy_each_account_says_so(client: TestClient, db: Sessi
 
     assert assigned(response.text) == {"a@gmail.com": "", "b@gmail.com": ""}
     assert response.text.count("Chưa có proxy") >= 2
-    assert "chưa có proxy (hết proxy sống)" in response.text
+    assert "chưa có proxy (hết proxy sống còn chỗ)" in response.text
 
 
 def test_the_result_never_shows_a_gmail_password(client: TestClient, db: Session) -> None:

@@ -22,7 +22,9 @@ CanManage = Annotated[User, Depends(require(PROFILES_MANAGE))]
 IdList = Annotated[list[int] | None, Form()]
 # htmx trigger names allow only [_$a-zA-Z0-9]
 CHANGED = {"gmailChanged": True, "profilesChanged": True}
-NO_LIVE_PROXY = "Chưa có proxy sống. Kiểm tra lại proxy ở trang Proxy rồi thử lại."
+NO_LIVE_PROXY = (
+    "Chưa có proxy sống còn chỗ. Kiểm tra lại hoặc thêm proxy ở trang Proxy rồi thử lại."
+)
 
 
 def _generator(request: Request) -> fingerprint.Generator | None:
