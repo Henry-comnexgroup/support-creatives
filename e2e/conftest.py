@@ -10,6 +10,7 @@ Needs Chromium for Playwright once: uv run playwright install chromium
 """
 
 import os
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -104,6 +105,78 @@ def admin_state(browser: Browser, base_url: str) -> Iterator[dict[str, Any]]:
     page.get_by_role("menuitem", name="Đăng xuất").click()
     page.wait_for_url(f"{base_url}/login")
     context.close()
+
+
+# D40 (N9): rows e2e makes, by their exact shapes. A run stopped half way (bench 2026-12-26: the
+# session restarted) leaves them behind, so they are swept at the start and at the end of a run.
+LEFTOVER_PROXY_NAME = re.compile(r"^Hỏng [0-9a-f]{8} \d$")  # test_proxies, on 127.0.0.1:1
+LEFTOVER_PROXY_HOST = re.compile(r"^e2e-[0-9a-f]{8}(-[a-z0-9]+)?\.example\.com$")
+LEFTOVER_GMAIL = re.compile(r"^e2e-[0-9a-f]{8}(-[a-z0-9]+)?@example\.com$")
+
+
+def _sweep_rows(page: Page, url: str, row: str, form: str, keep_label: bool, pattern: Any) -> int:
+    """Tick the rows whose host/email (or label) matches `pattern` and delete them in one go."""
+    page.goto(url)
+    ticked = 0
+    for tr in page.locator(f"tr[{row}]").all():
+        box = tr.locator(f'input[form="{form}"]')
+        if box.count() == 0:
+            continue
+        label = (box.get_attribute("aria-label") or "").removeprefix("Chọn ")
+        value = label if keep_label else (tr.get_attribute(row) or "")
+        if pattern.match(value):
+            box.check()
+            ticked += 1
+    if ticked:
+        page.click("#bulk-delete")
+        page.locator("#confirm-dialog").get_by_role("button", name="Xóa").click()
+        expect(page.locator("#toasts .toast").last).to_contain_text("Đã xóa")
+    return ticked
+
+
+def sweep_leftovers(browser: Browser, base_url: str, state: dict[str, Any]) -> None:
+    context = new_context(browser, storage_state=state)
+    page = context.new_page()
+    try:
+        swept = (
+            _sweep_rows(
+                page,
+                f"{base_url}/proxies?q=Hỏng",
+                "data-proxy-row",
+                "proxy-bulk",
+                True,
+                LEFTOVER_PROXY_NAME,
+            )
+            + _sweep_rows(
+                page,
+                f"{base_url}/proxies?q=e2e-",
+                "data-proxy-row",
+                "proxy-bulk",
+                False,
+                LEFTOVER_PROXY_HOST,
+            )
+            + _sweep_rows(
+                page,
+                f"{base_url}/gmail?q=e2e-",
+                "data-gmail-row",
+                "gmail-bulk",
+                False,
+                LEFTOVER_GMAIL,
+            )
+        )
+        if swept:
+            print(f"e2e: swept {swept} leftover row(s) of an earlier run")
+    except Exception as error:  # a sweep never fails the run
+        print(f"e2e: leftover sweep skipped: {error}")
+    finally:
+        context.close()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def leftovers_swept(browser: Browser, base_url: str, admin_state: dict[str, Any]) -> Iterator[None]:
+    sweep_leftovers(browser, base_url, admin_state)
+    yield
+    sweep_leftovers(browser, base_url, admin_state)
 
 
 @pytest.fixture
