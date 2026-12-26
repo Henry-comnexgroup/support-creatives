@@ -246,9 +246,11 @@ async def _already_in(page: Any, timing: Timing) -> bool:
     loop = asyncio.get_running_loop()
     start = loop.time()
     while True:
+        status, body = await _session(page)
+        # asked after the fetch: the tab may have gone to auth.meta.com meanwhile, where the same
+        # fetch answers 404 (bench, Gmail #8, 2026-12-26)
         if reason := held_reason(page.url):
             raise Checkpoint(reason)
-        status, body = await _session(page)
         if status is not None and status != 200:
             return False
         if _usable(status, body):
@@ -332,9 +334,9 @@ async def _session_works(page: Any, timing: Timing) -> bool:
     loop = asyncio.get_running_loop()
     start = loop.time()
     while True:
-        if reason := held_reason(page.url):
-            raise Checkpoint(reason)
         status, body = await _session(page)
+        if reason := held_reason(page.url):  # after the fetch: the tab may have moved meanwhile
+            raise Checkpoint(reason)
         if status is not None and status != 200:
             return False
         if _usable(status, body):

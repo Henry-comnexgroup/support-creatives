@@ -579,3 +579,42 @@ def test_saved_cookies_of_a_held_account_that_redirects_late_are_a_checkpoint() 
         asyncio.run(actions.login(given, site.context()))
 
     assert site.fills() == []
+
+
+def test_a_redirect_to_meta_during_the_session_check_is_a_checkpoint_not_a_logout() -> None:
+    """Bench, Gmail #8: the tab went to auth.meta.com/checkpoints/ while /api/session was asked;
+    there the fetch answers 404, which must not read as "logged out, fill the form"."""
+
+    class RedirectDuringFetch(MuseSite):
+        def fetch(self) -> dict:
+            self.location = CHECKPOINT_URL
+            return {"status": 404, "body": None}
+
+    site = RedirectDuringFetch(status=401).login_page()
+
+    with pytest.raises(Checkpoint) as caught:
+        run(site)
+
+    assert caught.value.reason == "checkpoint"
+    assert site.actions == []
+
+
+def test_saved_cookies_that_move_the_tab_during_the_check_are_a_checkpoint() -> None:
+    """Bench, Gmail #8: with the saved cookies the tab went to auth.meta.com/checkpoints/ while
+    /api/session was asked, and that fetch answered 404: a Checkpoint, not "go to the form"."""
+
+    class MovesOnFetch(MuseSite):
+        def fetch(self) -> dict:
+            if self.status == 200:
+                self.location = "https://auth.meta.com/checkpoints/1/"
+                return {"status": 404, "body": None}
+            return super().fetch()
+
+    site = MovesOnFetch(status=401, accepts="stored_sess").login_page()
+    given = plan_with([cookie("stored_sess"), cookie("hatch_sess")])
+
+    with pytest.raises(Checkpoint) as caught:
+        asyncio.run(actions.login(given, site.context()))
+
+    assert caught.value.reason == "checkpoint"
+    assert site.fills() == []
