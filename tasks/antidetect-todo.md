@@ -47,7 +47,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
   - Files: `app/tools/fpcheck.py`, `tests/unit/tools/test_fpcheck_cli.py` (hoặc thư mục test tools hiện có)
   - Dependencies: T2
 
-- [ ] **T4: Lên bench, ghi mốc** (S)
+- [x] **T4: Lên bench, ghi mốc** (S)
   - Acceptance:
     - các bước bench theo quyết định 8 của plan: lấy khóa, merge, `docker compose up -d --build`, chờ healthy, e2e xanh, trả
       khóa;
@@ -88,10 +88,11 @@ danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. C
 
 ### Checkpoint S1
 
-- [ ] GPU của chế độ (a) hoặc (b) không có trong danh sách: dừng, hỏi người dùng (câu hỏi mở 1 của plan). Có ở cả hai thì
-  làm tiếp T6.
+- [x] GPU của chế độ (a) hoặc (b) không có trong danh sách: dừng, hỏi người dùng (câu hỏi mở 1 của plan). Có ở cả hai thì
+  làm tiếp T6. **Kết quả:** không có ở cả hai; người dùng chọn cách B (`canvas_noise=False` cho profile Linux), T6 làm theo
+  cách đó thay cho `webgl_config`.
 
-- [ ] **T6: Profile Linux khai GPU máy (`webgl_config`)** (M)
+- [x] **T6: Profile Linux khai GPU máy (`webgl_config`)** → làm theo cách B: `canvas_noise=False` cho profile Linux (M)
   - Acceptance:
     - `browser_runtime/gpu.py` dò GPU máy theo đúng chế độ của lần mở, trả None khi không có WebGL hoặc GPU không có trong
       danh sách;
@@ -105,7 +106,7 @@ danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. C
     `app/modules/browser_runtime/service.py`, `tests/unit/browser_runtime/test_options.py`, `tests/linux/test_fpcheck.py`
   - Dependencies: T5
 
-- [ ] **T7: Cảnh báo trên dòng profile không phải Linux** (S)
+- [x] **T7: Cảnh báo trên dòng profile không phải Linux** (S)
   - Acceptance:
     - dòng profile Windows/macOS có nhãn cảnh báo, rê chuột hiện "Profile giả <hệ điều hành> trên máy Linux: canvas bị nhiễu
       ngẫu nhiên. Tạo lại fingerprint Linux để hết.";
@@ -129,13 +130,13 @@ danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. C
 
 ### Checkpoint 1
 
-- [ ] Gate và image test xanh; bench đạt tiêu chí 2 của spec
+- [ ] Gate và image test xanh; bench đạt tiêu chí 2 của spec (gate và image test xanh trên `c1cd511`, đã gộp `origin/main` có D37)
 - [ ] Báo người dùng: profile 1 (#1) đã đổi GPU khai một lần. Đồng ý thì mở PR F1 (đích: nhánh F0, hoặc `main` nếu F0 đã
   merge)
 
-## Phần 2 (F2): luật proxy. Nhánh `vu-diep/antidetect-proxy-cap` (từ `59b3584`)
+## Phần 2 (F2): luật proxy. Nhánh `vu-diep/antidetect-proxy-cap` (từ `origin/main` `e7336b8`, nay đã có D34/D35)
 
-- [ ] **T9: Tự gán tối đa 2 Gmail mỗi proxy, ưu tiên khác /24** (M)
+- [x] **T9: Tự gán tối đa 2 Gmail mỗi proxy, ưu tiên khác /24** (M)
   - Acceptance:
     - cấu hình `SC_MAX_GMAIL_PER_PROXY` (mặc định 2, từ 1 tới 50), có trong `.env.example`;
     - `pick_proxies` và `rank` bỏ qua proxy đã đủ giới hạn; không còn proxy nào thì trả None (Gmail chưa có proxy, câu báo
@@ -147,7 +148,7 @@ danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. C
     tích hợp của nhập Gmail
   - Dependencies: không
 
-- [ ] **T10: Form profile báo lỗi khi vượt giới hạn** (M)
+- [x] **T10: Form profile báo lỗi khi vượt giới hạn** (M)
   - Acceptance:
     - thêm/sửa profile làm proxy vượt giới hạn (gán mới, đổi proxy, thêm Gmail) thì báo dưới ô proxy:
       "Proxy này đã có N Gmail (tối đa M).";
@@ -160,7 +161,7 @@ danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. C
     hiện có)
   - Dependencies: T9
 
-- [ ] **T11: Trang Proxy hiện số Gmail và cảnh báo** (M)
+- [x] **T11: Trang Proxy hiện số Gmail và cảnh báo** (M)
   - Acceptance:
     - mỗi dòng proxy có cột "Gmail" (số Gmail đang dùng proxy, đếm qua bộ đếm `profiles` đăng ký như số profile hiện nay);
     - quá giới hạn thì có nhãn "Vượt giới hạn";
@@ -170,7 +171,7 @@ danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. C
     `app/modules/profiles/service.py` (đăng ký bộ đếm), test proxies
   - Dependencies: T9
 
-- [ ] **T12: Log khi IP ra của proxy đổi** (XS)
+- [x] **T12: Log khi IP ra của proxy đổi** (XS)
   - Acceptance:
     - `apply_check_result` thấy IP ra mới khác IP đã lưu (cả hai đều có) thì ghi WARNING với mã proxy và hai IP đã che
       (`a.b.x.x`);
@@ -195,12 +196,12 @@ danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. C
 - [ ] Gate xanh; bench đạt tiêu chí 3 của spec
 - [ ] Hỏi người dùng khi nào mở PR cho D34/D35/profile-linux. PR F2 mở sau các PR đó.
 
-## Phần 3 (F3): nhịp và cách đăng nhập. Nhánh `vu-diep/antidetect-login-pace` (từ F0)
+## Phần 3 (F3): nhịp và cách đăng nhập. Nhánh `vu-diep/antidetect-login-pace` (từ `origin/main` `72535c5`, đã có F0)
 
 Trước khi làm: đọc diff của muse-recovery và muse-history trên local `main` ở `muse_login/service.py` và
 `muse_bridge/service.py`, để biết chỗ sẽ xung đột.
 
-- [ ] **T14: Hàng đợi đăng nhập chung (`LoginGate`)** (M)
+- [x] **T14: Hàng đợi đăng nhập chung (`LoginGate`)** (M)
   - Acceptance:
     - cấu hình `SC_LOGIN_MIN_GAP_SECONDS` (mặc định 60, từ 0 tới 3600), có trong `.env.example`;
     - `muse_login/pacing.py`: mỗi lúc một lượt, hai lượt cách nhau ít nhất số giây đó (tính từ lúc bắt đầu), đồng hồ thay
@@ -214,7 +215,7 @@ Trước khi làm: đọc diff của muse-recovery và muse-history trên local 
     `app/modules/muse_login/service.py`
   - Dependencies: không
 
-- [ ] **T15: Ô chọn Gmail ghi "Đang chờ lượt đăng nhập"** (S)
+- [x] **T15: Ô chọn Gmail ghi "Đang chờ lượt đăng nhập"** (S)
   - Acceptance:
     - Gmail đang chờ lượt thì ô chọn và câu trạng thái của tin ghi "Đang chờ lượt đăng nhập";
     - tới lượt thì ghi lại "Đang đăng nhập Muse bằng …" như cũ.
@@ -222,7 +223,7 @@ Trước khi làm: đọc diff của muse-recovery và muse-history trên local 
   - Files: `app/modules/muse_bridge/service.py`, template ô chọn của muse_bridge, `tests/integration/muse_bridge/test_picker.py`
   - Dependencies: T14
 
-- [ ] **T16: Gõ từng phím, dừng tự nhiên, kiểm phiên thưa hơn** (M)
+- [x] **T16: Gõ từng phím, dừng tự nhiên, kiểm phiên thưa hơn** (M)
   - Acceptance:
     - email và mật khẩu nhập bằng `press_sequentially` với độ trễ ngẫu nhiên 60–180 ms mỗi phím;
     - sau khi trang tải xong, dừng ngẫu nhiên 2–5 giây trước khi điền; giữa các bước dừng 0,5–1,5 giây;
@@ -234,7 +235,7 @@ Trước khi làm: đọc diff của muse-recovery và muse-history trên local 
     `tests/linux/test_muse_login.py`, `tests/linux/muse_site/` (trang giả đếm phím)
   - Dependencies: T14
 
-- [ ] **T17: Bridge không đăng nhập lại khi cookie đã có dấu checkpoint** (S)
+- [x] **T17: Bridge không đăng nhập lại khi cookie đã có dấu checkpoint** → chặn sớm hơn: cookie có dấu thì không gửi tool-muse, tin dừng như checkpoint của D37 (S)
   - Acceptance:
     - bước 4.5 (`tool-muse` báo `die`): cookie đang lưu có dấu checkpoint (`cookies.flags`) thì không đăng nhập lại; tin báo
       "Meta đang giữ Gmail này ở bước xác minh, cần xác minh tay";

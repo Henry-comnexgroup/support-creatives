@@ -13,9 +13,11 @@ Năm nhóm, mỗi nhóm một PR, làm theo thứ tự người dùng duyệt:
 |---|---|---|---|
 | F0 | Đo: `muse audit` (dấu checkpoint trong cookie), `fpcheck` (fingerprint trang thấy) | `vu-diep/antidetect-browser` | `origin/main` `3644fe1` (đã có commit spec) |
 | S1 + F1 | Spike GPU máy, rồi khai đúng GPU để hết nhiễu canvas | `vu-diep/antidetect-canvas` | `vu-diep/antidetect-browser` |
-| F2 | Tối đa 2 Gmail mỗi proxy, ưu tiên khác dải /24, log khi IP ra đổi | `vu-diep/antidetect-proxy-cap` | `59b3584` (đầu nhánh profile-linux: có D34, D35, Linux) |
+| F2 | Tối đa 2 Gmail mỗi proxy, ưu tiên khác dải /24, log khi IP ra đổi | `vu-diep/antidetect-proxy-cap` | `origin/main` `e7336b8` (D34/D35 đã lên qua PR #11, #13) |
 | F3 | Hàng đợi đăng nhập (cách nhau ≥ 60 giây), gõ phím, nhịp kiểm phiên | `vu-diep/antidetect-login-pace` | `vu-diep/antidetect-browser` |
 | F4 | Chrome của tool-muse: `fpcheck`, múi giờ và ngôn ngữ theo proxy, bỏ dấu tự động | `vu-diep/antidetect-tool-muse` | `vu-diep/antidetect-browser` |
+
+**Cập nhật 2026-12-26 15:30:** F0 đã lên `origin/main` qua PR #14 (phiên survey đồng bộ bench, mang theo lần merge F0 `19ef2c2`), nên F0 không cần PR riêng. Nhánh F1 đã gộp `origin/main` (`c1cd511`, gỡ xung đột với D37 ở `options.py` bằng cách giữ cả hai). F2 cắt từ `origin/main`, không còn phải chờ D34/D35.
 
 F1, F3, F4 cắt từ F0: chúng dùng lại `fpcheck` (đo trước/sau) và hàm đọc dấu checkpoint. PR của chúng nhắm vào nhánh F0
 cho tới khi F0 merge, rồi đổi đích sang `main`. F2 phải đứng trên D34/D35 chưa lên `origin/main`. Cả năm nhóm làm lần lượt

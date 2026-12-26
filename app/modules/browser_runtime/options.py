@@ -46,11 +46,24 @@ class SpecLike(Protocol):
     def proxy(self) -> dict | None: ...
 
 
+def claims_linux(fp: dict) -> bool:
+    """Whether the fingerprint presents a Linux machine (its `navigator.platform`)."""
+    navigator = fp.get("navigator")
+    platform = navigator.get("platform") if isinstance(navigator, dict) else None
+    return isinstance(platform, str) and platform.startswith("Linux")
+
+
 def camoucat_options(spec: SpecLike, exit_ip: str, settings: Settings) -> dict:
     """Options for Camoucat. `exit_ip` is the proxy's exit IP, or the machine's IP with no proxy.
 
     D37: "stream" opens with a window too, on the app's own virtual screen; the runtime adds that
     screen (`virtual_display`), so no `DISPLAY` is needed here.
+
+    A Linux identity asks for stock canvas (`canvas_noise=False`, antidetect-audit choice B). The
+    container draws with llvmpipe, which Camoucat has no record of (spike S1), so it would otherwise
+    return random canvas readback, which reads as a privacy-hardened Firefox. On a machine whose GPU
+    Camoucat knows, the identity still claims that GPU. Another OS keeps Camoucat's noise: stock
+    canvas would show Linux text rendering under a Windows or macOS identity.
     """
     mode = settings.display_mode
     if mode == "window":
@@ -67,4 +80,6 @@ def camoucat_options(spec: SpecLike, exit_ip: str, settings: Settings) -> dict:
     }
     if spec.proxy is not None:
         options["proxy"] = spec.proxy
+    if claims_linux(spec.fingerprint):
+        options["canvas_noise"] = False
     return options

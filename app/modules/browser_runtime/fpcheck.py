@@ -5,6 +5,10 @@
 and the languages. Stock Firefox draws the same canvas twice the same way; a browser that returns
 random readback (Camoucat's canvas noise) does not, and sites can tell. Nothing here goes to the
 network.
+
+The probe runs in about:blank on purpose: on a site, stock Firefox 159's baseline fingerprinting
+protection keys the canvas per session and per site, so it differs from one launch to the next for
+every Firefox user. about:blank has no site, so a change across launches there is not Firefox's.
 """
 
 import contextlib
