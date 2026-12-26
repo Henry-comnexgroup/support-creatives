@@ -303,6 +303,19 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
     mặt).
   - **Tiêu chí 7:** WebSocket không cookie → 403; `/browser/1/view` không đăng nhập → về trang đăng nhập; chỉ cổng 8000.
   - **Log:** không có email #7/#8, mật khẩu hay giá trị cookie trong log app và tool-muse.
+  - **Sự cố do D37 gây ra, đã sửa:**
+    - Nguyên nhân: lần thử `stream`, Xvfb dùng `-displayfd` lấy `:0`, mà bench dùng chung thư mục `/tmp/.X11-unix` với WSLg.
+      Xvfb thay socket `X0` của WSLg, rồi xóa nó khi tắt.
+    - Hậu quả: e2e cuối ở `window` hỏng 4 test mở trình duyệt ("Không mở được"; log "SC_BROWSER_HEADED=1 but there is no
+      display").
+    - Sửa `2a6a85a` (gate xanh, 1914 passed): màn hình ảo dùng số từ `:100`, bỏ qua số đã có khóa hoặc socket.
+    - Khôi phục WSLg: người dùng cho chạy `wsl --shutdown`; Docker Desktop tự dựng lại, `X0` có lại; build lại bench
+      (`ec2f3c4`).
+    - Kiểm lại: e2e đầy đủ 46 passed, 2 skipped. `StreamDisplays` thật trong container tạm có mount thư mục WSLg: lấy `:100`,
+      `X0` còn nguyên khi chạy và sau khi tắt.
+  - **Gate cuối trên nhánh:** `2a6a85a`: ruff, format, pytest 1914 passed, tool-muse xanh.
+  - **Test chập chờn ngoài D37:** `tests/integration/chat/test_conversations.py::test_my_conversations_newest_activity_first`
+    (chạy riêng: qua, hỏng, qua; module chat, D37 không đụng).
   - Acceptance:
     - lấy khóa bench trong một lệnh riêng; `git switch main`; `git merge --no-ff vu-diep/muse-checkpoint`. Gặp xung đột (nhất là với
       muse-recovery ở `muse_login`, hay muse-history ở `muse_bridge/service.py`) thì dừng và hỏi người dùng;
