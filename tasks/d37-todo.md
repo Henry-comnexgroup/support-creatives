@@ -135,9 +135,9 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 
 ### Checkpoint 1
 
-- [ ] Gate xanh, test tool-muse xanh.
-- [ ] Tiêu chí 1 và 2 của spec có test (trang giả).
-- [ ] Báo người dùng tiến độ.
+- [x] Gate xanh, test tool-muse xanh: gate trên `14b3975` (T2–T4) xanh toàn bộ, 1855 passed, coverage 97,53%.
+- [x] Tiêu chí 1 và 2 của spec có test (trang giả).
+- [x] Báo người dùng tiến độ (gộp vào lần báo cuối, người dùng bảo chạy hết các task).
 
 ## Phần 2: chế độ `stream`
 
@@ -249,9 +249,11 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 
 ### Checkpoint 2
 
-- [ ] Gate xanh.
-- [ ] Image thử build được (T8), và ổ D còn đủ chỗ cho lần build bench.
-- [ ] Báo người dùng trước khi lên bench.
+- [x] Gate xanh: trên `d670baf` (T5–T9) 1894 passed, coverage 97,17%; thêm test cho hàm chạy Xvfb/x11vnc thật
+  (`74b0084`), gate cuối trên `74b0084`: ruff, format, pytest 1907 passed, coverage 97,57%, tool-muse xanh.
+- [x] Image thử build được (T8), ổ D vẫn còn 2,5 GB.
+- [x] Báo người dùng trước khi lên bench: đã hỏi về xung đột (người dùng chọn gỡ thẳng trên main bench, kèm sửa `recover()`)
+  và về đổi `.env` sang `stream` (cho đổi tạm rồi trả lại).
 
 ## Phần 3: tài liệu và bench
 
