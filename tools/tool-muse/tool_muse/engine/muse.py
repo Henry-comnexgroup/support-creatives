@@ -135,6 +135,7 @@ IDLE_SETTLE_SEC = 45  # agent đã dừng mà chưa thấy thẻ → ở lại t
 # loại từ chối / im (Muse hay gửi video thay thế kèm câu "công cụ … từ chối").
 CARD_OPEN_SEC = 30  # sau khi bấm mở, chờ <video> của thẻ có src tối đa chừng này
 CARD_SETTLE_SEC = 60  # chữ "Video duration" đã có mà phần tử thẻ chưa hiện → chờ thẻ tối đa chừng này
+BRIEF_MARK = "Video brief:"  # D41 T5: có trong mọi câu lệnh video (VIDEO_TEMPLATE), không có trong lời nhắc
 VIDEO_MARK_RE = re.compile(r"Video duration:?\s*\d+:\d{2}", re.I)
 VISIT_GAP_SEC = 20  # gửi xong / thăm xong ít nhất N giây mới thăm lại
 NOT_STARTED_SEC = 10 * 60  # gửi rồi mà thread chưa hề bận sau N giây → gửi lại brief một lần (máy ảo thức dậy có khi >5 phút)
@@ -1093,6 +1094,12 @@ class MuseEngine(Engine):
         return names, note
 
     def _markers(self, task: dict) -> list:
+        """Dấu tin của task trong thread (xem _markers_of); việc lấy lại video (D41 T5) dùng dấu chung "Video brief:"."""
+        if task.get("anyBrief"):  # D41 T5: việc lấy lại video — mọi câu lệnh video đều có "Video brief:", lời nhắc thì không
+            return [BRIEF_MARK]
+        return self._markers_of(task)
+
+    def _markers_of(self, task: dict) -> list:
         """Dấu tin của task trong thread: mẫu hiện tại trước, rồi mẫu cũ (task gửi trước 2.2.9 chưa có REFERENCE FIDELITY / mô tả
         ảnh) → Lấy lại video / Kiểm tra tiến trình vẫn tìm được tin trong thread đã gửi bằng bản cũ."""
         names, note = self._ref_names(task)

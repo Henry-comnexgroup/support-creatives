@@ -444,3 +444,8 @@ def test_a_plain_video_has_no_note():
     engine, job = _card_engine([_state("Here is your video.\nVideo duration: 0:10", videos=[OPENED])], opened, finished)
     engine._visit({"page": None, "nav": time.time() - 100}, job, {})
     assert "note" not in job.result
+
+
+def test_a_recheck_task_finds_its_message_by_the_brief_mark():
+    """D41 T5: a recovery cannot rebuild the prompt (muse-history context); every video brief holds "Video brief:"."""
+    assert MuseEngine({}, None)._markers({"anyBrief": True, "prompt": "x", "kind": "video"}) == ["Video brief:"]

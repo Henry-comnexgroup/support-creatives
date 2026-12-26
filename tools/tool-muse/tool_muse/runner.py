@@ -35,6 +35,7 @@ TOOLFAIL_ROUNDS = 4
 RETRY_DELAY = 120  # lỗi khác (đã có thread) → thử lại trong thread cũ sau 2 phút
 MAX_ATTEMPTS = 4
 LATE_CHECK_SEC = 180  # D41 T3: hết lời nhắc → dò lại thread (chỉ xem) sau chừng này
+THREAD_URL_RE = re.compile(r"^https://muse\.ai/thread/[0-9a-f-]{8,}$")  # D41 T5: việc lấy lại video chỉ nhận thread muse.ai
 MAX_IMAGES = 9  # engine Muse chỉ đính tối đa 9 ảnh (MAX_REF_IMAGES)
 RATIOS = ("9:16", "16:9", "1:1", "4:3", "3:4", "21:9")
 ACCOUNT_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -381,6 +382,9 @@ class Runner:
         prompt = str(spec.get("prompt") or "").strip()
         if not prompt:
             raise ValueError("Câu lệnh trống.")
+        recheck = str(spec.get("recheck") or "").strip()  # D41 T5: lấy lại video đã có trong thread này
+        if recheck and not THREAD_URL_RE.match(recheck):
+            raise ValueError("recheck phải là URL thread muse.ai (https://muse.ai/thread/…).")
         images = spec.get("images") or []
         if not isinstance(images, list) or len(images) > MAX_IMAGES:
             raise ValueError(f"Tối đa {MAX_IMAGES} ảnh tham chiếu.")
@@ -408,7 +412,7 @@ class Runner:
         if ratio not in RATIOS:
             raise ValueError("Khung chỉ nhận " + ", ".join(RATIOS) + ".")
         with self.lock:
-            cool = self._cooling(acc, kind)
+            cool = None if recheck else self._cooling(acc, kind)  # dò lại thread không tạo gì, không tốn lượt
         if cool:
             raise AccountRestingError(self._limit_info(cool))
         jid = "j-" + uuid.uuid4().hex[:12]
@@ -447,6 +451,8 @@ class Runner:
             "startedAt": 0,
             "finishedAt": 0,
         }
+        if recheck:  # D41 T5: chỉ xem thread, nhận thẻ có sẵn; không gửi gì, không dò lại muộn, không thử lại
+            job.update(conv=recheck, checkOnly=True, waitedOnce=True, lateChecked=True, anyBrief=True, stage="Chờ dò lại thread")
         with self.lock:
             self.jobs[jid] = job
             self.touch()
@@ -634,6 +640,8 @@ class Runner:
                     t["retryConv"] = {"conv": j["conv"], "accountId": acc["id"]}
                 if j.get("checkOnly"):  # D40 (N3): dò lại sau khi quá giờ chờ — engine không gửi lời tạo lại
                     t["checkOnly"] = True
+                if j.get("anyBrief"):  # D41 T5: tìm tin gốc bằng "Video brief:" (không dựng lại được câu lệnh)
+                    t["anyBrief"] = True
                 tasks.append(t)
             self.touch()
             wrapped = self._wrap(acc)

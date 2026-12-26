@@ -475,3 +475,43 @@ def test_a_fallback_video_keeps_muses_note_in_the_view(make_runner):
     runner.schedule()
     view = runner.list_jobs([jid])[0]
     assert (view["status"], view["note"]) == ("done", "Muse gửi bản thay thế: cận cảnh sản phẩm.")
+
+
+# ------------------------------------------------------------------ D41 T5: lấy lại video đã có trong thread
+RECHECK = "https://muse.ai/thread/4e3dbde4-2db6-45ac-95f7-501e8e863186"
+
+
+def test_a_recheck_job_only_looks_at_its_thread_and_takes_the_video(make_runner):
+    engine = FakeEngine()
+    runner = make_runner(engine)
+    _ready(runner)
+    jid = runner.add_job({"account_id": "gmail-1", "prompt": "LATE lấy lại video", "recheck": RECHECK, "images": []})
+    job = runner.jobs[jid]
+    assert (job["conv"], job["checkOnly"], job["anyBrief"]) == (RECHECK, True, True)
+    runner.schedule()
+    assert runner.list_jobs([jid])[0]["status"] == "done"
+    assert engine.check_only == [True] and engine.calls[0][2] == RECHECK
+
+
+def test_a_recheck_with_no_video_fails_without_a_late_check_or_retry(make_runner):
+    engine = FakeEngine()
+    runner = make_runner(engine)
+    _ready(runner)
+    jid = runner.add_job({"account_id": "gmail-1", "prompt": "STALL", "recheck": RECHECK})
+    runner.schedule()
+    view = runner.list_jobs([jid])[0]
+    assert (view["status"], view["errorKind"]) == ("failed", "other") and len(engine.calls) == 1
+
+
+def test_a_recheck_is_taken_even_while_the_account_rests_on_quota(make_runner):
+    runner = make_runner()
+    _ready(runner)
+    runner.accounts["gmail-1"]["cool"] = {"until": time.time() + 3600, "reason": "weekly", "kind": "quota", "msg": "", "at": time.time()}
+    assert runner.add_job({"account_id": "gmail-1", "prompt": "LATE", "recheck": RECHECK})
+
+
+def test_a_recheck_must_be_a_muse_thread(make_runner):
+    runner = make_runner()
+    _ready(runner)
+    with pytest.raises(ValueError, match="thread"):
+        runner.add_job({"account_id": "gmail-1", "prompt": "x", "recheck": "https://example.com/thread/1"})
