@@ -599,6 +599,8 @@ class Runner:
                 }
                 if j.get("conv"):  # tạo lại / dò lại trong thread cũ — luôn cùng nick
                     t["retryConv"] = {"conv": j["conv"], "accountId": acc["id"]}
+                if j.get("checkOnly"):  # D40 (N3): dò lại sau khi quá giờ chờ — engine không gửi lời tạo lại
+                    t["checkOnly"] = True
                 tasks.append(t)
             self.touch()
             wrapped = self._wrap(acc)
@@ -717,6 +719,14 @@ class Runner:
             self._fail(j, msg, "refusal")
             return
         if kind == "stalled":  # D39 (L12): engine đã nhắc đủ số lần trong thread; chạy lại cả lượt chỉ lặp lại đúng chuyện đó
+            self._fail(j, msg, "other")
+            return
+        if kind == "waited":  # D40 (N3): quá giờ chờ → dò lại đúng thread đó MỘT lần, chỉ xem; không "thử lại (n/4)", không tốn lượt
+            if j.get("conv") and not j.get("waitedOnce"):
+                j["waitedOnce"], j["checkOnly"] = True, True
+                j["attempts"] = max(0, j.get("attempts", 1) - 1)
+                self._requeue(j, 60, "Dò lại thread đã gửi một lần (quá giờ chờ, không gửi lại)")
+                return
             self._fail(j, msg, "other")
             return
         if kind == "toolfail" and j.get("conv") and j.get("toolfailRounds", 0) < TOOLFAIL_ROUNDS:

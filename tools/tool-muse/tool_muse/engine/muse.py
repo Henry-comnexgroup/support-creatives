@@ -394,6 +394,13 @@ class Refused(RuntimeError):
     kind = "refusal"
 
 
+class WaitedTooLong(RuntimeError):
+    """D40 (N3): quá giờ chờ trong một thread đã gửi. Runner cho dò lại đúng thread đó một lần ở chế độ chỉ xem (task "checkOnly"),
+    không gửi lời tạo lại (khảo sát 26/12: việc quá 20 phút bị xếp "thử lại (1/4)" và tạo lại trong thread, tốn thêm lượt)."""
+
+    kind = "waited"
+
+
 class Checkpoint(RuntimeError):
     """D37: Meta giữ tài khoản ở bước xác minh (auth.meta.com) — người phải làm tay; nick nghỉ tới khi có cookie mới, không thử lại."""
 
@@ -1427,7 +1434,7 @@ class MuseEngine(Engine):
             elapsed = now - (job.started_at or job.sent_at)
             if job.started_at and elapsed > job.max_wait:
                 self._stop(page)
-                raise RuntimeError(f"Quá {int(job.max_wait // 60)} phút Muse chưa trả {_what(job.want)} — bấm Tạo lại.")
+                raise WaitedTooLong(f"Quá {int(job.max_wait // 60)} phút Muse chưa trả {_what(job.want)}.")
             job.on_progress(
                 10 + 75 * min(1.0, elapsed / max(30.0, job.expect_sec)),
                 "Đang render" + (f" · {status}" if status and not re.search(r"^connected$|^muse$", status, re.I) else ""),
@@ -1517,6 +1524,8 @@ class MuseEngine(Engine):
             raise BadInput("Câu lệnh trống.")
         on_progress(3, "Đang gửi lệnh")
         rc = str(task.get("_retry") or "")
+        if task.get("checkOnly") and not (rc and self.side_chat):  # D40 (N3): chỉ dò lại, không bao giờ gửi chat mới
+            raise WaitedTooLong("Không còn thread đã gửi để dò lại — không gửi lại.")
         if rc and self.side_chat:
             job = self._begin_retry(page, task, rc, on_progress, cancel, max_wait)
             if job is not None:
@@ -1560,18 +1569,29 @@ class MuseEngine(Engine):
 
     def _begin_retry(self, page, task: dict, conv: str, on_progress, cancel, max_wait: float):
         """TẠO LẠI TRONG THREAD CŨ của task: mở đúng thread, có video thì nhận, agent đang chạy thì chờ, còn lại nhắn lời tạo lại ngắn
-        (giữ nguyên ảnh đính kèm + mô tả agent đã làm). → job | None (thread không mở được / không có tin của task → gửi chat mới)."""
+        (giữ nguyên ảnh đính kèm + mô tả agent đã làm). → job | None (thread không mở được / không có tin của task → gửi chat mới).
+        D40 (N3): task "checkOnly" (dò lại sau khi quá giờ chờ) chỉ nhận video có sẵn hoặc chờ agent đang chạy, không nhắc; còn lại
+        → WaitedTooLong, không bao giờ gửi lời tạo lại hay chat mới."""
+        check_only = bool(task.get("checkOnly"))
         try:
             page.goto(conv, wait_until="domcontentloaded", timeout=60000)
             if not self._wait_page(page, 45000).get("hasComposer"):
+                if check_only:
+                    raise WaitedTooLong("Dò lại: không mở được thread đã gửi — không gửi lại.")
                 return None
             cards, st, _pending, marker = self._find_msg(page, task)
+        except WaitedTooLong:
+            raise
         except Exception as e:
             if _closed_err(e):
                 raise
             _dbg("muse: mở thread cũ lỗi:", str(e)[:120])
+            if check_only:
+                raise WaitedTooLong("Dò lại: không mở được thread đã gửi — không gửi lại.") from None
             return None
         if st.get("userIdx", -1) < 0:
+            if check_only:
+                raise WaitedTooLong("Dò lại: thread không còn tin đã gửi — không gửi lại.")
             return None
         on_progress(9, "Tạo lại trong thread cũ", {"conv": conv, "n": 1})
         want = _want(task)
@@ -1589,7 +1609,11 @@ class MuseEngine(Engine):
             return job  # lần thăm đầu thấy thẻ → tải về
         if st.get("busy") or st.get("approval"):
             job.was_busy, job.started_at = True, now
+            if check_only:
+                job.nudges = self.retries  # dừng mà không có thẻ → "stalled" ngay, không nhắc thêm
             return job
+        if check_only:
+            raise WaitedTooLong(f"Dò lại thread: Muse vẫn chưa trả {_what(want)} — không gửi lại.")
         txt = self._retry_text(want)
         self._send(page, txt, self._marker(txt))
         job.nudged_at = now

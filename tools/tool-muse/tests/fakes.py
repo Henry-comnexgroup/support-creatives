@@ -13,12 +13,13 @@ THREAD = "https://muse.ai/thread/abc"
 
 
 class FakeEngine:
-    """submit_batch theo từ khóa trong prompt: QUOTA, LOGOUT, CHECKPOINT, REFUSE, TOOLFAIL, STALL, FLAKY, CRASH; còn lại ra video."""
+    """submit_batch theo từ khóa trong prompt: QUOTA, LOGOUT, CHECKPOINT, REFUSE, TOOLFAIL, STALL, WAIT, FLAKY, CRASH; còn lại ra video."""
 
     label = "engine giả"
 
     def __init__(self):
         self.calls = []
+        self.check_only = []  # D40 (N3): task dò lại thread "chỉ xem", không gửi lại
         self.kinds = []
         self.check = {"status": "ready", "message": ""}
 
@@ -26,6 +27,7 @@ class FakeEngine:
         for t in tasks:
             self.calls.append((account["id"], t["id"], (t.get("retryConv") or {}).get("conv")))
             self.kinds.append(t.get("kind"))
+            self.check_only.append(bool(t.get("checkOnly")))
             progress(t["id"], 50, "Đang render", {"conv": THREAD})
             p = t["prompt"]
             if "CRASH" in p:
@@ -42,6 +44,8 @@ class FakeEngine:
                 error(t["id"], "Muse lỗi máy chủ (công cụ video) sau 3 lần tạo lại: upstream error 502", "toolfail", {"conv": THREAD})
             elif "STALL" in p:  # D39: đã nhắc đủ số lần mà Muse vẫn chỉ trả lời bằng chữ
                 error(t["id"], "Muse không ra video sau 3 lần nhắc: Đang tạo lại video, tôi sẽ gửi file ngay khi hoàn thành.", "stalled")
+            elif "WAIT" in p:  # D40 (N3): quá giờ chờ trong một thread đã gửi
+                error(t["id"], "Quá 20 phút Muse chưa trả video.", "waited", {"conv": THREAD})
             elif "FLAKY" in p:  # lỗi khác, không có loại: vẫn thử lại như bản gốc
                 error(t["id"], "Không thấy ô soạn tin trên muse.ai", None)
             elif t.get("kind") == "image":

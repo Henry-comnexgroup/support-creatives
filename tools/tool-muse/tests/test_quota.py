@@ -263,3 +263,61 @@ def test_a_failed_job_logs_the_whole_reply_and_its_thread(monkeypatch):
         engine._visit({"page": None, "nav": time.time() - 100}, job, {})
     logged = [ln for ln in lines if "trả lời đầy đủ" in ln]
     assert logged and "https://muse.ai/thread/d40-test" in logged[0] and "Nếu bạn muốn, gửi ảnh khác" in logged[0]
+
+
+# D40 (N3): quá giờ chờ là một lỗi có loại riêng; dò lại "chỉ xem" không bao giờ gửi lời tạo lại.
+def test_waiting_past_max_wait_raises_waited_too_long():
+    from tool_muse.engine.muse import WaitedTooLong
+
+    engine = MuseEngine({}, None)
+    engine._state = lambda page, marker="": _state("", busy=True)
+    engine._stop = lambda page: None
+    job = _Job(None, "marker", set(), None, 1200, lambda *a, **k: None, "video", 80, "nudge")
+    job.was_busy, job.started_at = True, time.time() - 1300
+    with pytest.raises(WaitedTooLong) as caught:
+        engine._visit({"page": None, "nav": time.time() - 100}, job, {})
+    assert getattr(caught.value, "kind", None) == "waited"
+
+
+def _retry_engine(state, sent):
+    engine = MuseEngine({}, None)
+    engine.side_chat = True
+    engine._wait_page = lambda page, ms: {"hasComposer": True}
+    engine._find_msg = lambda page, task: ([], state, None, "marker")
+    engine._send = lambda page, txt, marker: sent.append(txt)
+    return engine
+
+
+class _Page:
+    def goto(self, *a, **k):
+        return None
+
+
+def test_a_check_only_recheck_never_sends_a_retry():
+    from tool_muse.engine.muse import WaitedTooLong
+
+    sent = []
+    engine = _retry_engine({"userIdx": 0, "busy": False}, sent)
+    task = {"id": "j-1", "kind": "video", "prompt": "p", "duration": 10, "checkOnly": True}
+    with pytest.raises(WaitedTooLong):
+        engine._begin_retry(_Page(), task, "https://muse.ai/thread/x", lambda *a, **k: None, None, 1200)
+    assert sent == []
+
+
+def test_a_check_only_recheck_of_a_busy_thread_waits_without_nudges():
+    sent = []
+    engine = _retry_engine({"userIdx": 0, "busy": True}, sent)
+    task = {"id": "j-1", "kind": "video", "prompt": "p", "duration": 10, "checkOnly": True}
+    job = engine._begin_retry(_Page(), task, "https://muse.ai/thread/x", lambda *a, **k: None, None, 1200)
+    assert job is not None and job.was_busy and job.nudges == engine.retries
+    assert sent == []
+
+
+def test_a_check_only_recheck_of_a_thread_that_cannot_open_does_not_start_a_new_chat():
+    from tool_muse.engine.muse import WaitedTooLong
+
+    sent = []
+    engine = _retry_engine({"userIdx": -1, "busy": False}, sent)
+    task = {"id": "j-1", "kind": "video", "prompt": "p", "duration": 10, "checkOnly": True}
+    with pytest.raises(WaitedTooLong):
+        engine._begin_retry(_Page(), task, "https://muse.ai/thread/x", lambda *a, **k: None, None, 1200)

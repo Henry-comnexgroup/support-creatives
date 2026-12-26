@@ -386,3 +386,23 @@ def test_a_failed_job_is_logged_with_its_thread(make_runner):
     with open(runner.path("logs", "tool-muse.log"), encoding="utf-8") as fh:
         failed = [ln for ln in fh if " lỗi refusal " in ln and jid in ln]
     assert failed and THREAD in failed[0]
+
+
+def test_waiting_too_long_rechecks_the_thread_once_without_sending_then_fails(make_runner):
+    """D40 (N3): quá 20 phút trong một thread đã gửi → dò lại đúng thread đó MỘT lần ở chế độ chỉ xem (không gửi "tạo lại", không
+    tốn thêm lượt), không bao giờ "thử lại (n/4)"; lần sau vẫn quá giờ → thất bại."""
+    engine = FakeEngine()
+    runner = make_runner(engine)
+    _ready(runner)
+    jid = _job(runner, "WAIT")
+    runner.schedule()
+    job = runner.jobs[jid]
+    assert job["status"] == "queued"
+    assert "thử lại" not in job["stage"] and "Dò lại" in job["stage"]
+    job["holdUntil"] = 0
+    runner.schedule()
+    view = runner.list_jobs([jid])[0]
+    assert (view["status"], view["errorKind"]) == ("failed", "other")
+    assert engine.check_only == [False, True]
+    assert engine.calls[-1][2] == THREAD
+    assert runner.jobs[jid]["attempts"] == 1  # dò lại không tính là một lượt mới
