@@ -135,6 +135,18 @@ class ContextHandle:
         return page.url, self._titles.get(page, "")
 
 
+HUMANIZE_MOUSE_ONLY = ("mouse",)
+
+
+def humanize_mouse() -> dict:
+    """Camoucat's driver-side humanizing for the mouse only (antidetect-audit F3): a click moves
+    the cursor along a person's path first. The keyboard stays raw: muse-login types key by key
+    with its own pauses. Scrolling stays raw."""
+    from camoucat.humanize import myuri, raw
+
+    return {"mouse": myuri(), "keyboard": raw(), "scroll": raw()}
+
+
 class CamoucatLauncher:
     """Opens real Camoucat (Firefox) browsers. `options` come from `camoucat_options`."""
 
@@ -157,6 +169,7 @@ class CamoucatLauncher:
 
         if self._playwright is None:
             raise LaunchError("Trình duyệt chưa sẵn sàng (launcher chưa start)")
+        options = {"humanize": humanize_mouse(), **options}  # a caller's own choice wins
         proxy = options.get("proxy") or {}
         secrets = [str(proxy.get("username") or ""), str(proxy.get("password") or "")]
         auth_script = socks5_auth_script(proxy)

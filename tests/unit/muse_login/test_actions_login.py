@@ -708,3 +708,44 @@ def test_saved_cookies_whose_session_drops_to_401_before_the_redirect_are_a_chec
 
     assert caught.value.reason == "checkpoint"
     assert site.fills() == []
+
+
+# ----- antidetect-audit T16: typed key by key, with a person's pauses -----
+
+
+def test_the_form_is_typed_key_by_key_never_filled_at_once() -> None:
+    site = MuseSite(status=401).login_page()
+
+    run(site)
+
+    assert site.keys == {"input.input": len("a@gmail.com"), "input.password": len("mat-khau-1")}
+    assert site.emptied == ["input.input", "input.password"]  # emptied first, then typed
+
+
+def test_a_person_pauses_before_typing_between_steps_and_between_keys(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pauses: list[float] = []
+
+    async def record(seconds: float) -> None:
+        pauses.append(seconds)
+
+    monkeypatch.setattr(actions, "PACE", actions.Pace(settle=(3, 3), step=(1, 1), key=(0.1, 0.1)))
+    monkeypatch.setattr(actions, "_sleep", record)
+    site = MuseSite(status=401).login_page()
+
+    run(site)
+
+    keys = len("a@gmail.com") + len("mat-khau-1")
+    assert pauses[0] == 3  # the page has loaded: a look before the first field
+    assert pauses.count(1) == 4  # between the five steps of the form
+    assert pauses.count(0.1) == keys
+
+
+def test_the_session_is_asked_every_2_5_seconds_while_the_login_finishes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(actions, "PACE", actions.Pace())
+    assert actions.login_poll(FAST) == 2.5
+    monkeypatch.setattr(actions, "PACE", actions.NO_PACE)
+    assert actions.login_poll(FAST) == FAST.poll  # tests keep their own short poll

@@ -154,6 +154,24 @@ def test_while_logging_in_the_picker_says_so_and_asks_again(
     assert 'hx-trigger="every 2s"' in html
 
 
+def test_a_login_waiting_for_its_turn_says_so(
+    muse_on: FastAPI, client_as, db: Session, monkeypatch
+) -> None:
+    """antidetect-audit T15: password logins take turns, 60 s apart; the picker says it waits."""
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    gid = add_muse_gmail(muse_on, "a@gmail.com", state="none")
+    db.add(MuseConversation(conversation_id=conversation.id, gmail_account_id=gid))
+    db.commit()
+    monkeypatch.setattr("app.modules.muse_login.service.login_running", lambda g: g == gid)
+    monkeypatch.setattr("app.modules.muse_login.service.login_waiting", lambda g: g == gid)
+
+    html = _picker(client_as(owner), conversation.id)
+
+    assert "a@gmail.com · đang chờ lượt đăng nhập…" in html
+    assert 'hx-trigger="every 2s"' in html
+
+
 def test_a_login_that_ends_during_the_request_keeps_the_picker_asking(
     muse_on: FastAPI, client_as, db: Session, monkeypatch
 ) -> None:

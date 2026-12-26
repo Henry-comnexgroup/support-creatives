@@ -355,3 +355,57 @@ def test_a_resting_other_gmail_does_not_count_for_a_video(
     bridge.drain()
 
     assert _message(db).error.endswith(NONE_LEFT)
+
+
+# ----- antidetect-audit T17: cookies Meta holds never go to tool-muse, nor log in again -----
+
+HELD_COOKIES = [
+    {"name": "hatch_sess", "value": "s", "domain": ".muse.ai", "path": "/"},
+    {"name": "__Host-hatch_checkpoint_resume", "value": "r", "domain": "muse.ai", "path": "/"},
+]
+
+
+def test_cookies_carrying_meta_s_checkpoint_stop_the_send_before_tool_muse(
+    bridge: Bridge, client_as, db: Session, monkeypatch
+) -> None:
+    gid = add_muse_gmail(bridge.app, "a@gmail.com")
+    owner, cid = _conversation(bridge, db, gid)
+
+    def held(app, gmail_id, on_stage=None):  # type: ignore[no-untyped-def]
+        bridge.logins.append(gmail_id)
+        return HELD_COOKIES
+
+    monkeypatch.setattr("app.modules.muse_login.service.ensure_cookies", held)
+    _send(client_as(owner), cid, "cảnh A")
+    bridge.drain()
+
+    assert bridge.logins == [gid]  # no second login
+    assert bridge.fake.accounts.get(f"gmail-{gid}") is None  # the cookies never reached tool-muse
+    assert bridge.fake.submitted() == []
+    error = _message(db).error
+    assert error.startswith('Meta đang bắt xác minh a@gmail.com. Gmail này đã chuyển sang "Cần')
+    db.expire_all()
+    from app.modules.gmail_accounts.models import GmailAccount
+
+    assert db.get(GmailAccount, gid).status == "verify"  # D37's "Cần xác minh"
+
+
+def test_a_dead_session_whose_new_cookies_are_held_stops_without_a_third_try(
+    bridge: Bridge, client_as, db: Session, monkeypatch
+) -> None:
+    gid = add_muse_gmail(bridge.app)
+    owner, cid = _conversation(bridge, db, gid)
+    bridge.fake.accounts[f"gmail-{gid}"] = {"id": f"gmail-{gid}", "status": "die"}
+    answers = iter([COOKIES, HELD_COOKIES])
+
+    def login(app, gmail_id, on_stage=None):  # type: ignore[no-untyped-def]
+        bridge.logins.append(gmail_id)
+        return next(answers)
+
+    monkeypatch.setattr("app.modules.muse_login.service.ensure_cookies", login)
+    _send(client_as(owner), cid, "cảnh A")
+    bridge.drain()
+
+    assert bridge.logins == [gid, gid]
+    assert bridge.fake.submitted() == []
+    assert _message(db).error.startswith("Meta đang bắt xác minh")
