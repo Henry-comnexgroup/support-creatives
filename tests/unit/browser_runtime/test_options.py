@@ -252,3 +252,24 @@ async def _fake_launcher_start_stop_are_recorded() -> None:
     await launcher.start()
     await launcher.stop()
     assert (launcher.started, launcher.stopped) == (1, 1)
+
+
+# ----- antidetect-audit T6 (choice B): stock canvas for a Linux identity -----
+
+
+def spec_claiming(platform: str | None) -> FakeLaunchSpec:
+    navigator = {} if platform is None else {"platform": platform}
+    return FakeLaunchSpec(fingerprint={"navigator": navigator}, data_dir=Path("/data/p1"))
+
+
+def test_a_linux_identity_keeps_stock_canvas() -> None:
+    options = camoucat_options(spec_claiming("Linux x86_64"), "1.1.1.1", make_settings())
+
+    assert options["canvas_noise"] is False
+
+
+@pytest.mark.parametrize("platform", ["Win32", "MacIntel", None])
+def test_another_identity_leaves_canvas_noise_to_camoucat(platform: str | None) -> None:
+    options = camoucat_options(spec_claiming(platform), "1.1.1.1", make_settings())
+
+    assert "canvas_noise" not in options
