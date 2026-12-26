@@ -167,3 +167,10 @@ def test_mcp_token_days_out_of_range_name_the_variable(value: int) -> None:
         make(env="test", mcp_token_days=value)
 
     assert "SC_MCP_TOKEN_DAYS phải từ 1 đến 365" in str(error.value)
+
+
+def test_proxy_exit_countries_read_as_upper_case_codes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D40 (N7): SC_PROXY_EXIT_COUNTRIES=" us, ua ,," → {"US", "UA"}; empty → no rule."""
+    assert make(env="test").exit_countries == frozenset()
+    monkeypatch.setenv("SC_PROXY_EXIT_COUNTRIES", " us, ua ,,")
+    assert make(env="test").exit_countries == frozenset({"US", "UA"})

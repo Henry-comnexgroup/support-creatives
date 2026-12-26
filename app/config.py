@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     proxy_check_concurrency: int = Field(default=20, ge=1, le=100)
     # antidetect-audit F2: Gmail accounts one proxy may carry (the user's rule, 2026-12-26)
     max_gmail_per_proxy: int = Field(default=2, ge=1, le=50)
+    # D40 (N7): exit countries new profiles may get a proxy from, e.g. "US" or "US,CA"; "" = any
+    proxy_exit_countries: str = ""
     geoip_db: str = ""
     browser_headed: bool = True  # D20: a window by default; 0 on machines with no display
     browser_min_free_disk_mb: int = 1024
@@ -62,6 +64,13 @@ class Settings(BaseSettings):
     tool_muse_poll_seconds: float = Field(default=5, ge=1, le=60)
     # mcp (SPEC-mcp.md): how long a new MCP token lasts
     mcp_token_days: int = 90
+
+    @property
+    def exit_countries(self) -> frozenset[str]:
+        """SC_PROXY_EXIT_COUNTRIES as upper-case codes; empty = no rule (D40, N7)."""
+        return frozenset(
+            c.strip().upper() for c in self.proxy_exit_countries.split(",") if c.strip()
+        )
 
     @model_validator(mode="after")
     def _require_valid_keys(self) -> "Settings":
