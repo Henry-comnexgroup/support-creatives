@@ -538,10 +538,14 @@ sống. `SPEC-proxies.md` có nhắc cờ `check_known_schemes`, đã sửa.
 
 **Acceptance criteria:**
 
-- [ ] e2e xanh trên bench; log app của lượt nhập không có mật khẩu.
+- [x] e2e xanh trên bench; log app của lượt nhập không có mật khẩu.
+      (2026-12-26: `main` của bench đã có D38 (cookie Muse, chưa vào origin/main), xung đột ở `gmail/_import_panel.html` và
+      `gmail_accounts/routes.py`; người dùng chọn gộp cả hai: panel một ô với chữ hướng dẫn 2 và 4 cột của D38, toast "Cập nhật
+      mã/cookie" của D38. Merge `49768b5`; test gmail, profiles, proxies trên cây đã merge 603 passed; app dựng lại, healthy;
+      e2e 46 passed, 1 skipped (gửi Muse thật); log app không có mật khẩu. PR nào vào origin/main sau thì giải lại hai chỗ đó.)
 - [ ] Người dùng dán danh sách Gmail thật trên bench: không có ô proxy, mỗi Gmail mới có profile và proxy sống từ kho, Gmail hiện
       trong bộ chọn Gmail Muse.
-- [ ] Khóa bench đã bỏ; chưa push, chưa PR khi người dùng chưa đồng ý.
+- [x] Khóa bench đã bỏ; chưa push, chưa PR khi người dùng chưa đồng ý.
 
 **Verification:** e2e xanh; người dùng xác nhận trên bench.
 
