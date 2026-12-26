@@ -23,6 +23,7 @@ from app.modules.gmail_accounts.service import (
     ExtContext,
     ExtFormError,
     ExtNote,
+    ImportPart,
     RowInfo,
 )
 from tests.integration.gmail_accounts.conftest import add_account
@@ -358,9 +359,9 @@ class FakeImport:
     def __init__(self) -> None:
         self.calls: list[tuple[list[int], str]] = []
 
-    def after_import(self, _ctx: ExtContext, added_ids: list[int], values: Any) -> list[str]:
+    def after_import(self, _ctx: ExtContext, added_ids: list[int], values: Any) -> ImportPart:
         self.calls.append((list(added_ids), str(values.get("fake_import", ""))))
-        return [f"Giả: {len(added_ids)} tài khoản mới."]
+        return ImportPart([f"Giả: {len(added_ids)} tài khoản mới."])
 
 
 @pytest.fixture

@@ -3,11 +3,8 @@
 <form class="panel-form" hx-post="/gmail/import" hx-target="#panel-body" hx-disabled-elt="find button[type=submit]">
   <div class="panel-b">
     {% if error %}{{ note(error, "red") }}{% endif %}
-    {#- D35: an extension's own box (profiles: the proxies) beside the Gmail box, read before the accounts are saved -#}
-    <div class="import-boxes">
-    {% for ext in ext_inputs %}{% include ext.import_input_template %}{% endfor %}
     <div class="field">
-      <label for="f-text">Danh sách tài khoản{% if not ext_inputs %}<span class="req" aria-hidden="true">*</span>{% endif %}</label>
+      <label for="f-text">Danh sách tài khoản<span class="req" aria-hidden="true">*</span></label>
       <textarea id="f-text" name="text" rows="12" class="mono" autofocus autocomplete="off" spellcheck="false" placeholder="ten.mot@gmail.com|mat-khau-1&#10;ten.hai@gmail.com  mat-khau-2&#10;ten.ba@gmail.com|mat-khau-3|ma|c_user=…; xs=…">{{ text }}</textarea>
       <p class="help">Mỗi dòng một tài khoản dạng <code>email|mật khẩu</code> hoặc <code>email|mật khẩu|mã|cookie</code>, tối đa 5.000 dòng.
         Ở dạng 2 cột, dấu ngăn giữa email và mật khẩu có thể là <code>|</code>, <code>:</code>, <code>;</code>, dấu phẩy, tab hoặc dấu cách;
@@ -15,7 +12,6 @@
         mã và cookie để trống được; cookie là phần còn lại của dòng, dạng <code>tên=giá trị; …</code> hoặc JSON. Email đã có thì không thêm
         lại, mật khẩu không bị ghi đè; nếu dòng có mã hoặc cookie thì mã và cookie của tài khoản đó được cập nhật. Email khôi phục và khóa
         2FA thêm sau ở phần Sửa. Dòng trống và dòng bắt đầu bằng # được bỏ qua.</p>
-    </div>
     </div>
     <div class="field">
       <label for="f-import-status">Trạng thái của tài khoản mới</label>
@@ -26,7 +22,7 @@
     {% for ext in ext_imports %}{% include ext.import_template %}{% endfor %}
   </div>
   <div class="panel-f">
-    <span class="import-busy muted" role="status">Đang nhập{% if ext_inputs %}, proxy dán vào đang được kiểm tra{% endif %}…</span>
+    <span class="import-busy muted" role="status">Đang nhập…</span>
     {{ button("Hủy", attrs={"data-panel-close": ""}) }}
     {{ button("Nhập", "primary", type="submit") }}
   </div>

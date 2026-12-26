@@ -148,7 +148,7 @@ Bốn phần, mỗi phần để lại hệ thống chạy được:
 
 - [x] Task 9: Hai ô cạnh nhau, xếp dọc khi hẹp; nút "Nhập" đang chạy; test trình duyệt
 - [x] Task 10: Tài liệu và e2e
-- [ ] Task 11: Soát trên bench (e2e 44 passed / 1 skipped trên bench 2026-12-26; chờ người dùng soát bằng dữ liệu thật)
+- [ ] Task 11: Soát trên bench (e2e 44 passed / 1 skipped trên bench 2026-12-26; chờ người dùng soát bằng dữ liệu thật; việc người dùng soát dời sang Task 16 của Sửa đổi 1)
 
 ### Checkpoint cuối
 
@@ -185,3 +185,109 @@ mỗi khi D34 có commit cần, không dừng. Câu hỏi cũ giữ lại để 
 
 1. Phase 1 (Task 1–2) bắt đầu ngay khi bạn duyệt plan. Sau đó, nếu D34 chưa commit Task 1 và Task 9, tôi dừng và báo. Đề xuất: **dừng và
    báo**, không tự theo dõi nhánh D34 rồi chạy tiếp. Cách khác: tôi theo dõi nhánh D34 và làm tiếp mỗi khi D34 có commit cần.
+
+---
+
+## Sửa đổi 1 (2026-12-26): bỏ ô Proxy khỏi panel nhập
+
+Spec: mục "Sửa đổi 1" đầu `SPEC-amend-d35.md` (đã duyệt 2026-12-26, cả ba câu theo đề xuất). Chi tiết từng task: Task 12–16 trong
+`tasks/d35-todo.md`. Trạng thái: **đã duyệt** ngày 2026-12-26 (người dùng: "duyệt", làm hết Task 12–16).
+
+### Overview
+
+Làm tiếp trên nhánh `vu-diep/import-munty-email` (worktree `import-munty-email`), chỉ thêm commit mới, không rebase hay amend: nhánh
+đã merge vào `main` trên bench. Panel "Nhập danh sách" chỉ còn ô Gmail, ô trạng thái và ô "Tạo profile"; bảng "Proxy của từng Gmail"
+giữ lại, proxy lấy từ kho. Không migration, không thư viện mới.
+
+Việc soát bằng dữ liệu thật của Task 11 dời sang Task 16 (soát bản đã bỏ ô Proxy).
+
+### Architecture Decisions
+
+**Hợp đồng nhập của `AccountExtension` về một chỗ gắn sau khi lưu (Task 12).** Giai đoạn "đọc ô riêng trước khi lưu" của D35 chỉ có
+để phục vụ ô Proxy, nên bỏ cả giai đoạn đó, không giữ một chỗ gắn mà người dùng duy nhất chỉ trả về hộp rỗng:
+
+- bỏ `import_input_template`, `import_input_fields`, `prepare_import`, kiểu `PrepareImport`, `ExtContext.prepared`, câu
+  `EMPTY_BOXES`, tham số `ext_inputs`/`ext_errors` của panel nhập;
+- `after_import` trả về `ImportPart(notes: list[str], info: Any = None)` thay cho `list[str]`; `info` khác None thì bảng kết quả
+  render `import_result_template` của extension đó với `info`. `ImportResult.sections` giữ nguyên;
+- route `import_submit` về dạng gần D34: ô trống → 422 "Dán ít nhất một dòng email|mật khẩu."; kiểm trạng thái; lưu; gọi
+  `after_import`. Trường `proxy_text` gửi lên không ai đọc nên bị bỏ qua (giả định 2 của sửa đổi);
+- fake extension trong `tests/integration/gmail_accounts/test_extension.py` (D34) trả `ImportPart`. Đây là đổi chữ ký của D34, chấp
+  nhận được vì D34 cũng chưa push và D35 xếp chồng lên nó.
+
+```python
+@dataclass(slots=True)
+class ImportPart:
+    """What an extension did with the new accounts: lines for the result panel, and `info` for
+    its `import_result_template` (None shows no part)."""
+
+    notes: list[str] = field(default_factory=list)
+    info: Any = None
+```
+
+**`profiles` (Task 12).**
+- `PastedProxies` đổi tên thành `ImportAssignments(made, proxy_labels)`, bỏ `proxies`, `errors`, `is_new`.
+- `after_import` trả `ImportPart(lines, ImportAssignments(...))` khi có profile được tạo; tắt ô "Tạo profile" thì
+  `ImportPart()`.
+- Bỏ `prepare_import`, `_safe_error`, `BAD_HOST`, template `_gmail_import_proxies.html`, phần "Proxy" và nhãn "(mới)" của
+  `_gmail_import_result.html`.
+
+**`proxies` (Task 13).** Bỏ tham số `check_known_schemes`, hàm `_match_stored`, cờ `check_all` của `_check_lines`, trường
+`ImportResult.new_ids` (chỉ ô Proxy dùng). `import_and_check(state, parsed)` chỉ còn phục vụ `/proxies`: dò loại dòng "Tự nhận" và lưu
+kết quả (QĐ 8 giữ nguyên). Trong `tests/integration/proxies/test_import_check.py`:
+- xóa hai test chỉ có nghĩa với cờ: kiểm cả proxy đã có, tìm proxy đã có bất kể loại;
+- sửa ba test còn lại sang dòng "Tự nhận": cùng proxy hai lần, giới hạn số kiểm cùng lúc, dòng có ghi loại không bị kiểm.
+
+**Giao diện (Task 14).**
+- Bỏ CSS `.import-boxes` và luật `.panel:has(.import-boxes …)`, nên panel về độ rộng thường. Giữ `.import-busy`, chữ "Đang
+  nhập…".
+- Trong `tests/browser/test_gmail_import.py`: ba test bố cục hai ô thay bằng một test "một ô, panel độ rộng thường"; test nút chờ
+  giữ, sửa chữ.
+
+**Thứ tự.** Task 12 trước (đổi hợp đồng và bỏ ô cùng lúc, vì template ô Proxy được gắn qua chính chỗ gắn bị bỏ). Task 13 và 14 sau
+Task 12, độc lập với nhau. Làm tuần tự trong một worktree, không chia agent: chỉ năm task nhỏ, Task 12 và 14 chạm chung
+`_import_panel.html`.
+
+**Gate.** Chạy ở worktree gate riêng (đã có ở chat-scratch, detached) để làm tiếp trong lúc chờ khoảng 8 phút. Commit chỉ được giữ
+khi gate của nó xanh; gate đỏ thì sửa bằng commit mới.
+
+### Task List
+
+#### Phase 5: bỏ ô Proxy
+
+- [x] Task 12: Panel nhập chỉ còn ô Gmail; `after_import` trả `ImportPart`; bảng "Proxy của từng Gmail" lấy từ kho
+- [x] Task 13: `proxies.import_and_check` bỏ nhánh kiểm cả dòng có ghi loại
+
+#### Checkpoint 5
+
+- [x] Gate xanh; không còn `proxy_text`, `prepare_import`, `check_known_schemes` trong `app/`; ranh giới module giữ nguyên (gate `bea6aae` 1660 passed)
+
+#### Phase 6: giao diện, tài liệu, bench
+
+- [x] Task 14: Bỏ CSS của hai ô (test trình duyệt dời vào Task 12)
+- [x] Task 15: Tài liệu và e2e chỉ dán Gmail
+- [ ] Task 16: Soát trên bench, người dùng soát bằng dữ liệu thật
+
+#### Checkpoint cuối của sửa đổi
+
+- [ ] Success Criteria 1–7 của sửa đổi đạt; người dùng soát trên bench; chưa push, chưa PR khi người dùng chưa đồng ý
+
+```
+Task 12 ──┬── Task 13 ──┬── Task 15 ── Task 16
+          └── Task 14 ──┘
+```
+
+### Risks and Mitigations
+
+| Rủi ro | Mức | Cách giảm |
+|---|---|---|
+| Session D35 cũ quay lại làm trong cùng worktree | Vừa | Xem `git status` và `git log` trước mỗi commit; chỉ thêm commit, không rebase; thấy commit lạ thì dừng, hỏi |
+| Đổi chữ ký `after_import` làm đỏ test D34 | Thấp | Task 12 sửa fake extension của D34 trong cùng commit; gate đầy đủ |
+| Xóa nhầm test của phần còn giữ | Vừa | Chỉ xóa đúng các test nêu trong plan; các test còn lại sửa cho khớp, không bỏ |
+| Trang mở từ trước còn gửi `proxy_text` | Thấp | Trường bị bỏ qua; test Success Criteria 4 khẳng định không proxy nào được thêm hay kiểm tra |
+| Merge lại vào `main` của bench xung đột với nhánh khác đã vào sau (muse-history) | Thấp | Thử `git merge-tree` trước; xung đột thì dừng, hỏi |
+| Ổ D còn khoảng 2,5 GB khi dựng lại image app | Vừa | Kiểm chỗ trống trước khi build; build dùng cache; không xóa image của session khác; build hỏng vì đầy ổ thì báo người dùng |
+
+### Open Questions
+
+Không có. Cả ba câu của spec đã chốt.
