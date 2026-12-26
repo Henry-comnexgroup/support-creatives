@@ -66,8 +66,17 @@ class Candidate:
     subnet_users: int = 0
 
 
-def _usable(candidates: Iterable[Candidate]) -> list[Candidate]:
-    return [c for c in candidates if (c.country_code or "").upper() not in SKIPPED_COUNTRIES]
+def _usable(
+    candidates: Iterable[Candidate], countries: frozenset[str] = frozenset()
+) -> list[Candidate]:
+    """Never Vietnamese; with `countries` (SC_PROXY_EXIT_COUNTRIES, D40) only those exit countries,
+    so a proxy whose country is not known yet is left out too."""
+    return [
+        c
+        for c in candidates
+        if (code := (c.country_code or "").upper()) not in SKIPPED_COUNTRIES
+        and (not countries or code in countries)
+    ]
 
 
 def _key(users: int, neighbours: int, candidate: Candidate) -> tuple[int, int, bool, int, int]:
@@ -79,22 +88,28 @@ def _has_room(users: int, cap: int | None) -> bool:
     return cap is None or users < cap
 
 
-def rank(candidates: Iterable[Candidate], cap: int | None = None) -> list[Candidate]:
+def rank(
+    candidates: Iterable[Candidate], cap: int | None = None, countries: frozenset[str] = frozenset()
+) -> list[Candidate]:
     """Best first: fewest accounts on it and its /24, then on it alone, faster, older. Never
-    Vietnamese; never a proxy that already has `cap` accounts (SC_MAX_GMAIL_PER_PROXY)."""
-    usable = [c for c in _usable(candidates) if _has_room(c.users, cap)]
+    Vietnamese; never a proxy that already has `cap` accounts (SC_MAX_GMAIL_PER_PROXY); only the
+    `countries` given (SC_PROXY_EXIT_COUNTRIES)."""
+    usable = [c for c in _usable(candidates, countries) if _has_room(c.users, cap)]
     return sorted(usable, key=lambda c: _key(c.users, c.subnet_users, c))
 
 
 def pick_proxies(
-    candidates: Iterable[Candidate], count: int, cap: int | None = None
+    candidates: Iterable[Candidate],
+    count: int,
+    cap: int | None = None,
+    countries: frozenset[str] = frozenset(),
 ) -> list[int | None]:
     """A proxy for each of `count` new profiles, spread so the least used one fills up first.
 
     Each pick counts on the proxy and on the others of its /24. Once every proxy has `cap`
     accounts, the rest get None (no proxy), as when there is no live proxy at all.
     """
-    pool = _usable(candidates)
+    pool = _usable(candidates, countries)
     users = {c.proxy_id: c.users for c in pool}
     neighbours = {c.proxy_id: c.subnet_users for c in pool}
     picked: list[int | None] = []
@@ -165,7 +180,9 @@ async def pick_live(state: Any) -> int | None:
 
     def load() -> list[tuple[int, str]]:
         with state.sessionmaker() as db:
-            top = rank(load_candidates(db), state.settings.max_gmail_per_proxy)[:LIVE_TRIES]
+            settings = state.settings
+            top = rank(load_candidates(db), settings.max_gmail_per_proxy, settings.exit_countries)
+            top = top[:LIVE_TRIES]
             proxies = proxy_service.get_proxies(db, [c.proxy_id for c in top])
             return [
                 (c.proxy_id, proxy_service.proxy_url(proxies[c.proxy_id], state.cipher))
@@ -329,7 +346,9 @@ def create_for_gmails(
     todo = [accounts[i] for i in wanted if i in accounts and i not in taken]
     result.skipped = sum(1 for i in wanted if i in taken)
     if isinstance(checked, Unchecked) or len(todo) != 1:
-        proxies = pick_proxies(load_candidates(db), len(todo), settings.max_gmail_per_proxy)
+        proxies = pick_proxies(
+            load_candidates(db), len(todo), settings.max_gmail_per_proxy, settings.exit_countries
+        )
     else:
         proxies = [checked]
     for account, proxy_id in zip(todo, proxies, strict=True):

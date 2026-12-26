@@ -195,3 +195,17 @@ def test_the_cap_follows_the_setting(
     result = autosetup.create_for_gmails(db, settings, admin, accounts, generator)
 
     assert [m.proxy_id for m in result.made] == [only.id, None]
+
+
+def test_a_batch_only_uses_proxies_of_the_allowed_exit_countries(
+    app: FastAPI, db: Session, admin: User, generator: FakeGenerator
+) -> None:
+    """D40 (N7): SC_PROXY_EXIT_COUNTRIES=US leaves the UA proxy to be picked by hand only."""
+    add_proxy(db, "10.0.0.1", status="ok", country_code="UA")
+    us = add_proxy(db, "10.0.0.2", status="ok", country_code="US")
+    accounts = [add_gmail(db, f"new{n}@gmail.com").id for n in range(3)]
+    settings = app.state.settings.model_copy(update={"proxy_exit_countries": "US"})
+
+    result = autosetup.create_for_gmails(db, settings, admin, accounts, generator)
+
+    assert [m.proxy_id for m in result.made] == [us.id, us.id, None]

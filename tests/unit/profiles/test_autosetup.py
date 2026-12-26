@@ -83,3 +83,39 @@ def test_picking_a_proxy_weighs_on_the_others_of_its_24() -> None:
     other_net = Candidate(3, users=0, subnet="198.51.100.0/24")
 
     assert pick_proxies([first, same_net, other_net], 3) == [1, 3, 2]
+
+
+# ----- D40 (N7): with SC_PROXY_EXIT_COUNTRIES set, only proxies of those exit countries -----
+# (survey 2026-12-26: three Gmail landed on the one UA proxy among US ones, and all three failed)
+US = frozenset({"US"})
+
+
+def test_only_the_allowed_exit_countries_are_picked() -> None:
+    candidates = [
+        Candidate(1, users=0, country_code="UA"),
+        Candidate(2, users=1, country_code="US"),
+    ]
+
+    assert pick_proxies(candidates, 2, cap=2, countries=US) == [2, None]
+    assert [c.proxy_id for c in rank(candidates, 2, countries=US)] == [2]
+
+
+def test_a_proxy_of_unknown_country_is_left_out_once_countries_are_set() -> None:
+    assert pick_proxies([Candidate(1, users=0)], 1, countries=US) == [None]
+    assert pick_proxies([Candidate(1, users=0, country_code="us")], 1, countries=US) == [1]
+
+
+def test_no_countries_picks_as_before() -> None:
+    candidates = [
+        Candidate(1, users=0, country_code="UA"),
+        Candidate(2, users=1, country_code="US"),
+    ]
+
+    assert pick_proxies(candidates, 2, cap=2, countries=frozenset()) == [1, 1]
+    assert pick_proxies(candidates, 2, cap=2) == [1, 1]
+
+
+def test_vietnamese_proxies_stay_out_even_when_allowed() -> None:
+    assert pick_proxies(
+        [Candidate(1, users=0, country_code="VN")], 1, countries=frozenset({"VN"})
+    ) == [None]
