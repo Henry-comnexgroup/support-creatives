@@ -1,6 +1,7 @@
 # Spec: sửa đổi D38 — nhập Gmail kèm mã và cookie Muse, đăng nhập Muse bằng cookie trước
 
-Trạng thái: **bản nháp, chờ duyệt** (2026-12-26). Nhánh `vu-diep/import-và-sử-dụng-cookie-mặc-định-của-gmail`, cắt từ
+Trạng thái: **bản nháp lần 2, chờ duyệt** (2026-12-26). Lần 2 thêm phần người dùng sửa: bảng danh sách bỏ cột "Email khôi
+phục" và "2FA", thêm cột "Cookie" có nút sao chép. Nhánh `vu-diep/import-và-sử-dụng-cookie-mặc-định-của-gmail`, cắt từ
 `origin/main` `ae12d32`.
 
 Số D38 vì D36 là ảnh Muse, D37 là checkpoint Muse (nhánh `vu-diep/muse-checkpoint`). Module chạm tới: `gmail-accounts`
@@ -20,6 +21,13 @@ Người dùng trả lời 4 câu hỏi cùng ngày:
    đọc như trước.
 4. Cột 3 ("mã không xác định"): **lưu nguyên văn, mã hóa như mật khẩu, chưa dùng.** Người có quyền xem bí mật xem được. Khi biết
    mã này là gì thì dùng sau.
+
+Người dùng sửa spec cùng ngày, sau khi đọc bản nháp đầu:
+
+> Bỏ Email khôi phục, 2FA. Thêm vào 1 cột là cookie và hiện 1 vài ký tự và có nút copy là được.
+
+Nghĩa là ở bảng danh sách Gmail: bỏ hai cột "Email khôi phục" và "2FA", thêm cột "Cookie" hiện vài ký tự đầu kèm nút sao chép
+(mục 4).
 
 ## Hiện trạng (đối chiếu code `origin/main` `ae12d32`)
 
@@ -56,8 +64,10 @@ Người dùng: người có quyền `gmail.manage` (nhập, sửa). Xem mã c�
 
 ### 2. Đọc cookie
 
-Cookie được đọc lúc nhập (báo lỗi sớm), rồi lưu dưới dạng danh sách cookie của Playwright (`name`, `value`, `domain`, `path`,
-`expires`, `httpOnly`, `secure`, `sameSite`), mã hóa bằng `SC_ENCRYPTION_KEY`. Nhận hai dạng (chờ dòng mẫu, câu hỏi mở 1):
+Cookie được **lưu nguyên văn như lúc dán** (bỏ khoảng trắng hai đầu), mã hóa bằng `SC_ENCRYPTION_KEY`. Nhờ vậy nút sao chép ở
+bảng danh sách (mục 4) trả lại đúng chữ đã dán. Cookie được đọc thử ngay lúc nhập để báo lỗi sớm. Lúc đăng nhập Muse, cookie được
+đọc lại thành danh sách cookie của Playwright (`name`, `value`, `domain`, `path`, `expires`, `httpOnly`, `secure`, `sameSite`).
+Nhận hai dạng (chờ dòng mẫu, câu hỏi mở 1):
 
 - **JSON**: một mảng cookie có `name`, `value`, `domain`. Đọc được cả dạng của Playwright và của tiện ích Cookie-Editor hay
   EditThisCookie (`expirationDate`, `hostOnly`; `sameSite` là `no_restriction`, `lax`, `strict` hoặc `unspecified`).
@@ -72,7 +82,7 @@ Bảng `gmail_accounts` thêm 4 cột (migration `0016_gmail_cookie`):
 | Cột | Ghi chú |
 |---|---|
 | `extra_code_encrypted` | Mã cột 3, mã hóa; trống là không có |
-| `cookies_encrypted` | Danh sách cookie (JSON) đã mã hóa; trống là không có |
+| `cookies_encrypted` | Cookie nguyên văn như lúc dán, mã hóa; trống là không có |
 | `cookie_state` | `""` (không có cookie), `untried` (chưa thử), `used` (đã đăng nhập Muse được), `dead` (đã thử, không vào được) |
 | `cookie_tried_at` | Lúc thử, giờ UTC; trống khi chưa thử |
 
@@ -93,9 +103,20 @@ hay cookie thì vẫn là "Trùng, bỏ qua" như hôm nay. Email lặp lại tr
   - "Cookie Muse": ô văn bản, không bao giờ điền sẵn, để trống là giữ cookie đang lưu, có ô "Bỏ cookie đang lưu". Chữ dưới ô cho
     biết số cookie và tình trạng, ví dụ "Đã lưu 12 cookie · Chưa thử", "Đã lưu 12 cookie · Đã đăng nhập Muse được lúc 26/12
     14:30" hay "Đã lưu 12 cookie · Không vào được Muse lúc 26/12 14:30".
-- **Panel "Đăng nhập"** (quyền `gmail.reveal`): thêm dòng "Mã kèm theo" có nút sao chép, nếu Gmail có mã. Cookie chỉ hiện số
-  lượng và tình trạng, **không bao giờ hiện giá trị** (biên "Hỏi trước" của `muse-login`).
-- Danh sách Gmail không thêm cột hay bộ lọc.
+- **Panel "Đăng nhập"** (quyền `gmail.reveal`): thêm dòng "Mã kèm theo" có nút sao chép, nếu Gmail có mã. Cookie không thêm vào
+  panel này; sao chép cookie ở bảng danh sách.
+- **Bảng danh sách Gmail** (người dùng sửa spec ngày 2026-12-26):
+  - **bỏ hai cột "Email khôi phục" và "2FA".** Chỉ bỏ cột ở bảng. Dữ liệu, ô nhập ở panel Thêm/Sửa, các dòng ở panel Đăng nhập, bộ
+    lọc "2FA" và ô tìm kiếm (vẫn tìm theo email khôi phục) giữ nguyên;
+  - **thêm cột "Cookie"** ở chỗ hai cột vừa bỏ, ngay sau "Trạng thái":
+    - người có quyền `gmail.reveal` thấy **16 ký tự đầu** của cookie rồi dấu "…" (chữ đơn cách), cạnh đó là **nút sao chép**.
+      Nút chép **nguyên văn cookie đã dán**, rồi báo "Đã sao chép." như các nút sao chép hiện có;
+    - người không có `gmail.reveal` (chỉ `gmail.view`) thấy "Có" nếu Gmail có cookie. Họ không thấy ký tự nào và không có nút
+      sao chép, giống cách mật khẩu cần quyền xem bí mật;
+    - Gmail không có cookie: "—".
+  - Nút sao chép dùng cơ chế `data-copy` đang có: cookie đầy đủ nằm trong một phần tử ẩn của dòng, và chỉ được đưa vào HTML cho
+    người có `gmail.reveal`. Không lấy cookie bằng một request riêng lúc bấm, vì app hay được mở qua http theo IP: lúc đó trình
+    duyệt chỉ cho chép trong đúng cú bấm, không cho chép sau một request.
 
 ### 5. Đăng nhập Muse: cookie trước, mật khẩu sau
 
@@ -103,7 +124,7 @@ hay cookie thì vẫn là "Trùng, bỏ qua" như hôm nay. Email lặp lại tr
 `app.tools.muse login`), `run_after_open` (người dùng bấm Mở profile) và bước `login` của chuỗi chữa lỗi (`SPEC-muse-recovery.md`).
 
 1. Lúc đọc database (trước khi chạm trình duyệt), `muse-login` lấy **cookie đi kèm** của Gmail nếu `cookie_state` là `untried`,
-   và chỉ giữ cookie của `muse.ai`, `meta.com`, `facebook.com` (cùng luật `cookies.keep`). Không còn cookie nào sau khi lọc thì
+   đọc thành danh sách cookie Playwright (mục 2), và chỉ giữ cookie của `muse.ai`, `meta.com`, `facebook.com` (cùng luật `cookies.keep`). Không còn cookie nào sau khi lọc thì
    coi như đã thử và không vào được (`dead`), không nạp gì.
 2. Trong action đăng nhập, **trước khi vào muse.ai**: `context.add_cookies(cookie đi kèm)`.
 3. Vào muse.ai, hỏi `/api/session` như hôm nay.
@@ -123,7 +144,8 @@ hay cookie thì vẫn là "Trùng, bỏ qua" như hôm nay. Email lặp lại tr
 ### Ngoài phạm vi
 
 - Dùng mã cột 3 vào việc gì (2FA, khôi phục…).
-- Hiện, sao chép hay tải giá trị cookie trên giao diện.
+- Hiện cookie đầy đủ trên giao diện, hay tải cookie về thành tệp (bảng chỉ hiện 16 ký tự đầu và có nút sao chép, mục 4).
+- Bỏ hay đổi bộ lọc "2FA" và ô tìm kiếm của trang Gmail.
 - Đưa cookie đi kèm thẳng cho tool-muse hay Chrome. Cookie luôn đi qua trình duyệt của profile, rồi xuất ra như hôm nay.
 - Kiểm cookie sống hay chết ngay lúc nhập (lúc nhập không mở trình duyệt, không gọi mạng).
 - Cookie Google (Gmail).
@@ -138,8 +160,10 @@ hay cookie thì vẫn là "Trùng, bỏ qua" như hôm nay. Email lặp lại tr
 ```python
 from app.modules.gmail_accounts.service import record_cookie_try, untried_cookies
 
-seed = untried_cookies(cipher, account)   # list[dict]; [] khi không có cookie hoặc đã thử
-record_cookie_try(db, gmail_id, worked)    # worked: bool → cookie_state "used" / "dead", cookie_tried_at = bây giờ
+# list[dict] đọc từ chữ đã dán; [] khi không có cookie hoặc đã thử
+seed = untried_cookies(cipher, account)
+# worked: bool → cookie_state "used" / "dead", cookie_tried_at = bây giờ
+record_cookie_try(db, gmail_id, worked)
 ```
 
 `muse_login.actions.LoginPlan` có thêm `seed: tuple[Cookie, ...]` (`repr=False`). `actions.login` trả `LoginResult(cookies,
@@ -168,22 +192,25 @@ Image test Linux (Camoucat thật) chỉ build khi ổ D còn đủ chỗ (xem g
 app/modules/gmail_accounts/
   parsing.py               → luật dòng 4 cột; ParsedAccount thêm code, cookies
   cookie_text.py           → MỚI, logic thuần: chữ dán vào → danh sách cookie Playwright (JSON hoặc chuỗi tên=giá trị)
-  models.py                → 4 cột mới, has_extra_code, cookie_state_label
-  service.py               → import (thêm mới + cập nhật), GmailForm (mã, cookie, bỏ mã, bỏ cookie), reveal (mã),
+  models.py                → 4 cột mới, has_extra_code, has_cookie, cookie_state_label
+  service.py               → import (thêm mới + cập nhật), GmailForm (mã, cookie, bỏ mã, bỏ cookie), reveal (mã, cookie),
                              untried_cookies, record_cookie_try; ImportResult thêm updated, added_with_cookie
-  routes.py                → trường mới của form, số liệu kết quả nhập
+  routes.py                → trường mới của form, số liệu kết quả nhập; bảng danh sách giải mã cookie của các dòng trên trang
+                             chỉ khi người xem có gmail.reveal
   templates/gmail/_panel.html, _login.html, _import_panel.html, _import_result.html
+  templates/gmail/_table.html, _row.html → bỏ cột "Email khôi phục" và "2FA", thêm cột "Cookie" có nút sao chép
 app/modules/muse_login/
   actions.py               → LoginPlan.seed, nạp và gỡ cookie đi kèm, LoginResult
   service.py               → _login_plan đọc cookie đi kèm; ghi kết quả thử ở ensure_cookies, run_after_open, bước login chữa lỗi
 migrations/versions/0016_gmail_cookie.py
 tests/unit/gmail_accounts/test_parsing.py, test_cookie_text.py (mới)
-tests/integration/gmail_accounts/test_import.py, test_edit.py, test_reveal.py, test_models.py
+tests/integration/gmail_accounts/test_import.py, test_edit.py, test_reveal.py, test_models.py, test_list.py
+tests/browser/                → nút sao chép ở cột Cookie chép đúng nguyên văn
 tests/unit/muse_login/test_actions_login.py
 tests/integration/muse_login/test_ensure_cookies.py, test_after_open.py, test_recover.py
 tests/support/muse_browser.py → FakeContext của trang muse.ai giả nhận add_cookies và clear_cookies có bộ lọc
 tests/linux/test_muse_login.py → add_cookies rồi clear_cookies(name=, domain=, path=) trên Camoucat thật
-e2e/test_gmail.py           → dán một dòng 4 cột giả, xem kết quả và tình trạng cookie ở panel Sửa
+e2e/test_gmail.py           → dán một dòng 4 cột giả, xem kết quả, cột Cookie và tình trạng cookie ở panel Sửa
 SPEC-gmail-accounts.md, SPEC-muse-login.md, CAPABILITY-MAP.md (thêm D38), README.md
 ```
 
@@ -234,12 +261,17 @@ async def login(plan: LoginPlan, context: Any) -> LoginResult:
   - nhập: Gmail mới có mã và cookie (cột trong database khác chữ gốc, giải mã ra đúng); Gmail đã có thì được cập nhật, mật khẩu
     giữ nguyên, đếm "Cập nhật"; Gmail đã có nhưng dòng không có mã hay cookie thì "Trùng"; D34 vẫn tạo profile và proxy cho Gmail
     mới; dòng có cookie hỏng không lưu gì.
-  - panel Sửa: dán cookie mới thì tình trạng về "Chưa thử"; "Bỏ cookie" thì hết cookie; để trống thì giữ nguyên; HTML không bao
-    giờ chứa giá trị cookie hay mã.
+  - panel Sửa: dán cookie mới thì tình trạng về "Chưa thử"; "Bỏ cookie" thì hết cookie; để trống thì giữ nguyên; HTML của panel
+    không bao giờ chứa giá trị cookie hay mã.
+  - bảng danh sách: không còn tiêu đề "Email khôi phục" và "2FA"; có cột "Cookie". Người có `gmail.reveal` thấy 16 ký tự đầu,
+    nút sao chép và phần tử ẩn chứa cookie nguyên văn. Người chỉ có `gmail.view` thấy "Có" và HTML không chứa ký tự nào của
+    cookie. Gmail không có cookie thì "—". Bộ lọc "2FA" vẫn lọc đúng.
   - panel Đăng nhập: hiện mã với quyền `gmail.reveal`; không có quyền thì 403 như hôm nay.
   - `ensure_cookies`, `run_after_open`, chuỗi chữa lỗi: cookie đi kèm được dùng khi `untried`; ghi `used` hoặc `dead`; đã thử thì
     lần sau không nạp; không còn cookie nào của 3 miền thì ghi `dead` và không nạp.
   - log (`caplog`) không có email, mật khẩu, mã hay giá trị cookie.
+- **Browser** (Playwright trên máy dev, như `tests/browser/test_gmail_import.py`): bấm nút sao chép ở cột Cookie, thấy báo "Đã sao
+  chép." và clipboard chứa đúng cookie nguyên văn.
 - **Migration**: lên và xuống trên SQLite như các migration trước.
 - **Linux** (container tạm, Camoucat thật): `add_cookies` với cookie `.facebook.com` và `__Host-` của server tạm, rồi
   `clear_cookies(name=, domain=, path=)` chỉ gỡ đúng các cookie đó.
@@ -253,13 +285,14 @@ async def login(plan: LoginPlan, context: Any) -> LoginResult:
 
 - **Luôn làm:**
   - mã hóa mã và cookie trước khi lưu
-  - không ghi mật khẩu, mã hay cookie ra log, thông báo lỗi hay HTML
+  - không ghi mật khẩu, mã hay cookie ra log hay thông báo lỗi
+  - chỉ đưa cookie (16 ký tự đầu và bản đầy đủ cho nút sao chép) vào HTML cho người có `gmail.reveal`
   - đọc database và cookie đi kèm trước khi chạm trình duyệt
   - giữ đúng cách đọc dòng 2 cột hiện nay
   - chạy gate trước mỗi commit
 - **Hỏi trước:**
   - mỗi lần đăng nhập Meta thật trên bench (soát bằng tay)
-  - hiện, sao chép hay tải giá trị cookie trên giao diện
+  - hiện cookie đầy đủ trên màn hình, hay tải cookie về thành tệp
   - dùng mã cột 3 vào việc gì
   - thêm bước bấm mới vào đường đăng nhập (ví dụ "Tiếp tục với Facebook")
 - **Không bao giờ:**
@@ -279,9 +312,11 @@ async def login(plan: LoginPlan, context: Any) -> LoginResult:
    khẩu cũng sai.
 7. Cookie đi kèm đã `used` hoặc `dead`: các lần đăng nhập sau không nạp lại.
 8. Panel Sửa: dán cookie mới thì về "Chưa thử"; "Bỏ cookie đang lưu" thì không còn cookie.
-9. Mã hiện ở panel Đăng nhập cho người có `gmail.reveal`. Giá trị cookie không xuất hiện ở HTML, log hay thông báo lỗi nào.
-10. Gate xanh, coverage ≥ 80%; e2e trên bench xanh.
-11. Trên bench, với dòng thật người dùng chọn: Muse vào được mà không gõ mật khẩu, hoặc rơi về mật khẩu và panel Sửa ghi "Không vào
+9. Mã hiện ở panel Đăng nhập cho người có `gmail.reveal`. Giá trị cookie không xuất hiện ở log hay thông báo lỗi nào.
+10. Bảng danh sách Gmail không còn cột "Email khôi phục" và "2FA". Cột "Cookie" hiện 16 ký tự đầu và nút sao chép cho người có
+    `gmail.reveal`; bấm nút thì clipboard có đúng cookie đã dán. Người chỉ có `gmail.view` thấy "Có", không thấy ký tự nào.
+11. Gate xanh, coverage ≥ 80%; e2e trên bench xanh.
+12. Trên bench, với dòng thật người dùng chọn: Muse vào được mà không gõ mật khẩu, hoặc rơi về mật khẩu và panel Sửa ghi "Không vào
     được Muse".
 
 ## Rủi ro
@@ -297,6 +332,10 @@ async def login(plan: LoginPlan, context: Any) -> LoginResult:
   - D35 Sửa đổi 1 (`vu-diep/import-munty-email`, chưa lên origin) sửa panel nhập, `routes.py` và `import_accounts`.
 
   Gặp xung đột thì dừng và hỏi (quy tắc một bench).
+- **Trùng việc trong cùng worktree.** Lúc 11:21 ngày 2026-12-26, một phiên khác viết `SPEC-amend-login-cookie-first.md` (chờ
+  duyệt) và đang sửa `muse_login/actions.py`, `service.py` cùng test trong **chính worktree này**, chưa commit. Spec đó cũng sửa
+  `actions.login`: thử lại cookie Muse đã lưu (`muse_accounts.cookies`) trước khi gõ mật khẩu. Mục 5 ở đây sửa đúng hàm đó, nhưng
+  với cookie đi kèm lúc nhập. Câu hỏi mở 6.
 
 ## Open Questions
 
@@ -311,3 +350,7 @@ async def login(plan: LoginPlan, context: Any) -> LoginResult:
    Cookie Facebook chết có thể làm muse.ai hiện một bước khác, và các mã XPath đăng nhập sẽ không khớp.
 5. **Soát thật trên bench.** Cần một dòng thật (cookie còn sống) và một profile có proxy; đây là một lần đăng nhập Meta thật.
    **Đề xuất:** tới bước bench, bạn chọn Gmail và mình hỏi trước khi chạy.
+6. **Hai spec cùng sửa `actions.login`** (xem Rủi ro). **Đề xuất:** phiên "login-cookie-first" làm xong và commit phần của nó
+   trước. D38 xây lên trên: cookie đi kèm được thử ngay sau cookie Muse đã lưu, cùng một bước, rồi mới tới mật khẩu. Thứ tự sẽ là
+   phiên đang có → cookie đã lưu → cookie đi kèm (nếu chưa thử) → mật khẩu. Trong lúc chờ, D38 làm phần nhập và màn hình Gmail
+   (mục 1–4), không chạm `muse_login`.
