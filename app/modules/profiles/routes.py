@@ -121,7 +121,6 @@ def _panel(
         form=form,
         profile=profile,
         errors=errors or {},
-        os_options=OS_OPTIONS[1:],
         chosen_proxy=proxy,
         chosen_proxy_text=proxy_text(proxy) if proxy else "",
         chosen_gmails=[accounts[i] for i in dict.fromkeys(form.gmail_ids) if i in accounts],
@@ -146,12 +145,11 @@ def create(
     db: DbSession,
     user: CanManage,
     name: FormStr = "",
-    os: FormStr = "windows",
     proxy_id: FormStr = "",
     gmail_ids: IdList = None,
     notes: FormStr = "",
 ) -> Response:
-    form = ProfileForm(name, os, _proxy_id(proxy_id), gmail_ids or [], notes)
+    form = ProfileForm(name, _proxy_id(proxy_id), gmail_ids or [], notes)
     try:
         profile = service.create_profile(
             db, request.app.state.settings, user, form, _generator(request)
@@ -164,7 +162,6 @@ def create(
 def _form_of(profile: Profile) -> ProfileForm:
     return ProfileForm(
         profile.name,
-        profile.os,
         profile.proxy_id,
         service.profile_gmail_ids(profile),
         profile.notes,
@@ -189,8 +186,8 @@ def update(
     notes: FormStr = "",
 ) -> Response:
     profile = _get(db, profile_id)
-    # the system is never read from the request: only "Tạo lại fingerprint" changes it
-    form = ProfileForm(name, profile.os, _proxy_id(proxy_id), gmail_ids or [], notes)
+    # the system is never changed here: only "Tạo lại fingerprint" does, and it is always Linux
+    form = ProfileForm(name, _proxy_id(proxy_id), gmail_ids or [], notes)
     try:
         changed = service.update_profile(db, profile, form)
     except ProfileFormError as error:
@@ -247,21 +244,16 @@ def _fingerprint_box(
         status_code=status_code,
         profile=profile,
         fp=fingerprint.summarize(fingerprint.unpack(profile.fingerprint)),
-        os_options=OS_OPTIONS[1:],
         regen_error=error,
     )
 
 
 @router.post("/{profile_id:int}/regenerate", response_class=HTMLResponse)
-def regenerate(
-    request: Request, db: DbSession, _user: CanManage, profile_id: int, os: FormStr = ""
-) -> Response:
+def regenerate(request: Request, db: DbSession, _user: CanManage, profile_id: int) -> Response:
     """Swap only the fingerprint block, so what was typed in the rest of the panel stays."""
     profile = _get(db, profile_id)
     try:
-        service.regenerate_fingerprint(db, profile, os, _generator(request))
-    except ProfileFormError as error:
-        return _fingerprint_box(request, profile, error=error.errors["os"], status_code=422)
+        service.regenerate_fingerprint(db, profile, _generator(request))
     except ProfileActionError as error:
         return _refused(error.message)
     return hx_toast(

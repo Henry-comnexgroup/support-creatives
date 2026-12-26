@@ -63,15 +63,15 @@ def toast_of(response: Any) -> dict[str, Any]:
 # ---------- regenerate ----------
 
 
-def test_the_edit_panel_offers_regenerate_with_a_choice_of_system(
+def test_the_edit_panel_offers_regenerate_without_a_choice_of_system(
     app: FastAPI, admin: User, generator: FakeGenerator, client: TestClient
 ) -> None:
-    profile_id = make_profile(app, admin, generator, os="windows")
+    profile_id = make_profile(app, admin, generator)
 
     html = client.get(f"/profiles/{profile_id}/edit", headers=HX).text
 
     assert f'hx-post="/profiles/{profile_id}/regenerate"' in html
-    assert 'id="regen-os"' in html and 'value="macos"' in html
+    assert 'name="os"' not in html and "Linux" in html
     assert 'id="fp-box"' in html
     assert "cookie" in html.lower()  # the confirmation says what is kept and what changes
     assert "Fingerprint được sinh một lần" not in html  # D26: no line under the block's title
@@ -81,17 +81,17 @@ def test_regenerate_gives_a_new_fingerprint_and_keeps_the_folder_and_the_rest(
     app: FastAPI, admin: User, generator: FakeGenerator, client: TestClient
 ) -> None:
     proxy = add_proxy_row(app)
-    profile_id = make_profile(app, admin, generator, os="windows", proxy_id=proxy)
+    profile_id = make_profile(app, admin, generator, proxy_id=proxy)
     (folder(app, profile_id) / "cookies.sqlite").write_text("login")
     before = rows(app)[0]
 
-    response = client.post(f"/profiles/{profile_id}/regenerate", data={"os": "macos"}, headers=HX)
+    response = client.post(f"/profiles/{profile_id}/regenerate", headers=HX)
 
     after = rows(app)[0]
     assert response.status_code == 200
-    assert 'id="fp-box"' in response.text and "(fake macos #2)" in response.text
+    assert 'id="fp-box"' in response.text and "(fake linux #2)" in response.text
     assert events(response)["profilesChanged"] is True
-    assert after.os == "macos" and after.user_agent != before.user_agent
+    assert after.os == "linux" and after.user_agent != before.user_agent
     assert after.fingerprint != before.fingerprint
     assert (after.data_key, after.proxy_id, after.name) == (
         before.data_key,
@@ -106,17 +106,15 @@ def add_proxy_row(app: FastAPI) -> int:
         return add_proxy(db, "10.9.9.9").id
 
 
-def test_regenerate_with_an_unknown_system_is_refused(
+def test_regenerate_ignores_a_system_the_client_sends(
     app: FastAPI, admin: User, generator: FakeGenerator, client: TestClient
 ) -> None:
     profile_id = make_profile(app, admin, generator, os="windows")
-    before = rows(app)[0].fingerprint
 
-    response = client.post(f"/profiles/{profile_id}/regenerate", data={"os": "beos"}, headers=HX)
+    response = client.post(f"/profiles/{profile_id}/regenerate", data={"os": "windows"}, headers=HX)
 
-    assert response.status_code == 422
-    assert "Chọn hệ điều hành" in response.text
-    assert rows(app)[0].fingerprint == before and generator.calls == ["windows"]
+    assert response.status_code == 200
+    assert rows(app)[0].os == "linux" and generator.calls == ["linux", "linux"]
 
 
 def test_regenerate_is_refused_while_the_browser_is_open(
@@ -130,7 +128,7 @@ def test_regenerate_is_refused_while_the_browser_is_open(
     busy(profile_id)
     before = rows(app)[0].fingerprint
 
-    response = client.post(f"/profiles/{profile_id}/regenerate", data={"os": "linux"}, headers=HX)
+    response = client.post(f"/profiles/{profile_id}/regenerate", headers=HX)
 
     assert response.status_code == 409
     assert toast_of(response) == {"message": "Đang mở trình duyệt", "tone": "error"}
@@ -138,9 +136,7 @@ def test_regenerate_is_refused_while_the_browser_is_open(
 
 
 def test_regenerate_of_a_missing_profile_is_404(client: TestClient) -> None:
-    assert (
-        client.post("/profiles/999/regenerate", data={"os": "linux"}, headers=HX).status_code == 404
-    )
+    assert client.post("/profiles/999/regenerate", headers=HX).status_code == 404
 
 
 # ---------- clone ----------
@@ -166,7 +162,7 @@ def test_clone_makes_a_copy_and_opens_its_edit_panel(
     with app.state.sessionmaker() as db:
         gmail_id = add_gmail(db).id
     profile_id = make_profile(
-        app, admin, generator, name="Máy gốc", os="linux", proxy_id=proxy, notes="ghi chú"
+        app, admin, generator, name="Máy gốc", proxy_id=proxy, notes="ghi chú"
     )
     with app.state.sessionmaker() as db:
         profile = service.get_profile(db, profile_id)
@@ -174,7 +170,7 @@ def test_clone_makes_a_copy_and_opens_its_edit_panel(
         service.update_profile(
             db,
             profile,
-            service.ProfileForm("Máy gốc", "linux", proxy, [gmail_id], "ghi chú"),
+            service.ProfileForm("Máy gốc", proxy, [gmail_id], "ghi chú"),
         )
 
     response = client.post(f"/profiles/{profile_id}/clone", headers=HX)
@@ -473,7 +469,7 @@ def test_only_profiles_manage_may_regenerate_clone_or_delete(
     reader = client_with("profiles.view")
 
     for response in (
-        reader.post(f"/profiles/{profile_id}/regenerate", data={"os": "linux"}, headers=HX),
+        reader.post(f"/profiles/{profile_id}/regenerate", headers=HX),
         reader.post(f"/profiles/{profile_id}/clone", headers=HX),
         reader.post(f"/profiles/{profile_id}/delete", headers=HX),
         reader.post("/profiles/bulk-delete", data={"ids": [profile_id]}, headers=HX),

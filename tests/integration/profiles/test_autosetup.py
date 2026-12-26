@@ -113,11 +113,11 @@ def test_profiles_are_made_for_the_accounts_without_one(
         profile = db.get(Profile, made.profile_id)
         assert profile is not None
         assert profile.name == made.email
-        assert profile.os == "windows"
+        assert profile.os == "linux"
         assert profile.notes == autosetup.AUTO_NOTE
         assert [link.gmail_account_id for link in profile.gmail_links] == [made.gmail_id]
         assert storage.data_dir(app.state.settings.data_dir, profile.data_key).is_dir()
-    assert generator.calls == ["windows", "windows"]
+    assert generator.calls == ["linux", "linux"]
 
 
 def test_without_a_live_proxy_the_profile_has_none(

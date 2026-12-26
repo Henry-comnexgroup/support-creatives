@@ -41,7 +41,7 @@ Mỗi profile là một "máy" riêng: **fingerprint cố định**, một thư 
 Trang `/profiles` (mục đầu của menu; người có quyền xem profile vào trang chủ thì được chuyển sang đây). Hai quyền
 `profiles.view` và `profiles.manage`; từ D27 nhóm Thành viên không có theo mặc định (admin cấp qua nhóm quyền).
 
-- **Thêm profile:** tên (duy nhất, không phân biệt hoa thường), hệ điều hành (Windows, macOS, Linux), proxy, Gmail, ghi chú.
+- **Thêm profile:** tên (duy nhất, không phân biệt hoa thường), hệ điều hành luôn là Linux (ứng dụng chạy trên Linux), proxy, Gmail, ghi chú.
   - Ô chọn proxy tìm theo tên, host, IP ra hoặc quốc gia (tối đa 20 kết quả); có "Không dùng proxy". Chọn proxy đang lỗi thì
     được, kèm cảnh báo. Một proxy dùng chung được cho nhiều profile; xóa proxy đang được profile dùng thì bị chặn.
   - Ô chọn Gmail chỉ hiện tài khoản chưa thuộc profile nào; mỗi Gmail chỉ ở một profile.
@@ -136,7 +136,7 @@ Kho tài khoản Gmail, chỉ để lưu trữ: app không tự đăng nhập ha
 - Mật khẩu, khóa 2FA và mã dự phòng được mã hóa khi lưu bằng `SC_ENCRYPTION_KEY`. Mất khóa này thì không giải mã lại được,
   nên sao lưu cùng `.env`.
 - **Thêm Gmail là xong (D34)**, cho người có thêm `profiles.manage`: chỉ gõ email + mật khẩu rồi "Thêm tài khoản" là có một
-  profile riêng (tên = email, Windows, chỉ giữ Gmail đó) gắn proxy "Sống" đang ít Gmail dùng nhất (D35), dùng được ngay trong
+  profile riêng (tên = email, Linux, chỉ giữ Gmail đó) gắn proxy "Sống" đang ít Gmail dùng nhất (D35), dùng được ngay trong
   chat. Phần "Profile và proxy" của form cho chọn: tự chọn (mặc định, kiểm sống 3 proxy đầu, bỏ proxy Việt Nam), chọn trong
   kho, dán proxy mới (cần `proxies.manage`, proxy mới vào kho), hoặc không gắn. Các ô khác nằm trong "Thông tin khác".
   - Không có proxy sống thì profile chưa có proxy, thông báo nói cách sửa; bấm "Gắn proxy" ở cột Profile khi đã có proxy sống.

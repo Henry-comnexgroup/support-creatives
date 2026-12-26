@@ -10,17 +10,12 @@
     <dt>Sinh lúc</dt><dd>{{ profile.fingerprint_created_at | dt }}</dd>
   </dl>
   <div class="fp-regen{% if regen_error %} invalid{% endif %}">
-    <label for="regen-os">Hệ điều hành mới</label>
-    <select id="regen-os" name="os">
-      {% for value, label in os_options %}<option value="{{ value }}"{% if value == profile.os %} selected{% endif %}>{{ label }}</option>{% endfor %}
-    </select>
     {{ button("Tạo lại fingerprint", icon_name="refresh-cw", attrs={
       "id": "regenerate",
       "hx-post": "/profiles/%d/regenerate" % profile.id,
-      "hx-include": "#regen-os",
       "hx-target": "#fp-box",
       "hx-swap": "outerHTML",
-      "hx-confirm": "Tạo lại fingerprint cho " ~ profile.name ~ "? Profile sẽ có user agent, màn hình và GPU mới, nên các trang web sẽ thấy một máy khác. Thư mục dữ liệu được giữ nguyên (cookie, đăng nhập), nhưng một số trang có thể đòi đăng nhập lại. Không hoàn tác được.",
+      "hx-confirm": "Tạo lại fingerprint cho " ~ profile.name ~ "? Profile sẽ có fingerprint Linux mới (user agent, màn hình và GPU), nên các trang web sẽ thấy một máy khác. Thư mục dữ liệu được giữ nguyên (cookie, đăng nhập), nhưng một số trang có thể đòi đăng nhập lại. Không hoàn tác được.",
       "data-confirm-ok": "Tạo lại"}) }}
   </div>
   {% if regen_error %}<p class="err">{{ regen_error }}</p>{% endif %}
