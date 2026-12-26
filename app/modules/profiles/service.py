@@ -102,6 +102,7 @@ def register_usage_counters() -> None:
     if _counters_registered:
         return
     proxy_service.register_usage_counter(proxy_users)
+    proxy_service.register_gmail_counter(gmail_by_proxy)
     gmail_service.register_usage_counter(gmail_users)
     _counters_registered = True
 

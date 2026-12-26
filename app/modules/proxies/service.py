@@ -28,6 +28,8 @@ from app.text import search_key
 
 UsageCounter = Callable[[Session, int], int]
 _usage_counters: list[UsageCounter] = []
+GmailCounter = Callable[[Session, "Iterable[int] | None"], dict[int, int]]
+_gmail_counters: list[GmailCounter] = []
 
 
 class ProxyFormError(Exception):
@@ -77,6 +79,51 @@ def register_usage_counter(counter: UsageCounter) -> Callable[[], None]:
 
 def usage_count(db: Session, proxy_id: int) -> int:
     return sum(counter(db, proxy_id) for counter in _usage_counters)
+
+
+def register_gmail_counter(counter: GmailCounter) -> Callable[[], None]:
+    """profiles registers how many Gmail accounts reach each proxy (antidetect-audit F2)."""
+    _gmail_counters.append(counter)
+    return lambda: _gmail_counters.remove(counter)
+
+
+def gmail_counts(db: Session, proxy_ids: Iterable[int] | None = None) -> dict[int, int]:
+    """Proxy id -> Gmail accounts reaching it; proxies none reaches are left out."""
+    ids = None if proxy_ids is None else list(proxy_ids)
+    counts: dict[int, int] = {}
+    for counter in _gmail_counters:
+        for proxy_id, count in counter(db, ids).items():
+            counts[proxy_id] = counts.get(proxy_id, 0) + count
+    return counts
+
+
+@dataclass(frozen=True, slots=True)
+class GmailNote:
+    """What the proxy page says about the Gmail on a proxy (antidetect-audit F2)."""
+
+    gmail: int
+    over: bool  # more than SC_MAX_GMAIL_PER_PROXY
+    neighbours: list[str]  # other proxies of its exit IP's /24 that carry Gmail
+
+
+def gmail_notes(db: Session, proxies: Iterable[Proxy], cap: int) -> dict[int, GmailNote]:
+    """A note for each proxy shown: its Gmail, over the cap or not, and its /24 neighbours."""
+    counts = gmail_counts(db)
+    by_subnet: dict[str, list[Proxy]] = {}
+    for holder in get_proxies(db, list(counts)).values():
+        if subnet := subnet_of(holder.exit_ip):
+            by_subnet.setdefault(subnet, []).append(holder)
+    notes: dict[int, GmailNote] = {}
+    for proxy in proxies:
+        gmail = counts.get(proxy.id, 0)
+        subnet = subnet_of(proxy.exit_ip)
+        neighbours = [
+            other.label
+            for other in sorted(by_subnet.get(subnet, []) if subnet else [], key=lambda o: o.id)
+            if other.id != proxy.id
+        ]
+        notes[proxy.id] = GmailNote(gmail, gmail > cap, neighbours)
+    return notes
 
 
 def subnet_of(ip: str | None) -> str | None:

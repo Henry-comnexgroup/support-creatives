@@ -6,6 +6,9 @@
   <td>{{ p.username or "—" }}</td>
   <td><span{% if p.status == "error" and p.last_error %} title="{{ p.last_error }}"{% endif %}>{{ pill(*status_map[p.status]) }}</span></td>
   <td>{% if p.exit_ip %}{{ p.exit_ip }}{% if p.country_code %} <span class="chip">{{ p.country_code }}</span>{% endif %}{% else %}<span class="dash">—</span>{% endif %}</td>
+  {#- antidetect-audit T11: Gmail on this proxy, over SC_MAX_GMAIL_PER_PROXY, its /24 neighbours -#}
+  {% set note = (notes or {}).get(p.id) if notes is defined else none %}
+  <td>{% if note %}{{ note.gmail }}{% if note.over %} <span title="Proxy này gánh nhiều Gmail hơn giới hạn. Gmail đã có giữ nguyên; Gmail mới không được gán thêm.">{{ pill("Vượt giới hạn", "red") }}</span>{% endif %}{% if note.neighbours %}<small class="sub"><span title="IP ra cùng dải /24 với proxy đang có Gmail: {{ note.neighbours | join(', ') }}">{{ pill("Trùng dải với " ~ note.neighbours[0] ~ (" +%d" % (note.neighbours | length - 1) if note.neighbours | length > 1 else ""), "amber") }}</span></small>{% endif %}{% else %}<span class="dash">—</span>{% endif %}</td>
   <td class="num">{{ "%d ms" % p.latency_ms if p.latency_ms is not none else "—" }}</td>
   <td>{{ p.last_checked_at | dt if p.last_checked_at else "Chưa kiểm tra" }}</td>
   <td class="act">
