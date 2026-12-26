@@ -92,11 +92,11 @@ uv run --directory tools/tool-muse pytest -q && uv run --directory tools/tool-mu
 
 ### Checkpoint B (sau T5–T7)
 
-- [ ] Gate app và gate tool-muse đầy đủ xanh trên nhánh `vu-diep/d40-survey-fixes`.
+- [x] Gate app và gate tool-muse đầy đủ xanh trên nhánh `vu-diep/d40-survey-fixes` (`9386a2e`): app 2284 passed, 31 skipped, coverage 97,37%; tool-muse 163 passed; ruff sạch.
 
 ## Phần 3: N7 (nhánh `vu-diep/d40-proxy-country`, cắt từ `vu-diep/antidetect-proxy-cap`)
 
-- [ ] **T8: N7, chỉ tự gán proxy của các nước ra được phép** (M)
+- [x] **T8: N7, chỉ tự gán proxy của các nước ra được phép** (M). Commit `132c075` trên `vu-diep/d40-proxy-country` (worktree `d40-proxy-country`); test profiles và config 280 passed.
   - Chấp nhận:
     - với `SC_PROXY_EXIT_COUNTRIES=US`, proxy UA và proxy chưa rõ nước không bao giờ được tự chọn; hết chỗ thì profile "Chưa
       có proxy" kèm ghi chú;
