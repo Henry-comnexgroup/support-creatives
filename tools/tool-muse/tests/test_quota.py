@@ -373,13 +373,34 @@ def _card_engine(states, opened, finished):
 
 @pytest.mark.parametrize("reply", [FALLBACK_24, FALLBACK_23])
 def test_an_unopened_card_is_opened_and_its_video_taken_not_refused(reply):
+    """Bench 2026-12-26 (D41 T8): a click as soon as the card shows is ignored; 8 s later it opens the card in 2 s. So the
+    card is clicked CARD_CLICK_DELAY after it showed, then taken once its <video> has a src."""
+    from tool_muse.engine.muse import CARD_CLICK_DELAY
+
     opened, finished = [], []
-    engine, job = _card_engine([_state(reply, videos=[UNOPENED]), _state(reply, videos=[OPENED])], opened, finished)
+    engine, job = _card_engine([_state(reply, videos=[UNOPENED]), _state(reply, videos=[UNOPENED]), _state(reply, videos=[OPENED])], opened, finished)
     tab = {"page": None, "nav": time.time() - 100}
+    assert engine._visit(tab, job, {}) == "wait"
+    assert opened == []  # just showed: not clicked yet
+    job.card_wait_from -= CARD_CLICK_DELAY
     assert engine._visit(tab, job, {}) == "wait"
     assert opened == [0]
     assert engine._visit(tab, job, {}) == "done"
     assert finished == [[OPENED]] and job.result["file"] == "v.mp4"
+
+
+def test_a_card_still_closed_after_a_click_is_clicked_again():
+    from tool_muse.engine.muse import CARD_CLICK_DELAY, CARD_RECLICK_SEC
+
+    opened, finished = [], []
+    engine, job = _card_engine([_state(FALLBACK_24, videos=[UNOPENED])], opened, finished)
+    tab = {"page": None, "nav": time.time() - 100}
+    job.card_seen_nav, job.card_wait_from = tab["nav"], time.time() - CARD_CLICK_DELAY
+    engine._visit(tab, job, {})
+    assert opened == [0]
+    job.card_clicked_at -= CARD_RECLICK_SEC
+    engine._visit(tab, job, {})
+    assert opened == [0, 0]
 
 
 def test_a_card_that_never_loads_after_opening_is_classified_as_before():
@@ -387,9 +408,10 @@ def test_a_card_that_never_loads_after_opening_is_classified_as_before():
 
     opened, finished = [], []
     engine, job = _card_engine([_state(FALLBACK_23, videos=[UNOPENED])], opened, finished)
-    job.card_opened, job.card_wait_from = True, time.time() - CARD_OPEN_SEC - 1
+    tab = {"page": None, "nav": time.time() - 100}
+    job.card_seen_nav, job.card_wait_from = tab["nav"], time.time() - CARD_OPEN_SEC - 1
     with pytest.raises(Refused):
-        engine._visit({"page": None, "nav": time.time() - 100}, job, {})
+        engine._visit(tab, job, {})
     assert finished == []
 
 
@@ -404,7 +426,10 @@ def test_video_duration_words_without_a_card_wait_then_classify():
         engine._visit({"page": None, "nav": time.time() - 100}, job, {})
 
 
-def test_a_recheck_opens_an_unopened_card_too():
+def test_a_recheck_opens_an_unopened_card_too(monkeypatch):
+    import tool_muse.engine.muse as muse
+
+    monkeypatch.setattr(muse, "CARD_CLICK_DELAY", 0)
     opened = []
     engine = MuseEngine({}, None)
     seq = iter([_state("", videos=[UNOPENED]), _state("", videos=[OPENED])])
