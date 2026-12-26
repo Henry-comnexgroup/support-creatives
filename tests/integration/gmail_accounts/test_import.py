@@ -160,3 +160,125 @@ def test_the_add_form_still_starts_at_new(client: TestClient) -> None:
     html = client.get("/gmail/new", headers=HX).text
 
     assert '<option value="new" selected>' in html
+
+
+# ---------- D38: email|password|code|cookie ----------
+
+COOKIE = "c_user=1000123; xs=12%3Abi-mat"
+
+
+def stored(app: FastAPI, email: str) -> GmailAccount:
+    with app.state.sessionmaker() as db:
+        account = db.scalars(select(GmailAccount).where(GmailAccount.email == email)).one()
+        db.expunge(account)
+        return account
+
+
+def code_and_cookie(app: FastAPI, email: str) -> tuple[str, str]:
+    account = stored(app, email)
+    cipher = app.state.cipher
+    plain = [
+        cipher.decrypt(t) if t else ""
+        for t in (account.extra_code_encrypted, account.cookies_encrypted)
+    ]
+    return plain[0], plain[1]
+
+
+def test_a_four_column_line_stores_the_code_and_the_cookie_encrypted(
+    app: FastAPI, client: TestClient
+) -> None:
+    text = f"a@gmail.com|mk-1|MA-9|{COOKIE}\nb@gmail.com|mk-2||\nc@gmail.com  mk-3"
+
+    response = client.post("/gmail/import", data={"text": text}, headers=HX)
+
+    html = response.text
+    assert 'data-import-added="3"' in html and 'data-import-with-cookie="1"' in html
+    assert "(1 có cookie)" in html and 'data-import-updated="0"' in html
+    assert passwords(app) == {"a@gmail.com": "mk-1", "b@gmail.com": "mk-2", "c@gmail.com": "mk-3"}
+    assert code_and_cookie(app, "a@gmail.com") == ("MA-9", COOKIE)
+    account = stored(app, "a@gmail.com")
+    assert "MA-9" not in account.extra_code_encrypted and "bi-mat" not in account.cookies_encrypted
+    assert account.cookie_state == "untried" and account.cookie_tried_at is None
+    assert code_and_cookie(app, "b@gmail.com") == ("", "")
+    assert stored(app, "b@gmail.com").cookie_state == ""
+    assert "MA-9" not in html and "bi-mat" not in html
+
+
+def test_a_stored_account_gets_the_code_and_cookie_of_its_line(
+    app: FastAPI, client: TestClient
+) -> None:
+    add_account(app, "a@gmail.com", password="mat-khau-cu", status="verify")
+    with app.state.sessionmaker() as db:
+        account = db.scalars(select(GmailAccount)).one()
+        account.cookie_state = "dead"
+        db.commit()
+
+    response = client.post(
+        "/gmail/import", data={"text": f"a@gmail.com|moi|MA-1|{COOKIE}"}, headers=HX
+    )
+
+    html = response.text
+    assert 'data-import-added="0"' in html and 'data-import-updated="1"' in html
+    assert 'data-import-duplicates="0"' in html
+    assert passwords(app) == {"a@gmail.com": "mat-khau-cu"}  # the password is never replaced
+    assert statuses(app) == {"a@gmail.com": "verify"}
+    assert code_and_cookie(app, "a@gmail.com") == ("MA-1", COOKIE)
+    assert stored(app, "a@gmail.com").cookie_state == "untried"  # a new cookie gets its own try
+    toast = json.loads(response.headers["HX-Trigger"])["sc:toast"]
+    assert toast["message"] == "Đã thêm 0 tài khoản. Cập nhật mã/cookie cho 1 tài khoản."
+    assert toast["tone"] == "success"
+
+
+def test_an_empty_column_keeps_what_is_stored(app: FastAPI, client: TestClient) -> None:
+    client.post("/gmail/import", data={"text": f"a@gmail.com|mk|MA-1|{COOKIE}"}, headers=HX)
+
+    client.post("/gmail/import", data={"text": "a@gmail.com|mk|MA-2|"}, headers=HX)
+    assert code_and_cookie(app, "a@gmail.com") == ("MA-2", COOKIE)
+
+    client.post("/gmail/import", data={"text": "a@gmail.com|mk||c_user=2"}, headers=HX)
+    assert code_and_cookie(app, "a@gmail.com") == ("MA-2", "c_user=2")
+
+
+def test_a_stored_account_and_a_line_without_code_or_cookie_is_a_duplicate(
+    app: FastAPI, client: TestClient
+) -> None:
+    client.post("/gmail/import", data={"text": f"a@gmail.com|mk|MA-1|{COOKIE}"}, headers=HX)
+
+    html = client.post("/gmail/import", data={"text": "a@gmail.com|mk||"}, headers=HX).text
+
+    assert 'data-import-duplicates="1"' in html and 'data-import-updated="0"' in html
+    assert code_and_cookie(app, "a@gmail.com") == ("MA-1", COOKIE)
+
+
+def test_a_line_with_a_bad_cookie_saves_nothing_and_shows_only_the_email(
+    app: FastAPI, client: TestClient
+) -> None:
+    html = client.post(
+        "/gmail/import", data={"text": "a@gmail.com|mk-bi-mat|MA-BI-MAT|khong-doc-duoc"}, headers=HX
+    ).text
+
+    assert (
+        'data-import-added="0"' in html and "Dòng 1:" in html and "<code>a@gmail.com</code>" in html
+    )
+    assert "Không đọc được cookie" in html
+    assert not any(secret in html for secret in ("mk-bi-mat", "MA-BI-MAT", "khong-doc-duoc"))
+    assert passwords(app) == {}
+
+
+def test_only_new_accounts_go_to_the_extensions(app: FastAPI) -> None:
+    add_account(app, "a@gmail.com")
+
+    with app.state.sessionmaker() as db:
+        result = service.import_accounts(
+            db, app.state.cipher, f"a@gmail.com|x|M|{COOKIE}\nb@gmail.com|y|M|{COOKIE}"
+        )
+
+    assert (result.added, result.updated, result.added_with_cookie) == (1, 1, 1)
+    assert result.added_ids == [stored(app, "b@gmail.com").id]
+
+
+def test_the_panel_explains_the_four_column_form(client: TestClient) -> None:
+    html = client.get("/gmail/import", headers=HX).text
+
+    assert "email|mật khẩu|mã|cookie" in html
+    assert "không được chứa" in html  # the password of a four-column line may not hold |

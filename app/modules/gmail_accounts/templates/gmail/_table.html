@@ -1,5 +1,5 @@
 {% from "_macros.html" import table, empty_row, pagination %}
-{% set columns = [("", "pick"), "Email", "Trạng thái", "Email khôi phục", "2FA"] + ext_columns | map("first") | map(attribute="header") | list + ["Cập nhật lúc", ("", "act")] %}
+{% set columns = [("", "pick"), "Email", "Trạng thái", "Cookie"] + ext_columns | map("first") | map(attribute="header") | list + ["Cập nhật lúc", ("", "act")] %}
 <p class="tbl-meta" data-total="{{ page.total }}">{{ page.total }} tài khoản</p>
 {% call table(columns, label="Danh sách tài khoản Gmail") %}
   {% for a in page.items %}

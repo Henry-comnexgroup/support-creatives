@@ -267,7 +267,20 @@ def _login_plan(db: Session, cipher: Cipher, account: MuseAccount) -> actions.Lo
         password=gmail_service.reveal(cipher, gmail).password,
         xpaths=get_xpaths(db, actions.LOGIN_CODES),
         timing=TIMING,
+        stored_cookies=_stored_cookies(db, cipher, account.gmail_id),
+        seed=tuple(gmail_service.untried_cookies(cipher, gmail)),  # D38: the pasted cookie
     )
+
+
+def _stored_cookies(db: Session, cipher: Cipher, gmail_id: int) -> list[cookie_rules.Cookie]:
+    """The Gmail's saved cookies to try before the password; unreadable ones count as none."""
+    try:
+        return read_cookies(db, cipher, gmail_id)
+    except Exception:  # a changed key or damaged data: the password steps still work
+        logger.info(
+            "Saved Muse cookies of Gmail %s are unreadable; logging in by password", gmail_id
+        )
+        return []
 
 
 def _failure_text(error: Exception) -> str:
@@ -276,17 +289,47 @@ def _failure_text(error: Exception) -> str:
     return str(error) or type(error).__name__
 
 
-def _login_on(runtime: BrowserRuntime, account: MuseAccount, plan: actions.LoginPlan) -> list[Any]:
-    """The login action on a browser that is already running (the caller holds the Gmail lock)."""
+def _record_seed(app: FastAPI, account: MuseAccount, plan: actions.LoginPlan) -> None:
+    """D38: how the pasted cookie's one try went, on the Gmail. Never raises (it runs while a
+    failed login's own error is on its way out)."""
+    outcome = plan.seed_report.outcome
+    if outcome is None:
+        return
+    try:
+        with app.state.sessionmaker() as db:
+            gmail_service.record_cookie_try(db, account.gmail_id, outcome == "used")
+    except Exception as error:
+        logger.warning(
+            "Could not record the imported cookie of Gmail %s: %s",
+            account.gmail_id,
+            type(error).__name__,
+        )
+        return
+    logger.info(
+        "Muse login of Gmail %s on profile %s: imported cookie %s",
+        account.gmail_id,
+        account.profile_id,
+        outcome,
+    )
+
+
+def _login_on(
+    app: FastAPI, runtime: BrowserRuntime, account: MuseAccount, plan: actions.LoginPlan
+) -> list[Any]:
+    """The login action on a browser that is already running (the caller holds the Gmail lock);
+    the pasted cookie's try is recorded whatever the outcome."""
     action = partial(actions.login, plan)
-    return runtime.submit_on(account.profile_id, action, timeout=LOGIN_TIMEOUT).result()
+    try:
+        return runtime.submit_on(account.profile_id, action, timeout=LOGIN_TIMEOUT).result()
+    finally:
+        _record_seed(app, account, plan)
 
 
 def _log_in(app: FastAPI, account: MuseAccount, plan: actions.LoginPlan) -> list[Any]:
     """Run the login on the profile's browser and record the outcome on the Gmail."""
     try:
         with _profile_open(app, account.profile_id) as runtime:
-            cookies = _login_on(runtime, account, plan)
+            cookies = _login_on(app, runtime, account, plan)
     except Exception as error:
         _save_failed(app, account.gmail_id, _failure_text(error))
         logger.warning(
@@ -318,7 +361,8 @@ def ensure_cookies(
             except Exception as error:  # e.g. an XPath code missing from the store
                 _save_failed(app, gmail_id, _failure_text(error))
                 raise
-        _stage(on_stage, f"Đang đăng nhập Muse bằng {account.email}")
+        tries = " (thử cookie đi kèm)" if plan.seed else ""  # D38
+        _stage(on_stage, f"Đang đăng nhập Muse bằng {account.email}{tries}")
         return _log_in(app, account, plan)
 
 
@@ -420,7 +464,7 @@ def _step_clear_browser_cookies(
 def _step_login(app: FastAPI, runtime: BrowserRuntime, account: MuseAccount) -> None:
     with app.state.sessionmaker() as db:
         plan = _login_plan(db, app.state.cipher, account)
-    cookies = _login_on(runtime, account, plan)
+    cookies = _login_on(app, runtime, account, plan)
     _save_live(app, account.gmail_id, cookies)
 
 
@@ -525,9 +569,8 @@ def _refresh(app: FastAPI, account: MuseAccount) -> None:
             plan = _login_plan(db, app.state.cipher, account)
         runtime = browser.runtime_of(app)
         runtime.wait_running(account.profile_id, timeout=OPEN_TIMEOUT)
-        action = partial(actions.login, plan)
         try:
-            cookies = runtime.submit_on(account.profile_id, action, timeout=LOGIN_TIMEOUT).result()
+            cookies = _login_on(app, runtime, account, plan)
         except LoginFailed as error:
             _save_failed(app, account.gmail_id, str(error))
             raise

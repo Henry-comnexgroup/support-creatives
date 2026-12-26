@@ -6,9 +6,11 @@ fix the value in the store without touching code. Nothing here logs.
 """
 
 import asyncio
+import contextlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeout
@@ -64,6 +66,15 @@ class Target:
     profile_name: str
 
 
+@dataclass
+class SeedReport:
+    """How the cookie pasted with the Gmail (D38) did in this login: "used", "dead", or None when
+    it was not tried (none, already logged in, the saved cookies worked, or no answer). The action
+    writes it; the service reads it once the action is over, also when the action failed."""
+
+    outcome: str | None = None
+
+
 @dataclass(frozen=True)
 class LoginPlan:
     target: Target
@@ -71,6 +82,9 @@ class LoginPlan:
     xpaths: dict[str, str] = field(repr=False)
     base_url: str = MUSE_URL
     timing: Timing = Timing()
+    stored_cookies: list[cookie_rules.Cookie] = field(default_factory=list, repr=False)
+    seed: tuple[cookie_rules.Cookie, ...] = field(default=(), repr=False)  # D38, when untried
+    seed_report: SeedReport = field(default_factory=SeedReport, repr=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -168,11 +182,70 @@ async def _wait_logged_in(page: Any, plan: LoginPlan) -> None:
         await asyncio.sleep(timing.poll)
 
 
+async def _try_stored(page: Any, plan: LoginPlan, context: Any) -> bool:
+    """Load the Gmail's saved cookies and see whether muse.ai takes them as a login. A browser that
+    refuses them counts as "no": the password steps are still there."""
+    usable = cookie_rules.keep(plan.stored_cookies)
+    if not usable:
+        return False
+    try:
+        await context.add_cookies(usable)
+        await page.goto(plan.base_url)
+    except PlaywrightError:
+        return False
+    return await session_status(page, plan.timing, LoginFailed) == 200
+
+
+def _where(cookie: cookie_rules.Cookie) -> tuple[str, str]:
+    """(domain, path) of a cookie once in the browser: a url cookie lives on its host, at /."""
+    if url := cookie.get("url"):
+        return urlsplit(str(url)).hostname or "", "/"
+    return str(cookie.get("domain", "")), str(cookie.get("path") or "/")
+
+
+async def _take_out(context: Any, cookies: list[cookie_rules.Cookie]) -> None:
+    """Remove exactly these cookies again (by name, domain and path), nothing else."""
+    for cookie in cookies:
+        domain, path = _where(cookie)
+        with contextlib.suppress(PlaywrightError):
+            await context.clear_cookies(name=cookie["name"], domain=domain, path=path)
+
+
+async def _try_seed(page: Any, plan: LoginPlan, context: Any) -> bool:
+    """D38: the cookie pasted with the Gmail, its one try. Taken by muse.ai: "used". Refused by the
+    browser or not 200: "dead", and taken out again so the password steps meet the usual page."""
+    if not plan.seed:
+        return False
+    usable = cookie_rules.keep(list(plan.seed))
+    if not usable:
+        plan.seed_report.outcome = "dead"
+        return False
+    status = None
+    try:
+        await context.add_cookies(usable)
+        await page.goto(plan.base_url)
+    except PlaywrightError:
+        pass  # a cookie the browser refuses never works
+    else:
+        status = await session_status(page, plan.timing, LoginFailed)  # no answer: still untried
+    if status == 200:
+        plan.seed_report.outcome = "used"
+        return True
+    plan.seed_report.outcome = "dead"
+    await _take_out(context, usable)
+    await page.goto(plan.base_url)
+    return False
+
+
 async def login(plan: LoginPlan, context: Any) -> list[cookie_rules.Cookie]:
-    """Log in (unless the browser already is) and return the cookies to keep."""
+    """Log in and return the cookies to keep: the browser's own session first, then the Gmail's
+    saved cookies, then the cookie pasted with it (D38, once), then the password steps."""
     page = context.pages[-1] if context.pages else await context.new_page()
     await page.goto(plan.base_url)
-    if await session_status(page, plan.timing, LoginFailed) != 200:
+    logged_in = await session_status(page, plan.timing, LoginFailed) == 200
+    if not logged_in:
+        logged_in = await _try_stored(page, plan, context) or await _try_seed(page, plan, context)
+    if not logged_in:
         await _fill(page, plan)
         await _wait_logged_in(page, plan)
     try:

@@ -28,6 +28,8 @@ from app.modules.gmail_accounts.service import (
     GmailForm,
     GmailFormError,
     ImportResult,
+    cookie_count,
+    cookie_texts,
     create_account,
     current_code,
     delete_account,
@@ -153,12 +155,15 @@ def gmail_page(
     totp: str = "",
     page: str | None = None,
 ) -> HTMLResponse:
+    permissions = _permissions(request)
     context = list_context(
-        db,
-        GmailFilter(q, status, totp),
-        parse_page(page),
-        _permissions(request),
-        request.query_params,
+        db, GmailFilter(q, status, totp), parse_page(page), permissions, request.query_params
+    )
+    # D38: the Cookie column shows a few characters and copies the whole cookie, for reveal only
+    context["cookies"] = (
+        cookie_texts(request.app.state.cipher, context["page"].items)
+        if GMAIL_REVEAL in permissions
+        else {}
     )
     if request.headers.get("hx-target") == TABLE_TARGET:
         return render(request, "gmail/_table.html", **context)
@@ -199,6 +204,7 @@ def _panel(
         ext_values=ext_values if ext_values is not None else {},
         ext_errors=errors or {},
         status_options=STATUS_OPTIONS[1:],
+        cookie_count=cookie_count(request.app.state.cipher, account) if account else 0,
     )
 
 
@@ -225,6 +231,10 @@ def _form(
     notes: str,
     clear_totp: str,
     clear_backup_codes: str,
+    extra_code: str = "",
+    cookie: str = "",
+    clear_extra_code: str = "",
+    clear_cookie: str = "",
 ) -> GmailForm:
     return GmailForm(
         email,
@@ -237,12 +247,16 @@ def _form(
         notes,
         bool(clear_totp),
         bool(clear_backup_codes),
+        extra_code,
+        cookie,
+        bool(clear_extra_code),
+        bool(clear_cookie),
     )
 
 
 def _forget_secrets(form: GmailForm) -> None:
     """Never echo typed secrets back into a panel."""
-    form.password = form.totp_secret = form.backup_codes = ""
+    form.password = form.totp_secret = form.backup_codes = form.extra_code = form.cookie = ""
 
 
 @router.get("/new", response_class=HTMLResponse)
@@ -251,7 +265,7 @@ def new_panel(request: Request, _user: CanManage) -> HTMLResponse:
 
 
 # fields of the add form that are never sent back into the panel
-SECRET_FIELDS = frozenset({"password", "totp_secret", "backup_codes"})
+SECRET_FIELDS = frozenset({"password", "totp_secret", "backup_codes", "extra_code", "cookie"})
 
 
 def _notes_message(email: str, notes: list[ExtNote]) -> tuple[str, str]:
@@ -276,6 +290,8 @@ async def create(
     notes: FormStr = "",
     clear_totp: FormStr = "",
     clear_backup_codes: FormStr = "",
+    extra_code: FormStr = "",
+    cookie: FormStr = "",
 ) -> Response:
     """Check everything (the account, then each extension's part), save, then let them act.
 
@@ -294,6 +310,8 @@ async def create(
         notes,
         clear_totp,
         clear_backup_codes,
+        extra_code,
+        cookie,
     )
     raw = await request.form()
     values = {key: value for key, value in raw.items() if key not in SECRET_FIELDS}
@@ -369,6 +387,10 @@ def update(
     notes: FormStr = "",
     clear_totp: FormStr = "",
     clear_backup_codes: FormStr = "",
+    extra_code: FormStr = "",
+    cookie: FormStr = "",
+    clear_extra_code: FormStr = "",
+    clear_cookie: FormStr = "",
 ) -> Response:
     account = _get(db, account_id)
     form = _form(
@@ -382,6 +404,10 @@ def update(
         notes,
         clear_totp,
         clear_backup_codes,
+        extra_code,
+        cookie,
+        clear_extra_code,
+        clear_cookie,
     )
     try:
         update_account(db, request.app.state.cipher, account, form)
@@ -569,7 +595,10 @@ async def import_submit(
     found = await run_in_threadpool(run)
     response = render(request, "gmail/_import_result.html", result=found)
     if text.strip():
-        message, tone = f"Đã thêm {found.added} tài khoản.", "success" if found.added else "info"
+        message = f"Đã thêm {found.added} tài khoản."
+        if found.updated:  # D38
+            message += f" Cập nhật mã/cookie cho {found.updated} tài khoản."
+        tone = "success" if found.added or found.updated else "info"
     else:
         message, tone = "Đã nhập xong.", "success"
     return hx_toast(response, message, tone, extra=CHANGED)

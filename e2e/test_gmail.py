@@ -102,7 +102,8 @@ def test_secrets_stay_out_of_the_table_and_the_panel_gives_a_live_2fa_code(
     content = page.content()
     for secret in (password, key, f"ma-{t}-1"):
         assert secret not in content
-    expect(row(page, email).locator(".chip", has_text="Có")).to_be_visible()
+    # D38: no 2FA column in the list any more; the login panel below shows the code
+    expect(row(page, email)).to_be_visible()
 
     row(page, email).get_by_role("button", name=f"Đăng nhập {email}").click()
     panel = page.locator("#panel")

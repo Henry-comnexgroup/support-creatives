@@ -15,6 +15,14 @@ STATUS_LABELS = {
     "verify": "Cần xác minh",
     "disabled": "Bị khóa",
 }
+# D38: the Muse cookie pasted with the account ("" = none), and how its one try went
+COOKIE_STATES = ("", "untried", "used", "dead")
+COOKIE_STATE_LABELS = {
+    "": "",
+    "untried": "Chưa thử",
+    "used": "Đã đăng nhập Muse được",
+    "dead": "Không vào được Muse",
+}
 
 
 def _now() -> datetime:
@@ -31,6 +39,10 @@ class GmailAccount(Base):
     recovery_phone: Mapped[str] = mapped_column(String(32), default="")
     totp_secret_encrypted: Mapped[str] = mapped_column(Text, default="")
     backup_codes_encrypted: Mapped[str] = mapped_column(Text, default="")
+    extra_code_encrypted: Mapped[str] = mapped_column(Text, default="")  # D38: column 3
+    cookies_encrypted: Mapped[str] = mapped_column(Text, default="")  # D38: as pasted
+    cookie_state: Mapped[str] = mapped_column(String(8), default="")
+    cookie_tried_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     status: Mapped[str] = mapped_column(String(10), default="new")
     notes: Mapped[str] = mapped_column(String(1000), default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
@@ -46,6 +58,18 @@ class GmailAccount(Base):
     @property
     def has_backup_codes(self) -> bool:
         return bool(self.backup_codes_encrypted)
+
+    @property
+    def has_extra_code(self) -> bool:
+        return bool(self.extra_code_encrypted)
+
+    @property
+    def has_cookie(self) -> bool:
+        return bool(self.cookies_encrypted)
+
+    @property
+    def cookie_state_label(self) -> str:
+        return COOKIE_STATE_LABELS.get(self.cookie_state, self.cookie_state)
 
     @property
     def status_label(self) -> str:

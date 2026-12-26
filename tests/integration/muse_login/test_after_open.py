@@ -8,10 +8,11 @@ import pytest
 from fastapi import FastAPI
 
 from app.modules.browser_runtime import service as browser
+from app.modules.muse_login import service
 from app.modules.muse_login.models import MuseAccountRow
 from tests.integration.muse_login.conftest import PASSWORD, Muse, wait_until
 from tests.support.browser import FakeLauncher
-from tests.support.muse_browser import MuseSite
+from tests.support.muse_browser import MuseSite, cookie
 
 
 def row(app: FastAPI, gmail_id: int) -> MuseAccountRow | None:
@@ -111,3 +112,19 @@ def test_a_profile_without_gmail_is_left_alone(
     time.sleep(0.3)
 
     assert site.fetches == 0
+
+
+def test_opening_a_profile_whose_browser_data_was_deleted_uses_the_saved_cookies(
+    muse_app: FastAPI, make_muse: Callable[..., Muse], site: MuseSite
+) -> None:
+    muse = make_muse()
+    service._save_live(muse_app, muse.gmail_id, [cookie("stored_sess"), cookie("hatch_sess")])
+    site.accepts = "stored_sess"  # the browser is logged out; the saved cookies log it in
+
+    browser.open_profile(muse_app, muse.profile_id, "an")
+    wait_until(lambda: len(site.added) == 1)
+    wait_until(lambda: running(muse_app, muse.profile_id))
+    time.sleep(0.2)
+
+    assert site.fills() == [] and site.clicks() == []
+    assert state(muse_app, muse.gmail_id) == "live"

@@ -157,3 +157,16 @@ def test_two_recoveries_of_one_gmail_do_not_overlap(
         assert broken.clicks() == []
     wait_until(done.is_set)
     thread.join()
+
+
+def test_the_login_step_after_clearing_cookies_does_not_load_the_forgotten_ones(
+    muse_app: FastAPI, make_muse: Callable[..., Muse], broken: MuseSite
+) -> None:
+    muse = make_muse("a@gmail.com")
+    service._save_live(muse_app, muse.gmail_id, [cookie("broken_sess"), cookie("hatch_sess")])
+    broken.accepts = "broken_sess"  # these would log in again, and bring the broken session back
+
+    service.recover(muse_app, muse.gmail_id, KIND)
+
+    assert broken.added == []  # forgotten by the clear step, so the password steps ran
+    assert "login.password_confirm" in broken.clicks()

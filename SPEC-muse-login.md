@@ -51,12 +51,13 @@ Module tiếp quản code người dùng đã viết:
 
    Thiếu điều kiện nào thì báo đúng điều kiện đó, ví dụ "Profile P3 có 2 Gmail; Muse cần mỗi profile 1 Gmail" hoặc "Profile P3
    chưa có proxy: Muse chặn IP Việt Nam".
-2. **Đăng nhập** chạy trên trình duyệt của profile:
+2. **Đăng nhập** chạy trên trình duyệt của profile (cookie đã lưu của Gmail được thử trước khi điền mật khẩu, xem
+   `SPEC-amend-login-cookie-first.md`):
    - mở profile nếu chưa chạy (`open_profile` với `actor=None`, rồi `wait_running`);
    - vào `https://muse.ai/`, hỏi `GET /api/session?vm_state=live` (cách TOOL-MUSE kiểm phiên) bằng `fetch` chạy **trong tab**
      (`page.evaluate`), để request đi qua proxy của trình duyệt và mang cookie của nó. Không dùng `context.request`: request đó do
      Playwright gửi từ phía nó, có thể không qua proxy của profile và lộ IP máy (D8, D19). 200 là đã đăng nhập, bỏ qua bước điền;
-   - 401 thì chạy các bước của code hiện có, cho **đúng Gmail được yêu cầu** (bỏ `random.choice`);
+   - 401 thì nạp cookie đã lưu của Gmail (nếu có) và hỏi lại; vẫn 401 thì chạy các bước của code hiện có, cho **đúng Gmail được yêu cầu** (bỏ `random.choice`);
    - sau khi điền, chờ tối đa 60 giây cho `/api/session` trả 200. Thấy thông báo lỗi (mã `login.error_login`) thì dừng và báo
      chữ của thông báo. Hết 60 giây mà vẫn 401 thì báo "Đăng nhập Muse chưa xong sau 60 giây".
 3. **Xuất cookie:**

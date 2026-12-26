@@ -153,3 +153,23 @@ def test_an_editor_without_reveal_can_edit_but_sees_no_secret_anywhere(
     assert "Cần xác minh" in page.text and "đã sửa" in page.text
     assert not re.search(r"/gmail/\d+/login", page.text)
     assert RFC_SECRET not in page.text and "mat-khau-bi-mat" not in page.text
+
+
+def test_the_login_panel_shows_the_code_but_never_the_cookie(
+    app: FastAPI, client: TestClient
+) -> None:
+    account_id = add_account(
+        app, "ma@gmail.com", extra_code="MA-KEM-THEO", cookie="c_user=1; xs=cookie-bi-mat"
+    )
+
+    html = client.get(f"/gmail/{account_id}/login", headers=HX).text
+
+    assert "Mã kèm theo" in html and '<code id="gmail-extra-code">MA-KEM-THEO</code>' in html
+    assert 'data-copy="#gmail-extra-code"' in html
+    assert "cookie-bi-mat" not in html
+
+
+def test_no_code_row_without_a_code(app: FastAPI, client: TestClient) -> None:
+    account_id = add_account(app, "tron@gmail.com")
+
+    assert "gmail-extra-code" not in client.get(f"/gmail/{account_id}/login", headers=HX).text
