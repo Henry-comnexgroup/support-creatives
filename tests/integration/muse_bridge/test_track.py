@@ -300,3 +300,18 @@ def test_an_image_quota_on_a_job_says_image_and_does_not_block(
     [message] = _messages(db, cid)
     assert message.status == "failed" and "hết lượt ảnh" in message.error
     assert db.get(MuseAccountRow, gid).blocked_until is None
+
+
+NOTE = "Bản có người mẫu bị chặn. Mình gửi bản quay cận cảnh sản phẩm."
+
+
+def test_a_fallback_video_shows_muses_note_under_it(bridge: Bridge, client_as, db: Session) -> None:
+    """D41 T2: Muse could not make the scene asked and sent a fallback video, with a note."""
+    _owner, cid, _gid, job = _sent(bridge, client_as, db, "a@gmail.com")
+    bridge.fake.finish(job.runner_job_id, VIDEO)
+    bridge.fake.jobs[job.runner_job_id]["note"] = NOTE
+
+    worker_of(bridge.app).track_now()
+
+    _sent_message, received = _messages(db, cid)
+    assert received.body == f"Video Muse · 10 giây · a@gmail.com\nMuse: {NOTE}"

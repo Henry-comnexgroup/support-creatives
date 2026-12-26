@@ -18,7 +18,16 @@ CHECKPOINT_TEXT = (
     "cần người làm tay trên trình duyệt của profile."
 )
 CODE_TEXT = "Meta đòi mã đăng nhập gửi về email; cần người làm tay trên trình duyệt của profile."
-CHECKPOINT_TEXTS = {"checkpoint": CHECKPOINT_TEXT, "code": CODE_TEXT}
+# D41 (N11): muse.ai answers the session "unavailable" and keeps the tab: Meta holds it all the same
+UNAVAILABLE_TEXT = (
+    "Meta đang giữ phiên Muse của Gmail này (muse.ai báo unavailable, không chuyển sang trang xác "
+    "minh); cần người làm tay trên trình duyệt của profile."
+)
+CHECKPOINT_TEXTS = {
+    "checkpoint": CHECKPOINT_TEXT,
+    "code": CODE_TEXT,
+    "unavailable": UNAVAILABLE_TEXT,
+}
 # Said when tool-muse finds the tab on auth.meta.com while sending: which page it is is not known
 HELD_TEXT = (
     "Meta đang giữ tài khoản ở bước xác minh (auth.meta.com); "
@@ -29,8 +38,10 @@ HELD_TEXT = (
 class Checkpoint(LoginFailed):
     """Meta holds the account at a check only a person can pass (SPEC-amend-d37).
 
-    `reason` is "checkpoint" (auth.meta.com/checkpoints/…, "Confirm you're human") or "code" (any
-    other auth.meta.com page: the emailed code, the "Welcome to Muse" account chooser).
+    `reason` is "checkpoint" (auth.meta.com/checkpoints/…, "Confirm you're human"), "code" (any
+    other auth.meta.com page: the emailed code, the "Welcome to Muse" account chooser), or
+    "unavailable" (D41: muse.ai answers the session "unavailable" for `timing.held` and keeps the
+    tab).
     """
 
     def __init__(self, reason: str) -> None:
