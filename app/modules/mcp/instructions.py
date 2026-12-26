@@ -22,6 +22,8 @@ chứa video (media_ids) hoặc tin gửi failed. Một video thường mất v�
 đừng gửi lại khi tin còn sending.
 5. Hết lượt hoặc cookie hết hạn: chọn Gmail khác bằng set_conversation_muse(conversation_id, \
 gmail_id), rồi retry_message(message_id).
+Hội thoại trên /chat còn có loại "image" (set_conversation_muse(..., kind="image")): tin gửi vào \
+đó ra một ảnh thay vì video. generate_video(...) luôn ra video.
 6. get_download_link(media_id của video), rồi curl -o.
 
 Mỗi lần generate_video(...) dùng lượt thật của Gmail: chỉ gửi khi người dùng yêu cầu. Không có \

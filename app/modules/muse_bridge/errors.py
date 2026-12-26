@@ -4,7 +4,7 @@ Every sentence the user sees comes from here (SPEC-muse-bridge.md, "Lỗi báo c
 Times are Vietnam time, like the other pages.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from app.modules.muse_bridge.models import MAX_ERROR
@@ -19,7 +19,23 @@ QUOTA_WEEK = (
     "{email} đã hết lượt video tuần này, dùng lại từ {when}. Chọn Gmail khác rồi bấm Gửi lại."
 )
 QUOTA_TIME = "{email} đang hết lượt, dùng lại từ {when}. Chọn Gmail khác rồi bấm Gửi lại."
+# D36: Muse counts images apart from videos; an image quota is said as such and blocks nothing
+QUOTA_IMAGE = "{email} đã hết lượt ảnh, dùng lại từ {when}. Chọn Gmail khác rồi bấm Gửi lại."
+QUOTA_IMAGE_UNDATED = "{email} đã hết lượt ảnh. Chọn Gmail khác rồi bấm Gửi lại."
 UNKNOWN = "tool-muse báo lỗi không rõ"
+PICK = "Chọn Gmail khác rồi bấm Gửi lại."
+# D36 (L4): said instead of PICK when no other Gmail can take the send
+NONE_LEFT = "Không còn Gmail nào còn lượt: thêm Gmail mới, hoặc đợi tới lúc đó rồi bấm Gửi lại."
+NONE_LEFT_UNDATED = "Không còn Gmail nào còn lượt: thêm Gmail mới rồi bấm Gửi lại."
+SAFETY_PREFIX = "Muse từ chối: bộ lọc an toàn"  # tool-muse's refusal for Muse's safety check (D36)
+SAFETY = "Muse từ chối: bộ lọc an toàn chặn yêu cầu này. Đổi mô tả hoặc ảnh kèm rồi gửi lại."
+# D36: a video sent without images is made from the words alone; said under the message
+NO_REFERENCES = "Không kèm ảnh tham chiếu: Muse tạo video chỉ từ chữ"
+
+
+def with_no_references(note: str, kind: str, images: int) -> str:
+    """The note under a sending message, with NO_REFERENCES after it for a video with no image."""
+    return f"{note} · {NO_REFERENCES}" if kind == "video" and not images else note
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,10 +46,13 @@ class Failure:
     text: str
     until: datetime | None = None  # UTC; quota only
     muse_message: str = ""  # Muse's own words (limitMsg), kept on the Gmail as block_message
+    image: bool = False  # an image job's failure: its quota is not muse-login's (video) block
 
     @property
     def block_kind(self) -> str | None:
-        """What muse-login records: "week" | "time" for a quota, None otherwise."""
+        """What muse-login records: "week" | "time" for a video quota, None otherwise."""
+        if self.image:
+            return None
         return {"quota_week": "week", "quota_time": "time"}.get(self.kind)
 
 
@@ -57,22 +76,38 @@ def _until(raw: object) -> datetime | None:
     return datetime.fromtimestamp(seconds, UTC) if seconds > 0 else None
 
 
-def classify(job: dict, email: str) -> Failure:
-    """A failed tool-muse job (or a 409 body for a resting account) → what to show and keep."""
-    kind = str(job.get("errorKind") or "")
-    if kind == "logout":
+def classify(job: dict, email: str, kind: str = "video") -> Failure:
+    """A failed tool-muse job (or a 409 body for a resting account) → what to show and keep.
+    kind is the job's (D36): an image quota is said as one and kept off the Gmail."""
+    error_kind = str(job.get("errorKind") or "")
+    if error_kind == "logout":
         return Failure("logout", COOKIE_EXPIRED.format(email=email))
-    if kind == "quota":
+    if error_kind == "quota":
         until = _until(job.get("limitUntil"))
         muse = str(job.get("limitMsg") or "")[:600]
         weekly = job.get("limitReason") == WEEKLY_REASON
         name = "quota_week" if weekly else "quota_time"
+        if kind == "image":
+            if until is None:
+                return Failure(name, QUOTA_IMAGE_UNDATED.format(email=email), None, muse, True)
+            when = _local(until).strftime("%d/%m %H:%M" if weekly else "%H:%M %d/%m")
+            return Failure(name, QUOTA_IMAGE.format(email=email, when=when), until, muse, True)
         if until is None:  # no date to give: say it without one rather than invent it
             text = f"{email} đã hết lượt video. Chọn Gmail khác rồi bấm Gửi lại."
             return Failure(name, text, None, muse)
         return Failure(name, quota_text(name, email, until), until, muse)
     text = str(job.get("error") or "").strip() or UNKNOWN
+    if error_kind == "refusal" and text.startswith(SAFETY_PREFIX):
+        return Failure("other", SAFETY)
     return Failure("other", text[:MAX_ERROR])
+
+
+def none_left(failure: Failure) -> Failure:
+    """A quota failure when no other Gmail can take the send: do not send the user to pick one."""
+    if failure.kind not in ("quota_week", "quota_time") or not failure.text.endswith(PICK):
+        return failure
+    tail = NONE_LEFT if failure.until is not None else NONE_LEFT_UNDATED
+    return replace(failure, text=failure.text.removesuffix(PICK) + tail)
 
 
 def blocked(kind: str, email: str, until: datetime) -> Failure:

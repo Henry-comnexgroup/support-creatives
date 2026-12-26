@@ -5,7 +5,7 @@ import base64
 import pytest
 
 from app.modules.media.models import MediaItem
-from app.modules.muse_bridge.payload import PayloadError, check, data_url
+from app.modules.muse_bridge.payload import PayloadError, check, data_url, result_name
 
 
 def item(name: str, kind: str = "image", fmt: str = "jpeg") -> MediaItem:
@@ -44,3 +44,23 @@ def test_data_url(tmp_path):
         data_url(path, item("a.webp", fmt="webp"))
         == "data:image/webp;base64," + base64.b64encode(b"RIFFwebp").decode()
     )
+
+
+def test_an_image_send_needs_words_and_takes_images_like_a_video():
+    with pytest.raises(PayloadError, match="cần chữ mô tả ảnh"):
+        check("", [item("a.jpg")], kind="image")
+    assert len(check("ảnh A", [item("a.jpg")], kind="image").images) == 1
+
+
+@pytest.mark.parametrize(
+    ("kind", "content_type", "name"),
+    [
+        ("video", "video/mp4", "muse-3-7.mp4"),
+        ("image", "image/webp", "muse-3-7.webp"),
+        ("image", "image/png", "muse-3-7.png"),
+        ("image", "image/jpeg", "muse-3-7.jpg"),
+        ("image", "", "muse-3-7.webp"),
+    ],
+)
+def test_result_name(kind, content_type, name):
+    assert result_name(3, 7, kind, content_type) == name

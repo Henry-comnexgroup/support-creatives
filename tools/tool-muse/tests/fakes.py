@@ -17,11 +17,13 @@ class FakeEngine:
 
     def __init__(self):
         self.calls = []
+        self.kinds = []
         self.check = {"status": "ready", "message": ""}
 
     def submit_batch(self, tasks, account, settings, progress, done, error, cancels):
         for t in tasks:
             self.calls.append((account["id"], t["id"], (t.get("retryConv") or {}).get("conv")))
+            self.kinds.append(t.get("kind"))
             progress(t["id"], 50, "Đang render", {"conv": THREAD})
             p = t["prompt"]
             if "CRASH" in p:
@@ -34,6 +36,12 @@ class FakeEngine:
                 error(t["id"], "Muse từ chối nội dung: I can't help with that", "refusal")
             elif "TOOLFAIL" in p:
                 error(t["id"], "Muse lỗi máy chủ (công cụ video) sau 3 lần tạo lại: upstream error 502", "toolfail", {"conv": THREAD})
+            elif t.get("kind") == "image":
+                os.makedirs(t["outDir"], exist_ok=True)
+                path = os.path.join(t["outDir"], t["id"] + ".webp")
+                with open(path, "wb") as fh:
+                    fh.write(b"RIFFwebp")
+                done(t["id"], {"file": t["id"] + ".webp", "path": path, "width": 1152, "height": 2048, "contentType": "image/webp", "conv": THREAD})
             else:
                 os.makedirs(t["outDir"], exist_ok=True)
                 path = os.path.join(t["outDir"], t["id"] + ".mp4")

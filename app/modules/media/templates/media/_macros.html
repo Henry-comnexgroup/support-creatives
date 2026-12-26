@@ -2,8 +2,10 @@
     entry: service.viewer_entry(item). fill: the viewer may make a missing thumbnail (media.upload).
     caption: the store grid: the name under the tile (D31), the size on hover, the type's chip (D30).
     pick: the add-media modal (D29): the tile is one button that picks the file and carries its entry;
-    it neither opens the viewer nor downloads. -#}
-{% macro media_thumb(entry, fill=False, caption=False, pick=False) -%}
+    it neither opens the viewer nor downloads.
+    reuse: a chat message (D36): an image also offers "Dùng làm ảnh tham chiếu" on hover, which puts
+    it in the composer (chat.js); the caller passes can("media.upload"). -#}
+{% macro media_thumb(entry, fill=False, caption=False, pick=False, reuse=False) -%}
 <figure class="mt {{ entry.kind }} {{ entry.thumb_status }}" data-media-id="{{ entry.id }}" data-kind="{{ entry.kind }}" data-thumb-status="{{ entry.thumb_status }}" data-file-url="{{ entry.file_url }}"{% if entry.key %} data-entry-key="{{ entry.key }}"{% endif %}{% if fill and entry.thumb_status == "pending" %} data-fill{% endif %}>
   {% if pick %}
   <button type="button" class="mt-open mt-pick" data-media-pick data-entry='{{ entry | tojson }}' aria-label="Chọn {{ entry.name }}" aria-pressed="false">
@@ -23,5 +25,6 @@
   {% if caption and entry.type_name %}<span class="mt-type">{{ entry.type_name }}</span>{% endif %}
   {% if caption %}<figcaption class="mt-cap" title="{{ entry.name }} · {{ entry.size_label }}"><span>{{ entry.name }}</span></figcaption>{% endif %}
   {% if not pick %}<a class="mt-dl" href="{{ entry.download_url }}" download title="Tải về" aria-label="Tải về {{ entry.name }}">{{ icon("download") }}</a>{% endif %}
+  {% if reuse and not pick and entry.kind == "image" %}<button type="button" class="mt-reuse" data-media-reuse data-entry='{{ entry | tojson }}' title="Dùng làm ảnh tham chiếu" aria-label="Dùng làm ảnh tham chiếu: {{ entry.name }}">{{ icon("paperclip") }}</button>{% endif %}
 </figure>
 {%- endmacro %}

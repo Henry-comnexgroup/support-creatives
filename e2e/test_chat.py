@@ -179,3 +179,29 @@ def test_pick_again_from_the_store_in_the_modal(page: Page, base_url: str, tmp_p
     expect(page.locator(".msg.out .mt")).to_have_count(1)
     assert uploads == []
     delete_open_conversation(page)
+
+
+def test_an_image_of_a_message_is_reused_as_a_reference(
+    page: Page, base_url: str, tmp_path: Path
+) -> None:
+    """D36: "Dùng làm ảnh tham chiếu" on a sent image attaches it again without uploading."""
+    t = tag()
+    new_conversation(page, base_url, f"e2e-{t} dùng lại ảnh")
+    choose_in_modal(page, [own_copy(tmp_path, "photo.jpg", f"e2e-{t}-tham-chieu.jpg")])
+    expect(page.locator('.cf[data-state="done"]')).to_have_count(1, timeout=20_000)
+    page.get_by_role("button", name="Gửi").click()
+    sent = page.locator("#chat-messages .msg.out").last
+    expect(sent.locator(".mt.image")).to_have_count(1, timeout=20_000)
+    media_id = sent.locator(".mt.image").get_attribute("data-media-id")
+
+    uploads: list[str] = []
+    page.on("request", lambda r: uploads.append(r.url) if "/media/uploads" in r.url else None)
+    sent.locator(".mt.image").hover()
+    sent.get_by_role("button", name=f"Dùng làm ảnh tham chiếu: e2e-{t}-tham-chieu.jpg").click()
+
+    chip = page.locator('.composer-files .cf[data-state="done"]')
+    expect(chip).to_have_count(1)
+    expect(chip).to_have_attribute("data-media-id", media_id)
+    assert uploads == []
+
+    delete_open_conversation(page)

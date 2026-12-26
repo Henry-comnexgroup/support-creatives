@@ -77,3 +77,23 @@ def test_a_blocked_gmail_fails_at_once_until_another_is_picked(
     [job] = bridge.fake.submitted()
     assert (job["account_id"], job["ratio"]) == (f"gmail-{other}", "1:1")
     assert _last(db).status == "sending"
+
+
+def test_gui_lai_uses_the_kind_picked_now(bridge: Bridge, client_as, db: Session) -> None:
+    gid = add_muse_gmail(bridge.app, "a@gmail.com")
+    owner, cid = _conversation(bridge, db, gid)
+    client = client_as(owner)
+    _send(client, cid, "Người phụ nữ có tuổi")
+    bridge.drain()
+    first = db.scalars(select(MuseJob)).one()
+    bridge.fake.fail(first.runner_job_id, "other", error="lỗi lạ")
+    worker_of(bridge.app).track_now()
+    db.get(MuseConversation, cid).kind = "image"
+    db.commit()
+
+    _retry(client, _last(db))
+    bridge.drain()
+
+    assert [job["kind"] for job in bridge.fake.submitted()] == ["video", "image"]
+    jobs = db.scalars(select(MuseJob).order_by(MuseJob.id)).all()
+    assert [j.kind for j in jobs] == ["video", "image"]

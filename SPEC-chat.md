@@ -85,6 +85,8 @@ lại.
    - trình chiếu trong chat có thêm nút **"Đưa vào tin nhắn"** (cần `media.upload`): gắn tệp đang xem vào ô nhập như một tệp đã
      tải xong (không tải lên lại), đóng trình chiếu và đặt focus vào ô nhập. Vẫn tối đa 10 tệp; tệp đã có trong ô nhập thì
      không thêm lần hai;
+   - (D36) rê chuột lên **ảnh** của một tin (gửi hay nhận) còn có nút **"Dùng làm ảnh tham chiếu"** dưới nút Tải về (cần
+     `media.upload`): làm đúng như "Đưa vào tin nhắn" mà không phải mở trình chiếu. Video không có nút này;
    - mốc giờ ở giữa khung (như "9:21 AM" trong ảnh mẫu 1): đặt trước tin đầu tiên và trước mỗi tin cách tin trước từ 15 phút
      trở lên. Dạng "09:21" (hôm nay), "Hôm qua 09:21", "24/12/2026 09:21", theo giờ Việt Nam như các trang khác;
    - rê chuột lên bong bóng thì thấy ngày giờ đầy đủ.

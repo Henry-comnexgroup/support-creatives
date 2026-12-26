@@ -123,6 +123,13 @@ RETRY_TEXT = (
     "Please create the video again now, with the same brief and reference images as above. The video tool may have been "
     "down earlier, so just try again. Decide any detail yourself, do not ask me anything, and post the final video file here."
 )
+# D36: việc tạo ảnh (từ TOOL-MUSE gốc). Lời nhắc và lời tạo lại riêng cho ảnh.
+NUDGE_IMAGE_TEXT = "Do not ask questions and do not reply with text only. Generate THIS image now and send the image file here:"
+RETRY_IMAGE_TEXT = (
+    "Please create the image again now, with the same brief and reference images as above. The image tool may have been "
+    "down earlier, so just try again. Decide any detail yourself, do not ask me anything, and post the final image file here."
+)
+EXPECT_IMAGE_SEC = 60  # spike S5: Muse trả ảnh sau ~12–16 giây; chỉ để vẽ tiến độ
 RETRY_BACKOFF = (120, 360, 900)  # công cụ video lỗi: nhắc tạo lại sau 2 / 6 / 15 phút (nhắc ngay thì máy chủ vẫn đang lỗi)
 # agent dừng lại hỏi / mời xác nhận → nhắc ngay (không chờ 2 lần thăm)
 ASK_RE = re.compile(
@@ -169,6 +176,13 @@ def framing_reply(text: str) -> str:
     return body if len(body) >= 20 else ""
 
 
+# D36 (spike S5 26/12): "I couldn't generate that one — the image tool blocked the request on its safety check" là bộ lọc an
+# toàn của Muse, không phải lỗi máy chủ: tạo lại vẫn bị chặn → tính là từ chối, xét TRƯỚC TOOLFAIL_RE ("couldn't generate").
+SAFETY_RE = re.compile(
+    r"blocked (the|this|your|that|my) (request|prompt|image|video|generation)|safety (check|filter|system|review|polic(y|ies))|"
+    r"(was|were|got) blocked by (a|the|its) safety",
+    re.I,
+)
 # công cụ video lỗi (502, upstream…) và agent không tự thử lại → nhắc "retry now" ngay
 TOOLFAIL_RE = re.compile(
     r"upstream error|\b50[234]\b|failed (after|with|upstream)|came back unavailable|generator (failed|error)|"
@@ -201,6 +215,8 @@ def reply_kind(text: str) -> str:
         return ""
     if QUOTA_STRONG_RE.search(text):
         return "quota"
+    if SAFETY_RE.search(text):
+        return "refusal"
     if TOOLFAIL_RE.search(text):
         return "toolfail"
     if QUOTA_RE.search(text):
@@ -235,6 +251,10 @@ VIDEO_TEMPLATE = (
     "immediately (up to 3 more times, simplifying the prompt slightly if needed) until a video exists. "
     "Do not answer with text only. Your reply must be the final video file posted here.\nVideo brief: {prompt}"
 )
+IMAGE_TEMPLATE = (  # D36, từ TOOL-MUSE gốc; thêm {images} cho ảnh tham chiếu (REFS_NOTE) như video
+    "Generate {count} image{s}, aspect ratio {ratio}{orient}.{images} Do not ask questions and do not answer with text only: "
+    "generate now and send the image file{s} here.\nImage brief: {prompt}"
+)
 ORIENT = {"9:16": " (vertical portrait)", "16:9": " (horizontal landscape)", "1:1": " (square)", "3:4": " (portrait)", "4:3": " (landscape)"}
 REFS_NOTE_LEGACY = " Use the attached images as references ({list}). Keep the same people, products, colors and setting as in the images."
 REFS_NOTE = REFS_NOTE_LEGACY + "{rules}"
@@ -253,6 +273,10 @@ MUSE_RULES = (
     "regenerate once with a stricter prompt. Then send the final video file here."
 )
 
+IMAGE_CARD = '[data-testid="hatch-chat-attachment-presentation-image"]'
+# Ảnh trong hộp xem ảnh (mở bằng nút "Open generated image …" của thẻ): bản đầy đủ nằm ở đây (spike S5)
+VIEWER_IMAGES_JS = r"""() => Array.from(document.querySelectorAll('[role="dialog"] img')).filter((im) => im.complete && im.naturalWidth > 0)
+  .map((im) => ({ src: im.currentSrc || im.src || '', w: im.naturalWidth, h: im.naturalHeight }))"""
 # Trạng thái trang (một lần hỏi): bận / thẻ video / thẻ ảnh / hộp xin phép / dòng trạng thái / trả lời sau tin của mình
 STATE_JS = r"""(marker) => {
   const VC = '[data-testid="hatch-chat-attachment-presentation-video"]', IC = '[data-testid="hatch-chat-attachment-presentation-image"]';
@@ -315,6 +339,19 @@ class Refused(RuntimeError):
     """Muse từ chối nội dung — đổi tài khoản không giúp gì."""
 
     kind = "refusal"
+
+
+def _want(task: dict) -> str:
+    """Loại việc của task (D36): "image" hoặc "video" (mặc định)."""
+    return "image" if (task or {}).get("kind") == "image" else "video"
+
+
+def _cards_key(want: str) -> str:
+    return "images" if want == "image" else "videos"
+
+
+def _what(want: str) -> str:
+    return "ảnh" if want == "image" else "video"
 
 
 class _Job:
@@ -920,7 +957,7 @@ class MuseEngine(Engine):
         """Thẻ video của task trong thread vừa mở → (thẻ đã nạp, state, còn thẻ đang nạp?, dấu tin đã khớp) — thử lần lượt các dấu tin."""
         cards, st, pending, marker = [], {}, False, ""
         for i, marker in enumerate(self._markers(task)):
-            cards, st, pending = self._cards_of(page, marker, 20 if i == 0 else 3)
+            cards, st, pending = self._cards_of(page, marker, 20 if i == 0 else 3, want=_want(task))
             if st.get("userIdx", -1) >= 0:
                 break
         return cards, st, pending, marker
@@ -939,8 +976,10 @@ class MuseEngine(Engine):
             nm = str(nm or "").lstrip("@")
             if nm:
                 prompt = re.sub(r"@" + re.escape(nm) + r"\b", f"Image {k}", prompt)
-        dur = int(task.get("duration") or 10)
         ratio = str(task.get("ratio") or "9:16")
+        if _want(task) == "image":  # mẫu video tuỳ chỉnh (museTemplate) không áp cho ảnh
+            return IMAGE_TEMPLATE.format(count=1, s="", ratio=ratio, orient=ORIENT.get(ratio, ""), images=note, prompt=prompt)
+        dur = int(task.get("duration") or 10)
         tpl = self.template or VIDEO_TEMPLATE
         return tpl.format(dur=dur, ratio=ratio, orient=ORIENT.get(ratio, ""), images=note, prompt=prompt)
 
@@ -950,6 +989,8 @@ class MuseEngine(Engine):
         mẫu câu lệnh / quy tắc đổi giữa các bản → Lấy lại video / Kiểm tra tiến trình vẫn tìm được tin gửi bằng bản cũ). Mẫu tuỳ chỉnh
         không có "Video brief:" → cả tin như trước."""
         i = text.find("Video brief:")
+        if i < 0:
+            i = text.find("Image brief:")
         return cls._marker(text[i:] if i >= 0 else text)
 
     @staticmethod
@@ -1154,7 +1195,7 @@ class MuseEngine(Engine):
                             fresh_page(tabs[0])
                         job = self._begin(tabs[0]["page"], t, settings, prog, cancels[tid], tmpdir, max_wait)
                         inflight.append(job)
-                        progress(tid, 10, f"Đã gửi — chờ Muse ({len(inflight)} video đang chờ)")
+                        progress(tid, 10, f"Đã gửi — chờ Muse ({len(inflight)} việc đang chờ)")
                     except Exception as e:  # noqa: BLE001
                         if _crash_err(e) and not isinstance(e, (LoggedOut, QuotaExceeded)):
                             _dbg("muse: tab gửi crash → gửi lại câu này sau:", str(e)[:80])
@@ -1268,7 +1309,7 @@ class MuseEngine(Engine):
                 return "wait"  # lịch sử thread tải muộn hơn ô soạn (~5 giây)
             _dbg("muse: thăm", job.conv, "— chưa thấy tin của task sau", int(since_nav), "giây")
             return "released"
-        mine = [c for c in st.get("videos") or [] if c.get("src") and c.get("idx", -1) > st["userIdx"]]
+        mine = [c for c in st.get(_cards_key(job.want)) or [] if c.get("src") and c.get("idx", -1) > st["userIdx"]]
         cards = mine  # 26/10: thẻ có src là tải được ngay qua nút Download (máy chủ) — không chờ blob nạp xong (dur > 0)
         loading = False
         busy = bool(st.get("busy"))
@@ -1293,7 +1334,7 @@ class MuseEngine(Engine):
             raise QuotaExceeded("Muse báo hết lượt tạo: " + last.strip().replace("\n", " ")[:600])
         if loading or (not busy and NOT_FOUND_RE.search(reply)):
             if since_nav < VISIT_MEDIA_SEC:
-                job.on_progress(86, "Đang nạp video")
+                job.on_progress(86, f"Đang nạp {_what(job.want)}")
                 return "wait"
             return "released"  # blob về chậm / "Video not found" (máy ảo chưa kết nối) → thăm lại sau, KHÔNG gửi lại
         if not busy and WARMING_RE.search(status):
@@ -1306,7 +1347,7 @@ class MuseEngine(Engine):
             elapsed = now - (job.started_at or job.sent_at)
             if job.started_at and elapsed > job.max_wait:
                 self._stop(page)
-                raise RuntimeError(f"Quá {int(job.max_wait // 60)} phút Muse chưa trả video — bấm Tạo lại.")
+                raise RuntimeError(f"Quá {int(job.max_wait // 60)} phút Muse chưa trả {_what(job.want)} — bấm Tạo lại.")
             job.on_progress(
                 10 + 75 * min(1.0, elapsed / max(30.0, job.expect_sec)),
                 "Đang render" + (f" · {status}" if status and not re.search(r"^connected$|^muse$", status, re.I) else ""),
@@ -1322,6 +1363,8 @@ class MuseEngine(Engine):
         if kind == "quota":
             raise QuotaExceeded("Muse báo hết lượt tạo: " + rl.strip().replace("\n", " ")[:600])
         if kind == "refusal":
+            if SAFETY_RE.search(rl):
+                raise Refused("Muse từ chối: bộ lọc an toàn chặn yêu cầu này. " + rl.strip().replace("\n", " ")[:300])
             raise Refused("Muse từ chối nội dung: " + rl.strip().replace("\n", " ")[:160])
         asked = bool(rl) and bool(ASK_RE.search(rl))  # agent dừng lại hỏi / mời xác nhận → nhắc ngay
         if job.was_busy:
@@ -1365,10 +1408,8 @@ class MuseEngine(Engine):
                 ":",
                 (rl[:1500] if asked else rl[:100]).replace("\n", " | "),
             )
-            job.on_progress(
-                None,
-                f"Muse chưa trả video ({'công cụ lỗi' if toolfail else 'hỏi lại' if asked else 'dừng'}) — nhắn tạo lại {nudges + 1}/{self.retries}",
-            )
+            why = "công cụ lỗi" if toolfail else "hỏi lại" if asked else "dừng"
+            job.on_progress(None, f"Muse chưa trả {_what(job.want)} ({why}) — nhắn tạo lại {nudges + 1}/{self.retries}")
             self._send(page, txt, self._marker(txt))
             job.nudges = nudges + 1
             job.nudged_at, job.was_busy, job.idle_visits = now, False, 0
@@ -1378,7 +1419,7 @@ class MuseEngine(Engine):
                 e = RuntimeError(f"Muse lỗi máy chủ (công cụ video) sau {nudges} lần tạo lại: " + rl.strip().replace("\n", " ")[:160])
                 e.kind = "toolfail"  # type: ignore[attr-defined]
                 raise e
-            raise RuntimeError(f"Muse không ra video sau {nudges} lần nhắc: " + (rl.strip().replace("\n", " ")[:200] or "(không có chữ)"))
+            raise RuntimeError(f"Muse không ra {_what(job.want)} sau {nudges} lần nhắc: " + (rl.strip().replace("\n", " ")[:200] or "(không có chữ)"))
         if not job.was_busy and now - base > 2 * NOT_STARTED_SEC + job.max_wait:
             raise RuntimeError("Muse không nhận việc sau " + str(int((now - base) // 60)) + " phút — bấm Tạo lại.")
         return "released"
@@ -1401,8 +1442,9 @@ class MuseEngine(Engine):
         files, names, note = self._ref_files(task, tmpdir, settings)
         text = self._compose(task, names, note)
         marker = self._brief_marker(text)
+        want = _want(task)
         st0 = self._state(page)
-        baseline = {c["src"] for c in st0.get("videos") or [] if c.get("src")}
+        baseline = {c["src"] for c in st0.get(_cards_key(want)) or [] if c.get("src")}
         if files:
             self._attach(page, files, on_progress)
         on_progress(8, "Đang gửi lệnh")
@@ -1410,20 +1452,25 @@ class MuseEngine(Engine):
         conv = self._thread_url(page)
         if conv:  # giao diện lưu convUrl + videoNo vào task → Lấy lại video / Kiểm tra tiến trình mở lại đúng thread này
             on_progress(9, "Đang gửi lệnh", {"conv": conv, "n": 1})
-        dur = int(task.get("duration") or 10)
-        expect = EXPECT_SEC.get(dur, 60 + 12 * dur) + (60 if files else 0)
-        job = _Job(page, marker, baseline, cancel, max_wait, on_progress, "video", expect, NUDGE_TEXT + "\n" + text)
+        if want == "image":
+            expect = EXPECT_IMAGE_SEC + (30 if files else 0)
+            nudge = NUDGE_IMAGE_TEXT
+        else:
+            dur = int(task.get("duration") or 10)
+            expect = EXPECT_SEC.get(dur, 60 + 12 * dur) + (60 if files else 0)
+            nudge = NUDGE_TEXT
+        job = _Job(page, marker, baseline, cancel, max_wait, on_progress, want, expect, nudge + "\n" + text)
         job.task = task
         job.conv = conv
         return job
 
     @staticmethod
-    def _retry_text() -> str:
-        return f"{RETRY_TEXT} ({time.strftime('%H:%M')})"
+    def _retry_text(want: str = "video") -> str:
+        return f"{RETRY_IMAGE_TEXT if want == 'image' else RETRY_TEXT} ({time.strftime('%H:%M')})"
 
     def _nudge_text(self, job: _Job) -> str:
         """Lời nhắc khi agent dừng mà không có video: side chat (một brief mỗi thread) → lời nhắn tạo lại ngắn; hội thoại chính → cả brief."""
-        return self._retry_text() if self.side_chat else job.nudge
+        return self._retry_text(job.want) if self.side_chat else job.nudge
 
     def _begin_retry(self, page, task: dict, conv: str, on_progress, cancel, max_wait: float):
         """TẠO LẠI TRONG THREAD CŨ của task: mở đúng thread, có video thì nhận, agent đang chạy thì chờ, còn lại nhắn lời tạo lại ngắn
@@ -1441,10 +1488,14 @@ class MuseEngine(Engine):
         if st.get("userIdx", -1) < 0:
             return None
         on_progress(9, "Tạo lại trong thread cũ", {"conv": conv, "n": 1})
-        dur = int(task.get("duration") or 10)
+        want = _want(task)
         has_refs = bool((task.get("refs") or {}).get("images"))
-        expect = EXPECT_SEC.get(dur, 60 + 12 * dur) + (60 if has_refs else 0)
-        job = _Job(page, marker, set(), cancel, max_wait, on_progress, "video", expect, RETRY_TEXT)
+        if want == "image":
+            expect = EXPECT_IMAGE_SEC + (30 if has_refs else 0)
+        else:
+            dur = int(task.get("duration") or 10)
+            expect = EXPECT_SEC.get(dur, 60 + 12 * dur) + (60 if has_refs else 0)
+        job = _Job(page, marker, set(), cancel, max_wait, on_progress, want, expect, RETRY_IMAGE_TEXT if want == "image" else RETRY_TEXT)
         job.task, job.conv = task, conv
         now = time.time()
         if cards and not st.get("busy"):
@@ -1453,7 +1504,7 @@ class MuseEngine(Engine):
         if st.get("busy") or st.get("approval"):
             job.was_busy, job.started_at = True, now
             return job
-        txt = self._retry_text()
+        txt = self._retry_text(want)
         self._send(page, txt, self._marker(txt))
         job.nudged_at = now
         _dbg("muse: đã nhắn tạo lại trong thread cũ:", conv)
@@ -1485,6 +1536,8 @@ class MuseEngine(Engine):
         """Job đã có thẻ → tải video về thư mục của task (từ tab đang mở thread) → kết quả cho giao diện."""
         task, on_progress = job.task, job.on_progress
         page = page or job.page
+        if job.want == "image":
+            return self._finish_image(job, settings, cards, page)
         card = cards[-1]
         prompt = str(task.get("prompt") or "").strip()
         on_progress(88, "Đang lấy link")
@@ -1524,7 +1577,7 @@ class MuseEngine(Engine):
         }
 
     # ------------------------------------------------------------ lấy lại video / dò hội thoại cũ
-    def _cards_of(self, page, marker: str, wait_msg: float = 20, wait_card: float = 30, wait_media: float = 60) -> tuple:
+    def _cards_of(self, page, marker: str, wait_msg: float = 20, wait_card: float = 30, wait_media: float = 60, want: str = "video") -> tuple:
         """Thẻ video của task trong hội thoại vừa mở lại → (thẻ đã nạp xong, state, còn thẻ đang nạp?). Đo 20/10 khi mở thẳng URL
         thread: ô soạn hiện sau 0,8 s, tin nhắn sau ~5 s, THẺ video chỉ hiện khi dữ liệu blob đã về (~25 s) → sau khi thấy tin của
         task mà agent không bận thì vẫn phải chờ thẻ tới wait_card giây rồi mới kết luận "không có video"."""
@@ -1537,7 +1590,7 @@ class MuseEngine(Engine):
             return [], st, False
         t1 = time.time()
         while True:
-            mine = [c for c in st.get("videos") or [] if c.get("src") and c.get("idx", -1) > st["userIdx"]]
+            mine = [c for c in st.get(_cards_key(want)) or [] if c.get("src") and c.get("idx", -1) > st["userIdx"]]
             if mine and not st.get("busy") and not st.get("approval"):
                 return mine, st, False  # 26/10: tải ngay qua nút Download (máy chủ) — không chờ blob nạp xong (có khi hàng phút)
             if st.get("busy") or st.get("approval"):
@@ -1547,7 +1600,63 @@ class MuseEngine(Engine):
             page.wait_for_timeout(2000)
             st = self._state(page, marker)
 
-    # ------------------------------------------------------------ ảnh
+    # ------------------------------------------------------------ ảnh (D36)
+    def _full_image(self, page, card: dict) -> tuple:
+        """Ảnh trong thẻ chỉ là bản xem trước 498×885 (spike S5). Bấm "Open generated image …" của thẻ → hộp xem ảnh có bản đầy đủ
+        (1152×2048) → (src, rộng, cao) của ảnh lớn nhất trong hộp. Không mở được thì trả ảnh của thẻ."""
+        src, w, h = card.get("src") or "", int(card.get("w") or 0), int(card.get("h") or 0)
+        try:
+            sel = f'{IMAGE_CARD}:has(img[src="{src}"]) button[aria-label^="Open"]' if src else f'{IMAGE_CARD} button[aria-label^="Open"]'
+            page.locator(sel).last.click(timeout=10000)
+            best: dict = {}
+            for _ in range(10):
+                page.wait_for_timeout(800)
+                imgs = page.evaluate(VIEWER_IMAGES_JS) or []
+                best = max(imgs, key=lambda i: int(i.get("w") or 0) * int(i.get("h") or 0), default={})
+                if int(best.get("w") or 0) > w:
+                    break
+            if int(best.get("w") or 0) * int(best.get("h") or 0) > w * h and best.get("src"):
+                src, w, h = best["src"], int(best["w"]), int(best["h"])
+        except Exception as e:
+            if _closed_err(e):
+                raise
+            _dbg("muse: không mở được hộp xem ảnh → dùng ảnh của thẻ:", str(e)[:120])
+        finally:
+            try:
+                page.keyboard.press("Escape")
+            except Exception:  # noqa: BLE001
+                pass
+        return src, w, h
+
+    def _finish_image(self, job: _Job, settings: dict, cards: list, page) -> dict:
+        """Job ảnh đã có thẻ → đọc blob của bản đầy đủ ra tệp (đuôi theo Content-Type) → kết quả cho runner."""
+        task, on_progress = job.task, job.on_progress
+        on_progress(90, "Đang lấy ảnh")
+        src, w, h = self._full_image(page, cards[-1])
+        out_dir = task.get("outDir") or settings.get("videoDir") or media.app_dir()
+        os.makedirs(out_dir, exist_ok=True)
+        base = f"{_d._video_base(task, settings, str(task.get('prompt') or '').strip())}-{time.strftime('%Y%m%d-%H%M%S')}"
+        tmp = os.path.join(out_dir, f".{base}.part")
+        try:
+            ctype = self._blob_to_file(page, src, tmp) or "image/webp"
+        except Exception:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            raise
+        ext = ".png" if "png" in ctype else ".jpg" if "jpe" in ctype else ".webp"
+        path = os.path.join(out_dir, base + ext)
+        os.replace(tmp, path)
+        on_progress(100, "Xong")
+        return {
+            "file": base + ext,
+            "path": path,
+            "sizeMb": media.file_size_mb(path),
+            "url": "",
+            "width": w or None,
+            "height": h or None,
+            "contentType": ctype.split(";")[0].strip() or "image/webp",
+            "conv": getattr(job, "conv", "") or "",
+        }
 
     # ------------------------------------------------------------ kéo video từ Library của tài khoản
 

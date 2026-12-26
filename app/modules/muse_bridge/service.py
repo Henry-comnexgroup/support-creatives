@@ -19,7 +19,14 @@ from app.modules.identity import clock
 from app.modules.media import service as media_service
 from app.modules.muse_bridge import errors, payload
 from app.modules.muse_bridge.client import AccountRestingError, ToolMuseClient, ToolMuseError
-from app.modules.muse_bridge.models import MAX_ERROR, RATIOS, MuseConversation, MuseJob
+from app.modules.muse_bridge.models import (
+    KINDS,
+    MAX_ERROR,
+    RATIOS,
+    MuseConversation,
+    MuseJob,
+    MuseKind,
+)
 from app.modules.muse_login import service as muse_login
 from app.modules.muse_login.errors import LoginFailed, NotEligible
 from app.web.render import LOCAL_TZ
@@ -44,6 +51,11 @@ class Choice:
     account: muse_login.MuseAccount
     label: str
     resting: bool
+    short: str = ""  # D36 (L3): the option's text; the whole label goes in its title
+
+    @property
+    def text(self) -> str:
+        return self.short or self.label
 
 
 def configured(app: FastAPI) -> bool:
@@ -72,19 +84,27 @@ def resting_label(account: muse_login.MuseAccount, now: datetime) -> str | None:
     return f"hết lượt tới {local.strftime('%H:%M %d/%m')}"
 
 
+def resting_short(account: muse_login.MuseAccount) -> str:
+    """The short form of resting_label for the option text: "hết lượt tới 01/01" / "… tới 14:30"."""
+    local = account.blocked_until.astimezone(LOCAL_TZ)
+    return f"hết lượt tới {local.strftime('%d/%m' if account.block_kind == 'week' else '%H:%M')}"
+
+
 def choice(account: muse_login.MuseAccount, now: datetime) -> Choice:
     resting = resting_label(account, now)
+    short = ""
     if muse_login.login_running(account.gmail_id):
         label = "đang đăng nhập…"
     elif resting:
-        label = resting
+        label, short = resting, resting_short(account)
     elif account.state == "login_failed":
         label = (
             account.state_label[:1].lower() + account.state_label[1:]
         )  # "đăng nhập lỗi: <lý do>"
+        short = label.split(":", 1)[0]
     else:
         label = STATE_WORDS.get(account.state, account.state_label)
-    return Choice(account, label, resting is not None)
+    return Choice(account, label, resting is not None, short if short != label else "")
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,13 +133,22 @@ def options(db: Session, cipher: Cipher) -> tuple[list[Choice], list[Unusable]]:
 
 
 def save_settings(
-    app: FastAPI, db: Session, user_id: int, conversation_id: int, gmail_id: int | None, ratio: str
+    app: FastAPI,
+    db: Session,
+    user_id: int,
+    conversation_id: int,
+    gmail_id: int | None,
+    ratio: str,
+    kind: str | None = None,
 ) -> MuseConversation:
-    """Store the conversation's Gmail and ratio. A Gmail without a live cookie starts logging in
-    in the background (the user approved this on 2026-12-25), unless it is already doing so."""
+    """Store the conversation's Gmail, ratio and kind (D36; None keeps the stored kind). A Gmail
+    without a live cookie starts logging in in the background (the user approved this on
+    2026-12-25), unless it is already doing so."""
     chat_service.owned_conversation(db, user_id, conversation_id)
     if ratio not in RATIOS:
         raise SettingsError("Khung chỉ nhận " + ", ".join(RATIOS) + ".")
+    if kind is not None and kind not in KINDS:
+        raise SettingsError("Loại chỉ nhận Video hoặc Ảnh.")
     account = None
     if gmail_id is not None:
         try:
@@ -128,6 +157,10 @@ def save_settings(
             raise SettingsError(f"Gmail này không dùng được cho Muse: {error}") from None
     row = settings_of(db, conversation_id) or MuseConversation(conversation_id=conversation_id)
     row.gmail_account_id, row.ratio = gmail_id, ratio
+    if kind is not None:
+        row.kind = kind
+    elif row.kind is None:
+        row.kind = MuseKind.VIDEO
     db.add(row)
     db.commit()
     if account is not None and account.state != "live":
@@ -164,11 +197,25 @@ class Stage:
                 chat_service.set_delivery(db, self.message_id, "sending", note=text)
 
 
-def _new_job(db: Session, message_id: int, gmail_id: int | None) -> MuseJob:
-    job = MuseJob(message_id=message_id, gmail_account_id=gmail_id, status="preparing")
+def _new_job(db: Session, message_id: int, gmail_id: int | None, kind: str) -> MuseJob:
+    job = MuseJob(message_id=message_id, gmail_account_id=gmail_id, status="preparing", kind=kind)
     db.add(job)
     db.commit()
     return job
+
+
+def _others_left(db: Session, cipher: Cipher, gmail_id: int | None, kind: str) -> bool:
+    """Is there another Gmail the user could pick for this send? For a video it must not be
+    resting on a video quota; image quotas are not kept here, so any other usable Gmail counts."""
+    now = clock.now()
+    usable, _unusable = muse_login.accounts_by_use(db, cipher)
+    return any(
+        account.gmail_id != gmail_id
+        and (
+            kind == MuseKind.IMAGE or account.blocked_until is None or account.blocked_until <= now
+        )
+        for account in usable
+    )
 
 
 def fail(app: FastAPI, job_id: int, failure: errors.Failure) -> None:
@@ -177,6 +224,10 @@ def fail(app: FastAPI, job_id: int, failure: errors.Failure) -> None:
         job = db.get(MuseJob, job_id)
         if job is None:
             return
+        if failure.kind in ("quota_week", "quota_time") and not _others_left(
+            db, app.state.cipher, job.gmail_account_id, job.kind or MuseKind.VIDEO
+        ):
+            failure = errors.none_left(failure)
         job.status, job.error_kind, job.error = "failed", failure.kind, failure.text[:MAX_ERROR]
         db.commit()
         if failure.kind == "logout" and job.gmail_account_id is not None:
@@ -226,7 +277,8 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
         row = settings_of(db, message.conversation_id)
         gmail_id = row.gmail_account_id if row is not None else None
         ratio = row.ratio if row is not None else "9:16"
-        job = _new_job(db, message_id, gmail_id)
+        kind = (row.kind if row is not None else None) or MuseKind.VIDEO
+        job = _new_job(db, message_id, gmail_id, kind)
         job_id = job.id
         items = media_service.get_items(db, [link.media_id for link in message.media_links])
         media = [items[link.media_id] for link in message.media_links if link.media_id in items]
@@ -235,7 +287,7 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
         if gmail_id is None:
             raise _StopError(_other("Hội thoại chưa chọn Gmail Muse."))
         try:
-            content = payload.check(body, media)
+            content = payload.check(body, media, kind)
         except payload.PayloadError as error:
             raise _StopError(_other(str(error))) from None
         with app.state.sessionmaker() as db:
@@ -246,7 +298,9 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
             paths = [
                 media_service.open_original(app.state.settings, item)[0] for item in content.images
             ]
-        if account.blocked_until is not None and account.blocked_until > clock.now():
+        # muse-login's block is a video quota: an image still goes (D36, spike S5)
+        resting = account.blocked_until is not None and account.blocked_until > clock.now()
+        if resting and kind == MuseKind.VIDEO:
             raise _StopError(
                 errors.blocked(account.block_kind, account.email, account.blocked_until)
             )
@@ -276,12 +330,13 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
                 account_id,
                 content.prompt,
                 images,
-                duration=payload.DURATION,
+                kind=kind,
+                duration=payload.DURATION if kind == MuseKind.VIDEO else None,
                 ratio=ratio,
                 ref=f"msg-{message_id}",
             )
         except AccountRestingError as error:
-            raise _StopError(errors.classify(error.info, account.email)) from None
+            raise _StopError(errors.classify(error.info, account.email, kind)) from None
         except ToolMuseError as error:
             raise _StopError(_other(str(error))) from None
     except _StopError as stop:
@@ -296,13 +351,15 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
         if job is not None:
             job.runner_job_id, job.status = runner_id, "queued"
             db.commit()
-        chat_service.set_delivery(db, message_id, "sending", note="Đã gửi tool-muse")
+        note = errors.with_no_references("Đã gửi tool-muse", kind, len(content.images))
+        chat_service.set_delivery(db, message_id, "sending", note=note)
 
 
 # ---------- tracking (B8) ----------
 
 OPEN = ("queued", "running")
 VIDEO_TEXT = "Video Muse · {duration} giây · {email}"
+IMAGE_TEXT = "Ảnh Muse · {ratio} · {email}"
 CANCELLED = "Việc bị hủy trên tool-muse."
 LOST = "tool-muse không còn việc này (dữ liệu của tool-muse đã mất?)."
 
@@ -313,15 +370,29 @@ def _email(db: Session, gmail_id: int | None) -> str:
 
 
 def _note(view: dict) -> str:
+    making = "Đang tạo ảnh" if view.get("kind") == MuseKind.IMAGE else "Đang tạo video"
     stage = str(view.get("stage") or "").strip() or (
-        "Đang chờ tới lượt" if view.get("status") == "queued" else "Đang tạo video"
+        "Đang chờ tới lượt" if view.get("status") == "queued" else making
     )
     progress = view.get("progress")
     return f"{stage} · {int(progress)}%" if progress else stage
 
 
-def _deliver_video(app: FastAPI, job_id: int, view: dict, client: ToolMuseClient) -> None:
-    """The video is ready: into the media store, as an incoming message, the outgoing one "sent"."""
+def _ratio_of(view: dict, fallback: str) -> str:
+    """The frame of a finished image from its size (1152x2048 is 9:16), else the conversation's."""
+    try:
+        width, height = int(view.get("width") or 0), int(view.get("height") or 0)
+    except (TypeError, ValueError):
+        return fallback
+    if not (width and height):
+        return fallback
+    shapes = {ratio: int(ratio.split(":")[0]) / int(ratio.split(":")[1]) for ratio in RATIOS}
+    return min(shapes, key=lambda ratio: abs(shapes[ratio] - width / height))
+
+
+def _deliver(app: FastAPI, job_id: int, view: dict, client: ToolMuseClient) -> None:
+    """The video or image is ready (by the job's kind, D36): into the media store, as an incoming
+    message, the outgoing one "sent"."""
     with app.state.sessionmaker() as db:
         job = db.get(MuseJob, job_id)
         message = db.get(Message, job.message_id) if job and job.message_id else None
@@ -332,29 +403,37 @@ def _deliver_video(app: FastAPI, job_id: int, view: dict, client: ToolMuseClient
             message.id,
             job.runner_job_id,
         )
+        kind = job.kind or MuseKind.VIDEO
         email = _email(db, job.gmail_account_id)
+        row = settings_of(db, conversation_id)
+        ratio = row.ratio if row is not None else "9:16"
     with tempfile.TemporaryFile() as out:
-        client.download(runner_id, out)
+        content_type = client.download(runner_id, out)
         out.seek(0)
         with app.state.sessionmaker() as db:
             stored = media_service.store_file(
                 db,
                 app.state.settings,
                 out,
-                f"muse-{conversation_id}-{message_id}.mp4",
+                payload.result_name(conversation_id, message_id, kind, content_type),
                 source="incoming",
             )
-            duration = round(float(view.get("duration") or payload.DURATION))
+            if kind == MuseKind.IMAGE:
+                body = IMAGE_TEXT.format(ratio=_ratio_of(view, ratio), email=email)
+            else:
+                duration = round(float(view.get("duration") or payload.DURATION))
+                body = VIDEO_TEXT.format(duration=duration, email=email)
             chat_service.add_incoming(
                 db,
                 conversation_id,
-                body=VIDEO_TEXT.format(duration=duration, email=email),
+                body=body,
                 media_ids=[stored.item.id],
-                external_id=f"{runner_id}-video",  # the outgoing message holds runner_id itself
+                # the outgoing message holds runner_id itself
+                external_id=f"{runner_id}-{kind}",
             )
             chat_service.set_delivery(db, message_id, "sent", external_id=runner_id)
             job = db.get(MuseJob, job_id)
-            job.status, job.video_media_id, job.thread_url = (
+            job.status, job.result_media_id, job.thread_url = (
                 "done",
                 stored.item.id,
                 str(view.get("thread") or "")[:300],
@@ -385,19 +464,20 @@ def track(app: FastAPI, client: ToolMuseClient) -> None:
             )
         )
         rows = [
-            (job.id, job.runner_job_id, job.message_id, job.gmail_account_id) for job in open_jobs
+            (job.id, job.runner_job_id, job.message_id, job.gmail_account_id, job.kind)
+            for job in open_jobs
         ]
     if not rows:
         return
     try:
-        views = {view["id"]: view for view in client.jobs([runner for _, runner, _, _ in rows])}
+        views = {view["id"]: view for view in client.jobs([row[1] for row in rows])}
     except ToolMuseError as error:  # tool-muse restarting: look again next round
         logger.warning("muse-bridge: tool-muse unreachable while tracking: %s", error)
         return
-    for job_id, runner_id, message_id, gmail_id in rows:
+    for job_id, runner_id, message_id, gmail_id, kind in rows:
         view = views.get(runner_id)
         try:
-            _track_one(app, client, job_id, message_id, gmail_id, view)
+            _track_one(app, client, job_id, message_id, gmail_id, view, kind or MuseKind.VIDEO)
         except ToolMuseError as error:
             logger.warning("muse-bridge: job %s not updated this round: %s", job_id, error)
 
@@ -409,6 +489,7 @@ def _track_one(
     message_id: int | None,
     gmail_id: int | None,
     view: dict | None,
+    kind: str = MuseKind.VIDEO,
 ) -> None:
     if message_id is None:  # the conversation was deleted (D28)
         with app.state.sessionmaker() as db:
@@ -427,7 +508,8 @@ def _track_one(
             job.status, job.thread_url = status, str(view.get("thread") or job.thread_url)[:300]
             db.commit()
             message = db.get(Message, message_id)
-            note = _note(view)
+            images = len(message.media_links) if message is not None else 0
+            note = errors.with_no_references(_note(view), kind, images)
             if (
                 message is not None
                 and message.status == "sending"
@@ -436,10 +518,10 @@ def _track_one(
                 chat_service.set_delivery(db, message_id, "sending", note=note)
         return
     if status == "done":
-        _deliver_video(app, job_id, view, client)
+        _deliver(app, job_id, view, client)
         return
     with app.state.sessionmaker() as db:
         email = _email(db, gmail_id)
-    failure = _other(CANCELLED) if status == "cancelled" else errors.classify(view, email)
+    failure = _other(CANCELLED) if status == "cancelled" else errors.classify(view, email, kind)
     fail(app, job_id, failure)
     client.ack(view["id"])

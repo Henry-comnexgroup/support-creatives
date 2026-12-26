@@ -39,6 +39,22 @@ def test_the_picker_lists_gmails_and_an_unbound_conversation_only_saves(
     delete_open_conversation(page)
 
 
+def test_the_kind_is_kept_per_conversation(page: Page, base_url: str) -> None:
+    """D36: the picker's Loại (Video / Ảnh) is stored with the conversation."""
+    new_conversation(page, base_url, f"e2e-{tag()} muse loại")
+    kind = page.locator("#muse-tool .muse-picker").get_by_label("Loại Muse")
+    expect(kind).to_have_value("video", timeout=SLOW)
+
+    kind.select_option("image")
+    expect(page.locator("#muse-tool .muse-picker").get_by_label("Loại Muse")).to_have_value("image")
+    page.reload()
+    expect(page.locator("#muse-tool .muse-picker").get_by_label("Loại Muse")).to_have_value(
+        "image", timeout=SLOW
+    )
+
+    delete_open_conversation(page)
+
+
 MUSE_GMAIL = os.environ.get("SC_E2E_MUSE_GMAIL", "")
 # tool-muse waits up to ~20 min and retries a Muse server error in the thread
 REAL_TIMEOUT = 35 * 60_000
