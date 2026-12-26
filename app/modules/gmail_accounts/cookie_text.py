@@ -6,10 +6,11 @@ Pure logic. Two forms are read:
   `context.cookies()` gives, or what the Cookie-Editor and EditThisCookie extensions export
   (`expirationDate`, `hostOnly`, `sameSite` as `no_restriction` / `lax` / `strict` / `unspecified`).
   An object holding such a list under "cookies" is read too.
-- A header string `name=value; name2=value2` (a leading `Cookie:` is dropped). It names no domain,
-  so the name decides: `__Host-*` cookies belong to the host muse.ai, `hatch_*` ones to .muse.ai,
-  all others to .facebook.com (the seller's Meta session). Each is secure, SameSite=None and lasts a
-  year, so a browser restart does not drop it.
+- A header string `name=value; name2=value2` (a leading `Cookie:` is dropped). It is one site's
+  Cookie header and names no domain: a string holding any `hatch_*` cookie came from muse.ai, so
+  all of it goes to .muse.ai (the user's choice, 2026-12-26: sellers export `hatch_sess=…; datr=…;
+  dpr=…; wd=…`); any other string goes to .facebook.com. `__Host-*` cookies belong to the host
+  muse.ai. Each is secure, SameSite=None and lasts a year, so a browser restart does not drop it.
 
 Errors never repeat the pasted text: it is a secret.
 """
@@ -44,20 +45,24 @@ def _unreadable(why: str) -> CookieTextError:
     return CookieTextError(f"Không đọc được cookie: {why}.")
 
 
-def _header_cookie(name: str, value: str, expires: float) -> Cookie:
+def _header_cookie(name: str, value: str, domain: str, expires: float) -> Cookie:
     cookie: Cookie = {"name": name, "value": value}
     if name.startswith("__Host-"):
         cookie["url"] = MUSE_URL  # a __Host- cookie has no Domain and the path /
     else:
-        cookie["domain"] = MUSE_DOMAIN if name.startswith("hatch_") else META_DOMAIN
+        cookie["domain"] = domain
         cookie["path"] = "/"
     return cookie | {"expires": expires, "httpOnly": False, "secure": True, "sameSite": "None"}
+
+
+def _from_muse(name: str) -> bool:
+    return name.removeprefix("__Host-").removeprefix("__Secure-").startswith("hatch_")
 
 
 def _from_header(text: str, now: float) -> list[Cookie]:
     if text[:7].lower() == "cookie:":
         text = text[7:]
-    cookies: list[Cookie] = []
+    pairs: list[tuple[str, str]] = []
     for part in text.split(";"):
         part = part.strip()
         if not part:
@@ -66,8 +71,9 @@ def _from_header(text: str, now: float) -> list[Cookie]:
         name = name.strip()
         if not equals or not name or any(ch.isspace() for ch in name):
             raise _unreadable("mỗi cookie phải có dạng tên=giá trị, ngăn nhau bằng dấu ;")
-        cookies.append(_header_cookie(name, value.strip(), now + YEAR))
-    return cookies
+        pairs.append((name, value.strip()))
+    domain = MUSE_DOMAIN if any(_from_muse(name) for name, _ in pairs) else META_DOMAIN
+    return [_header_cookie(name, value, domain, now + YEAR) for name, value in pairs]
 
 
 def _text(entry: dict[str, Any], key: str) -> str:

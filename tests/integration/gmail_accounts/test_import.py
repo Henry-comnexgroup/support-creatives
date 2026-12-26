@@ -314,3 +314,17 @@ def test_a_changed_code_alone_updates_and_keeps_the_cookies_try(
     assert 'data-import-updated="1"' in html
     assert code_and_cookie(app, "a@gmail.com") == ("MA-2", COOKIE)
     assert stored(app, "a@gmail.com").cookie_state == "used"
+
+
+def test_the_users_three_column_lines_import_with_their_cookie(
+    app: FastAPI, client: TestClient
+) -> None:
+    seller = "hatch_sess=s1; datr=d1; dpr=2; wd=1280x720"
+    text = f"a@gmail.com|mk-1|{seller}\nb@gmail.com|mk|2"  # the second keeps `mk|2` whole
+
+    html = client.post("/gmail/import", data={"text": text}, headers=HX).text
+
+    assert 'data-import-added="2"' in html and 'data-import-with-cookie="1"' in html
+    assert passwords(app) == {"a@gmail.com": "mk-1", "b@gmail.com": "mk|2"}
+    assert code_and_cookie(app, "a@gmail.com") == ("", seller)
+    assert stored(app, "a@gmail.com").cookie_state == "untried"
