@@ -282,3 +282,35 @@ def test_the_panel_explains_the_four_column_form(client: TestClient) -> None:
 
     assert "email|mật khẩu|mã|cookie" in html
     assert "không được chứa" in html  # the password of a four-column line may not hold |
+
+
+def test_pasting_the_same_line_again_changes_nothing(app: FastAPI, client: TestClient) -> None:
+    line = f"a@gmail.com|mk|MA-1|{COOKIE}"
+    client.post("/gmail/import", data={"text": line}, headers=HX)
+    with app.state.sessionmaker() as db:
+        account = db.scalars(select(GmailAccount)).one()
+        account.cookie_state = "dead"  # its one try is over
+        db.commit()
+
+    html = client.post("/gmail/import", data={"text": line}, headers=HX).text
+
+    assert 'data-import-duplicates="1"' in html and 'data-import-updated="0"' in html
+    assert stored(app, "a@gmail.com").cookie_state == "dead"  # not offered for a second try
+
+
+def test_a_changed_code_alone_updates_and_keeps_the_cookies_try(
+    app: FastAPI, client: TestClient
+) -> None:
+    client.post("/gmail/import", data={"text": f"a@gmail.com|mk|MA-1|{COOKIE}"}, headers=HX)
+    with app.state.sessionmaker() as db:
+        account = db.scalars(select(GmailAccount)).one()
+        account.cookie_state = "used"
+        db.commit()
+
+    html = client.post(
+        "/gmail/import", data={"text": f"a@gmail.com|mk|MA-2|{COOKIE}"}, headers=HX
+    ).text
+
+    assert 'data-import-updated="1"' in html
+    assert code_and_cookie(app, "a@gmail.com") == ("MA-2", COOKIE)
+    assert stored(app, "a@gmail.com").cookie_state == "used"

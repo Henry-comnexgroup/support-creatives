@@ -126,6 +126,11 @@ Kho tài khoản Gmail, chỉ để lưu trữ: app không tự đăng nhập ha
 - **Nhập danh sách:** dán mỗi dòng `email|mật khẩu`, tối đa 5.000 dòng. Dấu ngăn có thể là `|`, `:`, `;`, dấu phẩy, tab hoặc
   dấu cách (D35, ví dụ `ten@example.org  mat-khau`); mật khẩu có chứa các ký tự này vẫn đúng. Email đã có thì bỏ qua, không ghi
   đè. Email khôi phục và khóa 2FA thêm sau ở phần Sửa. Danh sách dòng lỗi không in lại mật khẩu.
+  - **Dòng 4 cột (D38):** `email|mật khẩu|mã|cookie`, ngăn bằng `|` (mật khẩu không được chứa `|`). Mã và cookie Muse được lưu
+    mã hóa; Gmail đã có thì chỉ mã và cookie được cập nhật. Lần đăng nhập Muse đầu tiên thử cookie này (sau cookie đã lưu,
+    trước mật khẩu), một lần; kết quả ghi ở panel Sửa ("Chưa thử", "Đã đăng nhập Muse được", "Không vào được Muse").
+  - Bảng Gmail có cột **Cookie** (D38): 16 ký tự đầu và nút sao chép cho người có quyền xem bí mật. Hai cột "Email khôi phục" và
+    "2FA" đã bỏ khỏi bảng (vẫn sửa và xem được ở panel).
   - Tài khoản mới mang trạng thái chọn ở ô "Trạng thái của tài khoản mới", mặc định **Đang dùng** (D35).
   - **Proxy cho Gmail mới (D35)**, cho người có thêm `profiles.manage`: mỗi Gmail mới có profile riêng gắn một proxy
     "Hoạt động" trong kho: proxy chưa có Gmail nào trước, hết thì dùng chung proxy đang ít Gmail nhất. Bảng kết quả ghi proxy

@@ -52,7 +52,8 @@ Module tiếp quản code người dùng đã viết:
    Thiếu điều kiện nào thì báo đúng điều kiện đó, ví dụ "Profile P3 có 2 Gmail; Muse cần mỗi profile 1 Gmail" hoặc "Profile P3
    chưa có proxy: Muse chặn IP Việt Nam".
 2. **Đăng nhập** chạy trên trình duyệt của profile (cookie đã lưu của Gmail được thử trước khi điền mật khẩu, xem
-   `SPEC-amend-login-cookie-first.md`):
+   `SPEC-amend-login-cookie-first.md`; sau đó, một lần duy nhất, cookie dán kèm lúc nhập Gmail, xem `SPEC-amend-d38.md`
+   mục 5):
    - mở profile nếu chưa chạy (`open_profile` với `actor=None`, rồi `wait_running`);
    - vào `https://muse.ai/`, hỏi `GET /api/session?vm_state=live` (cách TOOL-MUSE kiểm phiên) bằng `fetch` chạy **trong tab**
      (`page.evaluate`), để request đi qua proxy của trình duyệt và mang cookie của nó. Không dùng `context.request`: request đó do

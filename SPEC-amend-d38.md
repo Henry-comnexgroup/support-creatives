@@ -89,7 +89,8 @@ Bảng `gmail_accounts` thêm 4 cột (migration `0016_gmail_cookie`):
 Có cookie mới (lúc nhập hay ở panel Sửa) thì `cookie_state` về `untried` và `cookie_tried_at` để trống.
 
 **Email đã có trong kho** (câu hỏi mở 2, đề xuất): dòng có mã hoặc cookie thì **cập nhật mã và cookie** của Gmail đó. Cột trống thì
-giữ giá trị đang lưu. Mật khẩu, trạng thái và profile không đổi. Dòng như vậy được đếm vào "Cập nhật mã/cookie". Dòng không có mã
+giữ giá trị đang lưu. Cột giống hệt giá trị đang lưu cũng được giữ nguyên, kể cả tình trạng cookie: dán lại cùng một danh sách
+không cho cookie đã thử được thử thêm lần nữa, và dòng đó đếm là "Trùng" (thêm khi làm, 2026-12-26). Mật khẩu, trạng thái và profile không đổi. Dòng như vậy được đếm vào "Cập nhật mã/cookie". Dòng không có mã
 hay cookie thì vẫn là "Trùng, bỏ qua" như hôm nay. Email lặp lại trong cùng một lần dán thì dòng đầu tiên được dùng, như hôm nay.
 
 ### 4. Màn hình Gmail
@@ -126,8 +127,10 @@ hay cookie thì vẫn là "Trùng, bỏ qua" như hôm nay. Email lặp lại tr
 1. Lúc đọc database (trước khi chạm trình duyệt), `muse-login` lấy **cookie đi kèm** của Gmail nếu `cookie_state` là `untried`,
    đọc thành danh sách cookie Playwright (mục 2), và chỉ giữ cookie của `muse.ai`, `meta.com`, `facebook.com` (cùng luật `cookies.keep`). Không còn cookie nào sau khi lọc thì
    coi như đã thử và không vào được (`dead`), không nạp gì.
-2. Trong action đăng nhập, **trước khi vào muse.ai**: `context.add_cookies(cookie đi kèm)`.
-3. Vào muse.ai, hỏi `/api/session` như hôm nay.
+2. Trong action đăng nhập (đề xuất 6, làm sau phiên "login-cookie-first"): vào muse.ai và hỏi `/api/session`; 200 thì xong như
+   hôm nay. Khác 200 thì thử cookie Muse đã lưu (`SPEC-amend-login-cookie-first.md`). Vẫn chưa vào được thì mới
+   `context.add_cookies(cookie đi kèm)`.
+3. Vào lại muse.ai, hỏi `/api/session`.
    - **200**: không gõ gì. Xuất cookie như hôm nay (phải có `hatch_sess`). Cookie đi kèm ghi `used`.
    - **Khác 200**: gỡ đúng những cookie vừa nạp (theo tên, miền, đường dẫn; câu hỏi mở 4), vào lại muse.ai, rồi đăng nhập bằng mật
      khẩu đúng như hôm nay. Cookie đi kèm ghi `dead`, **kể cả khi đăng nhập bằng mật khẩu sau đó cũng lỗi**.
@@ -166,10 +169,11 @@ seed = untried_cookies(cipher, account)
 record_cookie_try(db, gmail_id, worked)
 ```
 
-`muse_login.actions.LoginPlan` có thêm `seed: tuple[Cookie, ...]` (`repr=False`). `actions.login` trả `LoginResult(cookies,
-seed_outcome)`, với `seed_outcome` là `"used"`, `"dead"` hoặc `None` (không có cookie đi kèm, hoặc không hỏi được phiên). Khi action
-lỗi sau lúc cookie đi kèm đã được xác định là chết, lỗi mang theo `seed_outcome="dead"` để service ghi lại trước khi ghi
-`login_failed`.
+`muse_login.actions.LoginPlan` có thêm `seed: tuple[Cookie, ...]` (`repr=False`) và `seed_report: SeedReport`. Action ghi
+`seed_report.outcome` là `"used"`, `"dead"`, hoặc để `None` (không có cookie đi kèm, trình duyệt đã đăng nhập, cookie đã lưu vào
+được, hoặc không hỏi được phiên). `actions.login` vẫn trả danh sách cookie như cũ. Service đọc `seed_report` trong `finally` của
+`_login_on`, nên cookie chết vẫn được ghi khi đăng nhập bằng mật khẩu sau đó lỗi. (Bản nháp định trả `LoginResult` và gắn
+`seed_outcome` vào `LoginFailed`; khi làm đổi sang `SeedReport` để không đổi kiểu trả về mà code và test của phiên kia đang dùng.)
 
 ## Commands
 
@@ -200,7 +204,7 @@ app/modules/gmail_accounts/
   templates/gmail/_panel.html, _login.html, _import_panel.html, _import_result.html
   templates/gmail/_table.html, _row.html → bỏ cột "Email khôi phục" và "2FA", thêm cột "Cookie" có nút sao chép
 app/modules/muse_login/
-  actions.py               → LoginPlan.seed, nạp và gỡ cookie đi kèm, LoginResult
+  actions.py               → LoginPlan.seed + seed_report (SeedReport), nạp và gỡ cookie đi kèm
   service.py               → _login_plan đọc cookie đi kèm; ghi kết quả thử ở ensure_cookies, run_after_open, bước login chữa lỗi
 migrations/versions/0016_gmail_cookie.py
 tests/unit/gmail_accounts/test_parsing.py, test_cookie_text.py (mới)
@@ -228,22 +232,19 @@ def parse_line(line: str) -> ParsedAccount:
     ...
 ```
 
-Action đăng nhập chỉ thêm một nhánh ở đầu:
+Action đăng nhập chỉ thêm một bước, sau cookie đã lưu (code thật trong `muse_login/actions.py`):
 
 ```python
-async def login(plan: LoginPlan, context: Any) -> LoginResult:
+async def login(plan: LoginPlan, context: Any) -> list[cookie_rules.Cookie]:
     page = context.pages[-1] if context.pages else await context.new_page()
-    if plan.seed:
-        await context.add_cookies(list(plan.seed))
     await page.goto(plan.base_url)
-    status = await session_status(page, plan.timing, LoginFailed)
-    outcome = None if not plan.seed else ("used" if status == 200 else "dead")
-    if status != 200:
-        if plan.seed:
-            await _remove(context, plan.seed)  # trang đăng nhập giống hệt hôm nay
-            await page.goto(plan.base_url)
-        await _fill_and_wait(page, plan, seed_outcome=outcome)  # LoginFailed mang seed_outcome
-    return LoginResult(_export(await context.cookies()), outcome)
+    logged_in = await session_status(page, plan.timing, LoginFailed) == 200
+    if not logged_in:
+        logged_in = await _try_stored(page, plan, context) or await _try_seed(page, plan, context)
+    if not logged_in:
+        await _fill(page, plan)
+        await _wait_logged_in(page, plan)
+    ...  # xuất cookie như cũ
 ```
 
 ## Testing Strategy
@@ -255,7 +256,7 @@ async def login(plan: LoginPlan, context: Any) -> LoginResult:
     `tên=giá trị` gán miền (`hatch_*`, `__Host-*`, còn lại `.facebook.com`); giá trị có dấu `=`; chuỗi rỗng, JSON hỏng, quá 200
     cookie.
   - `actions.login` với trang muse.ai giả: có cookie đi kèm và phiên 200 thì không gõ gì, kết quả `used`; phiên 401 thì gỡ đúng
-    cookie đã nạp, gõ mật khẩu theo thứ tự cũ, kết quả `dead`; 401 rồi mật khẩu lỗi thì `LoginFailed` mang `seed_outcome="dead"`;
+    cookie đã nạp, gõ mật khẩu theo thứ tự cũ, kết quả `dead`; 401 rồi mật khẩu lỗi thì `LoginFailed` và `seed_report` vẫn `dead`;
     không có cookie đi kèm thì không gọi `add_cookies`, hành vi như hôm nay.
 - **Integration**:
   - nhập: Gmail mới có mã và cookie (cột trong database khác chữ gốc, giải mã ra đúng); Gmail đã có thì được cập nhật, mật khẩu

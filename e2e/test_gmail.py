@@ -187,6 +187,37 @@ def test_pasting_a_list_reports_each_line_without_echoing_passwords(
     delete_rows_matching(page, base_url, f"e2e-{t}")
 
 
+def test_a_four_column_line_keeps_the_code_and_the_muse_cookie(page: Page, base_url: str) -> None:
+    """D38: `email|password|code|cookie`; no profile is made, so no real Muse login happens."""
+    t = tag()
+    email, code, cookie = f"e2e-{t}-k@example.com", f"MA-{t}", f"c_user=1000{t}; xs=xs-{t}"
+    open_gmail(page, base_url)
+    paste_list(page, f"{email}|mat-khau-{t}|{code}|{cookie}")
+
+    expect(page.locator("[data-import-added]")).to_have_attribute("data-import-added", "1")
+    expect(page.locator("[data-import-with-cookie]")).to_have_attribute(
+        "data-import-with-cookie", "1"
+    )
+    assert code not in page.locator("#panel").inner_text()
+    page.locator("#panel").get_by_role("button", name="Xong").click()
+
+    open_gmail(page, base_url, f"e2e-{t}")
+    expect(row(page, email).locator(".cookie-preview")).to_have_text(cookie[:16] + "…")
+    row(page, email).get_by_role("button", name=f"Sao chép cookie của {email}").click()
+    expect(page.locator("#toasts .toast").last).to_contain_text("Đã sao chép.")
+
+    row(page, email).get_by_role("button", name=f"Sửa {email}").click()
+    expect(page.locator("#panel")).to_contain_text("Đã lưu 2 cookie · Chưa thử.")
+    assert cookie not in page.locator("#panel").inner_html()
+    page.keyboard.press("Escape")
+
+    row(page, email).get_by_role("button", name=f"Đăng nhập {email}").click()
+    expect(page.locator("#panel #gmail-extra-code")).to_have_text(code)
+    page.keyboard.press("Escape")
+
+    delete_rows_matching(page, base_url, f"e2e-{t}")
+
+
 def test_change_the_status_of_several_accounts_then_delete_them(page: Page, base_url: str) -> None:
     t = tag()
     open_gmail(page, base_url)

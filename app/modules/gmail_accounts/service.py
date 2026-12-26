@@ -485,15 +485,30 @@ def set_status_many(db: Session, ids: list[int], status: str) -> int:
 IMPORT_STATUS = "active"  # D35: a pasted list is meant to be used, so "Đang dùng" by default
 
 
-def _attach(account: GmailAccount, cipher: Cipher, code: str, cookie: str) -> None:
-    """D38: the code and cookie of a pasted line; an empty one keeps what is stored. A new cookie
-    starts untried: it gets its one try at the next Muse login."""
-    if code:
+def _stored(cipher: Cipher, token: str) -> str | None:
+    """The plain text of a stored secret; None when there is none or it cannot be decrypted."""
+    if not token:
+        return None
+    try:
+        return cipher.decrypt(token)
+    except Exception:  # a changed key or damaged data: whatever is pasted replaces it
+        return None
+
+
+def _attach(account: GmailAccount, cipher: Cipher, code: str, cookie: str) -> bool:
+    """D38: the code and cookie of a pasted line; whether anything changed. An empty column, or
+    the same text as stored, keeps what is stored, so pasting a list again never offers a cookie
+    a second try. A new cookie starts untried: it gets its one try at the next Muse login."""
+    changed = False
+    if code and code != _stored(cipher, account.extra_code_encrypted):
         account.extra_code_encrypted = cipher.encrypt(code)
-    if cookie:
+        changed = True
+    if cookie and cookie != _stored(cipher, account.cookies_encrypted):
         account.cookies_encrypted = cipher.encrypt(cookie)
         account.cookie_state = "untried"
         account.cookie_tried_at = None
+        changed = True
+    return changed
 
 
 def import_accounts(
@@ -502,7 +517,8 @@ def import_accounts(
     """Add every readable line with `status`; emails repeated in the paste are only counted.
 
     An email already stored keeps its password, status and profile. When its line has a code or a
-    cookie (D38) those are stored on it and it counts as updated; otherwise as a duplicate.
+    cookie other than the stored ones (D38) those are stored on it and it counts as updated;
+    otherwise as a duplicate.
 
     Raises AccountLineError over the line limit, GmailActionError for an unknown status (before
     anything is added).
@@ -524,8 +540,7 @@ def import_accounts(
             continue
         seen.add(item.email)
         if (account := known.get(item.email)) is not None:
-            if item.code or item.cookie:
-                _attach(account, cipher, item.code, item.cookie)
+            if _attach(account, cipher, item.code, item.cookie):
                 result.updated += 1
             else:
                 result.duplicates += 1
