@@ -157,8 +157,9 @@ def test_auto_without_a_live_proxy_warns(
     toast = toast_of(response)
     assert toast["tone"] == "info"
     assert toast["message"] == (
-        "Đã thêm tài khoản a@gmail.com · profile “a@gmail.com”. Chưa có proxy sống nên profile "
-        "“a@gmail.com” chưa có proxy. Kiểm tra lại proxy ở trang Proxy rồi bấm Gắn proxy."
+        "Đã thêm tài khoản a@gmail.com · profile “a@gmail.com”. Chưa có proxy sống còn chỗ nên "
+        "profile “a@gmail.com” chưa có proxy. Kiểm tra lại hoặc thêm proxy ở trang Proxy rồi bấm "
+        "Gắn proxy."
     )
 
 

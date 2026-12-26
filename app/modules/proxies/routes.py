@@ -30,6 +30,7 @@ from app.modules.proxies.parsing import (
 )
 from app.modules.proxies.permissions import PROXIES_MANAGE, PROXIES_VIEW
 from app.modules.proxies.service import (
+    GmailNote,
     ProxyActionError,
     ProxyFilter,
     ProxyForm,
@@ -41,6 +42,7 @@ from app.modules.proxies.service import (
     delete_proxy,
     filtered_ids,
     get_proxy,
+    gmail_notes,
     import_and_check,
     list_proxies,
     proxy_url,
@@ -66,10 +68,13 @@ STATUS_OPTIONS = [
 SCHEME_OPTIONS = [("", "Tất cả"), *((s, s) for s in SCHEMES)]
 
 
-def list_context(db: Session, filters: ProxyFilter, page: int) -> dict[str, Any]:
+def list_context(db: Session, filters: ProxyFilter, page: int, cap: int) -> dict[str, Any]:
+    """`cap` is SC_MAX_GMAIL_PER_PROXY: the rows flag a proxy carrying more Gmail."""
+    found = list_proxies(db, filters, page)
     return {
         "check_run": None,
-        "page": list_proxies(db, filters, page),
+        "page": found,
+        "notes": gmail_notes(db, found.items, cap),
         "params": filters.params(),
         "filters": filters,
         "status_options": STATUS_OPTIONS,
@@ -89,7 +94,8 @@ def proxies_page(
     country: str = "",
     page: str | None = None,
 ) -> HTMLResponse:
-    context = list_context(db, ProxyFilter(q, status, scheme, country), parse_page(page))
+    cap = request.app.state.settings.max_gmail_per_proxy
+    context = list_context(db, ProxyFilter(q, status, scheme, country), parse_page(page), cap)
     run = getattr(request.app.state, "proxy_check_run", None)
     context["check_run"] = run if run is not None and not run.finished else None
     if request.headers.get("hx-target") == TABLE_TARGET:
@@ -356,14 +362,14 @@ async def check_one(request: Request, _user: CanManage, proxy_id: int) -> Respon
         if better is not None:
             hint = f" Proxy này chạy được với loại {better}: hãy sửa Loại {scheme} thành {better}."
 
-    def save() -> Proxy:
+    def save() -> tuple[Proxy, dict[int, GmailNote]]:
         with state.sessionmaker() as db:
             proxy = _get(db, proxy_id)
             apply_check_result(db, proxy, result)
-            return proxy
+            return proxy, gmail_notes(db, [proxy], state.settings.max_gmail_per_proxy)
 
-    proxy = await run_in_threadpool(save)
-    response = render(request, "proxies/_row.html", p=proxy)
+    proxy, notes = await run_in_threadpool(save)
+    response = render(request, "proxies/_row.html", p=proxy, notes=notes)
     if result.ok:
         message = f"{proxy.label} hoạt động: IP {result.exit_ip}, {result.latency_ms} ms."
         return hx_toast(response, message)

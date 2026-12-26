@@ -150,3 +150,48 @@ def test_one_failure_does_not_stop_the_others(
     ]
     names = db.scalars(select(Profile.name)).all()
     assert names == ["b@gmail.com"]
+
+
+# ----- antidetect-audit T9: at most SC_MAX_GMAIL_PER_PROXY Gmail per proxy, other /24 first -----
+
+
+def test_candidates_carry_the_gmail_of_the_other_proxies_of_their_24(db: Session) -> None:
+    used = add_proxy(db, "10.0.0.1", status="error", exit_ip="203.0.113.7")  # dead, still counts
+    neighbour = add_proxy(db, "10.0.0.2", status="ok", exit_ip="203.0.113.9")
+    elsewhere = add_proxy(db, "10.0.0.3", status="ok", exit_ip="198.51.100.4")
+    link(db, add_profile(db, "A", proxy_id=used.id), add_gmail(db, "a@gmail.com"))
+    link(db, add_profile(db, "B", proxy_id=neighbour.id), add_gmail(db, "b@gmail.com"))
+
+    found = {c.proxy_id: c for c in autosetup.load_candidates(db)}
+
+    assert found[neighbour.id].subnet == "203.0.113.0/24"
+    assert (found[neighbour.id].users, found[neighbour.id].subnet_users) == (1, 1)
+    assert (found[elsewhere.id].users, found[elsewhere.id].subnet_users) == (0, 0)
+
+
+def test_a_batch_never_puts_more_than_the_cap_on_a_proxy(
+    app: FastAPI, db: Session, admin: User, generator: FakeGenerator
+) -> None:
+    full = add_proxy(db, "10.0.0.1", status="ok")
+    room = add_proxy(db, "10.0.0.2", status="ok")
+    for n in range(2):
+        link(db, add_profile(db, f"Đủ {n}", proxy_id=full.id), add_gmail(db, f"f{n}@gmail.com"))
+    accounts = [add_gmail(db, f"new{n}@gmail.com").id for n in range(3)]
+    assert app.state.settings.max_gmail_per_proxy == 2
+
+    result = autosetup.create_for_gmails(db, app.state.settings, admin, accounts, generator)
+
+    assert [m.proxy_id for m in result.made] == [room.id, room.id, None]
+    assert result.without_proxy == 1
+
+
+def test_the_cap_follows_the_setting(
+    app: FastAPI, db: Session, admin: User, generator: FakeGenerator
+) -> None:
+    only = add_proxy(db, "10.0.0.1", status="ok")
+    accounts = [add_gmail(db, f"new{n}@gmail.com").id for n in range(2)]
+    settings = app.state.settings.model_copy(update={"max_gmail_per_proxy": 1})
+
+    result = autosetup.create_for_gmails(db, settings, admin, accounts, generator)
+
+    assert [m.proxy_id for m in result.made] == [only.id, None]

@@ -58,16 +58,19 @@ def test_new_accounts_get_profiles_spread_over_the_live_proxies(
     assert "Tạo 4 profile." in page
 
 
-def test_twenty_accounts_over_five_proxies(client: TestClient, db: Session) -> None:
+def test_twenty_accounts_over_five_proxies_two_each_and_the_rest_none(
+    client: TestClient, db: Session
+) -> None:
+    # antidetect-audit F2: at most SC_MAX_GMAIL_PER_PROXY (2) Gmail per proxy
     ids = [add_proxy(db, f"10.0.1.{n}", status="ok").id for n in range(1, 6)]
     paste(client, "\n".join(f"user{n:02d}@gmail.com|mk" for n in range(20)))
-    assert Counter(proxies_by_email(db).values()) == dict.fromkeys(ids, 4)
+    assert Counter(proxies_by_email(db).values()) == {**dict.fromkeys(ids, 2), None: 10}
 
 
 def test_without_a_live_proxy_the_profiles_have_none(client: TestClient, db: Session) -> None:
     page = paste(client, "a@gmail.com|1\nb@gmail.com|2")
     assert proxies_by_email(db) == {"a@gmail.com": None, "b@gmail.com": None}
-    assert "Tạo 2 profile; 2 profile chưa có proxy (hết proxy sống)." in page
+    assert "Tạo 2 profile; 2 profile chưa có proxy (hết proxy sống còn chỗ)." in page
 
 
 def test_switched_off_no_profile_is_made(client: TestClient, db: Session) -> None:
@@ -105,6 +108,7 @@ def test_one_paste_makes_at_most_the_limit_of_profiles(
 
     monkeypatch.setattr(gmail_extension, "IMPORT_PROFILE_LIMIT", 3)
     add_proxy(db, "10.0.0.1", status="ok")
+    add_proxy(db, "10.0.0.2", status="ok")  # room for 3 at 2 Gmail per proxy
 
     page = paste(client, "\n".join(f"user{n}@gmail.com|mk" for n in range(5)))
 

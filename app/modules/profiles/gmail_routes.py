@@ -14,6 +14,7 @@ from app.modules.identity.deps import require
 from app.modules.identity.models import User
 from app.modules.profiles import autosetup, fingerprint, service
 from app.modules.profiles.permissions import PROFILES_MANAGE
+from app.modules.profiles.service import ProfileFormError
 from app.modules.proxies import service as proxy_service
 from app.web.toast import hx_toast
 
@@ -22,7 +23,9 @@ CanManage = Annotated[User, Depends(require(PROFILES_MANAGE))]
 IdList = Annotated[list[int] | None, Form()]
 # htmx trigger names allow only [_$a-zA-Z0-9]
 CHANGED = {"gmailChanged": True, "profilesChanged": True}
-NO_LIVE_PROXY = "Chưa có proxy sống. Kiểm tra lại proxy ở trang Proxy rồi thử lại."
+NO_LIVE_PROXY = (
+    "Chưa có proxy sống còn chỗ. Kiểm tra lại hoặc thêm proxy ở trang Proxy rồi thử lại."
+)
 
 
 def _generator(request: Request) -> fingerprint.Generator | None:
@@ -90,7 +93,10 @@ async def auto_proxy(request: Request, _user: CanManage, profile_id: int) -> Res
             proxy = proxy_service.get_proxy(db, proxy_id)
             if profile is None or proxy is None or profile.proxy_id is not None:
                 return None  # changed meanwhile: leave it as the other person set it
-            autosetup.attach_proxy(db, profile, proxy.id)
+            try:
+                autosetup.attach_proxy(db, profile, proxy.id, state.settings.max_gmail_per_proxy)
+            except ProfileFormError:  # filled up meanwhile by another save
+                return None
             return f"Đã gắn {autosetup.proxy_text(proxy)} cho profile “{profile.name}”."
 
     message = await run_in_threadpool(attach)

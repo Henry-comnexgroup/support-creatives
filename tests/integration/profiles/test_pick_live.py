@@ -152,3 +152,16 @@ def test_attaching_when_every_check_fails_is_refused(client: TestClient, db: Ses
     assert "Chưa có proxy sống" in events(response)["sc:toast"]["message"]
     db.expire_all()
     assert db.get(Profile, profile.id).proxy_id is None  # type: ignore[union-attr]
+
+
+def test_a_full_proxy_is_not_checked_nor_picked(app: FastAPI, db: Session, live_port: int) -> None:
+    """antidetect-audit T9: a proxy already carrying SC_MAX_GMAIL_PER_PROXY Gmail is left out."""
+    from tests.integration.profiles.conftest import link
+
+    full = add_proxy(db, "127.0.0.1", port=live_port, status="ok", latency_ms=10)
+    for n in range(2):
+        link(db, add_profile(db, f"Đủ {n}", proxy_id=full.id), add_gmail(db, f"f{n}@gmail.com"))
+    checked_before = saved(db, full.id).last_checked_at
+
+    assert pick(app) is None
+    assert saved(db, full.id).last_checked_at == checked_before

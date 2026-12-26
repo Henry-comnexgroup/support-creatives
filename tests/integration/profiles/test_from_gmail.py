@@ -155,7 +155,7 @@ def test_without_a_live_proxy_the_profile_has_none(client: TestClient, db: Sessi
     assert profile.proxy_id is None
     toast = toast_of(response)
     assert toast["tone"] == "info"
-    assert "Chưa có proxy sống nên profile “a@gmail.com” chưa có proxy." in toast["message"]
+    assert "Chưa có proxy sống còn chỗ nên profile “a@gmail.com” chưa có proxy." in toast["message"]
 
 
 def test_nothing_chosen_is_refused(client: TestClient) -> None:
@@ -235,7 +235,7 @@ def test_attach_without_a_live_proxy_is_refused(client: TestClient, db: Session)
     response = client.post(f"/profiles/{profile.id}/auto-proxy")
     assert response.status_code == 409
     assert toast_of(response)["message"] == (
-        "Chưa có proxy sống. Kiểm tra lại proxy ở trang Proxy rồi thử lại."
+        "Chưa có proxy sống còn chỗ. Kiểm tra lại hoặc thêm proxy ở trang Proxy rồi thử lại."
     )
     db.expire_all()
     assert db.get(Profile, profile.id).proxy_id is None  # type: ignore[union-attr]
