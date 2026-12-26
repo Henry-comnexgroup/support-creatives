@@ -7,8 +7,6 @@ const status = document.getElementById("sv-status");
 const again = document.getElementById("sv-reconnect");
 const paste = document.getElementById("sv-paste");
 const text = document.getElementById("sv-text");
-const XK_CONTROL_L = 0xffe3;
-const XK_V = 0x0076;
 let rfb = null;
 
 function say(state, words) {
@@ -39,20 +37,22 @@ function connect() {
   });
 }
 
-// The words go to the browser's clipboard, then Ctrl+V pastes them into the focused field: typing
-// key by key would lose Vietnamese marks on the way through VNC.
+// The words are typed key by key (RFB key events): bench, 2026-12-26, the clipboard plus Ctrl+V
+// pasted nothing through x11vnc, while keys went through. ASCII and Latin-1 keysyms are their code
+// points; any other character goes as a Unicode keysym (0x01000000 + code point), which x11vnc may
+// not map: passwords and codes are ASCII.
+function keysymOf(character) {
+  const code = character.codePointAt(0);
+  if ((code >= 0x20 && code <= 0x7e) || (code >= 0xa0 && code <= 0xff)) return code;
+  return 0x01000000 + code;
+}
+
 paste.addEventListener("submit", (event) => {
   event.preventDefault();
   if (!rfb || !text.value) return;
-  const session = rfb;
-  session.clipboardPasteFrom(text.value);
+  for (const character of text.value) rfb.sendKey(keysymOf(character), null);
   text.value = "";
-  setTimeout(() => {
-    session.sendKey(XK_CONTROL_L, "ControlLeft", true);
-    session.sendKey(XK_V, "KeyV");
-    session.sendKey(XK_CONTROL_L, "ControlLeft", false);
-    session.focus();
-  }, 150);
+  rfb.focus();
 });
 
 again.addEventListener("click", connect);

@@ -14,11 +14,11 @@
     <button type="button" class="btn" id="sv-reconnect" hidden>Kết nối lại</button>
     <form class="sv-paste" id="sv-paste" autocomplete="off">
       <label class="sr-only" for="sv-text">Chữ gửi vào trình duyệt</label>
-      <input id="sv-text" type="text" spellcheck="false" placeholder="Dán chữ (mật khẩu, mã) rồi bấm Gửi chữ">
+      <input id="sv-text" type="text" spellcheck="false" placeholder="Mật khẩu, mã… rồi bấm Gửi chữ">
       <button type="submit" class="btn">Gửi chữ</button>
     </form>
   </header>
-  <p class="sv-note">Việc tự động (ví dụ đăng nhập Muse) có thể đang chạy trên trình duyệt này; bấm cùng lúc có thể làm hỏng việc đó. Chữ gửi vào sẽ được dán vào ô đang chọn trong trình duyệt.</p>
+  <p class="sv-note">Việc tự động (ví dụ đăng nhập Muse) có thể đang chạy trên trình duyệt này; bấm cùng lúc có thể làm hỏng việc đó. Chữ gửi vào được gõ vào ô đang chọn trong trình duyệt (mật khẩu, mã; chữ có dấu có thể không qua được).</p>
   <div class="sv-screen" id="sv-screen" data-stream-url="/browser/{{ p.id }}/stream"{% if not streaming %} data-off{% endif %}></div>
   <script type="module" src="{{ static('js/browser-view.js') }}"></script>
 </body>
