@@ -1,17 +1,27 @@
-"""Read pasted account lines: `email`, a separator, then the password.
+"""Read pasted account lines: `email`, a separator, then the password; or, with three `|` or
+more, `email|password|code|cookie` (D38).
 
-The separator is the first one after the email: one of | : ; , with any spaces around it, or a
-run of spaces or tabs (D35: sellers paste `email  password`). The password is the rest of the
-line, so it may contain any of them. Nothing else is read from a line; recovery data is added in
-the edit panel.
+Two columns: the separator is the first one after the email: one of | : ; , with any spaces
+around it, or a run of spaces or tabs (D35: sellers paste `email  password`). The password is the
+rest of the line, so it may contain any of them.
+
+Four columns (D38, what sellers paste with a Muse cookie): cut at the first three `|`; the cookie
+is the rest of the line, so it may hold `|`, but the password may not. The code (kind unknown) is
+kept as it is; the cookie must read (cookie_text) or be empty. Recovery data is added in the edit
+panel.
 """
 
 import re
 from dataclasses import dataclass, field
 
+from app.modules.gmail_accounts.cookie_text import CookieTextError
+from app.modules.gmail_accounts.cookie_text import parse as parse_cookie
+
 MAX_LINES = 5000
 MAX_PASSWORD = 200
 MAX_EMAIL = 254
+MAX_CODE = 500
+FOUR_COLUMNS = 3  # this many `|` make a line `email|password|code|cookie`
 _SEPARATOR = re.compile(r"\s*[|:;,]\s*|\s+")
 _LOCAL = re.compile(r"^[A-Za-z0-9._%+'-]{1,64}$")
 _LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
@@ -26,6 +36,8 @@ class AccountLineError(ValueError):
 class ParsedAccount:
     email: str
     password: str
+    code: str = field(default="", repr=False)  # D38
+    cookie: str = field(default="", repr=False)  # D38: as pasted
 
 
 @dataclass(slots=True)
@@ -64,7 +76,28 @@ def label_of(line: str) -> str:
     return email if valid_email(email) else ""
 
 
+def _four_columns(line: str) -> ParsedAccount:
+    email, password, code, cookie = (part.strip() for part in line.strip().split("|", 3))
+    email = email.lower()
+    if not valid_email(email):
+        raise AccountLineError("Email không hợp lệ. Dòng 4 cột dạng email|mật khẩu|mã|cookie.")
+    if not password:
+        raise AccountLineError("Thiếu mật khẩu. Dòng 4 cột dạng email|mật khẩu|mã|cookie.")
+    if len(password) > MAX_PASSWORD:
+        raise AccountLineError(f"Mật khẩu tối đa {MAX_PASSWORD} ký tự.")
+    if len(code) > MAX_CODE:
+        raise AccountLineError(f"Mã tối đa {MAX_CODE} ký tự.")
+    if cookie:
+        try:
+            parse_cookie(cookie)
+        except CookieTextError as error:
+            raise AccountLineError(str(error)) from None
+    return ParsedAccount(email, password, code, cookie)
+
+
 def parse_line(line: str) -> ParsedAccount:
+    if line.count("|") >= FOUR_COLUMNS:
+        return _four_columns(line)
     email, password = _split(line)
     if not valid_email(email):
         raise AccountLineError("Email không hợp lệ. Mỗi dòng dạng email|mật khẩu.")
