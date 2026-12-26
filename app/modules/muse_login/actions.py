@@ -71,6 +71,7 @@ class LoginPlan:
     xpaths: dict[str, str] = field(repr=False)
     base_url: str = MUSE_URL
     timing: Timing = Timing()
+    stored_cookies: list[cookie_rules.Cookie] = field(default_factory=list, repr=False)
 
 
 @dataclass(frozen=True)
@@ -168,11 +169,28 @@ async def _wait_logged_in(page: Any, plan: LoginPlan) -> None:
         await asyncio.sleep(timing.poll)
 
 
+async def _try_stored(page: Any, plan: LoginPlan, context: Any) -> bool:
+    """Load the Gmail's saved cookies and see whether muse.ai takes them as a login. A browser that
+    refuses them counts as "no": the password steps are still there."""
+    usable = cookie_rules.keep(plan.stored_cookies)
+    if not usable:
+        return False
+    try:
+        await context.add_cookies(usable)
+        await page.goto(plan.base_url)
+    except PlaywrightError:
+        return False
+    return await session_status(page, plan.timing, LoginFailed) == 200
+
+
 async def login(plan: LoginPlan, context: Any) -> list[cookie_rules.Cookie]:
-    """Log in (unless the browser already is) and return the cookies to keep."""
+    """Log in and return the cookies to keep: the browser's own session first, then the Gmail's
+    saved cookies, then the password steps."""
     page = context.pages[-1] if context.pages else await context.new_page()
     await page.goto(plan.base_url)
-    if await session_status(page, plan.timing, LoginFailed) != 200:
+    if await session_status(page, plan.timing, LoginFailed) != 200 and not await _try_stored(
+        page, plan, context
+    ):
         await _fill(page, plan)
         await _wait_logged_in(page, plan)
     try:

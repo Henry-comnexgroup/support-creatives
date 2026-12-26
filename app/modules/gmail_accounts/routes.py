@@ -29,6 +29,7 @@ from app.modules.gmail_accounts.service import (
     GmailFormError,
     ImportResult,
     cookie_count,
+    cookie_texts,
     create_account,
     current_code,
     delete_account,
@@ -154,12 +155,15 @@ def gmail_page(
     totp: str = "",
     page: str | None = None,
 ) -> HTMLResponse:
+    permissions = _permissions(request)
     context = list_context(
-        db,
-        GmailFilter(q, status, totp),
-        parse_page(page),
-        _permissions(request),
-        request.query_params,
+        db, GmailFilter(q, status, totp), parse_page(page), permissions, request.query_params
+    )
+    # D38: the Cookie column shows a few characters and copies the whole cookie, for reveal only
+    context["cookies"] = (
+        cookie_texts(request.app.state.cipher, context["page"].items)
+        if GMAIL_REVEAL in permissions
+        else {}
     )
     if request.headers.get("hx-target") == TABLE_TARGET:
         return render(request, "gmail/_table.html", **context)

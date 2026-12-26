@@ -257,6 +257,18 @@ def reveal(cipher: Cipher, account: GmailAccount) -> GmailSecrets:
     )
 
 
+def cookie_texts(cipher: Cipher, accounts: Iterable[GmailAccount]) -> dict[int, str]:
+    """D38: the stored Muse cookie of each account that has one, as pasted, by id. For the list's
+    copy buttons, so only for people with gmail.reveal; one that cannot be decrypted is left out."""
+    texts: dict[int, str] = {}
+    for account in accounts:
+        if not account.has_cookie:
+            continue
+        with contextlib.suppress(Exception):  # a changed key or damaged data
+            texts[account.id] = cipher.decrypt(account.cookies_encrypted)
+    return texts
+
+
 def cookie_count(cipher: Cipher, account: GmailAccount) -> int:
     """How many cookies the stored Muse cookie holds; 0 when there is none or it cannot be read."""
     if not account.has_cookie:

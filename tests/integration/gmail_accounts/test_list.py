@@ -30,17 +30,22 @@ def test_list_shows_accounts_and_never_a_secret(app: FastAPI, client: TestClient
     assert rows(html) == ["ban.hang@gmail.com"]
     for secret in ("mat-khau-bi-mat", RFC_SECRET, "ma-du-phong-1234"):
         assert secret not in html
-    assert "Đang dùng" in html and "khoi.phuc@example.com" in html and "mua ngày 24/12" in html
-    assert '<span class="chip">Có</span>' in html
+    assert "Đang dùng" in html and "mua ngày 24/12" in html
     assert 'href="/gmail"' in html
 
 
-def test_an_account_without_2fa_shows_a_dash(app: FastAPI, client: TestClient) -> None:
-    add_account(app)
+def test_the_table_has_a_cookie_column_instead_of_recovery_email_and_2fa(
+    app: FastAPI, client: TestClient
+) -> None:
+    add_account(app, "a@gmail.com", recovery_email="khoi.phuc@example.com", totp_secret=RFC_SECRET)
 
     html = client.get("/gmail").text
 
-    assert "Chưa dùng" in html and '<span class="chip">Có</span>' not in html
+    headers = re.findall(r"<th[^>]*>([^<]*)</th>", html)
+    assert "Email khôi phục" not in headers and "2FA" not in headers  # D38
+    assert headers.index("Cookie") == headers.index("Trạng thái") + 1
+    assert "khoi.phuc@example.com" not in html  # still searchable, no longer shown
+    assert '<span class="chip">Có</span>' not in html and '<span class="dash">—</span>' in html
 
 
 def test_filters_and_search(app: FastAPI, client: TestClient) -> None:
@@ -99,3 +104,60 @@ def test_the_buttons_follow_the_permissions(app: FastAPI, client_with) -> None: 
     page = revealer.get("/gmail").text
     assert re.search(r"/gmail/\d+/login", page) and "add-gmail" not in page
     assert not re.search(r"/gmail/\d+/edit", page)
+
+
+# ---------- D38: the Cookie column ----------
+
+COOKIE = "c_user=100012345678; xs=12%3Abi-mat-cookie"
+
+
+def test_with_reveal_the_cookie_shows_16_characters_and_a_copy_button(
+    app: FastAPI, client: TestClient
+) -> None:
+    account_id = add_account(app, "a@gmail.com", cookie=COOKIE)
+    add_account(app, "b@gmail.com")
+
+    html = client.get("/gmail").text
+
+    row = html.split('data-gmail-row="a@gmail.com"')[1].split("</tr>")[0]
+    assert '<code class="cookie-preview">c_user=100012345…</code>' in row
+    assert f'<span hidden id="gmail-cookie-{account_id}">{COOKIE}</span>' in row
+    assert f'data-copy="#gmail-cookie-{account_id}"' in row
+    assert 'aria-label="Sao chép cookie của a@gmail.com"' in row
+    other = html.split('data-gmail-row="b@gmail.com"')[1].split("</tr>")[0]
+    assert '<span class="dash">—</span>' in other and "gmail-cookie-" not in other
+
+
+def test_a_short_cookie_has_no_ellipsis(app: FastAPI, client: TestClient) -> None:
+    add_account(app, "a@gmail.com", cookie="c_user=1")
+
+    assert '<code class="cookie-preview">c_user=1</code>' in client.get("/gmail").text
+
+
+def test_without_reveal_the_cookie_column_only_says_there_is_one(
+    app: FastAPI,
+    client_with,  # type: ignore[no-untyped-def]
+) -> None:
+    add_account(app, "a@gmail.com", cookie=COOKIE)
+
+    html = client_with("gmail.view").get("/gmail").text
+
+    row = html.split('data-gmail-row="a@gmail.com"')[1].split("</tr>")[0]
+    assert '<span class="chip">Có</span>' in row
+    assert "c_user" not in html and "bi-mat-cookie" not in html and "gmail-cookie-" not in html
+
+
+def test_the_table_reload_keeps_the_cookie_column(app: FastAPI, client: TestClient) -> None:
+    account_id = add_account(app, "a@gmail.com", cookie=COOKIE)
+
+    html = client.get("/gmail", headers=HX_TABLE).text
+
+    assert f'data-copy="#gmail-cookie-{account_id}"' in html
+
+
+def test_the_2fa_filter_still_works(app: FastAPI, client: TestClient) -> None:
+    add_account(app, "mot@gmail.com", totp_secret=RFC_SECRET, cookie=COOKIE)
+    add_account(app, "hai@gmail.com")
+
+    assert rows(client.get("/gmail?totp=yes").text) == ["mot@gmail.com"]
+    assert rows(client.get("/gmail?totp=no").text) == ["hai@gmail.com"]

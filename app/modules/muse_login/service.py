@@ -267,7 +267,19 @@ def _login_plan(db: Session, cipher: Cipher, account: MuseAccount) -> actions.Lo
         password=gmail_service.reveal(cipher, gmail).password,
         xpaths=get_xpaths(db, actions.LOGIN_CODES),
         timing=TIMING,
+        stored_cookies=_stored_cookies(db, cipher, account.gmail_id),
     )
+
+
+def _stored_cookies(db: Session, cipher: Cipher, gmail_id: int) -> list[cookie_rules.Cookie]:
+    """The Gmail's saved cookies to try before the password; unreadable ones count as none."""
+    try:
+        return read_cookies(db, cipher, gmail_id)
+    except Exception:  # a changed key or damaged data: the password steps still work
+        logger.info(
+            "Saved Muse cookies of Gmail %s are unreadable; logging in by password", gmail_id
+        )
+        return []
 
 
 def _failure_text(error: Exception) -> str:

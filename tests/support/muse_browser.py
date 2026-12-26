@@ -68,8 +68,13 @@ class MuseSite:
         status: int = 401,
         cookies: list[dict[str, Any]] | None = None,
         broken_fetches: int = 0,
+        accepts: str | None = None,
+        add_cookies_error: bool = False,
     ) -> None:
         self.status = status
+        self.accepts = accepts  # add_cookies() with a cookie of this name turns the session 200
+        self.add_cookies_error = add_cookies_error  # add_cookies() raises, as Playwright can
+        self.added: list[list[dict[str, Any]]] = []  # what each add_cookies() call was given
         self.cookies = cookies if cookies is not None else [cookie("hatch_sess"), cookie("c_user")]
         self.broken_fetches = broken_fetches  # evaluate() raises "context destroyed" this often
         self.elements: dict[str, Element] = {}
@@ -239,6 +244,15 @@ class MuseContext:
 
     async def cookies(self) -> list[dict[str, Any]]:
         return [dict(item) for item in self.site.cookies]
+
+    async def add_cookies(self, cookies: list[dict[str, Any]]) -> None:
+        site = self.site
+        site.added.append([dict(item) for item in cookies])
+        if site.add_cookies_error:
+            raise PlaywrightError("Cookie should have a valid expires")
+        site.cookies.extend(dict(item) for item in cookies)
+        if site.accepts is not None and any(item.get("name") == site.accepts for item in cookies):
+            site.status = 200
 
     async def clear_cookies(self) -> None:
         self.site.cookies.clear()

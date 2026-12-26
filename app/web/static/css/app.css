@@ -170,6 +170,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ac); }
 .tbl .act { width: 1%; text-align: right; padding-top: 4px; padding-bottom: 4px; }
 .tbl tbody tr:hover td { background: var(--bg); }
 .tbl .dash { color: #94A3B8; }
+.cookie-cell { display: inline-flex; align-items: center; gap: 4px; }
+.cookie-preview { font-size: 12px; color: var(--t2); white-space: nowrap; }
 .tbl tr.empty:hover td { background: none; }
 .empty-state { display: flex; gap: 12px; align-items: flex-start; padding: 28px 0; color: var(--mu); white-space: normal; }
 .empty-state > .ico { width: 20px; height: 20px; color: var(--fa); margin-top: 1px; }

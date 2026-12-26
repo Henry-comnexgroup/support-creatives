@@ -105,3 +105,88 @@ def test_the_error_check_ignores_a_tab_between_two_pages() -> None:
             raise PlaywrightError("Execution context was destroyed (navigation)")
 
     assert asyncio.run(actions._error_text(Navigating())) is None
+
+
+# ----- the Gmail's saved cookies first (SPEC-amend-login-cookie-first) -----
+
+
+def plan_with(stored: list[dict]) -> actions.LoginPlan:
+    return actions.LoginPlan(
+        target=TARGET,
+        password="mat-khau-1",
+        xpaths=xpaths(LOGIN_CODES),
+        timing=FAST,
+        stored_cookies=stored,
+    )
+
+
+def run_with(site: MuseSite, stored: list[dict]) -> list[dict]:
+    return asyncio.run(actions.login(plan_with(stored), site.context()))
+
+
+def test_saved_cookies_that_still_work_log_in_without_filling() -> None:
+    site = MuseSite(status=401, accepts="stored_sess").login_page()
+    stored = [cookie("stored_sess"), cookie("x", "google.com")]
+
+    result = run_with(site, stored)
+
+    assert site.actions == []
+    assert [[c["name"] for c in call] for call in site.added] == [["stored_sess"]]  # three domains
+    assert "hatch_sess" in [c["name"] for c in result]
+    assert site.contexts[0].pages[-1].visited == ["https://muse.ai", "https://muse.ai"]
+
+
+def test_a_browser_already_logged_in_does_not_load_the_saved_cookies() -> None:
+    site = MuseSite(status=200)
+
+    run_with(site, [cookie("stored_sess")])
+
+    assert site.added == []
+    assert site.actions == []
+
+
+def test_expired_saved_cookies_fall_back_to_the_users_steps() -> None:
+    site = MuseSite(status=401).login_page()  # accepts nothing: the saved cookies are dead
+
+    run_with(site, [cookie("stored_sess")])
+
+    assert len(site.added) == 1
+    assert site.fills() == [("input.input", "a@gmail.com"), ("input.password", "mat-khau-1")]
+
+
+def test_no_saved_cookies_behave_as_before() -> None:
+    site = MuseSite(status=401).login_page()
+
+    run_with(site, [])
+
+    assert site.added == []
+    assert site.fills() == [("input.input", "a@gmail.com"), ("input.password", "mat-khau-1")]
+
+
+def test_saved_cookies_of_other_domains_only_are_not_loaded() -> None:
+    site = MuseSite(status=401).login_page()
+
+    run_with(site, [cookie("x", "google.com")])
+
+    assert site.added == []
+    assert len(site.fills()) == 2
+
+
+def test_a_browser_that_refuses_the_saved_cookies_falls_back_to_the_users_steps() -> None:
+    site = MuseSite(status=401, add_cookies_error=True).login_page()
+
+    run_with(site, [cookie("stored_sess")])
+
+    assert len(site.added) == 1
+    assert len(site.fills()) == 2
+
+
+def test_both_ways_failing_reports_the_password_failure() -> None:
+    site = MuseSite(status=401).login_page(error="Mật khẩu không đúng")
+
+    with pytest.raises(LoginFailed, match=r"^Mật khẩu không đúng$"):
+        run_with(site, [cookie("stored_sess")])
+
+
+def test_the_plan_never_shows_the_saved_cookies() -> None:
+    assert "value-of-stored_sess" not in repr(plan_with([cookie("stored_sess")]))
