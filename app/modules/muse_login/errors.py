@@ -19,3 +19,16 @@ class NotLoggedIn(MuseError):  # noqa: N818 - the name the spec gives the contra
 
 class ActionFailed(MuseError):  # noqa: N818 - reads like LoginFailed
     """A logout or reset step did not go through (an element missing, a check that failed)."""
+
+
+class UnknownErrorKind(MuseError):  # noqa: N818 - reads like NotEligible
+    """`recover` was asked for an error kind that has no entry in `recovery.RECOVERIES`."""
+
+
+class RecoveryFailed(MuseError):  # noqa: N818 - reads like ActionFailed
+    """One step of a recovery did not go through; the steps after it did not run."""
+
+    def __init__(self, step: str, reason: str, label: str | None = None) -> None:
+        super().__init__(f"{label or step}: {reason}")
+        self.step = step
+        self.reason = reason

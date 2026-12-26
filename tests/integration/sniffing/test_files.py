@@ -13,12 +13,22 @@ from tests.integration.sniffing.test_service import fetch
 from tests.support.browser import FakeLauncher
 
 
-def write(app: FastAPI, profile_id: int, name: str, *, end: str | None = "user", entries: int = 2):
+def write(
+    app: FastAPI,
+    profile_id: int,
+    name: str,
+    *,
+    end: str | None = "user",
+    entries: int = 2,
+    ws_frames: int | None = None,
+):
+    """A sniff file; `ws_frames` makes it a version 2 file whose `end` counts that many frames."""
     folder = store.profile_dir(app.state.settings.data_dir, profile_id)
     folder.mkdir(parents=True, exist_ok=True)
-    lines = [
-        {"type": "meta", "started_at": "2026-12-25T10:00:00.000Z", "started_by": "dev@x.local"}
-    ]
+    meta = {"type": "meta", "started_at": "2026-12-25T10:00:00.000Z", "started_by": "dev@x.local"}
+    if ws_frames is not None:
+        meta["version"] = 2
+    lines: list[dict] = [meta]
     lines += [{"type": "entry", "id": i, "url": f"https://x.com/{i}"} for i in range(entries)]
     if end:
         lines.append(
@@ -28,6 +38,7 @@ def write(app: FastAPI, profile_id: int, name: str, *, end: str | None = "user",
                 "reason": end,
                 "entries": entries,
                 "dropped": 0,
+                **({} if ws_frames is None else {"ws_frames": ws_frames}),
             }
         )
     path = folder / name
@@ -62,6 +73,23 @@ def test_panel_lists_files_newest_first_with_what_happened(
     assert "1 phút 5 giây" in html and "dev@x.local" in html and "shop-a" in html
     assert f"/sniff/{pid}/files/20261225-100000.jsonl/delete" in html and "Xóa tất cả" in html
     assert f'href="/sniff/{pid}/files/20261225-100000.jsonl"' in html
+
+
+def test_panel_counts_websocket_frames_and_shows_a_dash_for_old_files(
+    client: TestClient, ready: FastAPI
+) -> None:
+    pid = profile(ready)
+    write(ready, pid, "20261225-100000.jsonl", entries=3)  # version 1: frames were not recorded
+    write(ready, pid, "20261225-110000.jsonl", entries=57, ws_frames=340)
+    html = client.get(f"/sniff/{pid}/files", headers=HX).text
+
+    def row(name: str) -> str:
+        return html.split(f'data-sniff-file="{name}"', 1)[1].split("</tr>", 1)[0]
+
+    assert "<th>Frame WS</th>" in html
+    assert "<td>340</td>" in row("20261225-110000.jsonl")
+    assert "<td>—</td>" in row("20261225-100000.jsonl")
+    assert client.get(f"/sniff/{pid}/files/20261225-100000.jsonl").status_code == 200
 
 
 def test_download_gives_the_file_as_an_attachment_without_caching(

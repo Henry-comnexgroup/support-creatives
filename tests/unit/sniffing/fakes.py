@@ -55,7 +55,9 @@ class FakeRequest:
         return self.response_obj
 
 
-class FakePage:
+class _Emitter:
+    """`on`, `remove_listener` and `emit` like Playwright's event emitters."""
+
     def __init__(self) -> None:
         self.handlers: dict[str, list[Callable[..., None]]] = {}
 
@@ -73,9 +75,22 @@ class FakePage:
         return sum(len(v) for v in self.handlers.values())
 
 
-class FakeContext:
+class FakeWebSocket(_Emitter):
+    """A page's WebSocket. Playwright emits `framesent`/`framereceived` with a str (text frame) or
+    bytes (binary frame), `socketerror` with a str and `close` with the WebSocket itself."""
+
+    def __init__(self, url: str = "wss://x.com/live") -> None:
+        super().__init__()
+        self.url = url
+
+
+class FakePage(_Emitter):
+    pass
+
+
+class FakeContext(_Emitter):
     def __init__(self) -> None:
-        self.handlers: dict[str, list[Callable[..., None]]] = {}
+        super().__init__()
         self.pages: list[FakePage] = []
 
     def new_page(self) -> FakePage:
@@ -83,19 +98,6 @@ class FakeContext:
         self.pages.append(page)
         self.emit("page", page)
         return page
-
-    def on(self, event: str, handler: Callable[..., None]) -> None:
-        self.handlers.setdefault(event, []).append(handler)
-
-    def remove_listener(self, event: str, handler: Callable[..., None]) -> None:
-        self.handlers[event].remove(handler)
-
-    def emit(self, event: str, payload: Any) -> None:
-        for handler in list(self.handlers.get(event, [])):
-            handler(payload)
-
-    def listener_count(self) -> int:
-        return sum(len(v) for v in self.handlers.values())
 
     # a whole request in the order Playwright reports it
     def simple(self, request: FakeRequest, response: FakeResponse | None) -> None:

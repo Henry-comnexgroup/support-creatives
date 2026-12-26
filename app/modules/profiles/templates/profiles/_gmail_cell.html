@@ -1,0 +1,15 @@
+{% from "_macros.html" import button %}
+{% set gp = info.data if info else none %}
+<td class="gmail-profile" data-gmail-profile="{{ a.email }}">
+  {% if gp %}
+  <b>{{ gp.profile_name }}</b>{% if gp.gmail_count > 1 %} <span class="muted">(chung {{ gp.gmail_count }} Gmail)</span>{% endif %}
+  <small class="sub">{% if gp.proxy_label %}{{ gp.proxy_label }}{% if gp.proxy_country %} · {{ gp.proxy_country }}{% endif %}{% if gp.proxy_failed %} · proxy lỗi{% endif %}{% else %}Chưa có proxy{% endif %}</small>
+  {% if not gp.proxy_label and can("profiles.manage") %}
+  {{ button("Gắn proxy", "ghost", "globe", attrs={"hx-post": "/profiles/%d/auto-proxy" % gp.profile_id, "hx-swap": "none", "hx-disabled-elt": "this", "data-attach-proxy": a.email}) }}
+  {% endif %}
+  {% elif can("profiles.manage") %}
+  {{ button("Tạo profile", "ghost", "user-plus", attrs={"hx-post": "/profiles/from-gmail", "hx-vals": '{"ids": %d}' % a.id, "hx-swap": "none", "hx-disabled-elt": "this", "data-make-profile": a.email}) }}
+  {% else %}
+  <span class="dash">—</span>
+  {% endif %}
+</td>

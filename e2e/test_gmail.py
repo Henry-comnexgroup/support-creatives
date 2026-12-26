@@ -17,6 +17,7 @@ from typing import Any
 from playwright.sync_api import Browser, Page, expect
 
 from e2e.conftest import new_context
+from e2e.test_chat import delete_open_conversation, new_conversation
 
 
 def tag() -> str:
@@ -51,14 +52,32 @@ def delete_rows_matching(page: Page, base_url: str, query: str) -> None:
     expect(page.locator('#gmail-table input[form="gmail-bulk"]')).to_have_count(0)
 
 
-def add_account(page: Page, email: str, password: str, **extra: str) -> None:
+def add_account(
+    page: Page, email: str, password: str, *, profile: bool = False, **extra: str
+) -> None:
+    """Add through the panel. Since D34 the panel makes a profile by default: only the D34 test
+    keeps that (`profile=True`); the optional fields sit in "Thông tin khác"."""
     page.click("#add-gmail")
     page.fill("#panel #f-email", email)
     page.fill("#panel #f-password", password)
+    if not profile:
+        page.locator("#panel").get_by_label("Tạo profile riêng cho Gmail này").uncheck()
+    if extra:
+        page.locator("#panel").get_by_text("Thông tin khác").click()
     for name, value in extra.items():
         page.fill(f"#panel #f-{name}", value)
     page.locator("#panel").get_by_role("button", name="Thêm tài khoản").click()
-    expect(page.locator("#panel")).to_be_hidden()
+    expect(page.locator("#panel")).to_be_hidden(timeout=20_000)  # Tự chọn checks proxies first
+
+
+def paste_list(page: Page, text: str) -> None:
+    """The import panel, without the D34 profiles (they have their own test)."""
+    page.click("#import-gmail")
+    page.fill("#panel #f-text", text)
+    page.locator("#panel").get_by_label(
+        "Tạo profile và tự gắn proxy cho mỗi tài khoản mới"
+    ).uncheck()
+    page.locator("#panel").get_by_role("button", name="Nhập").click()
 
 
 def row(page: Page, email: str):  # type: ignore[no-untyped-def]
@@ -148,9 +167,7 @@ def test_pasting_a_list_reports_each_line_without_echoing_passwords(
         f"e2e-{t}-d@example.com",
     ]
     open_gmail(page, base_url)
-    page.click("#import-gmail")
-    page.fill("#panel #f-text", "\n".join(lines))
-    page.locator("#panel").get_by_role("button", name="Nhập").click()
+    paste_list(page, "\n".join(lines))
 
     expect(page.locator("[data-import-added]")).to_have_attribute("data-import-added", "3")
     expect(page.locator("[data-import-duplicates]")).to_have_attribute(
@@ -172,9 +189,7 @@ def test_pasting_a_list_reports_each_line_without_echoing_passwords(
 def test_change_the_status_of_several_accounts_then_delete_them(page: Page, base_url: str) -> None:
     t = tag()
     open_gmail(page, base_url)
-    page.click("#import-gmail")
-    page.fill("#panel #f-text", "\n".join(f"e2e-{t}-{n}@example.com|p{n}" for n in range(3)))
-    page.locator("#panel").get_by_role("button", name="Nhập").click()
+    paste_list(page, "\n".join(f"e2e-{t}-{n}@example.com|p{n}" for n in range(3)))
     page.locator("#panel").get_by_role("button", name="Xong").click()
 
     open_gmail(page, base_url, f"e2e-{t}")
@@ -215,3 +230,83 @@ def test_copy_works_when_the_page_has_no_clipboard_api(
         delete_rows_matching(page, base_url, f"e2e-{t}")
     finally:
         context.close()
+
+
+def test_adding_a_gmail_makes_its_profile_and_deleting_it_removes_both(
+    page: Page, base_url: str
+) -> None:
+    """D34 (SPEC-amend-d34, criteria 1, 6, 7): email and password only, the defaults do the rest."""
+    t = tag()
+    email = f"e2e-{t}@example.com"
+    open_gmail(page, base_url)
+    add_account(page, email, f"mat-khau-{t}", profile=True)
+
+    expect(page.locator("#toasts .toast").last).to_contain_text(f"profile “{email}”")
+    cell = page.locator(f'[data-gmail-profile="{email}"]')
+    expect(cell).to_contain_text(email)  # the profile is named after the email
+    page.goto(f"{base_url}/profiles?q=e2e-{t}")
+    expect(page.locator(f'tr[data-profile-row="{email}"]')).to_have_count(1)
+
+    # On a bench with Muse the new Gmail is in the chat picker (usable with a live proxy, or
+    # listed with its reason). Never pick it: picking starts a real muse.ai login.
+    new_conversation(page, base_url, f"e2e-{t} d34")
+    if page.locator("#muse-tool").count():
+        picker = page.locator("#muse-tool .muse-picker")
+        expect(picker).to_be_visible(timeout=20_000)
+        options = picker.get_by_label("Gmail Muse").locator("option", has_text=email)
+        expect(options).to_have_count(1)
+    delete_open_conversation(page)
+
+    open_gmail(page, base_url, f"e2e-{t}")
+    row(page, email).get_by_role("button", name=f"Xóa {email}").click()
+    dialog = page.locator("#confirm-dialog")
+    expect(dialog).to_contain_text(f"profile “{email}”")
+    dialog.get_by_role("button", name="Xóa").click()
+    expect(page.locator("#toasts .toast").last).to_contain_text(
+        f"Đã xóa tài khoản {email} và profile “{email}”."
+    )
+    page.goto(f"{base_url}/profiles?q=e2e-{t}")
+    expect(page.locator(f'tr[data-profile-row="{email}"]')).to_have_count(0)
+
+
+def test_pasting_proxies_beside_gmails_hands_out_only_live_ones(page: Page, base_url: str) -> None:
+    """D35 (SPEC-amend-d35, criteria 1, 2, 7): proxies and accounts in one paste. A dead proxy is
+    stored as Lỗi and never handed out; the accounts start as Đang dùng, each with its profile."""
+    t = tag()
+    emails = [f"e2e-{t}-{n}@example.com" for n in (1, 2)]
+    open_gmail(page, base_url)
+    page.click("#import-gmail")
+    page.fill("#panel #f-proxy-text", f"http://e2e-{t}:p@127.0.0.1:9")  # nothing listens there
+    page.fill("#panel #f-text", "\n".join(f"{email}  p#{n}" for n, email in enumerate(emails)))
+    page.locator("#panel").get_by_role("button", name="Nhập", exact=True).click()
+
+    expect(page.locator("[data-import-proxies]")).to_be_visible(timeout=60_000)
+    expect(page.locator("[data-proxies-dead]")).to_have_attribute("data-proxies-dead", "1")
+    assert "p#0" not in page.locator("#panel").inner_text()
+    for email in emails:
+        given = page.locator(f'[data-assigned-email="{email}"]')
+        expect(given).to_have_count(1)
+        expect(given).not_to_have_text(re.compile(r"127\.0\.0\.1:9\b"))  # a live one, or none
+    page.locator("#panel").get_by_role("button", name="Xong").click()
+
+    open_gmail(page, base_url, f"e2e-{t}")
+    expect(page.locator("#gmail-table .pill", has_text="Đang dùng")).to_have_count(2)
+
+    # On a bench with Muse the new accounts are in the chat picker. Never pick one: picking
+    # starts a real muse.ai login.
+    new_conversation(page, base_url, f"e2e-{t} d35")
+    if page.locator("#muse-tool").count():
+        picker = page.locator("#muse-tool .muse-picker")
+        expect(picker).to_be_visible(timeout=20_000)
+        for email in emails:
+            options = picker.get_by_label("Gmail Muse").locator("option", has_text=email)
+            expect(options).to_have_count(1)
+    delete_open_conversation(page)
+
+    delete_rows_matching(page, base_url, f"e2e-{t}")  # the accounts and their own profiles
+    page.goto(f"{base_url}/proxies?q=127.0.0.1")
+    dead = page.locator('tr[data-proxy-row="127.0.0.1"]', has_text=f"e2e-{t}")
+    expect(dead).to_contain_text("Lỗi")
+    dead.get_by_role("button", name="Xóa 127.0.0.1:9").click()
+    page.locator("#confirm-dialog").get_by_role("button", name="Xóa").click()
+    expect(dead).to_have_count(0)

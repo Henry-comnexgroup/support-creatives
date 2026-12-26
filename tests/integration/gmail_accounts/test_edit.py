@@ -181,3 +181,43 @@ def test_missing_account_is_404(client: TestClient) -> None:
     assert client.post("/gmail/999", data=FORM, headers=HX).status_code == 404
     assert client.post("/gmail/999/delete").status_code == 404
     assert re.search("404", str(client.get("/gmail/999/edit").status_code))
+
+
+# ---------- D34: the optional fields fold away in the add panel ----------
+
+
+def test_the_add_panel_folds_the_optional_fields(client: TestClient) -> None:
+    page = client.get("/gmail/new", headers=HX).text
+    assert '<details class="more">' in page
+    folded = page.split('<details class="more">')[1].split("</details>")[0]
+    assert "Thông tin khác" in folded
+    for name in (
+        "recovery_email",
+        "recovery_phone",
+        "totp_secret",
+        "backup_codes",
+        "status",
+        "notes",
+    ):
+        assert f'name="{name}"' in folded
+    assert 'name="email"' not in folded
+    assert 'name="password"' not in folded
+
+
+def test_an_error_inside_opens_the_fold(client: TestClient) -> None:
+    response = client.post("/gmail", data=FORM | {"recovery_phone": "abc"}, headers=HX)
+    assert response.status_code == 422
+    assert '<details class="more" open>' in response.text
+
+
+def test_an_error_outside_keeps_the_fold_closed(client: TestClient) -> None:
+    response = client.post("/gmail", data=FORM | {"email": "khong-hop-le"}, headers=HX)
+    assert response.status_code == 422
+    assert '<details class="more">' in response.text
+
+
+def test_the_edit_panel_does_not_fold(app: FastAPI, client: TestClient) -> None:
+    account_id = add_account(app, "a@gmail.com")
+    page = client.get(f"/gmail/{account_id}/edit", headers=HX).text
+    assert "<details" not in page
+    assert 'name="recovery_phone"' in page

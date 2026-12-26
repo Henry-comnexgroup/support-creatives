@@ -98,3 +98,65 @@ def test_only_gmail_manage_may_import(app: FastAPI, client_with) -> None:  # typ
         assert client.post("/gmail/import", data={"text": PASTE}, headers=HX).status_code == 403
 
     assert passwords(app) == {}
+
+
+# ---------- D35: the status of the new accounts ----------
+
+
+def statuses(app: FastAPI) -> dict[str, str]:
+    with app.state.sessionmaker() as db:
+        return {a.email: a.status for a in db.scalars(select(GmailAccount))}
+
+
+def test_the_panel_offers_the_status_of_the_new_accounts_active_first(
+    client: TestClient,
+) -> None:
+    html = client.get("/gmail/import", headers=HX).text
+
+    assert '<select id="f-import-status" name="status"' in html
+    assert '<option value="active" selected>Đang dùng</option>' in html
+    for status in ("new", "verify", "disabled"):
+        assert f'<option value="{status}">' in html
+    assert "dấu cách" in html  # D35: `email  password` is read too
+
+
+def test_new_accounts_are_active_unless_another_status_is_chosen(
+    app: FastAPI, client: TestClient
+) -> None:
+    client.post("/gmail/import", data={"text": "a@gmail.com  mk-1"}, headers=HX)
+    client.post("/gmail/import", data={"text": "b@gmail.com mk-2", "status": "verify"}, headers=HX)
+
+    assert statuses(app) == {"a@gmail.com": "active", "b@gmail.com": "verify"}
+
+
+def test_a_duplicate_keeps_its_status(app: FastAPI, client: TestClient) -> None:
+    add_account(app, "a@gmail.com")
+
+    client.post("/gmail/import", data={"text": "a@gmail.com|x", "status": "disabled"}, headers=HX)
+
+    assert statuses(app) == {"a@gmail.com": "new"}
+
+
+def test_an_unknown_status_is_refused_and_nothing_is_added(
+    app: FastAPI, client: TestClient
+) -> None:
+    response = client.post(
+        "/gmail/import", data={"text": "a@gmail.com|x", "status": "abc"}, headers=HX
+    )
+
+    assert response.status_code == 422 and "Trạng thái không hợp lệ" in response.text
+    assert statuses(app) == {}
+
+
+def test_the_service_defaults_to_active(app: FastAPI) -> None:
+    with app.state.sessionmaker() as db:
+        service.import_accounts(db, app.state.cipher, "a@gmail.com|x")
+        service.import_accounts(db, app.state.cipher, "b@gmail.com|x", status="new")
+
+    assert statuses(app) == {"a@gmail.com": "active", "b@gmail.com": "new"}
+
+
+def test_the_add_form_still_starts_at_new(client: TestClient) -> None:
+    html = client.get("/gmail/new", headers=HX).text
+
+    assert '<option value="new" selected>' in html
