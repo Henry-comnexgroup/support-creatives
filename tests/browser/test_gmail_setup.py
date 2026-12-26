@@ -106,7 +106,8 @@ def test_the_optional_fields_open_on_demand(
     page.get_by_label("Tạo profile riêng cho Gmail này").uncheck()
     page.locator("#panel-body button[type=submit]").click()
 
-    expect(page.locator('[data-gmail-row="d34-co-2fa@gmail.com"]')).to_contain_text("Có")
+    # D38: the list has no 2FA column any more; the key is checked in the database below
+    expect(page.locator('[data-gmail-row="d34-co-2fa@gmail.com"]')).to_be_visible()
     with live_app.state.sessionmaker() as db:
         account = db.scalar(
             select(GmailAccount).where(GmailAccount.email == "d34-co-2fa@gmail.com")

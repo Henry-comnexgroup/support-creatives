@@ -14,6 +14,7 @@ from app.modules.gmail_accounts.models import GmailAccount
 from app.modules.identity import clock
 from app.modules.identity.models import User
 from app.modules.muse_bridge.models import MuseConversation
+from app.modules.muse_login.models import MuseAccountRow
 from app.modules.profiles.models import ProfileGmailAccount
 from app.web.render import LOCAL_TZ
 from tests.integration.chat.conftest import member
@@ -151,6 +152,37 @@ def test_while_logging_in_the_picker_says_so_and_asks_again(
 
     assert "a@gmail.com · đang đăng nhập…" in html
     assert 'hx-trigger="every 2s"' in html
+
+
+def test_a_login_that_ends_during_the_request_keeps_the_picker_asking(
+    muse_on: FastAPI, client_as, db: Session, monkeypatch
+) -> None:
+    """D39 (L10): the login saves its cookies and ends between the picker's reads (bench
+    2026-12-26, Gmail #11): the picker still says it is logging in and asks again, so the next
+    answer is right."""
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    gid = add_muse_gmail(muse_on, "a@gmail.com", state="none")
+    db.add(MuseConversation(conversation_id=conversation.id, gmail_account_id=gid))
+    db.commit()
+    answers = iter([True])  # running at the first question, done at every later one
+    monkeypatch.setattr(
+        "app.modules.muse_login.service.login_running", lambda g: g == gid and next(answers, False)
+    )
+
+    html = _picker(client_as(owner), conversation.id)
+
+    assert "a@gmail.com · đang đăng nhập…" in html
+    assert "· chưa có cookie" not in html
+    assert 'hx-trigger="every 2s"' in html
+
+    with muse_on.state.sessionmaker() as other:
+        other.get(MuseAccountRow, gid).state = "live"
+        other.commit()
+    html = _picker(client_as(owner), conversation.id)
+
+    assert "a@gmail.com · sẵn sàng" in html
+    assert 'hx-trigger="every 2s"' not in html
 
 
 def test_a_resting_gmail_can_be_picked_with_a_warning(
@@ -347,3 +379,19 @@ def test_an_image_conversation_says_a_video_quota_does_not_stop_images(
     assert "e@gmail.com hết lượt video tuần tới" in html
     assert "tạo ảnh vẫn được" in html
     assert "gửi sẽ báo lỗi ngay" not in html
+
+
+def test_a_gmail_meta_holds_is_greyed_out_as_verify(
+    muse_on: FastAPI, client_as, db: Session
+) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    held = add_muse_gmail(muse_on, "held@gmail.com")
+    with muse_on.state.sessionmaker() as s:
+        s.get(GmailAccount, held).status = "verify"
+        s.commit()
+
+    html = unescape(_picker(client_as(owner), conversation.id))
+
+    expected = f'<option value="{held}" disabled>held@gmail.com — đang ở trạng thái "Cần xác minh";'
+    assert expected in html

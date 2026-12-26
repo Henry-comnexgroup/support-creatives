@@ -51,12 +51,14 @@ Module tiếp quản code người dùng đã viết:
 
    Thiếu điều kiện nào thì báo đúng điều kiện đó, ví dụ "Profile P3 có 2 Gmail; Muse cần mỗi profile 1 Gmail" hoặc "Profile P3
    chưa có proxy: Muse chặn IP Việt Nam".
-2. **Đăng nhập** chạy trên trình duyệt của profile:
+2. **Đăng nhập** chạy trên trình duyệt của profile (cookie đã lưu của Gmail được thử trước khi điền mật khẩu, xem
+   `SPEC-amend-login-cookie-first.md`; sau đó, một lần duy nhất, cookie dán kèm lúc nhập Gmail, xem `SPEC-amend-d38.md`
+   mục 5):
    - mở profile nếu chưa chạy (`open_profile` với `actor=None`, rồi `wait_running`);
    - vào `https://muse.ai/`, hỏi `GET /api/session?vm_state=live` (cách TOOL-MUSE kiểm phiên) bằng `fetch` chạy **trong tab**
      (`page.evaluate`), để request đi qua proxy của trình duyệt và mang cookie của nó. Không dùng `context.request`: request đó do
      Playwright gửi từ phía nó, có thể không qua proxy của profile và lộ IP máy (D8, D19). 200 là đã đăng nhập, bỏ qua bước điền;
-   - 401 thì chạy các bước của code hiện có, cho **đúng Gmail được yêu cầu** (bỏ `random.choice`);
+   - 401 thì nạp cookie đã lưu của Gmail (nếu có) và hỏi lại; vẫn 401 thì chạy các bước của code hiện có, cho **đúng Gmail được yêu cầu** (bỏ `random.choice`);
    - sau khi điền, chờ tối đa 60 giây cho `/api/session` trả 200. Thấy thông báo lỗi (mã `login.error_login`) thì dừng và báo
      chữ của thông báo. Hết 60 giây mà vẫn 401 thì báo "Đăng nhập Muse chưa xong sau 60 giây".
 3. **Xuất cookie:**
@@ -148,6 +150,29 @@ Module tiếp quản code người dùng đã viết:
     ngay. Bridge gọi hàm này khi người dùng chọn cho hội thoại một Gmail chưa có cookie sống, để lần gửi đầu nhanh hơn và lỗi
     đăng nhập hiện sớm ở bộ chọn. Gmail đó đang có một lần đăng nhập thì không chạy thêm. `login_running(gmail_id)` cho bộ chọn
     biết để hiện "Đang đăng nhập…". Lỗi ghi vào trạng thái (`login_failed`), không raise ra ngoài.
+
+## Sửa đổi D37 (2026-12-26): Meta giữ tài khoản ở bước xác minh
+
+Chi tiết ở `SPEC-amend-d37.md`.
+
+- **Đăng nhập chỉ tính là xong** khi `/api/session` trả 200, nội dung JSON có `status` khác `"unavailable"`, và tab không nằm ở
+  `auth.meta.com`. Meta trả 200 cả khi đang giữ tài khoản.
+- **Nhận ra bị giữ** (`actions.held_reason`):
+  - tab ở `auth.meta.com/checkpoints/…` ("Confirm you're human") → `Checkpoint("checkpoint")` ngay;
+  - tab ở trang khác của `auth.meta.com` (mã gửi về email, chọn tài khoản) quá `Timing.held` (20 giây) sau mật khẩu →
+    `Checkpoint("code")`;
+  - trình duyệt đã ở `auth.meta.com` ngay khi mở muse.ai → `Checkpoint`, không điền lại form (điền lại chỉ làm Meta gửi thêm
+    mã).
+- **`Checkpoint` là lớp con của `LoginFailed`**: chỗ nào bắt `LoginFailed` vẫn chạy như cũ.
+- **`mark_checkpoint(db, gmail_id, lý do)`**:
+  - đổi Gmail sang "Cần xác minh" (`verify`) qua `gmail_accounts.service.flag_verify`, chỉ khi Gmail đang "Chưa dùng" hoặc "Đang
+    dùng";
+  - đặt trạng thái Muse là `login_failed` kèm lý do;
+  - log mã Gmail, không log email.
+
+  `ensure_cookies`, hook sau khi mở và `muse-bridge` đều gọi hàm này.
+- **Mở trình duyệt của Gmail "Cần xác minh"**: hook sau khi mở chỉ đưa tab tới `https://muse.ai/`, không điền gì, để người dùng
+  thấy ngay bước xác minh. Xử lý xong thì người dùng đổi Gmail về "Đang dùng"; lần chọn kế tiếp đăng nhập lại và lấy cookie mới.
 
 ## Hợp đồng cho module khác
 

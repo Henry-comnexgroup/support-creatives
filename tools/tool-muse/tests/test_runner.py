@@ -260,6 +260,25 @@ def test_logout_rests_the_account_until_a_new_cookie(make_runner):
     assert _job(runner)
 
 
+def test_a_checkpoint_fails_at_once_and_rests_the_account_until_a_new_cookie(make_runner):
+    engine = FakeEngine()
+    runner = make_runner(engine)
+    _ready(runner)
+    jid = _job(runner, "CHECKPOINT")
+    runner.schedule()
+    view = runner.list_jobs([jid])[0]
+    assert (view["status"], view["errorKind"]) == ("failed", "checkpoint")  # không thử lại
+    assert "auth.meta.com" in view["error"]
+    assert len(engine.calls) == 1
+    account = runner.account_view("gmail-1")
+    assert (account["status"], account["limitKind"]) == ("die", "checkpoint")
+    with pytest.raises(AccountRestingError) as resting:
+        _job(runner, kind="image")  # chặn cả việc ảnh
+    assert (resting.value.info["errorKind"], "xác minh" in resting.value.info["error"]) == ("checkpoint", True)
+    _ready(runner, cookies=COOKIES_NEW)  # người làm tay xong, cookie mới gỡ nghỉ
+    assert _job(runner)
+
+
 def test_refusal_fails_without_resting_the_account(make_runner):
     runner = make_runner()
     _ready(runner)
@@ -284,6 +303,29 @@ def test_tool_failure_retries_in_the_same_thread_then_fails(make_runner):
     assert {c[0] for c in engine.calls} == {"gmail-1"}
     assert engine.calls[-1][2] == THREAD  # tạo lại trong thread cũ
     assert runner.list_jobs([jid])[0]["errorKind"] == "toolfail"
+
+
+def test_a_job_that_ran_out_of_nudges_fails_at_once(make_runner):
+    """D39 (L12): Muse đã được nhắc đủ số lần mà vẫn chỉ trả lời bằng chữ → báo lỗi luôn, không chạy lại cả lượt."""
+    engine = FakeEngine()
+    runner = make_runner(engine)
+    _ready(runner)
+    jid = _job(runner, "STALL")
+    runner.schedule()
+    job = runner.list_jobs([jid])[0]
+    assert (job["status"], job["errorKind"]) == ("failed", "other")
+    assert "sau 3 lần nhắc" in job["error"]
+    assert len(engine.calls) == 1
+
+
+def test_another_error_is_still_retried_on_the_same_account(make_runner):
+    runner = make_runner()
+    _ready(runner)
+    jid = _job(runner, "FLAKY")
+    runner.schedule()
+    job = runner.jobs[jid]
+    assert (job["status"], job["accountId"]) == ("queued", "gmail-1")
+    assert "thử lại (1/4)" in job["stage"]
 
 
 def test_a_crashed_batch_requeues_on_the_same_account(make_runner):

@@ -3,6 +3,8 @@
 import base64
 import os
 
+from tool_muse.engine.muse import CHECKPOINT_TEXT, Checkpoint
+
 COOKIES = [{"name": "hatch_sess", "value": "s1", "domain": ".muse.ai", "path": "/"}, {"name": "datr", "value": "d", "domain": ".facebook.com"}]
 COOKIES_NEW = [{"name": "hatch_sess", "value": "s2", "domain": ".muse.ai", "path": "/"}]
 PROXY = "socks5://user:pass@1.2.3.4:1080"
@@ -11,7 +13,7 @@ THREAD = "https://muse.ai/thread/abc"
 
 
 class FakeEngine:
-    """submit_batch theo từ khóa trong prompt: QUOTA, LOGOUT, REFUSE, TOOLFAIL, CRASH; còn lại ra video."""
+    """submit_batch theo từ khóa trong prompt: QUOTA, LOGOUT, CHECKPOINT, REFUSE, TOOLFAIL, STALL, FLAKY, CRASH; còn lại ra video."""
 
     label = "engine giả"
 
@@ -32,10 +34,16 @@ class FakeEngine:
                 error(t["id"], "Muse báo hết lượt tạo: You've reached your weekly video generation limit.", "quota")
             elif "LOGOUT" in p:
                 error(t["id"], "Muse đã đăng xuất tài khoản này giữa chừng (DIE)", "logout")
+            elif "CHECKPOINT" in p:
+                raise Checkpoint(CHECKPOINT_TEXT)  # như _open: cả lô dừng
             elif "REFUSE" in p:
                 error(t["id"], "Muse từ chối nội dung: I can't help with that", "refusal")
             elif "TOOLFAIL" in p:
                 error(t["id"], "Muse lỗi máy chủ (công cụ video) sau 3 lần tạo lại: upstream error 502", "toolfail", {"conv": THREAD})
+            elif "STALL" in p:  # D39: đã nhắc đủ số lần mà Muse vẫn chỉ trả lời bằng chữ
+                error(t["id"], "Muse không ra video sau 3 lần nhắc: Đang tạo lại video, tôi sẽ gửi file ngay khi hoàn thành.", "stalled")
+            elif "FLAKY" in p:  # lỗi khác, không có loại: vẫn thử lại như bản gốc
+                error(t["id"], "Không thấy ô soạn tin trên muse.ai", None)
             elif t.get("kind") == "image":
                 os.makedirs(t["outDir"], exist_ok=True)
                 path = os.path.join(t["outDir"], t["id"] + ".webp")

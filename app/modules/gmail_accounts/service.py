@@ -11,8 +11,11 @@ from sqlalchemy.orm import Session
 
 from app.crypto import Cipher
 from app.modules.gmail_accounts import totp
+from app.modules.gmail_accounts.cookie_text import CookieTextError
+from app.modules.gmail_accounts.cookie_text import parse as parse_cookie
 from app.modules.gmail_accounts.models import STATUSES, GmailAccount
-from app.modules.gmail_accounts.parsing import MAX_PASSWORD, parse_many, valid_email
+from app.modules.gmail_accounts.parsing import MAX_CODE, MAX_PASSWORD, parse_many, valid_email
+from app.modules.identity import clock
 from app.modules.identity.models import User
 from app.pagination import Page, paginate
 from app.text import search_key
@@ -49,6 +52,10 @@ class GmailForm:
     notes: str = ""
     clear_totp: bool = False
     clear_backup_codes: bool = False
+    extra_code: str = ""  # D38; never pre-filled; blank on edit keeps the stored one
+    cookie: str = ""  # D38; never pre-filled; blank on edit keeps the stored one
+    clear_extra_code: bool = False
+    clear_cookie: bool = False
 
     @classmethod
     def of(cls, account: GmailAccount) -> "GmailForm":
@@ -66,12 +73,16 @@ class GmailSecrets:
     password: str = field(repr=False)
     totp_secret: str = field(repr=False)
     backup_codes: str = field(repr=False)
+    extra_code: str = field(default="", repr=False)  # D38
+    cookie: str = field(default="", repr=False)  # D38: as pasted
 
 
 @dataclass(slots=True)
 class ImportResult:
     added: int = 0
     duplicates: int = 0
+    updated: int = 0  # D38: stored accounts that got the code or cookie of their line
+    added_with_cookie: int = 0  # D38
     errors: list[tuple[int, str, str]] = field(default_factory=list)
     added_ids: list[int] = field(default_factory=list)  # the new accounts, in line order
     notes: list[str] = field(default_factory=list)  # what extensions did with them (D34)
@@ -242,7 +253,52 @@ def reveal(cipher: Cipher, account: GmailAccount) -> GmailSecrets:
         plain(account.password_encrypted),
         plain(account.totp_secret_encrypted),
         plain(account.backup_codes_encrypted),
+        plain(account.extra_code_encrypted),
+        plain(account.cookies_encrypted),
     )
+
+
+def cookie_texts(cipher: Cipher, accounts: Iterable[GmailAccount]) -> dict[int, str]:
+    """D38: the stored Muse cookie of each account that has one, as pasted, by id. For the list's
+    copy buttons, so only for people with gmail.reveal; one that cannot be decrypted is left out."""
+    texts: dict[int, str] = {}
+    for account in accounts:
+        if not account.has_cookie:
+            continue
+        with contextlib.suppress(Exception):  # a changed key or damaged data
+            texts[account.id] = cipher.decrypt(account.cookies_encrypted)
+    return texts
+
+
+def untried_cookies(cipher: Cipher, account: GmailAccount) -> list[dict[str, Any]]:
+    """D38, for muse-login: the pasted Muse cookie read into Playwright cookies, while it has not
+    been tried yet; [] when there is none, it was tried, or it cannot be read (never raises)."""
+    if not account.has_cookie or account.cookie_state != "untried":
+        return []
+    try:
+        return parse_cookie(cipher.decrypt(account.cookies_encrypted))
+    except Exception:  # a changed key or damaged data: the password steps still work
+        return []
+
+
+def record_cookie_try(db: Session, account_id: int, worked: bool) -> None:
+    """D38, for muse-login: how the pasted cookie's one try went ("used" or "dead"), and when."""
+    account = db.get(GmailAccount, account_id)
+    if account is None:  # deleted meanwhile
+        return
+    account.cookie_state = "used" if worked else "dead"
+    account.cookie_tried_at = clock.now()
+    db.commit()
+
+
+def cookie_count(cipher: Cipher, account: GmailAccount) -> int:
+    """How many cookies the stored Muse cookie holds; 0 when there is none or it cannot be read."""
+    if not account.has_cookie:
+        return 0
+    try:
+        return len(parse_cookie(cipher.decrypt(account.cookies_encrypted)))
+    except Exception:  # a changed key or damaged data: the panel just shows no count
+        return 0
 
 
 def current_code(cipher: Cipher, account: GmailAccount) -> totp.TotpCode | None:
@@ -322,6 +378,27 @@ def _clean(
     elif form.clear_backup_codes:
         values["backup_codes_encrypted"] = ""
 
+    code = form.extra_code.strip()
+    if len(code) > MAX_CODE:
+        errors["extra_code"] = f"Mã tối đa {MAX_CODE} ký tự."
+    elif code:
+        values["extra_code_encrypted"] = cipher.encrypt(code)
+    elif form.clear_extra_code:
+        values["extra_code_encrypted"] = ""
+
+    cookie = form.cookie.strip()
+    if cookie:
+        try:
+            parse_cookie(cookie)
+        except CookieTextError as error:
+            errors["cookie"] = str(error)
+        else:  # a new cookie gets its own try at the next Muse login
+            values["cookies_encrypted"] = cipher.encrypt(cookie)
+            values["cookie_state"], values["cookie_tried_at"] = "untried", None
+    elif form.clear_cookie:
+        values["cookies_encrypted"] = ""
+        values["cookie_state"], values["cookie_tried_at"] = "", None
+
     if form.status not in STATUSES:
         errors["status"] = "Trạng thái không hợp lệ."
     values["status"] = form.status
@@ -378,6 +455,23 @@ def delete_many(db: Session, ids: list[int]) -> tuple[int, int]:
     return deleted, skipped
 
 
+FLAGGABLE = ("new", "active")  # D37: only these turn "Cần xác minh" by themselves
+
+
+def flag_verify(db: Session, account_id: int) -> bool:
+    """D37: Meta holds this Gmail, so it turns "Cần xác minh" (`verify`) for a person to see to.
+
+    Only from "Chưa dùng" or "Đang dùng": a Gmail a person set to "Bị khóa" stays so. True when the
+    status changed.
+    """
+    account = db.get(GmailAccount, account_id)
+    if account is None or account.status not in FLAGGABLE:
+        return False
+    account.status = "verify"
+    db.commit()
+    return True
+
+
 def set_status_many(db: Session, ids: list[int], status: str) -> int:
     if status not in STATUSES:
         raise GmailActionError("Trạng thái không hợp lệ.")
@@ -391,10 +485,40 @@ def set_status_many(db: Session, ids: list[int], status: str) -> int:
 IMPORT_STATUS = "active"  # D35: a pasted list is meant to be used, so "Đang dùng" by default
 
 
+def _stored(cipher: Cipher, token: str) -> str | None:
+    """The plain text of a stored secret; None when there is none or it cannot be decrypted."""
+    if not token:
+        return None
+    try:
+        return cipher.decrypt(token)
+    except Exception:  # a changed key or damaged data: whatever is pasted replaces it
+        return None
+
+
+def _attach(account: GmailAccount, cipher: Cipher, code: str, cookie: str) -> bool:
+    """D38: the code and cookie of a pasted line; whether anything changed. An empty column, or
+    the same text as stored, keeps what is stored, so pasting a list again never offers a cookie
+    a second try. A new cookie starts untried: it gets its one try at the next Muse login."""
+    changed = False
+    if code and code != _stored(cipher, account.extra_code_encrypted):
+        account.extra_code_encrypted = cipher.encrypt(code)
+        changed = True
+    if cookie and cookie != _stored(cipher, account.cookies_encrypted):
+        account.cookies_encrypted = cipher.encrypt(cookie)
+        account.cookie_state = "untried"
+        account.cookie_tried_at = None
+        changed = True
+    return changed
+
+
 def import_accounts(
     db: Session, cipher: Cipher, text: str, status: str = IMPORT_STATUS
 ) -> ImportResult:
-    """Add every readable line with `status`; emails already stored or repeated are only counted.
+    """Add every readable line with `status`; emails repeated in the paste are only counted.
+
+    An email already stored keeps its password, status and profile. When its line has a code or a
+    cookie other than the stored ones (D38) those are stored on it and it counts as updated;
+    otherwise as a duplicate.
 
     Raises AccountLineError over the line limit, GmailActionError for an unknown status (before
     anything is added).
@@ -404,19 +528,31 @@ def import_accounts(
     parsed = parse_many(text)
     result = ImportResult(errors=parsed.errors)
     wanted = {item.email for _number, item in parsed.items}
-    seen = set(db.scalars(select(GmailAccount.email).where(GmailAccount.email.in_(wanted))))
+    known = {
+        account.email: account
+        for account in db.scalars(select(GmailAccount).where(GmailAccount.email.in_(wanted)))
+    }
+    seen: set[str] = set()
     added: list[GmailAccount] = []
     for _number, item in parsed.items:
-        if item.email in seen:
+        if item.email in seen:  # the first line of an email is the one used
             result.duplicates += 1
             continue
         seen.add(item.email)
+        if (account := known.get(item.email)) is not None:
+            if _attach(account, cipher, item.code, item.cookie):
+                result.updated += 1
+            else:
+                result.duplicates += 1
+            continue
         account = GmailAccount(
             email=item.email, password_encrypted=cipher.encrypt(item.password), status=status
         )
+        _attach(account, cipher, item.code, item.cookie)
         db.add(account)
         added.append(account)
         result.added += 1
+        result.added_with_cookie += bool(item.cookie)
     db.flush()
     result.added_ids = [account.id for account in added]
     db.commit()

@@ -71,6 +71,33 @@ và `tests/linux/test_browser_runtime.py`, README mục "Trình duyệt" một d
 2. Test unit và Linux ở trên xanh; test đối chứng chứng minh trang đi qua proxy.
 3. Gate xanh, coverage ≥ 80%; test Linux xanh; e2e đủ các module xanh trên bench.
 
+## Sửa đổi D37 (2026-12-26, đã duyệt): xem và thao tác trình duyệt qua web (`stream`)
+
+Chi tiết ở `SPEC-amend-d37.md`, spike ở `tasks/d37-spike.md`. Cấu hình mới `SC_BROWSER_DISPLAY` chọn một trong ba cách hiện:
+
+| Giá trị | Cách hiện | Dùng ở |
+|---|---|---|
+| `window` | có cửa sổ trên màn hình máy chạy Docker (WSLg), như D20 | máy local, bench |
+| `stream` | có cửa sổ trên màn hình ảo trong container; xem và thao tác qua trang "Xem và thao tác" | máy chủ Linux (production) |
+| `headless` | chạy ngầm, chỉ có "Xem màn hình" (ảnh chụp) | image test |
+
+Để trống thì suy từ `SC_BROWSER_HEADED` như cũ (`1` → `window`, `0` → `headless`). Giá trị khác thì app không chạy và nói rõ.
+
+- **Màn hình ảo:** mỗi trình duyệt `stream` có một Xvfb riêng (số màn hình từ `:100`, không đụng màn hình của máy như WSLg `:0`;
+  cỡ cố định 1920×1080, lớn bằng hoặc hơn vân tay)
+  và một x11vnc chỉ nghe `127.0.0.1`, không mật khẩu (`browser_runtime/display.py`). Camoucat vẽ lên đó qua
+  `virtual_display=":N"`. Runtime tắt cả hai ở mọi đường thoát: mở lỗi, hủy, Tắt, người dùng đóng trình duyệt, tắt app.
+- **Kênh web:** WebSocket `/browser/{id}/stream` chuyển byte giữa noVNC và x11vnc. `AuthMiddleware` bỏ qua WebSocket, nên route
+  tự kiểm tra cookie phiên (`identity.middleware.websocket_identity`), quyền `browser.run` và `Origin` trước khi nhận kết nối:
+  4401 chưa đăng nhập (hoặc phải đổi mật khẩu), 4403 thiếu quyền hoặc `Origin` lạ, 4404 profile không có stream.
+- **Trang xem:** `/browser/{id}/view` mở ở tab mới, dùng noVNC 1.7.0 đóng gói trong `app/web/static/vendor/novnc` (MPL-2.0).
+  Có trạng thái kết nối, nút "Kết nối lại", và ô "Gửi chữ" (dán qua clipboard rồi Ctrl+V). Dòng của profile đang chạy ở chế độ
+  `stream` có thêm nút icon `monitor` "Xem và thao tác".
+- **Image:** stage `stream` (trên `deps`) cài `xvfb x11vnc`, khoảng 22 MB. Mỗi trình duyệt `stream` tốn thêm khoảng 110 MB RAM.
+- **Đóng từ bên trong:** ở `stream`, trình duyệt người dùng đóng (đóng tab cuối) được coi như đóng cửa sổ ở `window`, không báo
+  "dừng bất ngờ".
+- Không thêm cổng publish nào.
+
 ## Objective
 
 Từ bảng profile, bấm "Mở" để chạy một trình duyệt Camoucat của profile đó, và "Tắt" để đóng nó:
@@ -93,7 +120,7 @@ chạy (cần khi chạy ngầm, hoặc khi mở app từ máy khác).
 - thao tác trên một trang web cụ thể: để các module sau; chúng dùng `get_xpath` và `submit_on` theo
   `docs/browser-modules.md`
 - giao diện chạy việc, hàng đợi việc lưu database, chọn có cửa sổ hay chạy ngầm theo từng lần bấm (D20)
-- điều khiển trình duyệt từ xa qua web (noVNC, stream màn hình): D2
+- điều khiển trình duyệt từ xa qua web (noVNC, stream màn hình): D2. **D37 đã làm** (chế độ `stream`, xem đầu file)
 - hẹn giờ tự tắt, tự mở lại khi trình duyệt chết
 - giới hạn số trình duyệt theo người dùng
 
@@ -274,6 +301,7 @@ Không thêm thư viện:
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `SC_BROWSER_HEADED` | `1` (D20) | `1`: trình duyệt có cửa sổ (cần `DISPLAY` và socket X); `0`: chạy ngầm |
+| `SC_BROWSER_DISPLAY` | trống (D37) | `window`, `stream` hoặc `headless`; trống thì suy từ `SC_BROWSER_HEADED` |
 | `SC_BROWSER_MIN_FREE_DISK_MB` | `1024` | Dung lượng trống tối thiểu ở ổ chứa `SC_DATA_DIR` |
 | `SC_BROWSER_MIN_FREE_SHM_MB` | `256` | `/dev/shm` trống tối thiểu |
 | `SC_BROWSER_LAUNCH_CONCURRENCY` | `3` | Số lần mở chạy cùng lúc |

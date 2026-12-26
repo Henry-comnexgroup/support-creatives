@@ -100,3 +100,56 @@ def test_recover_prints_each_step_and_an_unknown_kind_exits_with_1(
     assert "Đã chữa lỗi muse_session_broken của a@gmail.com" in captured.out
     assert "value-of-" not in captured.out and PASSWORD not in captured.out
     assert "Lỗi: Loại lỗi Muse không có: khong-co" in captured.err
+
+
+# ----- antidetect-audit T1: `muse audit` -----
+
+
+def _store(app: FastAPI, gmail_id: int, names: list[str], state: str = "live") -> None:
+    from app.modules.muse_login import cookies as cookie_rules
+    from app.modules.muse_login.models import MuseAccountRow
+
+    exported = [{"name": n, "value": f"value-of-{n}", "domain": "muse.ai"} for n in names]
+    with app.state.sessionmaker() as db:
+        db.add(
+            MuseAccountRow(
+                gmail_account_id=gmail_id,
+                cookies=cookie_rules.encrypt(app.state.cipher, exported),
+                state=state,
+            )
+        )
+        db.commit()
+
+
+def test_audit_lists_each_gmail_with_its_cookie_marks_but_no_value(
+    muse_app: FastAPI,
+    make_muse: Callable[..., Muse],
+    launcher: object,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    good = make_muse("tot@gmail.com")
+    held = make_muse("bi-giu@gmail.com")
+    make_muse("chua-dung@gmail.com")  # no Muse row: not listed
+    _store(muse_app, good.gmail_id, ["hatch_sess", "hatch_vml"])
+    _store(muse_app, held.gmail_id, ["hatch_sess", "__Host-hatch_checkpoint_resume"])
+
+    assert tool.main(["audit"], app=muse_app) == 0
+
+    lines = capsys.readouterr().out.splitlines()
+    good_line = next(line for line in lines if "tot@gmail.com" in line)
+    held_line = next(line for line in lines if "bi-giu@gmail.com" in line)
+    assert "checkpoint: không" in good_line and "hatch_vml: có" in good_line
+    assert "checkpoint: CÓ" in held_line and "hatch_vml: không" in held_line
+    assert f"#{held.gmail_id}" in held_line and "Cookie sống" in held_line
+    assert not any("chua-dung@gmail.com" in line for line in lines)
+    assert "Có dấu checkpoint: 1/2" in lines[-1]
+    assert not any("value-of-" in line for line in lines)
+    assert launcher.calls_count == 0  # type: ignore[attr-defined]
+
+
+def test_login_still_needs_an_email(muse_app: FastAPI, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        tool.main(["login"], app=muse_app)
+
+    assert stopped.value.code == 2
+    assert "--email" in capsys.readouterr().err

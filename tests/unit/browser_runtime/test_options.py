@@ -252,3 +252,22 @@ async def _fake_launcher_start_stop_are_recorded() -> None:
     await launcher.start()
     await launcher.stop()
     assert (launcher.started, launcher.stopped) == (1, 1)
+
+
+# ----- D37: stream -----
+
+
+def test_stream_opens_with_a_window_and_needs_no_display(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DISPLAY", raising=False)
+
+    options = camoucat_options(make_spec(), "1.1.1.1", make_settings(browser_display="stream"))
+
+    assert options["headless"] is False
+    assert "virtual_display" not in options  # the runtime adds its own screen
+
+
+def test_display_headless_wins_over_headed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DISPLAY", raising=False)
+    settings = make_settings(browser_headed=True, browser_display="headless")
+
+    assert camoucat_options(make_spec(), "1.1.1.1", settings)["headless"] is True

@@ -13,6 +13,7 @@ from app.modules.browser_runtime import service as browser
 from app.modules.gmail_accounts.models import GmailAccount
 from app.modules.identity import clock
 from app.modules.muse_login import service
+from app.modules.muse_login.errors import CHECKPOINT_TEXT
 from app.modules.muse_login.models import MuseAccountRow
 from app.modules.profiles.models import Profile, ProfileGmailAccount
 from app.modules.xpaths.models import XPath
@@ -289,3 +290,148 @@ def test_the_wait_for_a_closing_browser_ends(
 
     wait_until(lambda: launcher.running == 0)
     assert launcher.calls_count == 2
+
+
+# ----- the Gmail's saved cookies first (SPEC-amend-login-cookie-first) -----
+
+
+def save_cookies(app: FastAPI, gmail_id: int) -> None:
+    """A Gmail with saved cookies, marked expired so the next call logs in again."""
+    service._save_live(app, gmail_id, [cookie("stored_sess"), cookie("hatch_sess")])
+    with app.state.sessionmaker() as db:
+        service.mark_expired(db, gmail_id, "Muse đã đăng xuất")
+
+
+def test_saved_cookies_that_still_work_log_in_without_the_password(
+    muse_app: FastAPI, make_muse: Callable[..., Muse], launcher: FakeLauncher, site: MuseSite
+) -> None:
+    muse = make_muse()
+    save_cookies(muse_app, muse.gmail_id)
+    site.accepts = "stored_sess"
+    before = row(muse_app, muse.gmail_id).cookies_at  # type: ignore[union-attr]
+
+    service.ensure_cookies(muse_app, muse.gmail_id)
+
+    assert site.fills() == [] and site.clicks() == []
+    assert [[c["name"] for c in call] for call in site.added] == [["stored_sess", "hatch_sess"]]
+    after = row(muse_app, muse.gmail_id)
+    assert after is not None and after.state == "live" and after.cookies_at >= before
+    assert launcher.running == 0
+
+
+def test_expired_saved_cookies_fall_back_to_the_password_and_are_replaced(
+    muse_app: FastAPI, make_muse: Callable[..., Muse], site: MuseSite
+) -> None:
+    muse = make_muse()
+    save_cookies(muse_app, muse.gmail_id)
+    old = row(muse_app, muse.gmail_id).cookies  # type: ignore[union-attr]
+
+    service.ensure_cookies(muse_app, muse.gmail_id)  # the site accepts nothing saved
+
+    assert len(site.added) == 1 and email_fills(site) == 1
+    saved = row(muse_app, muse.gmail_id)
+    assert saved is not None and saved.state == "live" and saved.cookies != old
+
+
+def test_both_ways_failing_keeps_the_old_cookies_and_records_the_password_failure(
+    muse_app: FastAPI, make_muse: Callable[..., Muse], site: MuseSite
+) -> None:
+    site.login_page(error="Mật khẩu bạn nhập không đúng.")
+    muse = make_muse()
+    save_cookies(muse_app, muse.gmail_id)
+    old = row(muse_app, muse.gmail_id).cookies  # type: ignore[union-attr]
+
+    with pytest.raises(service.LoginFailed, match="Mật khẩu bạn nhập không đúng"):
+        service.ensure_cookies(muse_app, muse.gmail_id)
+
+    saved = row(muse_app, muse.gmail_id)
+    assert saved is not None and saved.state == "login_failed" and saved.cookies == old
+
+
+def test_unreadable_saved_cookies_fall_back_to_the_password(
+    muse_app: FastAPI, make_muse: Callable[..., Muse], site: MuseSite
+) -> None:
+    muse = make_muse()
+    save_cookies(muse_app, muse.gmail_id)
+    with muse_app.state.sessionmaker() as db:
+        service._save(db, muse.gmail_id, cookies="not-a-valid-token")
+
+    service.ensure_cookies(muse_app, muse.gmail_id)
+
+    assert site.added == [] and email_fills(site) == 1
+    assert row(muse_app, muse.gmail_id).state == "live"  # type: ignore[union-attr]
+
+
+def test_saved_cookies_never_reach_the_log(
+    muse_app: FastAPI,
+    make_muse: Callable[..., Muse],
+    site: MuseSite,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    muse = make_muse()
+    save_cookies(muse_app, muse.gmail_id)
+    site.accepts = "stored_sess"
+
+    service.ensure_cookies(muse_app, muse.gmail_id)
+
+    assert "value-of-" not in caplog.text and PASSWORD not in caplog.text
+
+
+# ----- D37: Meta holds the account -----
+
+CHECKPOINT_URL = "https://auth.meta.com/checkpoints/675270400317265/"
+
+
+def gmail_status(app: FastAPI, gmail_id: int) -> str:
+    with app.state.sessionmaker() as db:
+        return db.get(GmailAccount, gmail_id).status  # type: ignore[union-attr]
+
+
+def test_a_login_meta_holds_turns_the_gmail_to_verify(
+    muse_app: FastAPI,
+    make_muse: Callable[..., Muse],
+    site: MuseSite,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    site.held_after_confirm(CHECKPOINT_URL)
+    muse = make_muse("a@gmail.com")
+
+    with caplog.at_level(logging.INFO), pytest.raises(service.Checkpoint) as caught:
+        service.ensure_cookies(muse_app, muse.gmail_id)
+
+    assert str(caught.value) == CHECKPOINT_TEXT
+    assert gmail_status(muse_app, muse.gmail_id) == "verify"
+    saved = row(muse_app, muse.gmail_id)
+    assert saved is not None and saved.state == "login_failed"
+    assert saved.state_message == CHECKPOINT_TEXT
+    assert saved.cookies == ""  # the held session's cookies are never kept
+    assert "a@gmail.com" not in caplog.text and PASSWORD not in caplog.text
+
+
+def test_a_held_gmail_leaves_the_usable_list_with_its_reason(
+    muse_app: FastAPI, make_muse: Callable[..., Muse], site: MuseSite
+) -> None:
+    site.held_after_confirm(CHECKPOINT_URL)
+    muse = make_muse("a@gmail.com")
+    with pytest.raises(service.Checkpoint):
+        service.ensure_cookies(muse_app, muse.gmail_id)
+
+    with muse_app.state.sessionmaker() as db:
+        usable, unusable = service.accounts_by_use(db, muse_app.state.cipher)
+
+    assert usable == []
+    assert [u.gmail_id for u in unusable] == [muse.gmail_id]
+    assert '"Cần xác minh"' in unusable[0].reason
+
+
+def test_mark_checkpoint_keeps_a_status_a_person_chose(
+    muse_app: FastAPI, make_muse: Callable[..., Muse]
+) -> None:
+    muse = make_muse(status="disabled")
+
+    with muse_app.state.sessionmaker() as db:
+        service.mark_checkpoint(db, muse.gmail_id, CHECKPOINT_TEXT)
+
+    assert gmail_status(muse_app, muse.gmail_id) == "disabled"
+    assert row(muse_app, muse.gmail_id).state == "login_failed"  # type: ignore[union-attr]

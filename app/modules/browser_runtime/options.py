@@ -47,8 +47,13 @@ class SpecLike(Protocol):
 
 
 def camoucat_options(spec: SpecLike, exit_ip: str, settings: Settings) -> dict:
-    """Options for Camoucat. `exit_ip` is the proxy's exit IP, or the machine's IP with no proxy."""
-    if settings.browser_headed:
+    """Options for Camoucat. `exit_ip` is the proxy's exit IP, or the machine's IP with no proxy.
+
+    D37: "stream" opens with a window too, on the app's own virtual screen; the runtime adds that
+    screen (`virtual_display`), so no `DISPLAY` is needed here.
+    """
+    mode = settings.display_mode
+    if mode == "window":
         problem = display_problem(os.environ)
         if problem is not None:
             raise LaunchError(problem)
@@ -57,7 +62,7 @@ def camoucat_options(spec: SpecLike, exit_ip: str, settings: Settings) -> dict:
         "user_data_dir": str(spec.data_dir),
         "fingerprint": spec.fingerprint,
         "geoip": exit_ip,
-        "headless": not settings.browser_headed,
+        "headless": mode == "headless",
         "telemetry": False,
     }
     if spec.proxy is not None:

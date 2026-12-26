@@ -17,6 +17,12 @@ Một kho tài khoản Gmail dùng chung, để biết mỗi tài khoản đang 
 - mở thông tin đăng nhập của một tài khoản: mật khẩu, **mã 2FA đang có hiệu lực** (6 số, đếm ngược 30 giây), mã dự phòng,
   mỗi thứ có nút sao chép.
 
+(D37) **App tự đổi trạng thái sang "Cần xác minh"** khi Meta giữ Gmail ở bước xác minh lúc đăng nhập Muse
+(`flag_verify`, gọi từ `muse-login`):
+
+- chỉ đổi Gmail đang "Chưa dùng" hoặc "Đang dùng";
+- người dùng xử lý tay, rồi tự đổi lại "Đang dùng".
+
 **Các module sau dùng gmail-accounts:**
 
 - `profiles` gán nhiều Gmail cho 1 profile (D5); mỗi Gmail thuộc tối đa 1 profile. Liên kết nằm ở `profiles`.
@@ -54,6 +60,11 @@ Một kho tài khoản Gmail dùng chung, để biết mỗi tài khoản đang 
    - Phần còn lại của dòng (bỏ khoảng trắng hai đầu) là mật khẩu, nên mật khẩu chứa các ký tự trên vẫn đúng.
    - Các thông tin khác (email khôi phục, khóa 2FA, mã dự phòng...) nhập sau ở panel sửa.
    - Email đã có, hoặc lặp lại trong cùng lần dán, thì **bỏ qua**, không ghi đè.
+   - **Sửa bởi D38** (`SPEC-amend-d38.md`): dòng có từ 3 dấu `|` trở lên là `email|mật khẩu|mã|cookie`; dòng đúng 2 dấu `|`
+     có cột cuối là cookie (từ 2 cookie, hoặc JSON) là `email|mật khẩu|cookie`. Mã (chưa rõ loại) và
+     cookie Muse (nguyên văn, đọc được dạng `tên=giá trị; …` hoặc JSON) được lưu mã hóa; cookie mới ở tình trạng "Chưa thử".
+     Email đã có mà dòng có mã hoặc cookie thì mã và cookie của tài khoản đó được cập nhật (mật khẩu, trạng thái, profile giữ
+     nguyên) và đếm "Cập nhật mã/cookie".
 
 ## Quyền
 
@@ -87,8 +98,8 @@ Menu "Gmail" ở nhóm chính, cần quyền `gmail.view`.
 - **Bảng (50 dòng mỗi trang):**
   - email
   - trạng thái: pill "Chưa dùng" xám, "Đang dùng" xanh lá, "Cần xác minh" vàng, "Bị khóa" đỏ
-  - email khôi phục
-  - 2FA: "Có" / "—"
+  - ~~email khôi phục~~, ~~2FA~~: **bỏ bởi D38** theo yêu cầu của người dùng; thay bằng cột **Cookie** (người có `gmail.reveal`
+    thấy 16 ký tự đầu và nút sao chép cookie nguyên văn; người khác thấy "Có" / "—")
   - cập nhật lúc
   - cột "Profile" (D34, do `profiles` gắn qua `AccountExtension`, cần `profiles.view`): tên profile, proxy, nút "Tạo profile" /
     "Gắn proxy"
@@ -114,6 +125,7 @@ Menu "Gmail" ở nhóm chính, cần quyền `gmail.view`.
 - **Panel dán danh sách:**
   - dán mỗi dòng một tài khoản; dòng trống và dòng bắt đầu bằng `#` bị bỏ qua
   - kết quả: số dòng thêm, số dòng trùng (bỏ qua), các dòng lỗi kèm số dòng và lý do (email sai, thiếu mật khẩu)
+  - (D38) dạng `email|mật khẩu|mã|cookie`; kết quả có thêm "Cập nhật mã/cookie" và số tài khoản mới có cookie
   - tối đa 5.000 dòng mỗi lần
   - (D34) ô "Tạo profile và tự gắn proxy cho mỗi tài khoản mới" của `profiles`; mỗi lần nhập tự tạo tối đa 100 profile
   - (D35) ô "Trạng thái của tài khoản mới", mặc định **Đang dùng** (form thêm một Gmail vẫn mặc định "Chưa dùng"); trạng thái lạ

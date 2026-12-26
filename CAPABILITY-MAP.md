@@ -64,6 +64,7 @@ Nhánh riêng: `identity` → `media` → `chat` (không phụ thuộc `profiles
 | D31 | Tên tệp luôn hiện dưới ô của kho; đổi tên tệp trong trình chiếu (giữ đuôi, giữ `original_name` để tra, tải về dùng tên mới; cột mới `media_items.name`). | media |
 | D34 | Thêm Gmail là xong (2026-12-25; D32 là Muse, D33 là bản nháp MCP): thêm Gmail (từng cái hoặc nhập danh sách) thì tự tạo một profile riêng (tên = email, Windows, đúng 1 Gmail) và gắn proxy: chọn trong kho, dán proxy mới, hoặc tự chọn proxy "Sống" ít profile dùng nhất (bỏ VN, dùng chung khi hết proxy riêng; việc trên một Gmail kiểm sống 3 proxy đầu cùng lúc); không có proxy sống thì profile không proxy kèm cảnh báo; bảng Gmail có cột Profile, "Tạo profile", "Gắn proxy", "Tạo profile đã chọn", lọc Profile; xóa Gmail xóa luôn profile chỉ giữ Gmail đó; ô phụ của form thêm thu gọn vào "Thông tin khác"; `gmail-accounts` mở chỗ gắn `AccountExtension`, `profiles` gắn vào; không migration. Đã duyệt 2026-12-25; code xong Task 1–14 (nhánh `vu-diep/xu-ly-gmail-voi-profile-proxy`), chờ soát trên bench; giới hạn 100 profile mỗi lần nhập (người dùng chọn 2026-12-26); chi tiết `SPEC-amend-d34.md`, plan `tasks/d34-plan.md`. | gmail-accounts, profiles, proxies |
 | D35 | Dán nhiều proxy và nhiều Gmail một lần (2026-12-25, xây trên D34): panel "Nhập danh sách" ở `/gmail` có hai ô Proxy và Gmail; proxy trong ô dán được kiểm tra ngay lúc nhập (dò loại hoặc kiểm, lưu kết quả; proxy đã có thì kiểm lại); Gmail mới mặc định "Đang dùng" (ô chọn, form thêm một Gmail giữ "Chưa dùng"); dòng Gmail nhận dấu cách làm dấu ngăn (sửa D16); tự chọn proxy đếm theo số Gmail đang dùng proxy thay vì số profile (sửa giả định 4 của D34, áp mọi chỗ tự chọn); bảng kết quả có email → proxy; `/proxies` nhập "Tự nhận" lưu luôn kết quả dò loại thành "Hoạt động"; không migration. Đã duyệt 2026-12-25. **Sửa đổi 1** (2026-12-26, sau khi người dùng xem trên bench): bỏ ô Proxy, panel chỉ còn ô Gmail, proxy lấy từ kho (nhập ở `/proxies`); chi tiết `SPEC-amend-d35.md`, plan `tasks/d35-plan.md` (nhánh `vu-diep/import-munty-email`, xếp chồng lên nhánh D34). | gmail-accounts, profiles, proxies |
+| D38 | Nhập Gmail kèm mã và cookie Muse (2026-12-26): dòng `email\|mật khẩu\|mã\|cookie` (hoặc `email\|mật khẩu\|cookie` khi cột cuối là cookie); mã (chưa rõ loại) và cookie lưu mã hóa, Gmail đã có thì cập nhật mã/cookie; lần đăng nhập Muse thử cookie dán kèm **một lần**, sau cookie đã lưu và trước mật khẩu (chết thì gỡ đúng cookie đó rồi gõ mật khẩu); bảng Gmail bỏ cột "Email khôi phục", "2FA", thêm cột "Cookie" (16 ký tự đầu + nút sao chép, cần `gmail.reveal`). Migration `0016`. Xem `SPEC-amend-d38.md`. | gmail-accounts, muse-login |
 
 ## Giả định chờ xác nhận ở spec của module tương ứng
 
@@ -211,6 +212,34 @@ sau PR của muse và PR của MCP.
 - **Bộ chọn và câu lỗi:** chữ trong ô chọn Gmail rút gọn; câu hết lượt nói rõ khi không còn Gmail nào.
 - **MCP:** `generate_video` luôn ra video; `set_conversation_muse` nhận `kind`.
 
+## Gmail bị Meta chặn xác minh; xem và thao tác trình duyệt qua web (D37, đã duyệt 2026-12-26)
+
+Từ lần test hai Gmail mới (nhập bằng D35) ngày 2026-12-26: Meta giữ cả hai ở `auth.meta.com` ("Confirm you're human"), app vẫn
+báo "sẵn sàng", và tool-muse thử lại vô ích khoảng 5 phút. Spec `SPEC-amend-d37.md`, plan `tasks/d37-plan.md`, spike
+`tasks/d37-spike.md`. Sửa `muse-login`, `muse-bridge`, `tool-muse`, `gmail-accounts`, `browser-runtime`, `identity` (hàm kiểm
+WebSocket), không thêm module, không migration. Nhánh `vu-diep/muse-checkpoint` cắt từ `origin/main`.
+
+### D37
+
+- **Nhận ra:** đăng nhập đọc `status` trong `/api/session` và địa chỉ tab; tool-muse nhận ra tab ở `auth.meta.com`.
+- **Tự chuyển:** Gmail bị giữ sang "Cần xác minh"; tin báo ngay, không thử lại; Gmail rời ô chọn.
+- **Xử lý tay:** mở trình duyệt của profile (chỉ mở muse.ai, không điền), làm bước xác minh, đổi Gmail về "Đang dùng".
+- **`SC_BROWSER_DISPLAY`:** `window` (local), `stream` (máy chủ Linux: Xvfb + x11vnc + noVNC qua WebSocket của app), `headless`.
+- **Không bao giờ** tự vượt captcha hay tự đọc mã trong hộp thư.
+
+## Muse từ chối bằng tiếng Việt, ô chọn Gmail sau đăng nhập (D39, đã duyệt 2026-12-26)
+
+Từ lần test mọi Gmail đã nhập trên bench ngày 2026-12-26 (kịch bản ảnh áo lót → video review). Spec `SPEC-amend-d39.md`, plan
+`tasks/d39-plan.md`. Sửa `tool-muse` và `muse-bridge`, không thêm module, không migration. Nhánh `vu-diep/d39-muse-refusal`.
+
+### D39
+
+- **tool-muse:** câu chặn an toàn tiếng Việt của Muse là từ chối ngay ở lần đọc đầu (chuẩn hóa NFC trước khi so); hết lời nhắc
+  thì báo lỗi luôn, không chạy lại cả lượt.
+- **Bộ chọn Gmail:** hỏi "đang đăng nhập?" trước khi đọc trạng thái, nên không kẹt ở "chưa có cookie" sau khi đăng nhập xong.
+- **Câu lỗi:** câu chặn an toàn nói Muse hay chặn gì và nên gửi gì thay.
+- **Không thuộc D39:** L13 (đăng nhập chờ trang tải, câu lỗi thô) giao cho D38 pha B; Meta giữ tài khoản thuộc D37 và antidetect.
+
 ## Tài liệu
 
 | File | Trạng thái |
@@ -231,3 +260,5 @@ sau PR của muse và PR của MCP.
 | `SPEC-muse-bridge.md` | Đã duyệt 2026-12-25 (D32; chọn Gmail chưa có cookie sống thì đăng nhập ngay); code xong B1–B9 (nhánh `vu-diep/select-gmail-per-chat`, migration `0013`), đã soát trên bench 2026-12-25 (hết lượt tuần hiện dưới tin) trừ cổng S3; plan `tasks/muse-video-plan.md` |
 | `SPEC-mcp.md` | Đã duyệt 2026-12-25 (D33); code xong T1–T12 (nhánh `vu-diep/mcp`, xếp chồng lên `vu-diep/select-gmail-per-chat`, migration `0014`), chờ soát trên bench; plan `tasks/mcp-plan.md`; hướng dẫn `docs/mcp.md` |
 | `SPEC-amend-d36.md` | Đã duyệt 2026-12-26 (D36: chat tạo ảnh Muse, dùng lại ảnh để tạo video); code xong T1–T11 (nhánh `vu-diep/muse-image`, xếp chồng lên `vu-diep/mcp`, migration `0015`), chờ soát trên bench; plan `tasks/d36-plan.md` |
+| `SPEC-amend-d37.md` | Đã duyệt 2026-12-26 (D37: Meta chặn xác minh → Gmail "Cần xác minh"; chế độ `stream` xem và thao tác trình duyệt qua web); code xong T1–T12 (nhánh `vu-diep/muse-checkpoint`, cắt từ `origin/main`), đã soát trên bench 2026-12-26, tiêu chí 6 chờ người dùng; plan `tasks/d37-plan.md` |
+| `SPEC-amend-d39.md` | Đã duyệt 2026-12-26 (D39: Muse từ chối bằng tiếng Việt được báo ngay, hết lời nhắc không chạy lại, ô chọn Gmail không kẹt sau đăng nhập, câu chặn an toàn có gợi ý); nhánh `vu-diep/d39-muse-refusal`; plan `tasks/d39-plan.md` |

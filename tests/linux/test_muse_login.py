@@ -158,3 +158,65 @@ def test_login_reset_and_logout_on_a_real_browser(
         ("reset", "Muse"),  # typed into the dialog, the Reset button enabled, then clicked
         ("logout", ""),
     ]
+
+
+def test_pasted_cookies_are_tried_once_and_taken_out_exactly_on_a_real_browser(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D38: add_cookies and clear_cookies(name=, domain=, path=) with Camoucat's real semantics."""
+    monkeypatch.setattr(cookie_rules, "KEEP_DOMAINS", ("127.0.0.1", "facebook.com", "muse.ai"))
+    spec = FakeLaunchSpec(
+        fingerprint=fingerprint.unpack(fingerprint.pack(fingerprint.generate("windows"))),
+        data_dir=tmp_path / "profile",
+    )
+    options = camoucat_options(
+        spec, proxies.GEOIP_KNOWN_IP, Settings(_env_file=None, env="test", browser_headed=False)
+    )
+    outcome: dict[str, object] = {}
+
+    def local(name: str, value: str) -> dict[str, object]:
+        return {"name": name, "value": value, "domain": "127.0.0.1", "path": "/"}
+
+    meta = [
+        {"name": "c_user", "value": "1", "domain": ".facebook.com", "path": "/", "secure": True},
+        {"name": "__Host-hatch_x", "value": "h", "url": "https://muse.ai/", "secure": True},
+    ]
+
+    with muse_site() as (base, events):
+
+        def plan(seed: list[dict[str, object]]) -> actions.LoginPlan:
+            return actions.LoginPlan(TARGET, PASSWORD, BENCH_XPATHS, base, TIMING, seed=tuple(seed))
+
+        async def scenario() -> None:
+            launcher = CamoucatLauncher()
+            await launcher.start()
+            try:
+                handle = await launcher.launch(options)
+                context = handle.context
+                try:
+                    # the same name on another domain must survive the take-out
+                    await context.add_cookies(
+                        [{"name": "c_user", "value": "keep", "domain": ".muse.ai", "path": "/"}]
+                    )
+                    await context.add_cookies(meta)
+                    await actions._take_out(context, meta)
+                    outcome["left"] = sorted(
+                        (c["name"], c["domain"]) for c in await context.cookies()
+                    )
+                    dead = plan([local("hatch_sess", "het-han")])
+                    await actions.login(dead, context)  # falls back to the password
+                    outcome["dead"] = dead.seed_report.outcome
+                    await context.clear_cookies()
+                    used = plan([local("hatch_sess", "ok")])
+                    await actions.login(used, context)
+                    outcome["used"] = used.seed_report.outcome
+                finally:
+                    await handle.close()
+            finally:
+                await launcher.stop()
+
+        asyncio.run(scenario())
+
+    assert outcome["left"] == [("c_user", ".muse.ai")]
+    assert outcome["dead"] == "dead" and outcome["used"] == "used"
+    assert events == [("login", "a@gmail.com")]  # only the dead cookie needed the password

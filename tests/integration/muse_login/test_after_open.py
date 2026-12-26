@@ -8,10 +8,12 @@ import pytest
 from fastapi import FastAPI
 
 from app.modules.browser_runtime import service as browser
+from app.modules.gmail_accounts.models import GmailAccount
+from app.modules.muse_login import service
 from app.modules.muse_login.models import MuseAccountRow
 from tests.integration.muse_login.conftest import PASSWORD, Muse, wait_until
 from tests.support.browser import FakeLauncher
-from tests.support.muse_browser import MuseSite
+from tests.support.muse_browser import MuseSite, cookie
 
 
 def row(app: FastAPI, gmail_id: int) -> MuseAccountRow | None:
@@ -111,3 +113,60 @@ def test_a_profile_without_gmail_is_left_alone(
     time.sleep(0.3)
 
     assert site.fetches == 0
+
+
+def test_opening_a_profile_whose_browser_data_was_deleted_uses_the_saved_cookies(
+    muse_app: FastAPI, make_muse: Callable[..., Muse], site: MuseSite
+) -> None:
+    muse = make_muse()
+    service._save_live(muse_app, muse.gmail_id, [cookie("stored_sess"), cookie("hatch_sess")])
+    site.accepts = "stored_sess"  # the browser is logged out; the saved cookies log it in
+
+    browser.open_profile(muse_app, muse.profile_id, "an")
+    wait_until(lambda: len(site.added) == 1)
+    wait_until(lambda: running(muse_app, muse.profile_id))
+    time.sleep(0.2)
+
+    assert site.fills() == [] and site.clicks() == []
+    assert state(muse_app, muse.gmail_id) == "live"
+
+
+# ----- D37: Meta holds the account -----
+
+
+def gmail_status(app: FastAPI, gmail_id: int) -> str:
+    with app.state.sessionmaker() as db:
+        return db.get(GmailAccount, gmail_id).status  # type: ignore[union-attr]
+
+
+def test_a_checkpoint_after_a_person_opens_the_profile_turns_the_gmail_to_verify(
+    muse_app: FastAPI, make_muse: Callable[..., Muse], site: MuseSite
+) -> None:
+    site.held_after_confirm("https://auth.meta.com/checkpoints/1/")
+    muse = make_muse()
+
+    browser.open_profile(muse_app, muse.profile_id, "an")
+    wait_until(lambda: state(muse_app, muse.gmail_id) == "login_failed")
+
+    assert gmail_status(muse_app, muse.gmail_id) == "verify"
+    assert running(muse_app, muse.profile_id)  # the person goes on in that browser
+
+
+def test_opening_the_profile_of_a_gmail_waiting_for_a_person_only_shows_muse(
+    muse_app: FastAPI,
+    make_muse: Callable[..., Muse],
+    site: MuseSite,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    muse = make_muse("held@gmail.com", status="verify")
+
+    with caplog.at_level(logging.INFO):
+        browser.open_profile(muse_app, muse.profile_id, "an")
+        wait_until(lambda: "muse.ai shown" in caplog.text)
+
+    tab = site.contexts[0].pages[-1]
+    assert tab.visited == ["https://muse.ai"]
+    assert site.actions == [] and site.fetches == 0  # nothing filled, no login tried
+    assert row(muse_app, muse.gmail_id) is None
+    assert gmail_status(muse_app, muse.gmail_id) == "verify"
+    assert "held@gmail.com" not in caplog.text

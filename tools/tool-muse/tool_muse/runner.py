@@ -193,7 +193,9 @@ class Runner:
     @staticmethod
     def _limit_info(cool: dict) -> dict:
         kind = cool.get("kind") or "quota"
-        if kind == "logout":
+        if kind == "logout" and cool.get("checkpoint"):  # D37: nghỉ như hết phiên, nhưng nói đúng lý do
+            kind, error = "checkpoint", "Meta đang bắt xác minh nick này (auth.meta.com) — cần người làm tay, rồi cookie mới."
+        elif kind == "logout":
             error = "Muse đã đăng xuất nick này (cookie hết hạn) — cần cookie mới."
         else:
             when = time.strftime("%d/%m %H:%M", time.localtime(cool.get("until") or 0))
@@ -689,6 +691,20 @@ class Runner:
             info = self._limit_info(acc[field]) if acc else {"errorKind": "quota"}
             self._fail(j, "Muse báo hết lượt: " + msg, "quota", info)
             return
+        if kind == "checkpoint":  # D37: Meta giữ nick ở bước xác minh — nghỉ như hết phiên (tới khi cookie đổi), không thử lại
+            acc.update(status="die", message="Meta bắt xác minh (auth.meta.com).")
+            acc["cool"] = {
+                "until": 0,
+                "reason": "Meta bắt xác minh",
+                "kind": "logout",
+                "checkpoint": True,
+                "msg": msg[:600],
+                "at": now,
+                "ck": acc.get("cookieDigest"),
+            }
+            self.spawn(self._save_accounts)
+            self._fail(j, msg, "checkpoint", self._limit_info(acc["cool"]))
+            return
         if kind == "logout":
             acc.update(status="die", message="Cookie hết hạn (muse.ai đã đăng xuất).")
             acc["cool"] = {"until": 0, "reason": "cookie hết hạn", "kind": "logout", "msg": msg[:600], "at": now, "ck": acc.get("cookieDigest")}
@@ -699,6 +715,9 @@ class Runner:
             kind, msg = "refusal", "Muse từ chối nội dung (nhắn lại vẫn từ chối): " + msg
         if kind == "refusal":
             self._fail(j, msg, "refusal")
+            return
+        if kind == "stalled":  # D39 (L12): engine đã nhắc đủ số lần trong thread; chạy lại cả lượt chỉ lặp lại đúng chuyện đó
+            self._fail(j, msg, "other")
             return
         if kind == "toolfail" and j.get("conv") and j.get("toolfailRounds", 0) < TOOLFAIL_ROUNDS:
             j["toolfailRounds"] = j.get("toolfailRounds", 0) + 1

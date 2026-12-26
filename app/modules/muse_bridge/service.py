@@ -28,7 +28,7 @@ from app.modules.muse_bridge.models import (
     MuseKind,
 )
 from app.modules.muse_login import service as muse_login
-from app.modules.muse_login.errors import LoginFailed, NotEligible
+from app.modules.muse_login.errors import HELD_TEXT, Checkpoint, LoginFailed, NotEligible
 from app.web.render import LOCAL_TZ
 
 logger = logging.getLogger(__name__)
@@ -90,10 +90,12 @@ def resting_short(account: muse_login.MuseAccount) -> str:
     return f"hết lượt tới {local.strftime('%d/%m' if account.block_kind == 'week' else '%H:%M')}"
 
 
-def choice(account: muse_login.MuseAccount, now: datetime) -> Choice:
+def choice(account: muse_login.MuseAccount, now: datetime, running: bool | None = None) -> Choice:
+    """running: whether the login was running when the caller asked, before reading the state (D39,
+    L10); None asks now."""
     resting = resting_label(account, now)
     short = ""
-    if muse_login.login_running(account.gmail_id):
+    if muse_login.login_running(account.gmail_id) if running is None else running:
         label = "đang đăng nhập…"
     elif resting:
         label, short = resting, resting_short(account)
@@ -121,13 +123,16 @@ def unusable_label(item: muse_login.Unusable) -> str:
     return f"{item.email} — {reason}"
 
 
-def options(db: Session, cipher: Cipher) -> tuple[list[Choice], list[Unusable]]:
+def options(
+    db: Session, cipher: Cipher, running: frozenset[int] = frozenset()
+) -> tuple[list[Choice], list[Unusable]]:
     """The picker's Gmails: those usable for Muse with their state, then those held by a profile
-    that miss a condition, with the reason (SPEC-muse-login 1: say which condition is missing)."""
+    that miss a condition, with the reason (SPEC-muse-login 1: say which condition is missing).
+    running: Gmails whose login the caller saw running before this read (D39, L10)."""
     now = clock.now()
     usable, unusable = muse_login.accounts_by_use(db, cipher)
     return (
-        [choice(account, now) for account in usable],
+        [choice(account, now, True if account.gmail_id in running else None) for account in usable],
         [Unusable(item.gmail_id, unusable_label(item)) for item in unusable],
     )
 
@@ -168,15 +173,18 @@ def save_settings(
     return row
 
 
-def picked(db: Session, cipher: Cipher, row: MuseConversation | None) -> tuple[Choice | None, str]:
-    """The conversation's Gmail as a Choice, or a warning when it can no longer be used."""
+def picked(
+    db: Session, cipher: Cipher, row: MuseConversation | None, running: bool | None = None
+) -> tuple[Choice | None, str]:
+    """The conversation's Gmail as a Choice, or a warning when it can no longer be used. running:
+    as in `choice`."""
     if row is None or row.gmail_account_id is None:
         return None, ""
     try:
         account = muse_login.muse_account(db, cipher, row.gmail_account_id)
     except NotEligible as error:
         return None, f"Gmail đã chọn không còn dùng được cho Muse: {error}"
-    return choice(account, clock.now()), ""
+    return choice(account, clock.now(), running), ""
 
 
 # ---------- sending (B7) ----------
@@ -224,14 +232,17 @@ def fail(app: FastAPI, job_id: int, failure: errors.Failure) -> None:
         job = db.get(MuseJob, job_id)
         if job is None:
             return
-        if failure.kind in ("quota_week", "quota_time") and not _others_left(
+        if failure.kind in ("quota_week", "quota_time", "checkpoint") and not _others_left(
             db, app.state.cipher, job.gmail_account_id, job.kind or MuseKind.VIDEO
         ):
             failure = errors.none_left(failure)
-        job.status, job.error_kind, job.error = "failed", failure.kind, failure.text[:MAX_ERROR]
+        job.status, job.error = "failed", failure.text[:MAX_ERROR]
+        job.error_kind = failure.stored_kind
         db.commit()
         if failure.kind == "logout" and job.gmail_account_id is not None:
             muse_login.mark_expired(db, job.gmail_account_id, failure.text)
+        if failure.kind == "checkpoint" and job.gmail_account_id is not None:  # D37
+            muse_login.mark_checkpoint(db, job.gmail_account_id, failure.state_note or HELD_TEXT)
         if failure.block_kind and failure.until and job.gmail_account_id is not None:
             muse_login.set_blocked(
                 db, job.gmail_account_id, failure.until, failure.block_kind, failure.muse_message
@@ -245,9 +256,12 @@ def _other(text: str) -> errors.Failure:
     return errors.Failure("other", text[:MAX_ERROR])
 
 
-def _login(app: FastAPI, gmail_id: int, stage: Stage) -> list[dict]:
+def _login(app: FastAPI, account: muse_login.MuseAccount, stage: Stage) -> list[dict]:
     try:
-        return muse_login.ensure_cookies(app, gmail_id, on_stage=stage)
+        return muse_login.ensure_cookies(app, account.gmail_id, on_stage=stage)
+    except Checkpoint as error:  # D37: muse-login turned the Gmail "Cần xác minh" already
+        text = errors.CHECKPOINT.format(email=account.email)
+        raise _StopError(errors.Failure("checkpoint", text, state_note=str(error))) from None
     except (
         LoginFailed,
         NotEligible,
@@ -318,7 +332,7 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
         if carried:
             stage(carried)
         account_id = f"{ACCOUNT_PREFIX}{gmail_id}"
-        cookies = _login(app, gmail_id, stage)
+        cookies = _login(app, account, stage)
         try:
             client.put_account(account_id, account.email, cookies, account.proxy_url)
             if client.account(account_id).get("status") == "die":  # step 4.5: log in again, once
@@ -326,7 +340,7 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
                     muse_login.mark_expired(
                         db, gmail_id, "tool-muse báo Muse đã đăng xuất nick này"
                     )
-                cookies = _login(app, gmail_id, stage)
+                cookies = _login(app, account, stage)
                 client.put_account(account_id, account.email, cookies, account.proxy_url)
             images = [
                 payload.data_url(path, item) for path, item in zip(paths, built.images, strict=True)

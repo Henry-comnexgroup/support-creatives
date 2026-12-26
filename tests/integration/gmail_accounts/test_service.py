@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
@@ -13,6 +15,7 @@ from app.modules.gmail_accounts.service import (
     GmailForm,
     GmailFormError,
 )
+from app.modules.identity import clock
 from tests.integration.gmail_accounts.conftest import RFC_SECRET, add_account
 
 
@@ -412,3 +415,87 @@ def test_get_accounts_returns_the_ones_that_exist_by_id(app: FastAPI) -> None:
         found = service.get_accounts(db, [first, 999])
 
     assert list(found) == [first] and found[first].email == "mot@gmail.com"
+
+
+# ---------- D38: the contract for muse-login ----------
+
+COOKIE = "c_user=1; xs=2"
+
+
+def test_untried_cookies_reads_the_pasted_cookie_while_it_is_untried(
+    db: Session, cipher: Cipher
+) -> None:
+    account = make(db, cipher, cookie=COOKIE)
+
+    seed = service.untried_cookies(cipher, account)
+
+    assert [(c["name"], c["value"], c["domain"]) for c in seed] == [
+        ("c_user", "1", ".facebook.com"),
+        ("xs", "2", ".facebook.com"),
+    ]
+
+
+@pytest.mark.parametrize("state", ["used", "dead"])
+def test_a_tried_cookie_is_not_offered_again(db: Session, cipher: Cipher, state: str) -> None:
+    account = make(db, cipher, cookie=COOKIE)
+    account.cookie_state = state
+    db.commit()
+
+    assert service.untried_cookies(cipher, account) == []
+
+
+def test_no_cookie_or_an_unreadable_one_offers_nothing(db: Session, cipher: Cipher) -> None:
+    bare = make(db, cipher, "tron@gmail.com")
+    damaged = make(db, cipher, "hong@gmail.com", cookie=COOKIE)
+    damaged.cookies_encrypted = "khong-giai-ma-duoc"
+    db.commit()
+
+    assert service.untried_cookies(cipher, bare) == []
+    assert service.untried_cookies(cipher, damaged) == []
+
+
+@pytest.mark.parametrize(("worked", "state"), [(True, "used"), (False, "dead")])
+def test_record_cookie_try_keeps_the_outcome_and_the_time(
+    db: Session, cipher: Cipher, monkeypatch: pytest.MonkeyPatch, worked: bool, state: str
+) -> None:
+    account = make(db, cipher, cookie=COOKIE)
+    when = datetime(2026, 12, 26, 7, 30, tzinfo=UTC)
+    monkeypatch.setattr(clock, "now", lambda: when)
+
+    service.record_cookie_try(db, account.id, worked)
+
+    db.refresh(account)
+    assert account.cookie_state == state and account.cookie_tried_at == when
+    assert service.untried_cookies(cipher, account) == []
+
+
+def test_record_cookie_try_on_a_deleted_account_does_nothing(db: Session) -> None:
+    service.record_cookie_try(db, 999, True)
+
+
+# ----- D37: Meta holds a Gmail -----
+
+
+@pytest.mark.parametrize("status", ["new", "active"])
+def test_flag_verify_turns_a_usable_gmail_to_verify(app: FastAPI, status: str) -> None:
+    gid = add_account(app, status=status)
+
+    with app.state.sessionmaker() as db:
+        assert service.flag_verify(db, gid) is True
+    with app.state.sessionmaker() as db:
+        assert db.get(GmailAccount, gid).status == "verify"  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize("status", ["verify", "disabled"])
+def test_flag_verify_leaves_a_status_a_person_chose(app: FastAPI, status: str) -> None:
+    gid = add_account(app, status=status)
+
+    with app.state.sessionmaker() as db:
+        assert service.flag_verify(db, gid) is False
+    with app.state.sessionmaker() as db:
+        assert db.get(GmailAccount, gid).status == status  # type: ignore[union-attr]
+
+
+def test_flag_verify_of_a_gmail_that_is_gone_does_nothing(app: FastAPI) -> None:
+    with app.state.sessionmaker() as db:
+        assert service.flag_verify(db, 999_999) is False

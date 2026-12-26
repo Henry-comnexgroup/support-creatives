@@ -4,8 +4,9 @@
   <td class="pick">{% if can("gmail.manage") %}<input type="checkbox" name="ids" value="{{ a.id }}" form="gmail-bulk" aria-label="Chọn {{ a.email }}">{% endif %}</td>
   <td><b>{{ a.email }}</b>{% if a.notes %}<small class="sub">{{ a.notes | truncate(60) }}</small>{% endif %}</td>
   <td>{{ pill(a.status_label, tones[a.status]) }}</td>
-  <td>{{ a.recovery_email or "—" }}</td>
-  <td>{% if a.has_totp %}<span class="chip">Có</span>{% else %}<span class="dash">—</span>{% endif %}</td>
+  {#- D38: the first characters and a copy button for people with gmail.reveal (only they get `cookies`), "Có" for the others -#}
+  {% set cookie = cookies.get(a.id) %}
+  <td>{% if cookie %}<span class="cookie-cell"><code class="cookie-preview">{{ cookie[:16] }}{% if cookie | length > 16 %}…{% endif %}</code><span hidden id="gmail-cookie-{{ a.id }}">{{ cookie }}</span>{{ icon_button("copy", "Sao chép cookie của " ~ a.email, attrs={"data-copy": "#gmail-cookie-%d" % a.id}) }}</span>{% elif a.has_cookie %}<span class="chip">Có</span>{% else %}<span class="dash">—</span>{% endif %}</td>
   {% for ext, ext_rows in ext_columns %}{% with info = ext_rows.get(a.id) %}{% include ext.cell_template %}{% endwith %}{% endfor %}
   <td>{{ a.updated_at | dt }}</td>
   <td class="act">

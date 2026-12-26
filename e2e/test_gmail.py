@@ -102,7 +102,8 @@ def test_secrets_stay_out_of_the_table_and_the_panel_gives_a_live_2fa_code(
     content = page.content()
     for secret in (password, key, f"ma-{t}-1"):
         assert secret not in content
-    expect(row(page, email).locator(".chip", has_text="Có")).to_be_visible()
+    # D38: no 2FA column in the list any more; the login panel below shows the code
+    expect(row(page, email)).to_be_visible()
 
     row(page, email).get_by_role("button", name=f"Đăng nhập {email}").click()
     panel = page.locator("#panel")
@@ -182,6 +183,51 @@ def test_pasting_a_list_reports_each_line_without_echoing_passwords(
     row(page, email_c).get_by_role("button", name=f"Đăng nhập {email_c}").click()
     expect(page.locator("#panel #gmail-password")).to_have_text("mat|khau|c")
     page.keyboard.press("Escape")
+
+    delete_rows_matching(page, base_url, f"e2e-{t}")
+
+
+def test_a_four_column_line_keeps_the_code_and_the_muse_cookie(page: Page, base_url: str) -> None:
+    """D38: `email|password|code|cookie`; no profile is made, so no real Muse login happens."""
+    t = tag()
+    email, code, cookie = f"e2e-{t}-k@example.com", f"MA-{t}", f"c_user=1000{t}; xs=xs-{t}"
+    three = f"e2e-{t}-j@example.com"  # the user's file: email|password|cookie
+    open_gmail(page, base_url)
+    paste_list(
+        page,
+        f"{email}|mat-khau-{t}|{code}|{cookie}\n{three}|mat-khau-{t}|hatch_sess=s-{t}; datr=d-{t}",
+    )
+
+    expect(page.locator("[data-import-added]")).to_have_attribute("data-import-added", "2")
+    expect(page.locator("[data-import-with-cookie]")).to_have_attribute(
+        "data-import-with-cookie", "2"
+    )
+    assert code not in page.locator("#panel").inner_text()
+    page.locator("#panel").get_by_role("button", name="Xong").click()
+
+    # localhost is a secure page, so the button uses the Clipboard API: headless Chromium needs
+    # the permission (over http by IP the app falls back to execCommand, tested above)
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=base_url)
+    open_gmail(page, base_url, f"e2e-{t}")
+    expect(row(page, email).locator(".cookie-preview")).to_have_text(cookie[:16] + "…")
+    row(page, email).get_by_role("button", name=f"Sao chép cookie của {email}").click()
+    expect(page.locator("#toasts .toast").last).to_contain_text("Đã sao chép.")
+    assert page.evaluate("() => navigator.clipboard.readText()") == cookie
+
+    row(page, email).get_by_role("button", name=f"Sửa {email}").click()
+    # the content lands in the hidden panel first; it opens once htmx settles, and only an open
+    # panel closes on Escape
+    expect(page.locator("#panel")).to_be_visible()
+    expect(page.locator("#panel")).to_contain_text("Đã lưu 2 cookie · Chưa thử.")
+    assert cookie not in page.locator("#panel").inner_html()
+    page.keyboard.press("Escape")
+    expect(page.locator("#panel")).to_be_hidden()  # it slides out before the row is clickable
+
+    row(page, email).get_by_role("button", name=f"Đăng nhập {email}").click()
+    expect(page.locator("#panel")).to_be_visible()
+    expect(page.locator("#panel #gmail-extra-code")).to_have_text(code)
+    page.keyboard.press("Escape")
+    expect(page.locator("#panel")).to_be_hidden()
 
     delete_rows_matching(page, base_url, f"e2e-{t}")
 

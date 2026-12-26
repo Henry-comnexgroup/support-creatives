@@ -56,7 +56,9 @@ module là xong:** trên bench, một tin chat ra được video thật (cần G
      vẫn hiện là đang chọn (mờ), kèm cảnh báo lý do;
    - **chọn Gmail chưa có cookie sống thì đăng nhập ngay** (người dùng duyệt 2026-12-25): bridge gọi `start_login` của
      `muse-login` (chạy nền); bộ chọn hiện "đang đăng nhập…" (`login_running`), hỏi lại mỗi 2 giây cho tới khi xong rồi hiện
-     "sẵn sàng" hoặc "đăng nhập lỗi: …". Lúc gửi vẫn gọi `ensure_cookies` (bước 4.3), hàm này trả ngay khi cookie đã sống;
+     "sẵn sàng" hoặc "đăng nhập lỗi: …". Lúc gửi vẫn gọi `ensure_cookies` (bước 4.3), hàm này trả ngay khi cookie đã sống.
+     Bộ chọn hỏi `login_running` **trước** khi đọc trạng thái Gmail; lúc đó còn chạy thì nhãn là "đang đăng nhập…" và hỏi lại thêm
+     một nhịp, nên không bao giờ dừng ở trạng thái cũ (D39, L10);
    - **Khung:** 9:16 (mặc định, như quy trình), 16:9, 1:1.
 
    **Thời lượng cố định 10 giây** như quy trình (người dùng chốt ngày 2026-12-25), không có ô chọn. Đổi bộ chọn lúc nào cũng được,
@@ -115,7 +117,18 @@ Câu gốc của Muse (`limitMsg`) lưu ở `block_message`, hiện khi rê chu�
   khác rồi bấm Gửi lại." đổi thành "Không còn Gmail nào còn lượt: thêm Gmail mới, hoặc đợi tới lúc đó rồi bấm Gửi lại." (không
   có mốc: "… thêm Gmail mới rồi bấm Gửi lại.").
 - **Muse chặn vì bộ lọc an toàn** (`errorKind = refusal`, lỗi bắt đầu bằng "Muse từ chối: bộ lọc an toàn"): "Muse từ chối: bộ
-  lọc an toàn chặn yêu cầu này. Đổi mô tả hoặc ảnh kèm rồi gửi lại."
+  lọc an toàn chặn yêu cầu này. Muse hay chặn ảnh kèm hoặc mô tả có người mặc đồ lót; đổi sang ảnh sản phẩm không có người, hoặc
+  mô tả trang phục kín hơn, rồi gửi lại." (D39)
+
+(D37) **Meta giữ Gmail ở bước xác minh**:
+
+- **Khi nào:** `errorKind = checkpoint` từ tool-muse, hoặc `Checkpoint` của `muse-login` lúc đăng nhập để gửi.
+- **Câu dưới tin:** 'Meta đang bắt xác minh a@gmail.com. Gmail này đã chuyển sang "Cần xác minh" để xử lý tay; trong lúc chờ,
+  chọn Gmail khác rồi bấm Gửi lại.'
+- **Không còn Gmail nào khác dùng được:** phần cuối đổi thành "không còn Gmail nào khác dùng được: thêm Gmail mới, hoặc xác minh
+  xong Gmail này rồi bấm Gửi lại."
+- **Ghi vào `muse-login`:** gọi `mark_checkpoint`, nên Gmail sang "Cần xác minh" và rời ô chọn.
+- **Cột `muse_jobs.error_kind`:** lưu `other`, vì ràng buộc CHECK của cột không có `checkpoint` và không chỗ nào đọc lại cột này.
 
 ## Tạo ảnh (D36)
 

@@ -15,9 +15,12 @@ from collections.abc import Awaitable, Callable, Coroutine
 from concurrent.futures import Future
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from app.modules.browser_runtime.launcher import Handle, Launcher, LaunchError
+
+if TYPE_CHECKING:
+    from app.modules.browser_runtime.display import StreamDisplays
 
 logger = logging.getLogger(__name__)
 
@@ -96,12 +99,20 @@ def _seconds(value: float) -> str:
 
 class BrowserRuntime:
     def __init__(
-        self, launcher: Launcher, concurrency: int, timeout: float, headed: bool = False
+        self,
+        launcher: Launcher,
+        concurrency: int,
+        timeout: float,
+        display_mode: str = "headless",
+        displays: "StreamDisplays | None" = None,
     ) -> None:
         self._launcher = launcher
         self._concurrency = max(1, concurrency)
         self._timeout = timeout
-        self._headed = headed
+        self._display_mode = display_mode
+        self._displays = displays  # D37: the virtual screens of "stream"; None otherwise
+        # a person can close a window (D20), also one seen through the stream (D37)
+        self._headed = display_mode in ("window", "stream")
         self._lock = threading.Lock()
         self._states: dict[int, RunState] = {}
         self._handles: dict[int, Handle] = {}
@@ -172,6 +183,8 @@ class BrowserRuntime:
         with self._lock:
             self._states.clear()
             self._handles.clear()
+        if self._displays is not None:
+            await asyncio.to_thread(self._displays.stop_all)
         try:
             await self._launcher.stop()
         except Exception:
@@ -227,22 +240,26 @@ class BrowserRuntime:
             async with self._semaphore:
                 async with asyncio.timeout(self._timeout):
                     prepared = await prepare()
-                    handle = await self._launcher.launch(prepared.options)
+                    options = prepared.options
+                    if self._displays is not None:  # D37: the browser draws on its own screen
+                        screen = await asyncio.to_thread(self._displays.start, profile_id)
+                        options = {**options, "virtual_display": screen}
+                    handle = await self._launcher.launch(options)
             if on_opened is not None:
                 await on_opened()
         except asyncio.CancelledError:
-            await self._discard(handle)
+            await self._discard(handle, profile_id)
             with self._lock:
                 self._states.pop(profile_id, None)
             raise
         except TimeoutError:
-            await self._discard(handle)
+            await self._discard(handle, profile_id)
             self._fail(profile_id, actor, f"Mở trình duyệt quá {_seconds(self._timeout)} giây")
         except LaunchError as error:
-            await self._discard(handle)
+            await self._discard(handle, profile_id)
             self._fail(profile_id, actor, _with_ram_hint(error.message))
         except Exception:
-            await self._discard(handle)
+            await self._discard(handle, profile_id)
             logger.exception("Unexpected error while opening browser for profile %s", profile_id)
             self._fail(profile_id, actor, "Lỗi không mong đợi khi mở trình duyệt")
         else:
@@ -252,13 +269,33 @@ class BrowserRuntime:
                 self._states[profile_id] = RunState("running", None, _now(), actor, prepared.direct)
             opened.on_closed(lambda: self._on_browser_closed(profile_id, opened))
 
-    async def _discard(self, handle: Handle | None) -> None:
-        if handle is None:
-            return
+    async def _discard(self, handle: Handle | None, profile_id: int) -> None:
         try:
-            await asyncio.wait_for(handle.close(), self._close_timeout)
+            if handle is not None:
+                await asyncio.wait_for(handle.close(), self._close_timeout)
         except Exception:
             logger.warning("Could not close a browser after a failed open")
+        finally:
+            await self._stop_screen(profile_id)
+
+    async def _stop_screen(self, profile_id: int) -> None:
+        """D37: the virtual screen goes with its browser (Camoucat never stops it)."""
+        if self._displays is None:
+            return
+        try:
+            await asyncio.to_thread(self._displays.stop, profile_id)
+        except Exception:
+            logger.exception("Stopping the stream screen of profile %s failed", profile_id)
+
+    def stream_port(self, profile_id: int) -> int | None:
+        """D37: the local x11vnc port of a running stream browser, else None."""
+        if self._displays is None:
+            return None
+        with self._lock:
+            state = self._states.get(profile_id)
+        if state is None or state.state != "running":
+            return None
+        return self._displays.port(profile_id)
 
     def _fail(self, profile_id: int, actor: str | None, reason: str) -> None:
         with self._lock:
@@ -285,6 +322,7 @@ class BrowserRuntime:
         loop = self._loop
         if loop is not None:  # may be called from any thread
             asyncio.run_coroutine_threadsafe(self._cancel_actions(profile_id), loop)
+            asyncio.run_coroutine_threadsafe(self._stop_screen(profile_id), loop)
 
     # ----- close -----
 
@@ -301,6 +339,7 @@ class BrowserRuntime:
     async def _close_and_forget(self, profile_id: int, handle: Handle) -> None:
         await self._cancel_actions(profile_id)
         await self._close_handle(profile_id, handle, self._close_timeout)
+        await self._stop_screen(profile_id)
         with self._lock:
             if self._handles.get(profile_id) is handle:
                 del self._handles[profile_id]

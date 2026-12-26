@@ -126,6 +126,12 @@ Kho tài khoản Gmail, chỉ để lưu trữ: app không tự đăng nhập ha
 - **Nhập danh sách:** dán mỗi dòng `email|mật khẩu`, tối đa 5.000 dòng. Dấu ngăn có thể là `|`, `:`, `;`, dấu phẩy, tab hoặc
   dấu cách (D35, ví dụ `ten@example.org  mat-khau`); mật khẩu có chứa các ký tự này vẫn đúng. Email đã có thì bỏ qua, không ghi
   đè. Email khôi phục và khóa 2FA thêm sau ở phần Sửa. Danh sách dòng lỗi không in lại mật khẩu.
+  - **Dòng 4 cột (D38):** `email|mật khẩu|mã|cookie`, ngăn bằng `|` (mật khẩu không được chứa `|`); cũng nhận dòng 3 cột
+    `email|mật khẩu|cookie` khi cột cuối là cookie (từ 2 cookie, hoặc JSON). Mã và cookie Muse được lưu
+    mã hóa; Gmail đã có thì chỉ mã và cookie được cập nhật. Lần đăng nhập Muse đầu tiên thử cookie này (sau cookie đã lưu,
+    trước mật khẩu), một lần; kết quả ghi ở panel Sửa ("Chưa thử", "Đã đăng nhập Muse được", "Không vào được Muse").
+  - Bảng Gmail có cột **Cookie** (D38): 16 ký tự đầu và nút sao chép cho người có quyền xem bí mật. Hai cột "Email khôi phục" và
+    "2FA" đã bỏ khỏi bảng (vẫn sửa và xem được ở panel).
   - Tài khoản mới mang trạng thái chọn ở ô "Trạng thái của tài khoản mới", mặc định **Đang dùng** (D35).
   - **Proxy cho Gmail mới (D35)**, cho người có thêm `profiles.manage`: mỗi Gmail mới có profile riêng gắn một proxy
     "Hoạt động" trong kho: proxy chưa có Gmail nào trước, hết thì dùng chung proxy đang ít Gmail nhất. Bảng kết quả ghi proxy
@@ -225,6 +231,16 @@ xem màn hình; không có quyền này vẫn thấy cột trạng thái nhưng 
     "Xem màn hình".
 - **H.264:** image có `libavcodec59` nên trình duyệt phát được video H.264.
 
+### Xem và thao tác qua web (D37, `SC_BROWSER_DISPLAY=stream`)
+
+Trên máy chủ không có màn hình, đặt `SC_BROWSER_DISPLAY=stream` trong `.env` rồi `docker compose up -d`.
+
+- **Cách chạy:** mỗi trình duyệt mở trên một màn hình ảo 1920×1080 trong container.
+- **Cách xem:** dòng của profile đang chạy có nút "Xem và thao tác", mở một tab hiện màn hình trực tiếp. Bấm, kéo, cuộn, gõ như
+  trên máy mình. Ô "Gửi chữ" dán chữ (mật khẩu, mã) vào ô đang chọn.
+- **Quyền:** cần `browser.run`. Kênh xem đi qua app (WebSocket `/browser/{id}/stream`), không mở thêm cổng nào.
+- **Chi phí:** mỗi trình duyệt `stream` tốn thêm khoảng 110 MB RAM cho màn hình ảo.
+
 ## Chat và kho media
 
 Màn hình chat kiểu trợ lý: tin gửi bên phải, tin nhận bên trái, chữ kèm ảnh và video. **v1 chưa nối với bên nào**: bấm Gửi
@@ -284,6 +300,21 @@ Module `muse-login` (D32, `SPEC-muse-login.md`) giữ phiên muse.ai của từn
   docker compose exec app python -m app.tools.muse reset  --email <gmail>   # Muse xóa dữ liệu agent, không hoàn tác
   docker compose exec app python -m app.tools.muse recover --kind muse_session_broken --email <gmail>   # reset, đăng xuất, xóa cookie, đăng nhập lại
   ```
+
+### Gmail bị Meta chặn ở bước xác minh (D37)
+
+Khi Meta giữ một Gmail ở trang `auth.meta.com` ("Confirm you're human", hay mã gửi về email), app tự đổi Gmail đó sang "Cần
+xác minh". Gmail rời ô chọn trong chat, và tin đang gửi báo "Meta đang bắt xác minh …" thay vì thử lại.
+
+Cách xử lý:
+
+1. Mở trình duyệt của profile chứa Gmail đó ở trang Profiles. App chỉ mở sẵn muse.ai, không điền gì.
+2. Làm bước xác minh bằng tay:
+   - máy local: trên cửa sổ hiện ra;
+   - máy chủ Linux: bấm "Xem và thao tác" (chế độ `stream`).
+
+   Mật khẩu xem ở trang Gmail.
+3. Đổi Gmail về "Đang dùng" ở trang Gmail, rồi chọn lại trong chat: app đăng nhập lại và lấy cookie mới.
 
 ## Muse: tạo video từ chat
 
