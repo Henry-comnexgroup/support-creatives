@@ -1,7 +1,8 @@
 # Spec: sửa đổi D37: Gmail bị Meta chặn xác minh tự sang "Cần xác minh"; xem và thao tác trình duyệt profile qua web
 
 Trạng thái: **đã duyệt** ngày 2026-12-26 ("Duyệt"), tức nhận mọi đề xuất ở câu hỏi mở 1–3. Câu 4 là việc của người dùng. Plan:
-`tasks/d37-plan.md`, task ở `tasks/d37-todo.md`. **Code xong T1–T11** (2026-12-26); T12 (bench) xem `tasks/d37-todo.md`.
+`tasks/d37-plan.md`, task ở `tasks/d37-todo.md`. **Code xong T1–T12** (2026-12-26), đã soát trên bench: tiêu chí 1–5, 7, 8 đạt; tiêu chí 6 (người làm tay bước xác minh)
+chờ người dùng. Chi tiết ở `tasks/d37-todo.md`.
 
 Lệch so với bản duyệt (ghi ở plan và todo):
 
