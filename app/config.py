@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     tool_muse_url: str = "http://tool-muse:8766"
     tool_muse_token: str = Field(default="", repr=False)
     tool_muse_poll_seconds: float = Field(default=5, ge=1, le=60)
+    # antidetect-audit F3: seconds between the starts of two password logins (the user: 60)
+    login_min_gap_seconds: float = Field(default=60, ge=0, le=3600)
     # mcp (SPEC-mcp.md): how long a new MCP token lasts
     mcp_token_days: int = 90
 

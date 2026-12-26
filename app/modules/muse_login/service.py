@@ -26,7 +26,7 @@ from app.modules.browser_runtime.runtime import BrowserRuntime
 from app.modules.gmail_accounts import service as gmail_service
 from app.modules.gmail_accounts.models import GmailAccount
 from app.modules.identity import clock
-from app.modules.muse_login import actions, recovery, states
+from app.modules.muse_login import actions, pacing, recovery, states
 from app.modules.muse_login import cookies as cookie_rules
 from app.modules.muse_login.eligibility import Candidate, problem
 from app.modules.muse_login.errors import ActionFailed as ActionFailed
@@ -361,22 +361,52 @@ def _record_seed(app: FastAPI, account: MuseAccount, plan: actions.LoginPlan) ->
 
 
 def _login_on(
-    app: FastAPI, runtime: BrowserRuntime, account: MuseAccount, plan: actions.LoginPlan
+    app: FastAPI,
+    runtime: BrowserRuntime,
+    account: MuseAccount,
+    plan: actions.LoginPlan,
+    on_stage: StageFn | None = None,
 ) -> list[Any]:
-    """The login action on a browser that is already running (the caller holds the Gmail lock);
-    the pasted cookie's try is recorded whatever the outcome."""
-    action = partial(actions.login, plan)
+    """The login on a browser that is already running (the caller holds the Gmail lock); the
+    pasted cookie's try is recorded whatever the outcome.
+
+    antidetect-audit F3: the password steps wait for their turn (`pacing.gate`): one at a time
+    across the app, starts SC_LOGIN_MIN_GAP_SECONDS apart. The wait is outside the action, so it
+    never counts towards LOGIN_TIMEOUT.
+    """
+    profile_id = account.profile_id
     try:
-        return runtime.submit_on(account.profile_id, action, timeout=LOGIN_TIMEOUT).result()
+        restore = partial(actions.restore, plan)
+        cookies = runtime.submit_on(profile_id, restore, timeout=LOGIN_TIMEOUT).result()
+        if cookies is not None:
+            return cookies
+        gap = app.state.settings.login_min_gap_seconds
+        if pacing.gate.would_wait(gap):
+            _stage(
+                on_stage,
+                f"Đang chờ lượt đăng nhập Muse cho {account.email} "
+                f"(mỗi lần cách nhau {gap:g} giây)",
+            )
+        with pacing.gate.turn(account.gmail_id, gap) as waited:
+            if waited:
+                logger.info(
+                    "Muse password login of Gmail %s waited %.0f s for its turn",
+                    account.gmail_id,
+                    waited,
+                )
+            password = partial(actions.password_login, plan, reload=waited > 1)
+            return runtime.submit_on(profile_id, password, timeout=LOGIN_TIMEOUT).result()
     finally:
         _record_seed(app, account, plan)
 
 
-def _log_in(app: FastAPI, account: MuseAccount, plan: actions.LoginPlan) -> list[Any]:
+def _log_in(
+    app: FastAPI, account: MuseAccount, plan: actions.LoginPlan, on_stage: StageFn | None = None
+) -> list[Any]:
     """Run the login on the profile's browser and record the outcome on the Gmail."""
     try:
         with _profile_open(app, account.profile_id) as runtime:
-            cookies = _login_on(app, runtime, account, plan)
+            cookies = _login_on(app, runtime, account, plan, on_stage)
     except Checkpoint as error:
         _save_checkpoint(app, account.gmail_id, str(error))
         raise
@@ -413,7 +443,7 @@ def ensure_cookies(
                 raise
         tries = " (thử cookie đi kèm)" if plan.seed else ""  # D38
         _stage(on_stage, f"Đang đăng nhập Muse bằng {account.email}{tries}")
-        return _log_in(app, account, plan)
+        return _log_in(app, account, plan, on_stage)
 
 
 # ----- logout and reset (functions for the automatic flow; nothing calls them in v1) -----
@@ -602,6 +632,11 @@ def start_login(app: FastAPI, gmail_id: int) -> bool:
 def login_running(gmail_id: int) -> bool:
     with _running_guard:
         return gmail_id in _running
+
+
+def login_waiting(gmail_id: int) -> bool:
+    """Whether a password login of this Gmail waits for its turn (antidetect-audit F3)."""
+    return pacing.gate.waiting(gmail_id)
 
 
 # ----- after a person opens a profile (browser_runtime._start_login) -----

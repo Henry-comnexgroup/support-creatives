@@ -85,6 +85,10 @@ class MuseSite:
         self.elements: dict[str, Element] = {}
         self.on_click: dict[str, Callable[[], None]] = {}
         self.actions: list[tuple[str, str, Any]] = []  # (kind, code, value or pick)
+        # antidetect-audit T16: fields are emptied then typed key by key; `actions` still shows one
+        # ("fill", code, value) per field, these say how it got there
+        self.emptied: list[str] = []
+        self.keys: dict[str, int] = {}
         self.fetches = 0
         self.contexts: list[MuseContext] = []
 
@@ -218,6 +222,23 @@ class MuseLocator:
         if not await self.is_visible():
             raise PlaywrightTimeout(f"cannot fill {self.value}: not visible")
         self.site.actions.append(("fill", self.code, value))
+
+    async def clear(self, **_: object) -> None:
+        if not await self.is_visible():
+            raise PlaywrightTimeout(f"cannot clear {self.value}: not visible")
+        self.site.emptied.append(self.code)
+        self.site.actions.append(("fill", self.code, ""))
+
+    async def press_sequentially(self, text: str, **_: object) -> None:
+        """Keys go to the field; they extend the field's last ("fill", code, value)."""
+        if not await self.is_visible():
+            raise PlaywrightTimeout(f"cannot type into {self.value}: not visible")
+        self.site.keys[self.code] = self.site.keys.get(self.code, 0) + len(text)
+        actions = self.site.actions
+        if actions and actions[-1][0] == "fill" and actions[-1][1] == self.code:
+            actions[-1] = ("fill", self.code, actions[-1][2] + text)
+        else:
+            actions.append(("fill", self.code, text))
 
 
 class MusePage:
