@@ -116,6 +116,16 @@ Câu gốc của Muse (`limitMsg`) lưu ở `block_message`, hiện khi rê chu�
 - **Muse chặn vì bộ lọc an toàn** (`errorKind = refusal`, lỗi bắt đầu bằng "Muse từ chối: bộ lọc an toàn"): "Muse từ chối: bộ
   lọc an toàn chặn yêu cầu này. Đổi mô tả hoặc ảnh kèm rồi gửi lại."
 
+(D37) **Meta giữ Gmail ở bước xác minh**:
+
+- **Khi nào:** `errorKind = checkpoint` từ tool-muse, hoặc `Checkpoint` của `muse-login` lúc đăng nhập để gửi.
+- **Câu dưới tin:** 'Meta đang bắt xác minh a@gmail.com. Gmail này đã chuyển sang "Cần xác minh" để xử lý tay; trong lúc chờ,
+  chọn Gmail khác rồi bấm Gửi lại.'
+- **Không còn Gmail nào khác dùng được:** phần cuối đổi thành "không còn Gmail nào khác dùng được: thêm Gmail mới, hoặc xác minh
+  xong Gmail này rồi bấm Gửi lại."
+- **Ghi vào `muse-login`:** gọi `mark_checkpoint`, nên Gmail sang "Cần xác minh" và rời ô chọn.
+- **Cột `muse_jobs.error_kind`:** lưu `other`, vì ràng buộc CHECK của cột không có `checkpoint` và không chỗ nào đọc lại cột này.
+
 ## Tạo ảnh (D36)
 
 - **Bộ chọn có ô Loại** (Video mặc định / Ảnh) cạnh ô Khung, lưu ở `muse_conversations.kind`. Đổi lúc nào cũng được, áp dụng cho

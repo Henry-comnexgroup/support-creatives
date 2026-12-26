@@ -201,6 +201,16 @@ xem màn hình; không có quyền này vẫn thấy cột trạng thái nhưng 
     "Xem màn hình".
 - **H.264:** image có `libavcodec59` nên trình duyệt phát được video H.264.
 
+### Xem và thao tác qua web (D37, `SC_BROWSER_DISPLAY=stream`)
+
+Trên máy chủ không có màn hình, đặt `SC_BROWSER_DISPLAY=stream` trong `.env` rồi `docker compose up -d`.
+
+- **Cách chạy:** mỗi trình duyệt mở trên một màn hình ảo 1920×1080 trong container.
+- **Cách xem:** dòng của profile đang chạy có nút "Xem và thao tác", mở một tab hiện màn hình trực tiếp. Bấm, kéo, cuộn, gõ như
+  trên máy mình. Ô "Gửi chữ" dán chữ (mật khẩu, mã) vào ô đang chọn.
+- **Quyền:** cần `browser.run`. Kênh xem đi qua app (WebSocket `/browser/{id}/stream`), không mở thêm cổng nào.
+- **Chi phí:** mỗi trình duyệt `stream` tốn thêm khoảng 110 MB RAM cho màn hình ảo.
+
 ## Chat và kho media
 
 Màn hình chat kiểu trợ lý: tin gửi bên phải, tin nhận bên trái, chữ kèm ảnh và video. **v1 chưa nối với bên nào**: bấm Gửi
@@ -259,6 +269,21 @@ Module `muse-login` (D32, `SPEC-muse-login.md`) giữ phiên muse.ai của từn
   docker compose exec app python -m app.tools.muse logout --email <gmail>
   docker compose exec app python -m app.tools.muse reset  --email <gmail>   # Muse xóa dữ liệu agent, không hoàn tác
   ```
+
+### Gmail bị Meta chặn ở bước xác minh (D37)
+
+Khi Meta giữ một Gmail ở trang `auth.meta.com` ("Confirm you're human", hay mã gửi về email), app tự đổi Gmail đó sang "Cần
+xác minh". Gmail rời ô chọn trong chat, và tin đang gửi báo "Meta đang bắt xác minh …" thay vì thử lại.
+
+Cách xử lý:
+
+1. Mở trình duyệt của profile chứa Gmail đó ở trang Profiles. App chỉ mở sẵn muse.ai, không điền gì.
+2. Làm bước xác minh bằng tay:
+   - máy local: trên cửa sổ hiện ra;
+   - máy chủ Linux: bấm "Xem và thao tác" (chế độ `stream`).
+
+   Mật khẩu xem ở trang Gmail.
+3. Đổi Gmail về "Đang dùng" ở trang Gmail, rồi chọn lại trong chat: app đăng nhập lại và lấy cookie mới.
 
 ## Muse: tạo video từ chat
 

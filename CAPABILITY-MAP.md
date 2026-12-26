@@ -208,6 +208,21 @@ sau PR của muse và PR của MCP.
 - **Bộ chọn và câu lỗi:** chữ trong ô chọn Gmail rút gọn; câu hết lượt nói rõ khi không còn Gmail nào.
 - **MCP:** `generate_video` luôn ra video; `set_conversation_muse` nhận `kind`.
 
+## Gmail bị Meta chặn xác minh; xem và thao tác trình duyệt qua web (D37, đã duyệt 2026-12-26)
+
+Từ lần test hai Gmail mới (nhập bằng D35) ngày 2026-12-26: Meta giữ cả hai ở `auth.meta.com` ("Confirm you're human"), app vẫn
+báo "sẵn sàng", và tool-muse thử lại vô ích khoảng 5 phút. Spec `SPEC-amend-d37.md`, plan `tasks/d37-plan.md`, spike
+`tasks/d37-spike.md`. Sửa `muse-login`, `muse-bridge`, `tool-muse`, `gmail-accounts`, `browser-runtime`, `identity` (hàm kiểm
+WebSocket), không thêm module, không migration. Nhánh `vu-diep/muse-checkpoint` cắt từ `origin/main`.
+
+### D37
+
+- **Nhận ra:** đăng nhập đọc `status` trong `/api/session` và địa chỉ tab; tool-muse nhận ra tab ở `auth.meta.com`.
+- **Tự chuyển:** Gmail bị giữ sang "Cần xác minh"; tin báo ngay, không thử lại; Gmail rời ô chọn.
+- **Xử lý tay:** mở trình duyệt của profile (chỉ mở muse.ai, không điền), làm bước xác minh, đổi Gmail về "Đang dùng".
+- **`SC_BROWSER_DISPLAY`:** `window` (local), `stream` (máy chủ Linux: Xvfb + x11vnc + noVNC qua WebSocket của app), `headless`.
+- **Không bao giờ** tự vượt captcha hay tự đọc mã trong hộp thư.
+
 ## Tài liệu
 
 | File | Trạng thái |
@@ -228,3 +243,4 @@ sau PR của muse và PR của MCP.
 | `SPEC-muse-bridge.md` | Đã duyệt 2026-12-25 (D32; chọn Gmail chưa có cookie sống thì đăng nhập ngay); code xong B1–B9 (nhánh `vu-diep/select-gmail-per-chat`, migration `0013`), đã soát trên bench 2026-12-25 (hết lượt tuần hiện dưới tin) trừ cổng S3; plan `tasks/muse-video-plan.md` |
 | `SPEC-mcp.md` | Đã duyệt 2026-12-25 (D33); code xong T1–T12 (nhánh `vu-diep/mcp`, xếp chồng lên `vu-diep/select-gmail-per-chat`, migration `0014`), chờ soát trên bench; plan `tasks/mcp-plan.md`; hướng dẫn `docs/mcp.md` |
 | `SPEC-amend-d36.md` | Đã duyệt 2026-12-26 (D36: chat tạo ảnh Muse, dùng lại ảnh để tạo video); code xong T1–T11 (nhánh `vu-diep/muse-image`, xếp chồng lên `vu-diep/mcp`, migration `0015`), chờ soát trên bench; plan `tasks/d36-plan.md` |
+| `SPEC-amend-d37.md` | Đã duyệt 2026-12-26 (D37: Meta chặn xác minh → Gmail "Cần xác minh"; chế độ `stream` xem và thao tác trình duyệt qua web); code xong T1–T11 (nhánh `vu-diep/muse-checkpoint`, cắt từ `origin/main`), chờ soát trên bench; plan `tasks/d37-plan.md` |

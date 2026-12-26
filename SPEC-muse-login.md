@@ -147,6 +147,29 @@ Module tiếp quản code người dùng đã viết:
     đăng nhập hiện sớm ở bộ chọn. Gmail đó đang có một lần đăng nhập thì không chạy thêm. `login_running(gmail_id)` cho bộ chọn
     biết để hiện "Đang đăng nhập…". Lỗi ghi vào trạng thái (`login_failed`), không raise ra ngoài.
 
+## Sửa đổi D37 (2026-12-26): Meta giữ tài khoản ở bước xác minh
+
+Chi tiết ở `SPEC-amend-d37.md`.
+
+- **Đăng nhập chỉ tính là xong** khi `/api/session` trả 200, nội dung JSON có `status` khác `"unavailable"`, và tab không nằm ở
+  `auth.meta.com`. Meta trả 200 cả khi đang giữ tài khoản.
+- **Nhận ra bị giữ** (`actions.held_reason`):
+  - tab ở `auth.meta.com/checkpoints/…` ("Confirm you're human") → `Checkpoint("checkpoint")` ngay;
+  - tab ở trang khác của `auth.meta.com` (mã gửi về email, chọn tài khoản) quá `Timing.held` (20 giây) sau mật khẩu →
+    `Checkpoint("code")`;
+  - trình duyệt đã ở `auth.meta.com` ngay khi mở muse.ai → `Checkpoint`, không điền lại form (điền lại chỉ làm Meta gửi thêm
+    mã).
+- **`Checkpoint` là lớp con của `LoginFailed`**: chỗ nào bắt `LoginFailed` vẫn chạy như cũ.
+- **`mark_checkpoint(db, gmail_id, lý do)`**:
+  - đổi Gmail sang "Cần xác minh" (`verify`) qua `gmail_accounts.service.flag_verify`, chỉ khi Gmail đang "Chưa dùng" hoặc "Đang
+    dùng";
+  - đặt trạng thái Muse là `login_failed` kèm lý do;
+  - log mã Gmail, không log email.
+
+  `ensure_cookies`, hook sau khi mở và `muse-bridge` đều gọi hàm này.
+- **Mở trình duyệt của Gmail "Cần xác minh"**: hook sau khi mở chỉ đưa tab tới `https://muse.ai/`, không điền gì, để người dùng
+  thấy ngay bước xác minh. Xử lý xong thì người dùng đổi Gmail về "Đang dùng"; lần chọn kế tiếp đăng nhập lại và lấy cookie mới.
+
 ## Hợp đồng cho module khác
 
 ```python

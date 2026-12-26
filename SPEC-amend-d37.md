@@ -1,7 +1,15 @@
 # Spec: sửa đổi D37: Gmail bị Meta chặn xác minh tự sang "Cần xác minh"; xem và thao tác trình duyệt profile qua web
 
 Trạng thái: **đã duyệt** ngày 2026-12-26 ("Duyệt"), tức nhận mọi đề xuất ở câu hỏi mở 1–3. Câu 4 là việc của người dùng. Plan:
-`tasks/d37-plan.md`, task ở `tasks/d37-todo.md`.
+`tasks/d37-plan.md`, task ở `tasks/d37-todo.md`. **Code xong T1–T11** (2026-12-26); T12 (bench) xem `tasks/d37-todo.md`.
+
+Lệch so với bản duyệt (ghi ở plan và todo):
+
+- màn hình ảo cố định 1920×1080 thay vì theo vân tay (spike S6);
+- RAM khoảng 110 MB mỗi trình duyệt `stream`, image thêm khoảng 22 MB;
+- `xvfb x11vnc` cài ở stage `stream` riêng chứ không ở `base`;
+- cột `error_kind` lưu `other` cho checkpoint;
+- câu đuôi khi không còn Gmail nào là "không còn Gmail nào khác dùng được: …" (câu L4 của D36 nói "còn lượt").
 
 Bản 1 chỉ nhận ra lỗi và báo. Người dùng sửa hai ý:
 

@@ -255,7 +255,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 
 ## Phần 3: tài liệu và bench
 
-- [ ] **T11: tài liệu** (S)
+- [x] **T11: tài liệu** (S)
   - Acceptance:
     - `SPEC-browser-runtime.md`: ba chế độ, `SC_BROWSER_DISPLAY`, phần stream; bỏ "điều khiển từ xa qua web" khỏi phần chưa làm;
     - `SPEC-muse-login.md`: nhận ra checkpoint, `mark_checkpoint`, hook với Gmail `verify`;
