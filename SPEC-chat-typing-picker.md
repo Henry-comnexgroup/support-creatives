@@ -92,11 +92,12 @@ tệp đọc được ở ngay dưới, cả trong modal lẫn trang `/media`.
 
 ### Phần B: modal thêm ảnh/video (và lưới `/media`)
 
-9. **B1: đổi tên class của panel Profile, không đổi class của ô media.**
-   - Ô proxy đã chọn ở panel Profile đổi `class="picked"` thành `class="picked-box"`, và luật CSS đổi theo.
+9. **B1: đổi class trạng thái của ô media thành `mt-picked`, giữ nguyên `.picked` của Profile.**
+   - Sửa lúc lên bench (2026-12-26). Bản đầu đổi class của Profile thành `.picked-box`. Nhưng `origin/main` (sau PR #11) và
+     ít nhất ba nhánh khác có thêm `_gmail_setup.html` cũng dùng `class="picked"`, nên đổi class chung sẽ làm vỡ ô proxy ở đó.
+     Class của ô media chỉ có `media.js` dùng, theo tiền tố `mt-` sẵn có.
    - `data-picked`, mà `app.js` và e2e Profile dùng, giữ nguyên.
-   - `.mt.picked` giữ nguyên, vì test trình duyệt của modal đang dựa vào nó.
-   - Panel Profile trông y như cũ.
+   - Panel Profile và ô proxy của thiết lập Gmail nhanh trông y như cũ.
 10. **B2: ô có tên thì ảnh vuông theo bề rộng ô, tên nằm ngay dưới ảnh, không bị hàng dưới che.**
     - Áp dụng chung cho modal và trang `/media`, vì cùng một luật CSS, và D31 đòi tên luôn hiện.
     - Tên dài vẫn cắt bằng "…", đủ tên hiện khi rê chuột (như hiện nay).
@@ -127,8 +128,8 @@ local: `uv run pytest e2e/test_chat.py e2e/test_media.py -q`.
 
 ```
 app/web/static/js/chat.js                          → A: chỉ báo "đang trả lời", vòng xoay trên nút Gửi
-app/web/static/css/app.css                         → A: kiểu chỉ báo, vòng xoay; B: .picked-box, ảnh vuông + tên dưới, viền trên ảnh
-app/modules/profiles/templates/profiles/_panel.html → B1: class="picked" → class="picked-box"
+app/web/static/css/app.css                         → A: kiểu chỉ báo, vòng xoay; B: .mt-picked, ảnh vuông + tên dưới, viền trên ảnh
+app/web/static/js/media.js                         → B1: ô đã chọn mang class mt-picked thay cho picked
 tests/browser/test_chat_typing.py                  → A: test mới (handler giả trong app chạy thật)
 tests/browser/test_chat_picker.py                  → B: đo ô trước và sau khi chọn, ô vừa tải lên
 tests/browser/test_media_page.py                   → B2: ảnh vuông, tên không bị che

@@ -13,7 +13,7 @@ chat-scratch, không commit.
 
 ## Phần B: modal thêm ảnh/video
 
-- [x] **B1: ô đã chọn giữ nguyên cỡ (đổi tên class trùng `.picked`)** (S)
+- [x] **B1: ô đã chọn giữ nguyên cỡ (ô media mang class riêng `mt-picked`; sửa lúc lên bench, bản đầu đổi class Profile)** (S)
   - Acceptance:
     - chọn một ô trong kho của modal: cỡ của ô, của ảnh và vị trí tên tệp giống hệt lúc chưa chọn (±1 px). Hiện tại nút ảnh co từ
       145 px còn 54 px;
@@ -25,7 +25,7 @@ chat-scratch, không commit.
   - Verify: `uv run pytest tests/browser/test_chat_picker.py tests/browser/test_profile_panel_picked_box.py -q`.
   - Files:
     - `app/web/static/css/app.css` (dòng 348);
-    - `app/modules/profiles/templates/profiles/_panel.html`;
+    - `app/web/static/js/media.js` (bản đầu sửa `_panel.html`, đã trả lại);
     - `tests/browser/test_chat_picker.py`;
     - `tests/browser/test_profile_panel_picked_box.py`.
   - Phụ thuộc: không.

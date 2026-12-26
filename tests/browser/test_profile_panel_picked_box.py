@@ -1,6 +1,7 @@
 """The chosen-proxy box of the profile panel keeps its look (SPEC-chat-typing-picker B1).
 
-Its class was `.picked`, which the add-media modal also gives a chosen tile; now `.picked-box`.
+The box owns the global class `.picked` (the Gmail quick setup reuses it). The add-media modal
+gave a chosen tile that class too, so the tile took the box's look; the tile has `mt-picked` now.
 """
 
 from collections.abc import Callable
@@ -24,4 +25,4 @@ def test_the_chosen_proxy_box_keeps_its_look(page_as: Callable[..., Page]) -> No
     )
 
     assert look == ["flex", "solid", "1px", "36px", "10px"]
-    assert box.evaluate("(el) => el.className") == "picked-box"
+    assert box.evaluate("(el) => el.className") == "picked"

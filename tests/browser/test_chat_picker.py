@@ -254,7 +254,7 @@ def test_choose_paste_and_drop_land_on_top_chosen_and_a_pdf_is_refused(
 
     expect(modal.locator(".mp-drop-note")).to_have_text("")  # the last batch had no PDF
     expect(pinned).to_have_count(3)
-    expect(modal.locator("[data-mp-pinned] .mt.picked")).to_have_count(3)
+    expect(modal.locator("[data-mp-pinned] .mt.mt-picked")).to_have_count(3)
     expect(modal.locator("[data-mp-pinned] .mt.uploading")).to_have_count(0, timeout=15_000)
     expect(modal.locator("[data-mp-count]")).to_have_text("Đã chọn 3")
     assert stored_names(live_app, "bang-gia.pdf") == 0
@@ -283,7 +283,7 @@ def test_a_file_already_in_the_store_is_chosen_on_its_own_tile(
     modal.locator("[data-mp-input]").set_input_files(str(again))
 
     expect(modal.locator(f'[data-mp-grid] .mt[data-media-id="{known}"]')).to_have_class(
-        re.compile(r"\bpicked\b")
+        re.compile(r"\bmt-picked\b")
     )
     expect(modal.locator("[data-mp-pinned] .mt")).to_have_count(0)
     expect(modal.locator("[data-mp-count]")).to_have_text("Đã chọn 1")
@@ -473,7 +473,7 @@ def test_choosing_a_tile_keeps_its_size(page_as: Callable[..., Page], live_app: 
     expect(figure).to_have_attribute("data-thumb-status", "ready")
     (before,) = tile_layout(figure)
     tile(page, media_id).click()
-    expect(figure).to_have_class(re.compile(r"\bpicked\b"))
+    expect(figure).to_have_class(re.compile(r"\bmt-picked\b"))
     (after,) = tile_layout(figure)
 
     assert_same_box(before, after)
@@ -493,7 +493,7 @@ def test_a_new_upload_tile_has_the_store_tile_size(
     open_modal(page, tag)
     modal.locator("[data-mp-input]").set_input_files(str(photo))
     pinned = modal.locator("[data-mp-pinned] .mt")
-    expect(pinned).to_have_class(re.compile(r"\bpicked\b"))
+    expect(pinned).to_have_class(re.compile(r"\bmt-picked\b"))
     expect(modal.locator("[data-mp-pinned] .mt.uploading")).to_have_count(0, timeout=15_000)
     (stored_tile,) = tile_layout(modal.locator("[data-mp-grid] .mt"))
     (new_tile,) = tile_layout(pinned)

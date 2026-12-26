@@ -345,7 +345,7 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 /* Profile panel: pickers for the proxy and the Gmail accounts, and the fingerprint box */
 .field .plain { margin: 0; font-size: 14px; color: var(--fg); }
 .field .help.warn { color: #92400E; }
-.picked-box { display: flex; align-items: center; min-height: 36px; padding: 7px 10px; border: 1px solid var(--ln); border-radius: var(--r-sm); background: var(--bg); font-size: 14px; }
+.picked { display: flex; align-items: center; min-height: 36px; padding: 7px 10px; border: 1px solid var(--ln); border-radius: var(--r-sm); background: var(--bg); font-size: 14px; }
 .picker-results { list-style: none; margin: 0; padding: 0; border: 1px solid var(--ln); border-radius: var(--r-sm); background: #fff; max-height: 220px; overflow: auto; }
 .picker-results:empty { display: none; }
 .picker-results .opt { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 10px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--fg); text-align: left; cursor: pointer; }
@@ -374,7 +374,7 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .mt-open:focus-visible { outline: none; }
 /* rings (keyboard focus, chosen, upload failed) are drawn over the picture: an inset shadow of the
    button itself would sit under its <img> */
-.mt-open:focus-visible::after, .mt.picked .mt-open::after, .mt.upload-error .mt-open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--ac); pointer-events: none; }
+.mt-open:focus-visible::after, .mt.mt-picked .mt-open::after, .mt.upload-error .mt-open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--ac); pointer-events: none; }
 .mt.upload-error .mt-open::after { box-shadow: inset 0 0 0 3px var(--rd); }
 .mt img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .mt-ph { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; min-height: 96px; color: var(--fa); }
@@ -618,7 +618,7 @@ body.mv-open { overflow: hidden; }
 .mp-empty { padding: 24px 0; color: var(--mu); text-align: center; }
 .mp-more { height: 1px; }
 .mt-pick { cursor: pointer; }
-.mt.picked::after { content: attr(data-order); position: absolute; top: 6px; right: 6px; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: var(--ac); color: #fff; font-size: 12px; font-weight: 600; }
+.mt.mt-picked::after { content: attr(data-order); position: absolute; top: 6px; right: 6px; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: var(--ac); color: #fff; font-size: 12px; font-weight: 600; }
 .mt.in-message .mt-open { opacity: .45; cursor: not-allowed; }
 .mt-inmsg { position: absolute; left: 6px; right: 6px; top: 50%; padding: 2px 6px; border-radius: 999px; background: rgba(15, 23, 42, .72); color: #fff; font-size: 11.5px; text-align: center; transform: translateY(-50%); pointer-events: none; }
 .mt.uploading .mt-open, .mt.upload-error .mt-open { cursor: default; }
