@@ -74,3 +74,58 @@ Ngoài phạm vi:
 7. Bench:
    - `recover-video` chạy cho 8 việc; báo bao nhiêu video lấy lại được;
    - 1 lượt video mới trên #23 và 1 trên #24 nhận được video, hoặc video thay thế có ghi chú.
+
+## Kết quả bench và test lại (2026-12-26, 19:08–19:38)
+
+| Bước | Kết quả |
+|---|---|
+| Gate nhánh D41 | app **2354 passed**, 33 skipped, coverage 97,28%; tool-muse 197 passed (198 sau T1b); ruff sạch |
+| Bench | `main` local `cffb301` rồi `63cf44d` (T1b); build lại app và tool-muse; e2e **47 passed, 2 skipped** |
+| `recover-video` lần 1 (job 48, 50–56) | **0/8**: tool-muse bấm thẻ ngay khi thẻ vừa hiện, Muse bỏ qua cú bấm. Tái hiện bằng `_find_msg` thật: bấm ở giây 16,2 thì 30 giây không có `src`; bấm muộn 8 giây thì 2 giây sau có `src`. Sửa **T1b** (`2b932e8`): thẻ hiện được 5 giây mới bấm, bấm lại mỗi 6 giây, tối đa 40 giây |
+| `recover-video` lần 2 (sau T1b) | **6/8 lấy lại được video**, mỗi video có ghi chú của Muse: job 48 (#23, bản nháp), 52 (#25), 53 (#23), 54 và 56 (#24, cùng một file `video-quang-cao-ao-lot-10s.mp4`: Muse đăng lại cùng file ở hai thread, đã đo mã băm trong cả hai thread), 55 (#23). Job 50 và 51: thread không có thẻ video nào (đã mở kiểm), nên thất bại là đúng |
+| Video mới #24 (chat 50, `test1.png`) | **Nhận được video** (1,39 MB) sau 385 giây qua đường gửi thường: tool-muse mở thẻ, đọc blob, giao vào chat. Đây là video thật đầu tiên bench nhận được (cổng S3) |
+| Video mới #23 (chat 44, ảnh KB1) | Muse gửi bản nháp kèm câu "công cụ vẫn từ chối cảnh này…", nhưng **3 lần bấm thẻ đều hết 8 giây** (`Locator.click: Timeout`) trong tab đang theo dõi, nên việc bị xếp từ chối. `recover-video --job 57` sau đó lấy được video và ghi chú trong 40 giây |
+
+### Lỗi còn lại
+
+- **N15 (vừa), bấm thẻ không được trong tab đang theo dõi việc.** Đường dò lại trên trang vừa nạp thì bấm được (8/8 thread có
+  thẻ). Tab đang theo dõi thì cú bấm của Playwright hết giờ, nhiều khả năng do một lớp khác che thẻ (bảng hoạt động trượt ra lúc
+  agent làm việc). Lỗi Playwright bị cắt ở "Call log", nên không biết chắc lớp nào.
+  - Đề xuất: thẻ có mà không mở được thì **không xếp loại**; xếp lại việc ở chế độ chỉ xem (như `recheck`, trang nạp mới), đường
+    này đã chạy tốt trên bench.
+  - Thêm: thử `dispatch_event("click")` khi bấm thường hết giờ; ghi vào log lý do Playwright đưa ra ("intercepts pointer
+    events", "not visible"…) thay vì câu bị cắt.
+- **N14 (thấp), ghi chú dính chữ của giao diện.** Job 52: "…khiến công cụ từ chối.Tôi có thể… 9:24 AM" (dính giờ, thiếu dấu
+  cách). Đề xuất: bỏ giờ ở cuối (`\d{1,2}:\d{2} (AM|PM)`) và chèn dấu cách sau dấu câu đứng sát chữ hoa.
+
+## Sửa N15, N14 (duyệt 2026-12-26: "Có sửa", tốn thêm 1 lượt video của #23)
+
+Spike S5 (thread #23 `3310fcda`, mỗi cách một lần nạp trang mới, không gửi gì): thẻ không có animation, điểm giữa thẻ là nút
+"Open animated video …" của chính thẻ.
+
+| Cách mở thẻ | `video` có `src` |
+|---|---|
+| `click()` thường | sau 1 giây |
+| `click(force=True)`: chuột thật, bỏ các kiểm tra "ổn định / nhận chuột" của Playwright | sau 1 giây |
+| `dispatch_event("click")` trên thẻ, hay trên nút trong thẻ | không |
+
+Muse cần sự kiện chuột thật, nên đường dự phòng là `force=True`, không phải `dispatch_event`.
+
+- **T9 (N15):**
+  - `_open_card`: bấm thường hết giờ thì ghi lý do Playwright đưa ra rồi bấm `force=True`. Lý do chỉ gồm các dòng đã biết trong
+    Call log ("intercepts pointer events", "element is not stable/visible/enabled", "outside of the viewport"); `redact()` vẫn cắt
+    cả Call log vì có thể chứa header Cookie.
+  - Lần bấm tính từ lúc bấm xong, nên một lần bấm chậm không kéo theo cú bấm lại ngay.
+  - `_visit`: thẻ chờ mở quá `CARD_OPEN_SEC` trên một lần nạp trang thì **không xếp loại** theo chữ (đã có thẻ là đã có video).
+    Lần nạp đầu: rời tab, thăm lại trên trang mới. Sau `CARD_LOADS` (2) lần nạp vẫn không mở được: `WaitedTooLong`, runner dò lại
+    chỉ xem một lần (trang mới, đường đã lấy được 8/8 thẻ ở T8).
+  - Dò lại (`_begin_retry`) thấy thẻ có mà không mở được: `WaitedTooLong` "có thẻ video mà không mở được", **không** nhắn tạo
+    lại (nhắn tạo lại là tốn lượt cho một video đã có) và không báo "Muse vẫn chưa trả video".
+- **T10 (N14), ghi chú:**
+  - chèn dấu cách sau dấu câu dính liền chữ hoa ("từ chối.Tôi" thành "từ chối. Tôi") trước khi tách câu;
+  - giờ của giao diện ("9:24 AM") không phải câu sau, và bị bỏ khỏi ghi chú;
+  - lấy câu từ chối **cuối cùng trước dòng "Video duration"**, tức câu của tin có video. Job 52 có câu từ chối ở tin trước của
+    Muse ("…khiến công cụ từ chối"), còn tin có video nói "…đã bị công cụ chặn…" rồi tả bản thay thế ("Nên mình làm cho bạn một
+    bản quảng cáo khác…"). Câu sau dòng "Video duration" là gợi ý trả lời của Muse, không tính.
+- **T11:** bench, e2e, 1 lượt video trên #23 (chat 44) qua đường gửi thường: nhận video hoặc video thay thế có ghi chú; log có lý
+  do nếu cú bấm thường hỏng.

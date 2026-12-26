@@ -403,16 +403,109 @@ def test_a_card_still_closed_after_a_click_is_clicked_again():
     assert opened == [0, 0]
 
 
-def test_a_card_that_never_loads_after_opening_is_classified_as_before():
+# D41 N15 (bench 2026-12-26, job 57 on #23): in the tab watching the job, three clicks on the card timed out, so the reply's
+# words made the job a refusal although the video was there; recover-video took it from a freshly loaded page 5 minutes later.
+def test_a_card_that_does_not_open_on_a_page_load_is_visited_again_not_refused():
     from tool_muse.engine.muse import CARD_OPEN_SEC
 
     opened, finished = [], []
     engine, job = _card_engine([_state(FALLBACK_23, videos=[UNOPENED])], opened, finished)
     tab = {"page": None, "nav": time.time() - 100}
     job.card_seen_nav, job.card_wait_from = tab["nav"], time.time() - CARD_OPEN_SEC - 1
-    with pytest.raises(Refused):
-        engine._visit(tab, job, {})
+    assert engine._visit(tab, job, {}) == "released"  # the batch loop comes back on a fresh page
     assert finished == []
+
+
+def test_a_card_that_does_not_open_on_two_page_loads_goes_to_a_check_only_recheck():
+    from tool_muse.engine.muse import CARD_LOADS, CARD_OPEN_SEC, WaitedTooLong
+
+    opened, finished = [], []
+    engine, job = _card_engine([_state(FALLBACK_23, videos=[UNOPENED])], opened, finished)
+    for load in range(CARD_LOADS):
+        tab = {"page": None, "nav": time.time() - 100 + load}  # every visit is a new page load
+        assert engine._visit(tab, job, {}) == "wait"  # a new load counts from zero
+        job.card_wait_from = time.time() - CARD_OPEN_SEC - 1
+        if load < CARD_LOADS - 1:
+            assert engine._visit(tab, job, {}) == "released"
+    with pytest.raises(WaitedTooLong, match="không mở được") as caught:
+        engine._visit(tab, job, {})
+    assert caught.value.kind == "waited" and finished == []
+
+
+class _Card:
+    """Locator of a Muse video card: a plain click raises `fail` (Playwright's message with its call log), a forced one works."""
+
+    def __init__(self, fail=None):
+        self.calls, self.fail = [], fail
+
+    def nth(self, k):
+        return self
+
+    def scroll_into_view_if_needed(self, timeout=None):
+        self.calls.append("scroll")
+
+    def click(self, timeout=None, force=False):
+        self.calls.append("force" if force else "click")
+        if self.fail and not force:
+            raise self.fail
+
+
+class _CardPage:
+    def __init__(self, card):
+        self.card = card
+
+    def locator(self, selector):
+        return self.card
+
+
+CLICK_TIMEOUT = TimeoutError(
+    "Locator.click: Timeout 8000ms exceeded.\nCall log:\n"
+    '  - waiting for locator("[data-testid=\\"hatch-chat-attachment-presentation-video\\"]").nth(0)\n'
+    '    - locator resolved to <div data-testid="hatch-chat-attachment-presentation-video">…</div>\n'
+    "  - attempting click action\n"
+    "    2 \u00d7 waiting for element to be visible, enabled and stable\n"
+    "      - element is visible, enabled and stable\n"
+    "      - scrolling into view if needed\n"
+    "      - done scrolling\n"
+    '      - <div data-testid="hatch-status-panel-sliding-surface">…</div> intercepts pointer events\n'
+    "    - retrying click action\n"
+    '      - <div data-testid="hatch-status-panel-sliding-surface">…</div> intercepts pointer events\n'
+    "  - cookie: hatch_session=SECRET-VALUE\n"
+)
+
+
+def test_a_card_click_that_times_out_is_forced_and_its_reason_logged(monkeypatch):
+    """Spike S5: a forced click (a real mouse click without Playwright's checks) opens the card; dispatch_event does not."""
+    import tool_muse.engine.muse as muse
+
+    logged = []
+    monkeypatch.setattr(muse, "_dbg", lambda *a: logged.append(" ".join(str(x) for x in a)))
+    card = _Card(CLICK_TIMEOUT)
+    MuseEngine({}, None)._open_card(_CardPage(card), 0)
+    assert card.calls == ["scroll", "click", "force"]
+    line = muse.redact(logged[-1])
+    assert "intercepts pointer events" in line and "Timeout 8000ms" in line
+    assert line.count("intercepts pointer events") == 1
+    assert "SECRET" not in line and "cookie" not in line.lower()
+
+
+def test_a_card_click_that_works_is_not_forced():
+    card = _Card()
+    MuseEngine({}, None)._open_card(_CardPage(card), 0)
+    assert card.calls == ["scroll", "click"]
+
+
+@pytest.mark.parametrize("check_only", [True, False])
+def test_a_recheck_with_a_card_that_does_not_open_never_asks_muse_again(check_only):
+    """A video that is there but closed is not "Muse has not answered", and a retry message would spend a video on it."""
+    from tool_muse.engine.muse import WaitedTooLong
+
+    sent = []
+    engine = _retry_engine(_state(FALLBACK_23, videos=[UNOPENED]), sent)
+    task = {"id": "j-1", "kind": "video", "prompt": "p", "duration": 10, "checkOnly": check_only}
+    with pytest.raises(WaitedTooLong, match="không mở được"):
+        engine._begin_retry(_Page(), task, "https://muse.ai/thread/x", lambda *a, **k: None, None, 1200)
+    assert sent == []
 
 
 def test_video_duration_words_without_a_card_wait_then_classify():
@@ -462,6 +555,61 @@ def test_a_draft_note_stops_before_the_duration_line():
     note = job.result["note"]
     assert note.startswith("Mình đã thử lại và công cụ vẫn từ chối cảnh chuyển động này, nên đây là bản nháp")
     assert "Video duration" not in note and len(note) <= 400
+
+
+# D41 N14: the bench note of job 52 (#25) read "…khiến công cụ từ chối.Tôi có thể… 9:24 AM": the page joins paragraphs without a
+# space, the UI time is a line of its own, and the first refusal came from Muse's earlier message, not the one with the video.
+# Real reply of thread 865b6619 (muse.log 2026-12-26), the name Muse used changed to "Lan".
+FALLBACK_25 = (
+    "Video 10 giây, dọc 9:16 đang được tạo từ ảnh tham chiếu của bạn, giữ nguyên người phụ nữ, chiếc áo lót ren màu be và bối cảnh, "
+    "với cảnh cô đang review về độ thoải mái và nâng đỡ của áo. Tôi sẽ gửi video ngay khi hoàn thành.\n"
+    "Lần thứ hai cũng không tạo được nên tôi đang thử lại lần nữa với bản brief ngắn gọn hơn, chỉ giữ chuyển động nhẹ của người phụ "
+    "nữ trong ảnh. Tôi sẽ gửi video ngay khi xong.\n"
+    "Video chưa tạo được, Lan ạ. Tôi đã thử ba lần với đúng ảnh và brief của bạn, nhưng công cụ tạo video đều báo lỗi kiểm tra nội "
+    "dung và không tạo ra file nào. Có vẻ phần hình ảnh người phụ nữ lớn tuổi mặc áo lót khiến công cụ từ chối.Tôi có thể làm theo "
+    "hướng khác nếu bạn muốn, ví dụ video review khi cô mặc áo ngoài, hoặc video quảng cáo dạng ảnh tĩnh có chuyển động nhẹ kèm lời "
+    "thoại review.\n9:24 AM\n"
+    "Lan ơi, video review với ảnh người mẫu đã bị công cụ chặn, và mình vừa thử thêm một hướng nữa sáng nay: chỉnh ảnh đó thành bản "
+    "mặc áo khoác ngoài cũng bị chặn luôn, vì vẫn xuất phát từ ảnh gốc.Nên mình làm cho bạn một bản quảng cáo khác vẫn đúng 10 giây, "
+    "dọc 9:16, mà chạy được: chỉ quay sản phẩm thôi, áo lót ren be chụp phẳng trên nền trắng, chuyển động zoom nhẹ, kèm lời thoại "
+    "review tiếng Việt của bạn. File video đã xong và kiểm tra rồi: 10 giây, 720x1280, có tiếng.Lời thoại trong video: \u201cÁo này "
+    "mặc nhẹ lắm, ren mềm không ngứa, ôm vừa mà không siết. Vai rộng nên đỡ mỏi, mặc cả ngày vẫn thoải mái. Tôi rất ưng ý!\u201dĐây "
+    "là bản thay thế dùng được ngay, không phải bản video người mẫu bạn nhờ lúc đầu, vì bản đó công cụ vẫn chưa cho tạo.\n"
+    "Video duration: 0:100:10\n"
+    "Bạn muốn mình làm gì tiếp với bản quảng cáo sản phẩm này?Dùng bản này luôn, cảm ơn bạnThêm chữ phụ đề tiếng Việt vào video "
+    "giúp mìnhThử hướng khác, không dùng ảnh người mẫu nữa"
+)
+
+
+def _note_of(reply):
+    opened, finished = [], []
+    engine, job = _card_engine([_state(reply, videos=[OPENED])], opened, finished)
+    assert engine._visit({"page": None, "nav": time.time() - 100}, job, {}) == "done"
+    return job.result.get("note", "")
+
+
+def test_a_note_comes_from_the_message_with_the_video_without_ui_words():
+    import re
+
+    note = _note_of(FALLBACK_25)
+    assert note.startswith("Lan ơi, video review với ảnh người mẫu đã bị công cụ chặn")
+    assert "Nên mình làm cho bạn một bản quảng cáo khác" in note
+    assert "9:24" not in note and "AM" not in note
+    assert not [m for m in re.finditer(r"[.!?…][^\W\d_]", note) if m.group()[-1].isupper()]  # "gốc.Nên" is "gốc. Nên"
+    assert len(note) <= 400 and not note.endswith(" ")
+
+
+def test_a_ui_time_after_the_refusal_is_not_its_next_sentence():
+    reply = "Mình đã thử lại và công cụ vẫn từ chối cảnh này.\n9:24 AM\nVideo duration: 0:10"
+    assert _note_of(reply) == "Mình đã thử lại và công cụ vẫn từ chối cảnh này."
+
+
+def test_a_long_note_is_cut_at_a_word():
+    from tool_muse.engine.muse import _fallback_note
+
+    note = _fallback_note("Công cụ vẫn từ chối cảnh này. " + "Mình gửi bản thay thế " * 40 + "\nVideo duration: 0:10", limit=120)
+    assert len(note) <= 120 and note.endswith("…") and not note.endswith(" …")
+    assert note[:-1].split(" ")[-1] in ["Mình", "gửi", "bản", "thay", "thế"]
 
 
 def test_a_plain_video_has_no_note():
