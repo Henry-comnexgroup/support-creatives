@@ -92,7 +92,7 @@ danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. C
   làm tiếp T6. **Kết quả:** không có ở cả hai; người dùng chọn cách B (`canvas_noise=False` cho profile Linux), T6 làm theo
   cách đó thay cho `webgl_config`.
 
-- [ ] **T6: Profile Linux khai GPU máy (`webgl_config`)** (M)
+- [x] **T6: Profile Linux khai GPU máy (`webgl_config`)** → làm theo cách B: `canvas_noise=False` cho profile Linux (M)
   - Acceptance:
     - `browser_runtime/gpu.py` dò GPU máy theo đúng chế độ của lần mở, trả None khi không có WebGL hoặc GPU không có trong
       danh sách;
@@ -106,7 +106,7 @@ danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. C
     `app/modules/browser_runtime/service.py`, `tests/unit/browser_runtime/test_options.py`, `tests/linux/test_fpcheck.py`
   - Dependencies: T5
 
-- [ ] **T7: Cảnh báo trên dòng profile không phải Linux** (S)
+- [x] **T7: Cảnh báo trên dòng profile không phải Linux** (S)
   - Acceptance:
     - dòng profile Windows/macOS có nhãn cảnh báo, rê chuột hiện "Profile giả <hệ điều hành> trên máy Linux: canvas bị nhiễu
       ngẫu nhiên. Tạo lại fingerprint Linux để hết.";
@@ -130,13 +130,13 @@ danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. C
 
 ### Checkpoint 1
 
-- [ ] Gate và image test xanh; bench đạt tiêu chí 2 của spec
+- [ ] Gate và image test xanh; bench đạt tiêu chí 2 của spec (gate và image test xanh trên `c1cd511`, đã gộp `origin/main` có D37)
 - [ ] Báo người dùng: profile 1 (#1) đã đổi GPU khai một lần. Đồng ý thì mở PR F1 (đích: nhánh F0, hoặc `main` nếu F0 đã
   merge)
 
-## Phần 2 (F2): luật proxy. Nhánh `vu-diep/antidetect-proxy-cap` (từ `59b3584`)
+## Phần 2 (F2): luật proxy. Nhánh `vu-diep/antidetect-proxy-cap` (từ `origin/main` `e7336b8`, nay đã có D34/D35)
 
-- [ ] **T9: Tự gán tối đa 2 Gmail mỗi proxy, ưu tiên khác /24** (M)
+- [x] **T9: Tự gán tối đa 2 Gmail mỗi proxy, ưu tiên khác /24** (M)
   - Acceptance:
     - cấu hình `SC_MAX_GMAIL_PER_PROXY` (mặc định 2, từ 1 tới 50), có trong `.env.example`;
     - `pick_proxies` và `rank` bỏ qua proxy đã đủ giới hạn; không còn proxy nào thì trả None (Gmail chưa có proxy, câu báo
@@ -148,7 +148,7 @@ danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. C
     tích hợp của nhập Gmail
   - Dependencies: không
 
-- [ ] **T10: Form profile báo lỗi khi vượt giới hạn** (M)
+- [x] **T10: Form profile báo lỗi khi vượt giới hạn** (M)
   - Acceptance:
     - thêm/sửa profile làm proxy vượt giới hạn (gán mới, đổi proxy, thêm Gmail) thì báo dưới ô proxy:
       "Proxy này đã có N Gmail (tối đa M).";
@@ -161,7 +161,7 @@ danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. C
     hiện có)
   - Dependencies: T9
 
-- [ ] **T11: Trang Proxy hiện số Gmail và cảnh báo** (M)
+- [x] **T11: Trang Proxy hiện số Gmail và cảnh báo** (M)
   - Acceptance:
     - mỗi dòng proxy có cột "Gmail" (số Gmail đang dùng proxy, đếm qua bộ đếm `profiles` đăng ký như số profile hiện nay);
     - quá giới hạn thì có nhãn "Vượt giới hạn";
@@ -171,7 +171,7 @@ danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. C
     `app/modules/profiles/service.py` (đăng ký bộ đếm), test proxies
   - Dependencies: T9
 
-- [ ] **T12: Log khi IP ra của proxy đổi** (XS)
+- [x] **T12: Log khi IP ra của proxy đổi** (XS)
   - Acceptance:
     - `apply_check_result` thấy IP ra mới khác IP đã lưu (cả hai đều có) thì ghi WARNING với mã proxy và hai IP đã che
       (`a.b.x.x`);

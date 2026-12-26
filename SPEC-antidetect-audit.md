@@ -178,9 +178,7 @@ checkpoint trong cookie hay không (chỉ in tên cookie).
 
 1. Gmail ở đây đăng nhập Meta bằng email cộng mật khẩu, và tài khoản Meta đã có sẵn.
 2. Bench là chỗ đo. Đợt Gmail mới để thử thực tế do người dùng cung cấp.
-3. F2 sửa `autosetup.py` của D34/D35, chưa có trên `origin/main`. Nhánh `vu-diep/import-munty-email` và
-   `vu-diep/profile-linux` đã bị xóa, commit còn trong local `main`. F2 cắt từ đầu nhánh profile-linux (`59b3584`, có đủ D34,
-   D35 và Linux), PR merge sau các PR đó. F3 không đụng `autosetup.py` nên cắt từ `origin/main` như các nhóm khác.
+3. F2 sửa `autosetup.py` của D34/D35. Lúc viết spec, code đó chưa có trên `origin/main`. Đến 2026-12-26 15:00 nó đã lên (PR #11, #13), nên F2 cắt thẳng từ `origin/main`.
 4. Không thêm thư viện. Camoucat đã có sẵn `webgl_config`, `canvas_noise`, `humanize`.
 
 ## Tech Stack
