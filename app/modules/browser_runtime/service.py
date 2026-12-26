@@ -15,6 +15,7 @@ from typing import Any
 from fastapi import FastAPI
 
 from app.modules.browser_runtime import resources
+from app.modules.browser_runtime.display import StreamDisplays
 from app.modules.browser_runtime.launcher import Launcher, LaunchError
 from app.modules.browser_runtime.options import camoucat_options
 from app.modules.browser_runtime.runtime import BrowserRuntime, PreparedOpen
@@ -58,11 +59,19 @@ def runtime_of(app: FastAPI) -> BrowserRuntime:
                 settings.browser_launch_concurrency,
                 settings.browser_launch_timeout,
                 settings.display_mode,
+                _displays(app) if settings.display_mode == "stream" else None,
             )
             runtime.start()
             app.state.browser_runtime = runtime
             app.state.shutdown_hooks.append(runtime.shutdown)
         return runtime
+
+
+def _displays(app: FastAPI) -> StreamDisplays:
+    """D37: the virtual screens of "stream". Tests choose them with
+    `app.state.stream_displays_factory` (a no-argument callable)."""
+    factory = getattr(app.state, "stream_displays_factory", None) or StreamDisplays
+    return factory()
 
 
 def _existing_runtime(app: FastAPI) -> BrowserRuntime | None:

@@ -160,7 +160,8 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
     `app/modules/browser_runtime/service.py`, `app/modules/browser_runtime/runtime.py`, test tương ứng
   - Dependencies: T1 (Checkpoint 0)
 
-- [ ] **T7: `StreamDisplays` và vòng đời mở/đóng** (M)
+- [x] **T7: `StreamDisplays` và vòng đời mở/đóng** (M): màn hình ảo bật sau `prepare` (proxy lỗi thì không tốn); có
+  thêm `tests/linux/test_stream_display.py` (Xvfb + x11vnc thật, chạy trong image Linux)
   - Acceptance:
     - `browser_runtime/display.py`:
       - `StreamDisplays.start(profile_id) -> str` (`":N"`): chạy `Xvfb -displayfd <fd> -screen 0 1920x1080x24 -nolisten tcp`
