@@ -3,7 +3,7 @@
 Spec: `SPEC-antidetect-audit.md` (đã duyệt 2026-12-26). Task: `tasks/antidetect-todo.md`. Worktree
 `orca/workspaces/support-creatives/antidetect-browser`.
 
-Trạng thái: **chờ duyệt**.
+Trạng thái: **đã duyệt** ngày 2026-12-26 ("duyệt").
 
 ## Tổng quan
 

@@ -215,7 +215,9 @@ Theo `SPEC-core.md`: ghi chú bằng tiếng Anh trong code, câu cho người d
 chuỗi proxy. Ví dụ F1:
 
 ```python
-def camoucat_options(spec: SpecLike, exit_ip: str, settings: Settings, host_gpu: Gpu | None) -> dict:
+def camoucat_options(
+    spec: SpecLike, exit_ip: str, settings: Settings, host_gpu: Gpu | None
+) -> dict:
     """... A Linux identity claims the GPU this machine draws with, so Camoucat keeps stock canvas
     (no random readback, which reads as a privacy-hardened Firefox)."""
     options = {...}

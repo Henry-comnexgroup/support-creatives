@@ -5,12 +5,15 @@ secure, sameSite), which TOOL-MUSE's `parse_cookies` reads as it is.
 """
 
 import json
+from dataclasses import dataclass
 from typing import Any
 
 from app.crypto import Cipher
 
 KEEP_DOMAINS = ("muse.ai", "meta.com", "facebook.com")
 SESSION_COOKIE = "hatch_sess"
+VERIFIED_COOKIE = "hatch_vml"  # good sessions carry it; held ones lack it (D37 notes)
+CHECKPOINT_COOKIE = "__Host-hatch_checkpoint_resume"  # Meta holds the account at a checkpoint
 NO_SESSION = f"Không có cookie {SESSION_COOKIE} sau khi đăng nhập Muse"
 
 Cookie = dict[str, Any]
@@ -33,6 +36,24 @@ def keep(cookies: list[Cookie]) -> list[Cookie]:
 def require_session(cookies: list[Cookie]) -> None:
     if not any(cookie.get("name") == SESSION_COOKIE for cookie in cookies):
         raise CookieError(NO_SESSION)
+
+
+@dataclass(frozen=True, slots=True)
+class CookieFlags:
+    """The marks a Muse login leaves in its cookies, read by name only (never the values)."""
+
+    session: bool
+    vml: bool
+    checkpoint: bool
+
+
+def flags(cookies: list[Cookie]) -> CookieFlags:
+    names = {cookie.get("name") for cookie in cookies}
+    return CookieFlags(
+        session=SESSION_COOKIE in names,
+        vml=VERIFIED_COOKIE in names,
+        checkpoint=CHECKPOINT_COOKIE in names,
+    )
 
 
 def export(cookies: list[Cookie]) -> list[Cookie]:

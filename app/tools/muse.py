@@ -3,6 +3,10 @@
     docker compose exec app python -m app.tools.muse login  --email a@gmail.com
     docker compose exec app python -m app.tools.muse logout --email a@gmail.com
     docker compose exec app python -m app.tools.muse reset  --email a@gmail.com
+    docker compose exec app python -m app.tools.muse audit
+
+`audit` (antidetect-audit F0) lists every Gmail with a Muse row and the marks its stored cookies
+carry: the session, `hatch_vml`, Meta's checkpoint. It reads cookie names only, opens no browser.
 
 Runs in its own process with its own browser runtime, so the Gmail's profile must be closed on the
 profile page (Camoucat cannot open a data folder another browser is using; the open then fails with
@@ -22,7 +26,7 @@ from app.modules.muse_login import service
 from app.modules.muse_login.errors import MuseError
 from app.modules.xpaths.service import XPathNotFound
 
-ACTIONS = ("login", "logout", "reset")
+ACTIONS = ("login", "logout", "reset", "audit")
 EXPECTED = (MuseError, XPathNotFound, LaunchError, ProfileClosed, ProfileNotRunning, TimeoutError)
 
 
@@ -46,12 +50,31 @@ def run(app: FastAPI, action: str, gmail_id: int, email: str) -> str:
     return f'Đã reset agent "{name}" của {email}'
 
 
+def _yes(value: bool, yes: str = "có") -> str:
+    return yes if value else "không"
+
+
+def audit(app: FastAPI) -> list[str]:
+    """One line per Gmail with a Muse row, then the count of held ones."""
+    with app.state.sessionmaker() as db:
+        rows = service.cookie_audit(db, app.state.cipher)
+    lines = [
+        f"#{row.gmail_id} {row.email} · {row.state_label} · hatch_sess: {_yes(row.flags.session)}"
+        f" · hatch_vml: {_yes(row.flags.vml)} · checkpoint: {_yes(row.flags.checkpoint, 'CÓ')}"
+        for row in rows
+    ]
+    held = sum(row.flags.checkpoint for row in rows)
+    return [*lines, f"Có dấu checkpoint: {held}/{len(rows)}"]
+
+
 def main(argv: list[str] | None = None, *, app: FastAPI | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("action", choices=ACTIONS)
-    parser.add_argument("--email", required=True, help="the Gmail, as stored on the Gmail page")
+    parser.add_argument("--email", help="the Gmail, as stored on the Gmail page (not for audit)")
     args = parser.parse_args(argv)
-    email = args.email.strip()
+    if args.action != "audit" and not (args.email or "").strip():
+        parser.error(f"--email là bắt buộc với {args.action}")
+    email = (args.email or "").strip()
 
     own_app = app is None
     if app is None:
@@ -59,6 +82,9 @@ def main(argv: list[str] | None = None, *, app: FastAPI | None = None) -> int:
 
         app = create_app()
     try:
+        if args.action == "audit":
+            print("\n".join(audit(app)))
+            return 0
         gmail_id = _gmail_id(app, email)
         if gmail_id is None:
             print(f"Không tìm thấy Gmail: {email}", file=sys.stderr)
