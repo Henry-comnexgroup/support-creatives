@@ -10,7 +10,7 @@ Trạng thái: **đã duyệt** ngày 2026-12-26 ("duyệt").
 Hai phần độc lập, chỉ sửa phía trình duyệt (CSS, JS, một template), không đổi server hay database:
 
 - **Phần B (làm trước):** ô media vỡ khi được chọn. Ba chỗ cần sửa:
-  - đổi tên class trùng `.picked` của panel Profile (B1);
+  - ô media đã chọn mang class riêng `mt-picked`, hết trùng với `.picked` của Profile (B1);
   - ảnh vuông, tên tệp nằm dưới ảnh (B2);
   - viền chọn và viền focus vẽ trên ảnh (B3).
 - **Phần A:** một dòng "đang trả lời" (ba chấm) do `chat.js` dựng ở cuối khung tin khi còn tin `sending`, cộng vòng xoay trên nút
@@ -22,7 +22,7 @@ chung một PR.
 ## Đồ thị phụ thuộc
 
 ```
-B1 (.picked-box) ──┐
+B1 (mt-picked) ────┐
 B2 (ảnh vuông) ────┼──► Checkpoint B ──┐
 B3 (viền trên ảnh) ┘   (B3 đo trên ô  │
                         đã sửa B1, B2) ├──► T6 bench (lock, merge main, build, e2e, ảnh chụp) ──► hỏi PR
@@ -35,10 +35,12 @@ B và A không chạm cùng đoạn code: B ở `app.css` dòng 348 và 372–41
 
 ## Quyết định kỹ thuật
 
-1. **B1: đổi class của panel Profile, không đổi class của ô media.**
-   - `_panel.html`: `class="picked"` thành `class="picked-box"`. `app.css:348`: `.picked` thành `.picked-box`.
+1. **B1: đổi class trạng thái của ô media thành `mt-picked`; `.picked` của Profile giữ nguyên.**
+   - `media.js:758` gắn `mt-picked`. `app.css`: `.mt.picked` thành `.mt.mt-picked` (viền, huy hiệu số thứ tự). Test modal đổi theo.
+   - Sửa lúc lên bench: bản đầu đổi class của Profile thành `.picked-box`. Khi merge vào `main` local mới thấy `_gmail_setup.html`
+     (có trên `origin/main` sau PR #11, và trên ba nhánh khác) cũng dùng `class="picked"`. Đổi class chung sẽ làm vỡ ô đó, và cả
+     mọi nhánh sau này chép mẫu này. Bench chưa build bản đầu, nên chưa vỡ gì.
    - `data-picked` giữ nguyên, vì `app.js` và e2e Profile dùng nó.
-   - `.mt.picked` giữ nguyên, vì `test_chat_picker.py` dựa vào nó.
    - Đã grep: ngoài ô proxy này, không chỗ nào khác dùng class `picked`.
 2. **B2: `.mt:has(.mt-cap) .mt-open { height: auto; }`.**
    - Bỏ `height: 100%` cho ô có tên. Khi đó `aspect-ratio: 1` quyết định chiều cao, và tên nằm dưới ảnh trong cùng hàng lưới.
@@ -91,7 +93,7 @@ B và A không chạm cùng đoạn code: B ở `app.css` dòng 348 và 372–41
 |---|---|---|
 | B2: `height: auto` làm ảnh dọc kéo ô cao lên, hoặc placeholder (`.mt-ph`, `min-height: 96px`) lệch | Trung bình | Test đo cả ảnh ngang, ảnh dọc, ô chưa có ảnh đại diện. Sai thì dùng cách dự phòng `align-self: start` |
 | B3: `position: relative` trên `.mt-open` làm lệch nút Phát, nhãn thời lượng, thanh tải trong khung chat | Thấp | Chạy lại `test_chat_attach`, `test_chat_viewer`, `test_chat_reuse`. Xem ảnh chụp bench một tin có video |
-| B1: còn chỗ khác dùng class `picked` mà grep sót (template của module khác dựng bằng JS) | Thấp | Grep `picked` trong `app/` (đã làm: chỉ `_panel.html` và `media.js`). Chạy e2e Profile trên bench |
+| B1: còn chỗ khác dùng class `picked` | Đã xảy ra | `_gmail_setup.html` trên `origin/main` mới. Đổi sang `mt-picked` cho ô media, giữ `.picked` (quyết định 1) |
 | A: dòng "đang trả lời" lọt vào chống trùng hoặc `lastMessageId`, làm hỏng lần hỏi tin mới | Trung bình | Không gắn `data-message-id`. Test: tin nhận về khi dòng đang hiện, rồi kiểm không có tin nào bị lặp hay mất |
 | A: lần hỏi thấy `sent` nhưng chưa thấy tin nhận | Thấp | Muse thêm tin nhận và đặt `sent` trong cùng một transaction. Lần hỏi gọi `appendMessages` trước `refreshSending` |
 | Merge vào `main` local đụng `app.css` của muse-history | Thấp | Hai khối của main ở dòng 246 và 278, khác chỗ. Đụng thì dừng lại và hỏi |
