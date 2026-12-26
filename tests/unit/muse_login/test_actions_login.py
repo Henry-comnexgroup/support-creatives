@@ -517,3 +517,65 @@ def test_saved_cookies_that_only_give_unavailable_go_on_to_the_password() -> Non
 
     assert ("input.password", "mat-khau-1") in site.fills()  # the password steps did run
     assert not isinstance(caught.value, Checkpoint)
+
+
+def test_an_unavailable_session_waits_for_the_redirect_to_meta() -> None:
+    """Bench, 2026-12-26: a held session answers "unavailable" at once, and muse.ai sends the tab to
+    auth.meta.com only some seconds later; that is still a Checkpoint, not a plain failure."""
+
+    class LateRedirect(MuseSite):
+        def __init__(self) -> None:
+            self.fetches_before_redirect = 3
+            super().__init__(status=200, session_body="unavailable")
+
+        def fetch(self) -> dict:
+            answer = super().fetch()
+            self.fetches_before_redirect -= 1
+            if self.fetches_before_redirect == 0:
+                self.location = "https://auth.meta.com/"
+            return answer
+
+    site = LateRedirect().login_page()
+    patient = actions.Timing(step=0.001, check=0.05, login=10, held=10, poll=0.001)
+    late_plan = actions.LoginPlan(
+        target=TARGET, password="mat-khau-1", xpaths=xpaths(LOGIN_CODES), timing=patient
+    )
+
+    with pytest.raises(Checkpoint) as caught:
+        asyncio.run(actions.login(late_plan, site.context()))
+
+    assert caught.value.reason == "code"
+    assert site.actions == []
+
+
+def test_saved_cookies_of_a_held_account_that_redirects_late_are_a_checkpoint() -> None:
+    """Bench, 2026-12-26 (Gmail #8): the saved cookies give "unavailable" at once and the tab goes
+    to auth.meta.com seconds later; the try waits for it instead of going on to the form."""
+
+    class LateHeld(MuseSite):
+        def __init__(self) -> None:
+            self.looks = 0
+            super().__init__(status=401, accepts="stored_sess")
+
+        def fetch(self) -> dict:
+            if self.status == 200:
+                self.session_body = "unavailable"
+                self.looks += 1
+                if self.looks == 3:
+                    self.location = "https://auth.meta.com/"
+            return super().fetch()
+
+    site = LateHeld().login_page()
+    patient = actions.Timing(step=0.001, check=0.05, login=10, held=10, poll=0.001)
+    given = actions.LoginPlan(
+        target=TARGET,
+        password="mat-khau-1",
+        xpaths=xpaths(LOGIN_CODES),
+        timing=patient,
+        stored_cookies=[cookie("stored_sess"), cookie("hatch_sess")],
+    )
+
+    with pytest.raises(Checkpoint):
+        asyncio.run(actions.login(given, site.context()))
+
+    assert site.fills() == []

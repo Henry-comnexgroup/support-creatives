@@ -244,7 +244,7 @@ async def _already_in(page: Any, timing: Timing) -> bool:
     send another code).
     """
     loop = asyncio.get_running_loop()
-    deadline = loop.time() + timing.step
+    start = loop.time()
     while True:
         if reason := held_reason(page.url):
             raise Checkpoint(reason)
@@ -253,14 +253,15 @@ async def _already_in(page: Any, timing: Timing) -> bool:
             return False
         if _usable(status, body):
             return True
-        if loop.time() >= deadline:
+        # "unavailable" is how a held session answers; muse.ai sends the tab to auth.meta.com some
+        # 10 seconds later (bench, 2026-12-26), so wait as long as for a held page
+        limit = timing.held if body == UNAVAILABLE else timing.step
+        if loop.time() - start >= limit:
             if status is None:
-                raise LoginFailed(
-                    f"Không hỏi được trạng thái đăng nhập Muse sau {timing.step:g} giây"
-                )
+                raise LoginFailed(f"Không hỏi được trạng thái đăng nhập Muse sau {limit:g} giây")
             raise LoginFailed(
                 f"Muse báo phiên của Gmail này chưa dùng được ({UNAVAILABLE}) sau "
-                f"{timing.step:g} giây; thử lại sau."
+                f"{limit:g} giây; thử lại sau."
             )
         await asyncio.sleep(timing.poll)
 
@@ -329,7 +330,7 @@ async def _session_works(page: Any, timing: Timing) -> bool:
     Meta's auth pages are a `Checkpoint`; a refused or "unavailable" session is False, so the next
     try or the password steps go on; no answer at all is a `LoginFailed`, as before."""
     loop = asyncio.get_running_loop()
-    deadline = loop.time() + timing.step
+    start = loop.time()
     while True:
         if reason := held_reason(page.url):
             raise Checkpoint(reason)
@@ -338,11 +339,10 @@ async def _session_works(page: Any, timing: Timing) -> bool:
             return False
         if _usable(status, body):
             return True
-        if loop.time() >= deadline:
+        limit = timing.held if body == UNAVAILABLE else timing.step  # Meta redirects late
+        if loop.time() - start >= limit:
             if status is None:
-                raise LoginFailed(
-                    f"Không hỏi được trạng thái đăng nhập Muse sau {timing.step:g} giây"
-                )
+                raise LoginFailed(f"Không hỏi được trạng thái đăng nhập Muse sau {limit:g} giây")
             return False
         await asyncio.sleep(timing.poll)
 
