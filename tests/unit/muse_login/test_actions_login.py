@@ -248,3 +248,32 @@ def test_an_assigned_session_is_logged_in_already() -> None:
 def test_a_checkpoint_reason_must_be_known() -> None:
     with pytest.raises(ValueError, match="checkpoint reason"):
         Checkpoint("captcha")
+
+
+def test_an_unavailable_session_waits_for_the_redirect_to_meta() -> None:
+    """Bench, 2026-12-26: a held session answers "unavailable" at once, and muse.ai sends the tab to
+    auth.meta.com only some seconds later; that is still a Checkpoint, not a plain failure."""
+
+    class LateRedirect(MuseSite):
+        def __init__(self) -> None:
+            self.fetches_before_redirect = 3
+            super().__init__(status=200, session_body="unavailable")
+
+        def fetch(self) -> dict:
+            answer = super().fetch()
+            self.fetches_before_redirect -= 1
+            if self.fetches_before_redirect == 0:
+                self.location = "https://auth.meta.com/"
+            return answer
+
+    site = LateRedirect().login_page()
+    patient = actions.Timing(step=0.001, check=0.05, login=10, held=10, poll=0.001)
+    late_plan = actions.LoginPlan(
+        target=TARGET, password="mat-khau-1", xpaths=xpaths(LOGIN_CODES), timing=patient
+    )
+
+    with pytest.raises(Checkpoint) as caught:
+        asyncio.run(actions.login(late_plan, site.context()))
+
+    assert caught.value.reason == "code"
+    assert site.actions == []
