@@ -52,6 +52,8 @@ class FakeEngine:
                 error(t["id"], "Muse không ra video sau 3 lần nhắc: Đang tạo lại video, tôi sẽ gửi file ngay khi hoàn thành.", "stalled")
             elif "WAIT" in p:  # D40 (N3): quá giờ chờ trong một thread đã gửi
                 error(t["id"], "Quá 20 phút Muse chưa trả video.", "waited", {"conv": THREAD})
+            elif "FALLBACK" in p:  # D41: Muse sent a fallback video with a note
+                done(t["id"], {"file": t["id"] + ".mp4", "path": "", "note": "Muse gửi bản thay thế: cận cảnh sản phẩm.", "conv": THREAD})
             elif "FLAKY" in p:  # lỗi khác, không có loại: vẫn thử lại như bản gốc
                 error(t["id"], "Không thấy ô soạn tin trên muse.ai", None)
             elif t.get("kind") == "image":

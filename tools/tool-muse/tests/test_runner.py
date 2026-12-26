@@ -446,3 +446,13 @@ def test_progress_never_goes_back_within_a_run(make_runner):
     _job(runner, "DROP")
     runner.schedule()
     assert seen == [(50, "Chờ Muse nhận việc · đã nhắc 1/3")]  # 50 → 44 → 10: giữ mức cao nhất
+
+
+def test_a_fallback_video_keeps_muses_note_in_the_view(make_runner):
+    """D41 T2: the note of a fallback video goes through the runner to the app."""
+    runner = make_runner()
+    _ready(runner)
+    jid = _job(runner, "FALLBACK")
+    runner.schedule()
+    view = runner.list_jobs([jid])[0]
+    assert (view["status"], view["note"]) == ("done", "Muse gửi bản thay thế: cận cảnh sản phẩm.")

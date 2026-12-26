@@ -472,6 +472,7 @@ class Runner:
             "width": r.get("width"),
             "height": r.get("height"),
             "contentType": self._result_type(r) if r else "",
+            "note": r.get("note") or "",  # D41 (N12): Muse's words on a fallback video
             "ref": j.get("ref") or "",
             "attempts": j.get("attempts", 0),
         }
@@ -658,7 +659,7 @@ class Runner:
                 j = self.jobs.get(tid)
                 if not j:
                     return
-                keep = ("file", "path", "sizeMb", "duration", "width", "height", "contentType")
+                keep = ("file", "path", "sizeMb", "duration", "width", "height", "contentType", "note")  # D41: note
                 r = {k: v for k, v in dict(result or {}).items() if k in keep}
                 j.update(status="done", progress=100, stage="", result=r, finishedAt=time.time(), holdUntil=0, error="", errorKind="")
                 if (result or {}).get("conv"):

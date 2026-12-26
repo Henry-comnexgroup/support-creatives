@@ -417,3 +417,30 @@ def test_a_recheck_opens_an_unopened_card_too():
 
     cards, _st, pending = engine._cards_of(Page(), "Video brief:", wait_card=5)
     assert cards == [OPENED] and opened == [0] and pending is False
+
+
+# D41 T2: a fallback video carries Muse's note (the refusing sentence and the one after it), never the duration line.
+def test_a_fallback_video_carries_muses_note():
+    opened, finished = [], []
+    engine, job = _card_engine([_state(FALLBACK_24, videos=[OPENED])], opened, finished)
+    assert engine._visit({"page": None, "nav": time.time() - 100}, job, {}) == "done"
+    assert job.result["note"] == (
+        "Bản có người mẫu mặc áo vẫn bị công cụ video chặn nên không tạo được. Mình gửi bạn bản quảng cáo dùng được ngay thay thế: "
+        "video dọc 9:16, đúng 10 giây, quay cận cảnh chiếc áo lót ren be với giọng đọc review tiếng Việt về độ thoải mái và nâng đỡ."
+    )
+
+
+def test_a_draft_note_stops_before_the_duration_line():
+    opened, finished = [], []
+    engine, job = _card_engine([_state(FALLBACK_23, videos=[OPENED])], opened, finished)
+    engine._visit({"page": None, "nav": time.time() - 100}, job, {})
+    note = job.result["note"]
+    assert note.startswith("Mình đã thử lại và công cụ vẫn từ chối cảnh chuyển động này, nên đây là bản nháp")
+    assert "Video duration" not in note and len(note) <= 400
+
+
+def test_a_plain_video_has_no_note():
+    opened, finished = [], []
+    engine, job = _card_engine([_state("Here is your video.\nVideo duration: 0:10", videos=[OPENED])], opened, finished)
+    engine._visit({"page": None, "nav": time.time() - 100}, job, {})
+    assert "note" not in job.result

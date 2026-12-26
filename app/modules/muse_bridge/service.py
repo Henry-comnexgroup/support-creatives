@@ -486,6 +486,9 @@ def history_note(built: history.Built, own_images: int) -> str:
 
 OPEN = ("queued", "running")
 VIDEO_TEXT = "Video Muse · {duration} giây · {email}"
+# D41 (N12): Muse could not make the scene asked and sent a fallback video; its words go under it
+NOTE_TEXT = "Muse: {note}"
+MAX_NOTE = 500
 IMAGE_TEXT = "Ảnh Muse · {ratio} · {email}"
 CANCELLED = "Việc bị hủy trên tool-muse."
 LOST = "tool-muse không còn việc này (dữ liệu của tool-muse đã mất?)."
@@ -550,6 +553,8 @@ def _deliver(app: FastAPI, job_id: int, view: dict, client: ToolMuseClient) -> N
             else:
                 duration = round(float(view.get("duration") or payload.DURATION))
                 body = VIDEO_TEXT.format(duration=duration, email=email)
+            if note := str(view.get("note") or "").strip()[:MAX_NOTE]:
+                body += "\n" + NOTE_TEXT.format(note=note)
             chat_service.add_incoming(
                 db,
                 conversation_id,

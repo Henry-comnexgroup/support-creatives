@@ -278,6 +278,38 @@ def _matched_sentence(text: str, rx: re.Pattern, limit: int = 300) -> str:
     return flat[lo : lo + limit].strip().replace("\n", " ")
 
 
+def _sentences(text: str) -> list:
+    """Các câu của chữ (cắt ở . ! ? … hoặc xuống dòng) → [(đầu, cuối, câu)]."""
+    out, start = [], 0
+    for m in _SENTENCE_END.finditer(text):
+        end = m.start() if m.group() == "\n" else m.end()
+        if seg := text[start:end].strip():
+            out.append((start, end, seg))
+        start = m.end()
+    if tail := text[start:].strip():
+        out.append((start, len(text), tail))
+    return out
+
+
+def _fallback_note(text: str, limit: int = 400) -> str:
+    """D41 (N12): Muse gửi video kèm câu "công cụ … từ chối/chặn" → video thay thế; ghi chú = câu khớp mẫu từ chối và câu ngay
+    sau nó (thường tả bản thay thế), bỏ dòng "Video duration"/thời lượng. "" khi chữ không có lời từ chối."""
+    flat = _nfc(text or "").strip()
+    m = SAFETY_RE.search(flat) or REFUSAL_RE.search(flat)
+    if not m:
+        return ""
+    parts = _sentences(flat)
+    i = next((k for k, (a, b, _s) in enumerate(parts) if a <= m.start() < b), None)
+    if i is None:
+        return _matched_sentence(flat, SAFETY_RE if SAFETY_RE.search(flat) else REFUSAL_RE, limit)
+    note = parts[i][2]
+    if i + 1 < len(parts):
+        nxt = parts[i + 1][2]
+        if not VIDEO_MARK_RE.search(nxt) and not re.fullmatch(r"\d+:\d{2}", nxt):
+            note = f"{note} {nxt}"
+    return note[:limit]
+
+
 def _report_reply(job, why: str, reply: str) -> None:
     """D40 (N2): câu trả lời đầy đủ của một việc thất bại và thread của nó vào muse.log (lỗi chỉ giữ một câu)."""
     _dbg("muse: thread", job.conv or "-", why, "· trả lời đầy đủ:", (reply or "").replace("\n", " | ")[:4000])
@@ -1493,6 +1525,10 @@ class MuseEngine(Engine):
                 job.result = self._finish(job, settings, cards, page=page)  # tải từ tab đang mở thread (không phải tab gửi)
                 if job.card_opened:
                     self._close_viewer(page)
+                rl_done = st.get("replyLast")
+                if note := _fallback_note(reply if rl_done is None else rl_done):  # D41 (N12): video thay thế + ghi chú
+                    job.result["note"] = note
+                    _report_reply(job, "video thay thế", reply if rl_done is None else rl_done)
                 return "done"
             except Exception as e:
                 if _closed_err(e):
