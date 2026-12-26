@@ -2,7 +2,7 @@
 
 Trạng thái: **đã duyệt** ngày 2026-12-26 ("duyệt spec làm đi"), tức nhận mọi đề xuất ở câu hỏi mở (xem "Quyết định"). Plan:
 `tasks/d39-plan.md`, task ở `tasks/d39-todo.md`. Nhánh `vu-diep/d39-muse-refusal` (worktree
-`orca/workspaces/support-creatives/d39-muse-refusal`), cắt từ origin/main `ae12d32`. **Code xong T1–T5** (2026-12-26): tool-muse T1, T2; muse-bridge T3, T4; tài liệu T5. Còn T6 (bench). D38 đã thuộc spec nhập cookie Gmail của phiên
+`orca/workspaces/support-creatives/d39-muse-refusal`), cắt từ origin/main `ae12d32`. **Code xong T1–T6** (2026-12-26): tool-muse T1, T2; muse-bridge T3, T4; tài liệu T5; lên bench T6 (merge `0d45c75`, e2e 47 passed, 2 skipped). Chưa gửi Muse thật để đo tiêu chí 2 trên bench. D38 đã thuộc spec nhập cookie Gmail của phiên
 khác, nên spec này lấy D39.
 
 Nguồn: người dùng yêu cầu ngày 2026-12-26:

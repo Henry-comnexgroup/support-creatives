@@ -91,7 +91,18 @@ Trước mỗi commit:
 
 - [x] Gate đầy đủ, app và tool-muse, xanh trên commit cuối: `0c76b57`, app 2039 passed, 26 skipped, ruff sạch; tool-muse 131 passed, ruff sạch.
 
-- [ ] **T6: bench (luật một bench)** (M)
+- [x] **T6: bench (luật một bench)** (M): merge `0d45c75` vào main (bench) lúc 14:40
+  - Kết quả (2026-12-26):
+    - D37 merge vào main trước, nên có 5 xung đột kiểu "hai bên cùng thêm dòng" (`errors.py`, `test_errors.py`, `fakes.py`,
+      import của engine, `CAPABILITY-MAP.md`). Người dùng duyệt gỡ theo đề xuất ("1"). Gỡ bằng một script kiểm nội dung từng khối;
+      ruff sạch trên các tệp đã gỡ;
+    - kiểm trên cây merge trong worktree tạm (D37 + D39): tool-muse 141 passed; app 2248 passed, 1 hỏng
+      `test_open_many_queues_each_and_close_many_stops_each` (browser_runtime, kiểm đường dẫn dữ liệu profile). Test này chập
+      chờn: chạy lại xanh 7/9 trên cây merge, 4/4 trên main không có D39; D39 không sửa phần này;
+    - build lại app và tool-muse: cả hai healthy; trong container, câu chặn tiếng Việt ra `refusal`, câu SAFETY mới có mặt;
+    - e2e: 47 passed, 2 skipped (chế độ stream; gửi Muse thật);
+    - ô chọn Gmail tải đúng: #15, #17 "sẵn sàng"; #7, #8 "Cần xác minh" (D37);
+    - **không gửi Muse thật**: người dùng chưa cho. Tiêu chí 2 (≤ 2 phút trên bench) mới được kiểm bằng test.
   - Các bước:
     1. Lấy khóa bench bằng lệnh riêng: `mkdir ~/.claude/bench-locks/support-creatives`, rồi ghi `owner`. Thư mục đã có thì dừng,
        đọc `owner`, chờ hoặc hỏi.
