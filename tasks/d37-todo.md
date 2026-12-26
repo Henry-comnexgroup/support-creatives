@@ -183,7 +183,9 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
     `app/modules/browser_runtime/service.py`, `tests/unit/browser_runtime/test_display.py`, `tests/integration/browser_runtime/…`
   - Dependencies: T6
 
-- [ ] **T8: Dockerfile thêm `xvfb x11vnc`** (S)
+- [x] **T8: Dockerfile thêm `xvfb x11vnc`** (S): đặt ở stage `stream` riêng trên `deps` (không phải `base`, để khỏi build
+  lại 6 GB khi ổ D còn 2,5 GB); `test` và `runtime` build từ `stream`. Layer 16,4 MB, image 6,036 → 6,058 GB (+22 MB);
+  `Xvfb` và `x11vnc 0.9.16` có trong image, user vẫn `app`; tag thử đã xóa
   - Acceptance:
     - stage `base` cài thêm `xvfb x11vnc`;
     - image runtime vẫn chạy được ở `window` và `headless`, như trước;
