@@ -593,7 +593,7 @@ class Runner:
         if info:
             j.update(limitUntil=info.get("limitUntil") or 0, limitReason=info.get("limitReason") or "", limitMsg=info.get("limitMsg") or "")
         self.touch()
-        self.log("lỗi", kind, j["id"], j.get("ref") or "", redact(msg)[:200])
+        self.log("lỗi", kind, j["id"], j.get("ref") or "", j.get("conv") or "-", redact(msg)[:200])  # D40 (N2): kèm thread
 
     def _requeue(self, j: dict, delay: float, stage: str) -> None:
         j.update(status="queued", stage=stage, progress=0, holdUntil=time.time() + delay)
@@ -623,6 +623,8 @@ class Runner:
                 }
                 if j.get("conv"):  # tạo lại / dò lại trong thread cũ — luôn cùng nick
                     t["retryConv"] = {"conv": j["conv"], "accountId": acc["id"]}
+                if j.get("checkOnly"):  # D40 (N3): dò lại sau khi quá giờ chờ — engine không gửi lời tạo lại
+                    t["checkOnly"] = True
                 tasks.append(t)
             self.touch()
             wrapped = self._wrap(acc)
@@ -640,8 +642,8 @@ class Runner:
                 j = self.jobs.get(tid)
                 if not j or j["status"] != "running" or tid in resolved:
                     return
-                if p is not None:
-                    j["progress"] = round(float(p))
+                if p is not None:  # D40 (N8): trong một lượt chạy tiến độ chỉ tăng (_requeue mới đặt về 0)
+                    j["progress"] = max(int(j.get("progress") or 0), round(float(p)))
                 if stage:
                     j["stage"] = stage
                 if meta and meta.get("conv"):
@@ -741,6 +743,14 @@ class Runner:
             self._fail(j, msg, "refusal")
             return
         if kind == "stalled":  # D39 (L12): engine đã nhắc đủ số lần trong thread; chạy lại cả lượt chỉ lặp lại đúng chuyện đó
+            self._fail(j, msg, "other")
+            return
+        if kind == "waited":  # D40 (N3): quá giờ chờ → dò lại đúng thread đó MỘT lần, chỉ xem; không "thử lại (n/4)", không tốn lượt
+            if j.get("conv") and not j.get("waitedOnce"):
+                j["waitedOnce"], j["checkOnly"] = True, True
+                j["attempts"] = max(0, j.get("attempts", 1) - 1)
+                self._requeue(j, 60, "Dò lại thread đã gửi một lần (quá giờ chờ, không gửi lại)")
+                return
             self._fail(j, msg, "other")
             return
         if kind == "toolfail" and j.get("conv") and j.get("toolfailRounds", 0) < TOOLFAIL_ROUNDS:

@@ -80,6 +80,7 @@ class MuseSite:
         self.cleared: list[tuple[str, str, str]] = []  # (name, domain, path) of filtered clears
         self.session_body = session_body  # the JSON "status" of /api/session (D37); None: not JSON
         self.location: str | None = None  # every tab's address once set: a redirect (D37)
+        self.title = "Muse"  # every tab's title (D40: a login error says where the tab stood)
         self.cookies = cookies if cookies is not None else [cookie("hatch_sess"), cookie("c_user")]
         self.broken_fetches = broken_fetches  # evaluate() raises "context destroyed" this often
         self.elements: dict[str, Element] = {}
@@ -258,7 +259,7 @@ class MusePage:
         self.visited.append(url)
 
     async def title(self) -> str:
-        return "Muse"
+        return self.site.title
 
     async def evaluate(self, script: str, arg: Any = None) -> Any:
         assert "fetch(" in script and arg == "/api/session?vm_state=live", "only the session check"
