@@ -557,6 +557,61 @@ def test_a_draft_note_stops_before_the_duration_line():
     assert "Video duration" not in note and len(note) <= 400
 
 
+# D41 N14: the bench note of job 52 (#25) read "…khiến công cụ từ chối.Tôi có thể… 9:24 AM": the page joins paragraphs without a
+# space, the UI time is a line of its own, and the first refusal came from Muse's earlier message, not the one with the video.
+# Real reply of thread 865b6619 (muse.log 2026-12-26), the name Muse used changed to "Lan".
+FALLBACK_25 = (
+    "Video 10 giây, dọc 9:16 đang được tạo từ ảnh tham chiếu của bạn, giữ nguyên người phụ nữ, chiếc áo lót ren màu be và bối cảnh, "
+    "với cảnh cô đang review về độ thoải mái và nâng đỡ của áo. Tôi sẽ gửi video ngay khi hoàn thành.\n"
+    "Lần thứ hai cũng không tạo được nên tôi đang thử lại lần nữa với bản brief ngắn gọn hơn, chỉ giữ chuyển động nhẹ của người phụ "
+    "nữ trong ảnh. Tôi sẽ gửi video ngay khi xong.\n"
+    "Video chưa tạo được, Lan ạ. Tôi đã thử ba lần với đúng ảnh và brief của bạn, nhưng công cụ tạo video đều báo lỗi kiểm tra nội "
+    "dung và không tạo ra file nào. Có vẻ phần hình ảnh người phụ nữ lớn tuổi mặc áo lót khiến công cụ từ chối.Tôi có thể làm theo "
+    "hướng khác nếu bạn muốn, ví dụ video review khi cô mặc áo ngoài, hoặc video quảng cáo dạng ảnh tĩnh có chuyển động nhẹ kèm lời "
+    "thoại review.\n9:24 AM\n"
+    "Lan ơi, video review với ảnh người mẫu đã bị công cụ chặn, và mình vừa thử thêm một hướng nữa sáng nay: chỉnh ảnh đó thành bản "
+    "mặc áo khoác ngoài cũng bị chặn luôn, vì vẫn xuất phát từ ảnh gốc.Nên mình làm cho bạn một bản quảng cáo khác vẫn đúng 10 giây, "
+    "dọc 9:16, mà chạy được: chỉ quay sản phẩm thôi, áo lót ren be chụp phẳng trên nền trắng, chuyển động zoom nhẹ, kèm lời thoại "
+    "review tiếng Việt của bạn. File video đã xong và kiểm tra rồi: 10 giây, 720x1280, có tiếng.Lời thoại trong video: \u201cÁo này "
+    "mặc nhẹ lắm, ren mềm không ngứa, ôm vừa mà không siết. Vai rộng nên đỡ mỏi, mặc cả ngày vẫn thoải mái. Tôi rất ưng ý!\u201dĐây "
+    "là bản thay thế dùng được ngay, không phải bản video người mẫu bạn nhờ lúc đầu, vì bản đó công cụ vẫn chưa cho tạo.\n"
+    "Video duration: 0:100:10\n"
+    "Bạn muốn mình làm gì tiếp với bản quảng cáo sản phẩm này?Dùng bản này luôn, cảm ơn bạnThêm chữ phụ đề tiếng Việt vào video "
+    "giúp mìnhThử hướng khác, không dùng ảnh người mẫu nữa"
+)
+
+
+def _note_of(reply):
+    opened, finished = [], []
+    engine, job = _card_engine([_state(reply, videos=[OPENED])], opened, finished)
+    assert engine._visit({"page": None, "nav": time.time() - 100}, job, {}) == "done"
+    return job.result.get("note", "")
+
+
+def test_a_note_comes_from_the_message_with_the_video_without_ui_words():
+    import re
+
+    note = _note_of(FALLBACK_25)
+    assert note.startswith("Lan ơi, video review với ảnh người mẫu đã bị công cụ chặn")
+    assert "Nên mình làm cho bạn một bản quảng cáo khác" in note
+    assert "9:24" not in note and "AM" not in note
+    assert not [m for m in re.finditer(r"[.!?…][^\W\d_]", note) if m.group()[-1].isupper()]  # "gốc.Nên" is "gốc. Nên"
+    assert len(note) <= 400 and not note.endswith(" ")
+
+
+def test_a_ui_time_after_the_refusal_is_not_its_next_sentence():
+    reply = "Mình đã thử lại và công cụ vẫn từ chối cảnh này.\n9:24 AM\nVideo duration: 0:10"
+    assert _note_of(reply) == "Mình đã thử lại và công cụ vẫn từ chối cảnh này."
+
+
+def test_a_long_note_is_cut_at_a_word():
+    from tool_muse.engine.muse import _fallback_note
+
+    note = _fallback_note("Công cụ vẫn từ chối cảnh này. " + "Mình gửi bản thay thế " * 40 + "\nVideo duration: 0:10", limit=120)
+    assert len(note) <= 120 and note.endswith("…") and not note.endswith(" …")
+    assert note[:-1].split(" ")[-1] in ["Mình", "gửi", "bản", "thay", "thế"]
+
+
 def test_a_plain_video_has_no_note():
     opened, finished = [], []
     engine, job = _card_engine([_state("Here is your video.\nVideo duration: 0:10", videos=[OPENED])], opened, finished)

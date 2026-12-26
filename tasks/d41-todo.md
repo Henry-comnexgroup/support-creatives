@@ -83,7 +83,7 @@ Spec: mục "Sửa N15, N14" của `SPEC-amend-d41.md`.
     - thẻ chờ mở quá `CARD_OPEN_SEC` không bị xếp từ chối: lần nạp đầu "released", lần nạp thứ `CARD_LOADS` thì `WaitedTooLong`;
     - `_begin_retry` thấy thẻ không mở được thì `WaitedTooLong`, không nhắn tạo lại.
   - File: `tools/tool-muse/tool_muse/engine/muse.py`, `tools/tool-muse/tests/test_quota.py`.
-- [ ] **T10: N14, ghi chú sạch** (XS)
+- [x] **T10: N14, ghi chú sạch** (XS)
   - Chấp nhận: chữ thật của job 52 cho ghi chú bắt đầu bằng câu "…đã bị công cụ chặn…", có câu tả bản thay thế, không có
     "9:24 AM", không có chữ hoa dính dấu câu; ghi chú của #23, #24 không đổi.
   - File: `engine/muse.py`, `tests/test_quota.py`.

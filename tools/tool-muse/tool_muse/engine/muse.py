@@ -300,23 +300,54 @@ def _sentences(text: str) -> list:
     return out
 
 
+# D41 N14: giờ của giao diện cạnh tin ("9:24 AM", một dòng riêng) và dấu câu dính liền chữ hoa ("từ chối.Tôi": trang nối các đoạn
+# không có dấu cách)
+_UI_TIME_RE = re.compile(r"\b\d{1,2}:\d{2}\s?[AP]M\b", re.I)
+_STUCK_RE = re.compile(r"([.!?…][\"”’)]?)([^\W\d_])")
+
+
+def _unstick(text: str) -> str:
+    return _STUCK_RE.sub(lambda m: m.group(1) + (" " if m.group(2).isupper() else "") + m.group(2), text)
+
+
+def _last_match(rx: re.Pattern, text: str, end: int):
+    found = list(rx.finditer(text, 0, end))
+    return found[-1] if found else None
+
+
+def _clip(text: str, limit: int) -> str:
+    """Cắt ở ranh giới từ, thêm "…" khi dài quá `limit`."""
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]
+    cut = cut.rsplit(" ", 1)[0] if " " in cut else cut
+    return cut.rstrip(" ,;:") + "…"
+
+
 def _fallback_note(text: str, limit: int = 400) -> str:
     """D41 (N12): Muse gửi video kèm câu "công cụ … từ chối/chặn" → video thay thế; ghi chú = câu khớp mẫu từ chối và câu ngay
-    sau nó (thường tả bản thay thế), bỏ dòng "Video duration"/thời lượng. "" khi chữ không có lời từ chối."""
-    flat = _nfc(text or "").strip()
-    m = SAFETY_RE.search(flat) or REFUSAL_RE.search(flat)
+    sau nó (thường tả bản thay thế), bỏ dòng "Video duration"/thời lượng. "" khi chữ không có lời từ chối.
+    N14: lấy câu khớp CUỐI trước dòng "Video duration" (tin có video; câu sau dòng đó là gợi ý trả lời), không lấy giờ của giao diện,
+    tách câu dính liền."""
+    flat = _unstick(_nfc(text or "").strip())
+    marks = list(VIDEO_MARK_RE.finditer(flat))
+    m = None
+    for end in ([marks[-1].start()] if marks else []) + [len(flat)]:
+        m = _last_match(SAFETY_RE, flat, end) or _last_match(REFUSAL_RE, flat, end)
+        if m:
+            break
     if not m:
         return ""
     parts = _sentences(flat)
     i = next((k for k, (a, b, _s) in enumerate(parts) if a <= m.start() < b), None)
     if i is None:
-        return _matched_sentence(flat, SAFETY_RE if SAFETY_RE.search(flat) else REFUSAL_RE, limit)
+        return _clip(_matched_sentence(flat, SAFETY_RE if SAFETY_RE.search(flat) else REFUSAL_RE, limit), limit)
     note = parts[i][2]
     if i + 1 < len(parts):
         nxt = parts[i + 1][2]
-        if not VIDEO_MARK_RE.search(nxt) and not re.fullmatch(r"\d+:\d{2}", nxt):
+        if not VIDEO_MARK_RE.search(nxt) and not re.fullmatch(r"\d+:\d{2}", nxt) and not _UI_TIME_RE.fullmatch(nxt):
             note = f"{note} {nxt}"
-    return note[:limit]
+    return _clip(re.sub(r"\s{2,}", " ", _UI_TIME_RE.sub("", note)).strip(), limit)
 
 
 # D41 N15: các dòng lý do trong Call log của Playwright khi không bấm được (redact() cắt cả Call log vì có thể chứa header Cookie)
