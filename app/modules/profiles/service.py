@@ -19,7 +19,7 @@ from app.modules.gmail_accounts.models import GmailAccount
 from app.modules.identity import clock
 from app.modules.identity.models import User
 from app.modules.profiles import fingerprint, storage
-from app.modules.profiles.models import OSES, Profile, ProfileGmailAccount
+from app.modules.profiles.models import DEFAULT_OS, OSES, Profile, ProfileGmailAccount
 from app.modules.proxies import service as proxy_service
 from app.modules.proxies.models import Proxy
 from app.pagination import Page, paginate
@@ -54,7 +54,6 @@ class ProfileActionError(Exception):
 @dataclass(slots=True)
 class ProfileForm:
     name: str = ""
-    os: str = "windows"  # read when creating only: changing it means regenerating the fingerprint
     proxy_id: int | None = None
     gmail_ids: list[int] = field(default_factory=list)
     notes: str = ""
@@ -213,12 +212,10 @@ def create_profile(
 ) -> Profile:
     errors: dict[str, str] = {}
     clean = _check(db, form, None, errors)
-    if form.os not in OSES:
-        errors["os"] = "Chọn hệ điều hành."
     if errors:
         raise ProfileFormError(errors)
 
-    profile = _new(clean, form.os, fingerprint.generate(form.os, generator), actor.id)
+    profile = _new(clean, DEFAULT_OS, fingerprint.generate(DEFAULT_OS, generator), actor.id)
     profile.gmail_links = [ProfileGmailAccount(gmail_account_id=i) for i in clean.gmail_ids]
     db.add(profile)
     try:
@@ -422,14 +419,13 @@ def clone_profile(
     profile: Profile,
     generator: fingerprint.Generator | None = None,
 ) -> Profile:
-    """Same system, proxy and notes; a new fingerprint, an empty folder, no Gmail accounts.
+    """A new Linux profile with this one's proxy and notes: new fingerprint, empty folder, no Gmail.
 
     Two profiles sharing a fingerprint or cookies could be linked by the sites they visit, and
     an account belongs to one profile.
     """
     form = ProfileForm(
         name=_copy_name(db, profile.name),
-        os=profile.os,
         proxy_id=profile.proxy_id,
         notes=profile.notes,
     )
@@ -437,16 +433,14 @@ def clone_profile(
 
 
 def regenerate_fingerprint(
-    db: Session, profile: Profile, os: str, generator: fingerprint.Generator | None = None
+    db: Session, profile: Profile, generator: fingerprint.Generator | None = None
 ) -> None:
-    """A new fingerprint (and system) for the same data folder: sites will see another machine."""
-    if os not in OSES:
-        raise ProfileFormError({"os": "Chọn hệ điều hành."})
+    """A new Linux fingerprint for the same data folder: sites will see another machine."""
     if reason := blocked_reason(profile.id):
         raise ProfileActionError(reason)
-    fp = fingerprint.generate(os, generator)
+    fp = fingerprint.generate(DEFAULT_OS, generator)
     summary = fingerprint.summarize(fp)
-    profile.os = os
+    profile.os = DEFAULT_OS
     profile.fingerprint = fingerprint.pack(fp)
     profile.user_agent = summary.user_agent
     profile.screen_width, profile.screen_height = summary.screen_width, summary.screen_height

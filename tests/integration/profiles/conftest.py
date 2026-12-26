@@ -93,11 +93,17 @@ def make_profile(
     actor: User,
     generator: FakeGenerator,
     name: str = "Máy 1",
+    os: str = "linux",
     **fields: Any,
 ) -> int:
+    """New profiles are always Linux; os says what an older profile would have been."""
     with app.state.sessionmaker() as db:
         form = ProfileForm(name=name, **fields)
-        return service.create_profile(db, app.state.settings, actor, form, generator).id
+        profile = service.create_profile(db, app.state.settings, actor, form, generator)
+        if os != profile.os:
+            profile.os = os
+            db.commit()
+        return profile.id
 
 
 # ---------- real proxy checks against local servers (no internet) ----------

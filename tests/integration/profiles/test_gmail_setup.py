@@ -124,7 +124,7 @@ def test_auto_picks_the_least_used_live_proxy(
     profile = account_profile(db)
     assert profile is not None
     assert profile.name == "a@gmail.com"
-    assert profile.os == "windows"
+    assert profile.os == "linux"
     assert profile.proxy_id == idle.id
     assert toast_of(response) == {
         "message": "Đã thêm tài khoản a@gmail.com · profile “a@gmail.com” · proxy US 203.0.113.5.",

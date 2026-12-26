@@ -90,7 +90,6 @@ def test_add_a_profile_with_a_proxy_and_two_gmail_accounts_and_regenerate_its_fi
         open_profiles(page, base_url)
         page.click("#add-profile")
         page.fill("#panel #f-name", name)
-        page.select_option("#panel #f-os", "linux")
         pick_proxy(page, f"e2e-{t}")
         expect(page.locator("#panel [data-picked]")).to_contain_text(proxy_name)
         for mail in mails:
@@ -118,14 +117,13 @@ def test_add_a_profile_with_a_proxy_and_two_gmail_accounts_and_regenerate_its_fi
         expect(fp).to_contain_text(re.compile(r"\d{3,4}\u00d7\d{3,4}"))
         before = fp.locator("dd").nth(1).inner_text()
         page.fill("#panel #f-notes", f"chưa lưu {t}")
-        page.select_option("#panel #regen-os", "macos")
         page.click("#panel #regenerate")
         confirm(page)
         expect(fp.locator("dd").nth(1)).not_to_have_text(before, timeout=SLOW)
         expect(page.locator("#toasts .toast").last).to_contain_text("Đã tạo lại fingerprint")
         expect(page.locator("#panel #f-notes")).to_have_value(f"chưa lưu {t}")  # not lost
         close_panel(page)
-        expect(row(page, name)).to_contain_text("macOS")
+        expect(row(page, name)).to_contain_text("Linux")
     finally:
         clean_up(page, base_url, t)
 

@@ -9,6 +9,8 @@ from app.db import Base, UTCDateTime
 from app.modules.identity import clock
 
 OSES = ("windows", "macos", "linux")
+# the app runs on Linux: a fake Windows/macOS fingerprint would not match the machine
+DEFAULT_OS = "linux"
 OS_LABELS = {"windows": "Windows", "macos": "macOS", "linux": "Linux"}
 
 

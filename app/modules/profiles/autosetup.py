@@ -1,7 +1,7 @@
 """D34: a profile of its own for a Gmail account, with a live proxy picked for it.
 
 Adding a Gmail account is enough to use it in chat: the account gets a profile named after it
-(Windows, a new fingerprint, only this account) and a proxy that passed its last check, the one
+(Linux, a new fingerprint, only this account) and a proxy that passed its last check, the one
 the fewest Gmail accounts reach (D35: counted by account, not by profile). Kept out of service.py
 on purpose: the Muse branch edits that file.
 """
@@ -40,7 +40,6 @@ from app.modules.proxies.models import Proxy
 logger = logging.getLogger(__name__)
 
 AUTO_NOTE = "Tạo tự động khi thêm Gmail"
-AUTO_OS = "windows"
 SKIPPED_COUNTRIES = frozenset({"VN"})  # Muse refuses Vietnamese IPs (D32); pick them by hand
 NO_LIVE_PROXY = (
     "Chưa có proxy sống nên profile “{name}” chưa có proxy. "
@@ -188,7 +187,6 @@ def create_for_gmail(
     """A profile of its own for this account, as if made by hand on /profiles."""
     form = ProfileForm(
         name=free_name(db, account.email),
-        os=AUTO_OS,
         proxy_id=proxy_id,
         gmail_ids=[account.id],
         notes=AUTO_NOTE,
@@ -198,9 +196,7 @@ def create_for_gmail(
 
 def attach_proxy(db: Session, profile: Profile, proxy_id: int) -> None:
     """Give a profile without a proxy this one; name, notes and accounts stay."""
-    form = ProfileForm(
-        profile.name, profile.os, proxy_id, profile_gmail_ids(profile), profile.notes
-    )
+    form = ProfileForm(profile.name, proxy_id, profile_gmail_ids(profile), profile.notes)
     update_profile(db, profile, form)
 
 
