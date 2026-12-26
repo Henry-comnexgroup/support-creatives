@@ -129,3 +129,17 @@ Muse cần sự kiện chuột thật, nên đường dự phòng là `force=Tru
     bản quảng cáo khác…"). Câu sau dòng "Video duration" là gợi ý trả lời của Muse, không tính.
 - **T11:** bench, e2e, 1 lượt video trên #23 (chat 44) qua đường gửi thường: nhận video hoặc video thay thế có ghi chú; log có lý
   do nếu cú bấm thường hỏng.
+
+### Kết quả N15, N14 (2026-12-26, 19:50–20:55)
+
+| Bước | Kết quả |
+|---|---|
+| Gate | tool-muse **207 passed** (T9 203, T10 206, T11 207), ruff sạch; app **2354 passed**, 33 skipped, coverage 97,27% |
+| Bench | `main` local `6db17dc` (T9, T10) rồi `7d241d1` (T11); build lại tool-muse; e2e **47 passed, 2 skipped** cả hai lần |
+| Video mới #23 (chat 44, job 60, thread `0d35d35c`) | **Nhận được video qua đường gửi thường** sau 160 giây (720×1280, 10 giây, 1,0 MB). Lần này cú bấm thường mở được thẻ ngay (log không có dòng "bấm thường … không được"), nên chưa cần đến bấm force hay thăm lại trang mới |
+| Ghi chú của job 60 | Muse gửi **bản nháp thay thế** kèm câu "Công cụ tạo chuyển động vẫn từ chối cảnh này, nên đây là bản nháp…", nhưng tin trong chat 44 **không có ghi chú**: mẫu chỉ biết "công cụ tạo video/ảnh". Sửa **T11** (`f0e0774`): thêm "tạo chuyển động", test bằng câu thật. Tin đã giao của job 60 giữ nguyên |
+
+Còn lại:
+
+- N15 không tái hiện trong lượt này. Đường bấm force đã được kiểm bằng spike S5 (trang mới) và test; nguyên nhân hết giờ trong tab
+  đang theo dõi vẫn chưa biết, lần sau gặp thì `muse.log` có dòng lý do của Playwright.

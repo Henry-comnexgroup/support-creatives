@@ -87,5 +87,7 @@ Spec: mục "Sửa N15, N14" của `SPEC-amend-d41.md`.
   - Chấp nhận: chữ thật của job 52 cho ghi chú bắt đầu bằng câu "…đã bị công cụ chặn…", có câu tả bản thay thế, không có
     "9:24 AM", không có chữ hoa dính dấu câu; ghi chú của #23, #24 không đổi.
   - File: `engine/muse.py`, `tests/test_quota.py`.
-- [ ] **T11: bench + 1 lượt video #23** (M): khóa, merge, build lại tool-muse, e2e, gửi 1 video ở chat 44, ghi kết quả vào spec,
+- [x] **T11: bench + 1 lượt video #23** (M): khóa, merge, build lại tool-muse, e2e, gửi 1 video ở chat 44, ghi kết quả vào spec,
   nhả khóa; hỏi trước khi push và mở PR.
+  - Kết quả: mục "Kết quả N15, N14" của spec. Thêm T11 (`f0e0774`): "công cụ tạo chuyển động … từ chối" là lời từ chối, để bản
+    nháp có ghi chú.
