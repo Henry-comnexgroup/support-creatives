@@ -1,5 +1,6 @@
 """Application factory. Run with: uvicorn --factory app.main:create_app"""
 
+import logging
 import mimetypes
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -10,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from app import __version__, health
 from app.config import Env, Settings, get_settings
 from app.db import make_engine, make_sessionmaker
+from app.modules import register_all
 from app.nav import NavRegistry
 from app.web import STATIC_DIR, errors, routes, ui_kit
 from app.web.render import create_templates
@@ -20,6 +22,13 @@ mimetypes.add_type("font/woff2", ".woff2")
 mimetypes.add_type("image/svg+xml", ".svg")
 
 
+def configure_logging(level: str) -> None:
+    """SC_LOG_LEVEL for the app's own loggers; uvicorn keeps configuring its own."""
+    if not logging.getLogger().handlers:
+        logging.basicConfig(format="%(levelname)-5s [%(name)s] %(message)s")
+    logging.getLogger("app").setLevel(level.upper())
+
+
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
@@ -28,6 +37,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
+    configure_logging(settings.log_level)
     # Internal tool: no public API docs.
     app = FastAPI(
         title="Support Creatives",
@@ -42,6 +52,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.sessionmaker = make_sessionmaker(app.state.engine)
     app.state.templates = create_templates()
     app.state.nav = NavRegistry()
+    app.state.context_processors = []
+    register_all(app)
     app.include_router(health.router)
     app.include_router(routes.router)
     if settings.env is not Env.PROD:

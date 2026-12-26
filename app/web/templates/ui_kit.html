@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import panel, button, link_button, icon_button, pill, page_header, table, empty_row, search_box, select, switch, field, note %}
+{% from "_macros.html" import csrf_field, panel, button, link_button, icon_button, pill, page_header, table, empty_row, search_box, select, switch, field, note %}
 {% block title %}Bộ giao diện{% endblock %}
 {% block content %}
 <div data-ui="page-header">
@@ -90,6 +90,7 @@
   <div class="ctrls">
     {{ button("Xóa (HTMX)", "danger", "trash-2", attrs={"hx-post": "/_ui/delete-demo", "hx-swap": "none", "hx-confirm": "Xóa profile mẫu này? Không hoàn tác được.", "id": "confirm-hx-demo"}) }}
     <form method="post" action="/_ui/toast-demo" data-confirm="Lưu thay đổi mẫu và tải lại trang?" data-confirm-ok="Lưu">
+      {{ csrf_field(csrf_token) }}
       {{ button("Gửi form thường", type="submit") }}
     </form>
   </div>
@@ -98,13 +99,13 @@
 <section class="box" data-ui="toast">
   <h2>Thông báo nhanh</h2>
   <div class="ctrls">
-    <form method="post" action="/_ui/toast-demo">{{ button("Sau khi chuyển trang", type="submit", attrs={"id": "toast-redirect-demo"}) }}</form>
+    <form method="post" action="/_ui/toast-demo">{{ csrf_field(csrf_token) }}{{ button("Sau khi chuyển trang", type="submit", attrs={"id": "toast-redirect-demo"}) }}</form>
     {{ button("Qua HTMX", attrs={"hx-post": "/_ui/hx-toast-demo", "hx-swap": "none", "id": "toast-hx-demo"}) }}
   </div>
 </section>
 
 <section class="box" data-ui="user-menu">
   <h2>Menu người dùng</h2>
-  <p class="muted">Chân sidebar của trang này dùng một người dùng mẫu; bấm vào để mở menu Đăng xuất.</p>
+  <p class="muted">Bấm vào chân sidebar (tên của bạn) để mở menu Tài khoản của tôi và Đăng xuất.</p>
 </section>
 {% endblock %}

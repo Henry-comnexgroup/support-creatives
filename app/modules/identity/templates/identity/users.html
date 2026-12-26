@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, search_box, select, button %}
+{% block title %}Tài khoản{% endblock %}
+{% block content %}
+{% call page_header("Tài khoản", page.total ~ " tài khoản") %}
+  {% if can("users.manage") %}
+  {{ button("Thêm tài khoản", "primary", "user-plus", attrs={"hx-get": "/users/new", "hx-target": "#panel-body", "id": "add-user"}) }}
+  {% endif %}
+{% endcall %}
+<form class="filters" action="/users" method="get" hx-get="/users" hx-target="#users-table" hx-push-url="true"
+      hx-trigger="input changed delay:300ms from:find input[name=q], change from:find select">
+  {{ search_box(value=q, placeholder="Tìm theo tên hoặc email") }}
+  {{ select("role", role_options, value=role, label="Nhóm") }}
+  {{ select("status", status_options, value=status, label="Trạng thái") }}
+</form>
+<div id="users-table" hx-get="/users" hx-include=".filters" hx-trigger="usersChanged from:body" hx-target="this">
+  {% include "identity/_users_table.html" %}
+</div>
+{% endblock %}

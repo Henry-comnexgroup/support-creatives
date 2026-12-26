@@ -211,7 +211,7 @@ from app.modules.proxies.models import Proxy
 from app.modules.proxies.schemas import ProxyCreate
 
 
-class ProxyAlreadyExists(Exception):
+class ProxyAlreadyExistsError(Exception):
     """host:port:username đã có trong danh sách."""
 
 
@@ -224,7 +224,7 @@ def create_proxy(db: Session, data: ProxyCreate) -> Proxy:
         )
     )
     if duplicate:
-        raise ProxyAlreadyExists(f"{data.host}:{data.port}")
+        raise ProxyAlreadyExistsError(f"{data.host}:{data.port}")
     proxy = Proxy(**data.model_dump(exclude={"password"}))
     proxy.set_password(data.password)  # mã hóa bằng app.crypto trước khi lưu
     db.add(proxy)
@@ -237,7 +237,7 @@ def create_proxy(db: Session, data: ProxyCreate) -> Proxy:
 def create(request: Request, form: Annotated[ProxyCreate, Form()], db: DbSession) -> Response:
     try:
         create_proxy(db, form)
-    except ProxyAlreadyExists:
+    except ProxyAlreadyExistsError:
         return render(
             request,
             "proxies/_form.html",

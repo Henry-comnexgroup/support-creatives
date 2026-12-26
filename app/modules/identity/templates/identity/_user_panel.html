@@ -1,0 +1,45 @@
+{% from "_macros.html" import panel, field, button, note %}
+{% call panel("Sửa tài khoản" if user else "Thêm tài khoản") %}
+<form class="panel-form" hx-post="{{ '/users/%d' % user.id if user else '/users' }}" hx-target="#panel-body">
+  <div class="panel-b">
+    {{ field("name", "Tên", value=form.name, required=True, error=errors.name, attrs={"autofocus": True}) }}
+    {{ field("email", "Email", value=form.email, type="email", required=True, error=errors.email, autocomplete="off") }}
+    <fieldset class="field checks{% if errors.roles %} invalid{% endif %}"{% if errors.roles %} aria-describedby="roles-err"{% endif %}>
+      <legend>Nhóm quyền<span class="req" aria-hidden="true">*</span></legend>
+      {% for r in roles %}
+      <label class="check">
+        <input type="checkbox" name="roles" value="{{ r.key }}"{% if r.key in form.roles %} checked{% endif %}>
+        <span><b>{{ r.name }}</b>{% if r.description %}<small>{{ r.description }}</small>{% endif %}</span>
+      </label>
+      {% endfor %}
+      {% if errors.roles %}<p class="err" id="roles-err">{{ errors.roles }}</p>{% endif %}
+    </fieldset>
+    {% if not user %}
+    {{ note("Hệ thống sẽ sinh mật khẩu tạm và hiện một lần sau khi tạo. Người dùng phải đổi mật khẩu ở lần đăng nhập đầu.", "blue") }}
+    {% endif %}
+    {% if user %}
+    <div class="panel-section">
+      <h3>Thao tác</h3>
+      <div class="ctrls">
+        {{ button("Đặt lại mật khẩu", icon_name="key-round", attrs={
+             "hx-post": "/users/%d/reset-password" % user.id, "hx-target": "#panel-body",
+             "hx-confirm": "Đặt lại mật khẩu cho " ~ user.email ~ "? Mọi phiên đăng nhập của người này sẽ bị đăng xuất.",
+             "data-confirm-ok": "Đặt lại"}) }}
+        {% if user.is_active %}
+        {{ button("Khóa tài khoản", "danger", "lock", attrs={
+             "hx-post": "/users/%d/lock" % user.id, "hx-swap": "none",
+             "hx-confirm": "Khóa " ~ user.email ~ "? Người này bị đăng xuất ngay và không đăng nhập được nữa.",
+             "data-confirm-ok": "Khóa"}) }}
+        {% else %}
+        {{ button("Mở khóa", icon_name="lock-open", attrs={"hx-post": "/users/%d/unlock" % user.id, "hx-swap": "none"}) }}
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  <div class="panel-f">
+    {{ button("Hủy", attrs={"data-panel-close": ""}) }}
+    {{ button("Lưu thay đổi" if user else "Tạo tài khoản", "primary", type="submit") }}
+  </div>
+</form>
+{% endcall %}

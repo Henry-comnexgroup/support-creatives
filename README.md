@@ -4,8 +4,9 @@ Công cụ nội bộ quản lý profile trình duyệt chống phát hiện Cam
 Gmail và kho XPath. Giao diện web FastAPI + Jinja2 + HTMX, chạy trong Docker trên Linux.
 
 - Bản đồ module và các quyết định: [`CAPABILITY-MAP.md`](CAPABILITY-MAP.md)
-- Spec từng module: `SPEC-<module>.md` (hiện có [`SPEC-core.md`](SPEC-core.md))
-- Kế hoạch của module đang làm: [`tasks/plan.md`](tasks/plan.md), [`tasks/todo.md`](tasks/todo.md)
+- Spec từng module: `SPEC-<module>.md` ([`SPEC-core.md`](SPEC-core.md), [`SPEC-identity.md`](SPEC-identity.md))
+- Kế hoạch của module đang làm: [`tasks/plan.md`](tasks/plan.md), [`tasks/todo.md`](tasks/todo.md); plan cũ trong
+  `tasks/archive/`
 
 ## Cài đặt trên máy dev
 
@@ -16,6 +17,23 @@ uv sync
 cp .env.example .env
 uv run python -m app.tools.genkeys      # dán hai dòng in ra vào .env
 ```
+
+## Đăng nhập
+
+- Cả app nằm sau đăng nhập; chỉ `/login`, `/healthz` và `/static/*` mở công khai.
+- **Admin đầu tiên:** đặt `SC_ADMIN_EMAIL` và `SC_ADMIN_PASSWORD` trong `.env` trước lần khởi động đầu.
+  - App chỉ tạo admin khi chưa có tài khoản nào; lần đăng nhập đầu sẽ bị bắt đổi mật khẩu.
+  - Sau đó có thể xóa hai biến này khỏi `.env`.
+- **Mất mật khẩu:** lệnh dưới đây in mật khẩu tạm mới và đăng xuất mọi phiên của tài khoản đó.
+
+  ```
+  docker compose exec app python -m app.tools.reset_password <email>
+  ```
+
+- Phiên đăng nhập có hiệu lực 7 ngày (`SC_SESSION_DAYS`).
+- **Thêm quyền cho một module mới:** khai báo bằng `registry.declare(Permission(...))` trong `permissions.py` của module,
+  chặn route bằng `require("module.hanh_dong")`, và ẩn/hiện nút bằng `can("module.hanh_dong")` trong template
+  (xem `SPEC-identity.md`).
 
 ## Kiểm tra (gate)
 
@@ -44,8 +62,12 @@ curl http://localhost:8000/healthz
 ```
 
 - `/_ui` hiện mọi thành phần giao diện; trang này chỉ có khi `SC_ENV` khác `prod`.
-- e2e: cài Chromium cho Playwright một lần bằng `uv run playwright install chromium`, rồi chạy
-  `SC_BASE_URL=http://localhost:8000 uv run pytest e2e`.
+- **e2e:** cài Chromium cho Playwright một lần bằng `uv run playwright install chromium`, rồi chạy `uv run pytest e2e`.
+  - e2e đọc `var/e2e.env` (không commit) gồm `SC_E2E_ADMIN_EMAIL`, `SC_E2E_ADMIN_PASSWORD`, `SC_ADMIN_PASSWORD`, và
+    `SC_BASE_URL` (tùy chọn).
+  - Lần đầu, e2e tự đổi mật khẩu khởi tạo của admin sang `SC_E2E_ADMIN_PASSWORD`.
+  - Mỗi lần chạy tạo vài tài khoản `e2e-…@example.com` trên bench (bài test khóa tài khoản khóa một trong số đó) và
+    tự đăng xuất phiên admin của nó khi xong.
 
 ## Quy trình làm một module
 
@@ -57,13 +79,15 @@ curl http://localhost:8000/healthz
 ## Cấu trúc
 
 ```
-app/            mã nguồn: main.py (create_app), config.py, db.py, crypto.py, health.py, nav.py
-app/web/        template, static (font, htmx, icon, css, js), render(), toast, trang lỗi, /_ui
-app/modules/    các module nghiệp vụ (thêm dần)
-migrations/     Alembic
-tests/          unit, integration, linux (chạy trong container)
-e2e/            Playwright, chạy với bench
-docker/         entrypoint của container
+app/                 mã nguồn: main.py (create_app), config.py, db.py, crypto.py, health.py, nav.py,
+                     pagination.py, text.py (search_key: tìm không dấu)
+app/web/             template, static (font, htmx, icon, css, js), render(), toast, trang lỗi, /_ui
+app/modules/         các module nghiệp vụ; identity: đăng nhập, phiên, tài khoản, nhóm quyền, quyền
+app/tools/           lệnh dòng lệnh: genkeys, reset_password
+migrations/          Alembic
+tests/               unit, integration, linux (chạy trong container)
+e2e/                 Playwright, chạy với bench
+docker/              entrypoint của container
 ```
 
 Asset bên thứ ba và giấy phép: [`app/web/static/LICENSES.md`](app/web/static/LICENSES.md).

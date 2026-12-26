@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, field, button, link_button, pill, table, csrf_field %}
+{% block title %}Tài khoản của tôi{% endblock %}
+{% block content %}
+{{ page_header("Tài khoản của tôi") }}
+
+<section class="box">
+  <h2>Thông tin</h2>
+  <form method="post" action="/account" class="stack-form">
+    {{ csrf_field(csrf_token) }}
+    {{ field("name", "Tên hiển thị", value=name_value, required=True, error=name_error) }}
+    <dl class="kv-list">
+      <dt>Email</dt><dd>{{ me.email }}</dd>
+      <dt>Nhóm quyền</dt><dd>{{ me.role_label }}</dd>
+    </dl>
+    <div class="form-actions start">
+      {{ button("Lưu tên", "primary", type="submit") }}
+      {{ link_button("Đổi mật khẩu", "/account/password", icon_name="key-round") }}
+    </div>
+  </form>
+</section>
+
+<section class="box">
+  <h2>Phiên đăng nhập</h2>
+  {% call table(["Thiết bị", "IP", "Đăng nhập lúc", "Hoạt động gần nhất"], label="Phiên đăng nhập của tôi") %}
+    {% for s in user_sessions %}
+    <tr data-session-row>
+      <td>{{ (s.user_agent or "Không rõ thiết bị") | truncate(60) }}{% if s.id == current_session_id %} {{ pill("Phiên này", "blue") }}{% endif %}</td>
+      <td>{{ s.ip or "—" }}</td>
+      <td>{{ s.created_at | dt }}</td>
+      <td>{{ s.last_seen_at | dt }}</td>
+    </tr>
+    {% endfor %}
+  {% endcall %}
+  {% if user_sessions | length > 1 %}
+  <form method="post" action="/account/sessions/revoke-others" class="after-table" data-confirm="Đăng xuất mọi phiên khác của bạn?" data-confirm-ok="Đăng xuất">
+    {{ csrf_field(csrf_token) }}
+    {{ button("Đăng xuất các phiên khác", "danger", "log-out", type="submit") }}
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

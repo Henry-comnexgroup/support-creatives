@@ -51,10 +51,18 @@
     }
   }
 
-  document.addEventListener("htmx:afterSwap", (event) => {
-    if (event.detail.target && event.detail.target.id === "panel-body") openPanel();
+  // afterSettle, not afterSwap: htmx focuses [autofocus] while settling, so opening (and focusing)
+  // only after that leaves a single focus move and keystrokes never jump to another field.
+  // Only when the panel received content: a save answered with HX-Reswap: none still settles
+  // #panel-body, and must not reopen the panel that sc:panel-close just closed.
+  document.addEventListener("htmx:afterSettle", (event) => {
+    const target = event.detail.target;
+    if (target && target.id === "panel-body" && target.childElementCount > 0) openPanel();
   });
-  document.addEventListener("sc:panel-close", closePanel);
+  // Close on the next tick: htmx fires the HX-Trigger events one after another on the element
+  // inside the panel; emptying the panel now would detach it before the later events
+  // (usersChanged, rolesChanged) bubble up to <body>.
+  document.addEventListener("sc:panel-close", () => setTimeout(closePanel, 0));
 
   // ---------- confirm dialog ----------
   function askConfirm(message, okLabel) {
@@ -147,6 +155,17 @@
     const toastClose = target.closest("[data-toast-close]");
     if (toastClose) {
       dismissToast(toastClose.closest(".toast"));
+      return;
+    }
+    const copy = target.closest("[data-copy]");
+    if (copy) {
+      const source = document.querySelector(copy.dataset.copy);
+      if (source && navigator.clipboard) {
+        navigator.clipboard.writeText(source.textContent.trim()).then(
+          () => showToast("Đã sao chép.", "success"),
+          () => showToast("Không sao chép được, hãy chọn và sao chép thủ công.", "error"),
+        );
+      }
       return;
     }
     const trigger = target.closest("[data-popover]");
