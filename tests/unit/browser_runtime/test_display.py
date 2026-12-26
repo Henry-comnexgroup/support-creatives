@@ -154,16 +154,17 @@ class StartedProc(Proc):
     def __init__(self, argv: list[str], **kwargs: object) -> None:
         super().__init__(argv[0])
         self.argv, self.kwargs = argv, kwargs
-        if argv[0] == display.XVFB and Popen.number is not None:
-            fd = int(argv[argv.index("-displayfd") + 1])
-            os.write(fd, f"{Popen.number}\n".encode())
-        if Popen.dies:
-            self.code = 1
+        fd = int(argv[argv.index("-displayfd") + 1]) if "-displayfd" in argv else None
+        if Popen.dies or argv[1:2] in ([f":{n}"] for n in Popen.taken):
+            self.code = 1  # ends at once, saying nothing
+        elif fd is not None and Popen.number is not None:
+            os.write(fd, f"{argv[1].lstrip(':')}\n".encode())
 
 
 class Popen:
-    number: int | None = 42
+    number: int | None = 42  # None: Xvfb runs but never reports
     dies = False
+    taken: tuple[int, ...] = ()  # displays whose Xvfb ends at once (another server has them)
     made: list[StartedProc] = []  # noqa: RUF012 - reset by the fixture
 
     def __new__(cls, argv: list[str], **kwargs: object) -> StartedProc:  # type: ignore[misc]
@@ -174,19 +175,42 @@ class Popen:
 
 @pytest.fixture
 def popen(monkeypatch: pytest.MonkeyPatch) -> type[Popen]:
-    Popen.number, Popen.dies, Popen.made = 42, False, []
+    Popen.number, Popen.dies, Popen.made, Popen.taken = 42, False, [], ()
     monkeypatch.setattr(display.subprocess, "Popen", Popen)
+    monkeypatch.setattr(display, "_taken", lambda number: False)
     monkeypatch.setattr(display.select, "select", lambda r, w, x, timeout: (r, w, x))
     monkeypatch.setattr(display, "START_TIMEOUT", 0.3)
     return Popen
 
 
-def test_start_xvfb_reads_the_display_it_picked(popen: type[Popen]) -> None:
+def test_start_xvfb_starts_at_display_100_never_a_host_display(popen: type[Popen]) -> None:
     proc, screen = display.start_xvfb(1920, 1080)
 
-    assert screen == ":42"
-    assert proc.argv[:2] == ["Xvfb", "-displayfd"]  # type: ignore[attr-defined]
-    assert proc.argv[3:] == ["-screen", "0", "1920x1080x24", "-nolisten", "tcp"]  # type: ignore[attr-defined]
+    assert screen == ":100"
+    argv = proc.argv  # type: ignore[attr-defined]
+    assert argv[:3] == ["Xvfb", ":100", "-displayfd"]
+    assert argv[4:] == ["-screen", "0", "1920x1080x24", "-nolisten", "tcp"]
+
+
+def test_start_xvfb_skips_a_display_whose_lock_or_socket_is_there(popen, monkeypatch) -> None:
+    monkeypatch.setattr(display, "_taken", lambda number: number in (100, 101))
+
+    assert display.start_xvfb(1920, 1080)[1] == ":102"
+
+
+def test_start_xvfb_moves_on_when_xvfb_says_the_display_is_taken(popen: type[Popen]) -> None:
+    popen.taken = (100,)
+
+    assert display.start_xvfb(1920, 1080)[1] == ":101"
+    assert [p.argv[1] for p in popen.made] == [":100", ":101"]  # type: ignore[attr-defined]
+
+
+def test_taken_looks_at_the_lock_file_and_the_socket(monkeypatch) -> None:
+    seen: list[str] = []
+    monkeypatch.setattr(display.os.path, "exists", lambda path: seen.append(path) or False)
+
+    assert display._taken(100) is False
+    assert seen == ["/tmp/.X100-lock", "/tmp/.X11-unix/X100"]  # noqa: S108 - X's fixed paths
 
 
 def test_start_xvfb_that_names_no_display_is_stopped_and_fails(popen: type[Popen]) -> None:

@@ -38,14 +38,44 @@ NO_VNC = "Không mở được x11vnc cho chế độ stream"
 Process = subprocess.Popen  # what the starters hand back; tests use stand-ins
 
 
+FIRST_DISPLAY = 100  # never :0..:99: a host display (WSLg on the bench) may share /tmp/.X11-unix
+LAST_DISPLAY = 199
+X11_DIR = "/tmp/.X11-unix"  # noqa: S108 - the fixed X11 socket directory, not a temp file
+
+
+def _taken(number: int) -> bool:
+    """A display some X server holds: its lock file in /tmp, or its socket in the X11 directory."""
+    lock = f"/tmp/.X{number}-lock"  # noqa: S108 - X's fixed lock path
+    return os.path.exists(lock) or os.path.exists(f"{X11_DIR}/X{number}")
+
+
 def start_xvfb(width: int, height: int) -> tuple[Process, str]:
-    """Xvfb on the first free display (`-displayfd`, no race for the number) → (process, ":N")."""
+    """Xvfb on the first free display from :100 → (process, ":N"); `-displayfd` says it is ready.
+
+    Bench, 2026-12-26: with `-displayfd` alone Xvfb took :0, whose socket lives in the directory the
+    bench shares with WSLg, replaced WSLg's X0 and removed it on exit. Numbers from 100 keep every
+    host display (WSLg, a desktop) out of reach.
+    """
+    for number in range(FIRST_DISPLAY, LAST_DISPLAY + 1):
+        if _taken(number):
+            continue
+        started = _start_xvfb_on(number, width, height)
+        if started is not None:
+            return started, f":{number}"
+    raise LaunchError(
+        f"{NO_XVFB}: không còn số màn hình trống từ :{FIRST_DISPLAY} tới :{LAST_DISPLAY}"
+    )
+
+
+def _start_xvfb_on(number: int, width: int, height: int) -> Process | None:
+    """Xvfb on :number, once it reports ready; None when that number turned out to be taken."""
     read_fd, write_fd = os.pipe()
     try:
         try:
             process = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
                 [
                     XVFB,
+                    f":{number}",
                     "-displayfd",
                     str(write_fd),
                     "-screen",
@@ -63,13 +93,16 @@ def start_xvfb(width: int, height: int) -> tuple[Process, str]:
         finally:
             os.close(write_fd)
         ready, _, _ = select.select([read_fd], [], [], START_TIMEOUT)
-        number = os.read(read_fd, 32).decode(errors="replace").strip() if ready else ""
+        reported = os.read(read_fd, 32).decode(errors="replace").strip() if ready else ""
     finally:
         os.close(read_fd)
-    if not number.isdigit():
-        stop_process(process)
-        raise LaunchError(f"{NO_XVFB}: Xvfb không báo số màn hình")
-    return process, f":{number}"
+    code = process.poll()
+    if reported == str(number):
+        return process
+    if code is not None and not reported:  # it ended by itself at once: another server has it
+        return None
+    stop_process(process)
+    raise LaunchError(f"{NO_XVFB}: Xvfb không báo số màn hình")
 
 
 def free_port() -> int:
