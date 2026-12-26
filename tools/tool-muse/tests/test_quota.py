@@ -165,3 +165,59 @@ def test_a_job_that_ran_out_of_nudges_raises_a_stalled_error():
     with pytest.raises(RuntimeError, match=f"sau {engine.retries} lần nhắc") as caught:
         engine._visit({"page": None, "nav": time.time() - 100}, job, {})
     assert getattr(caught.value, "kind", None) == "stalled"
+
+
+# D40 (N1, khảo sát import_email.txt 2026-12-26, Gmail #23 và #24): công cụ video từ chối cảnh chuyển động, Muse nói bằng
+# tiếng Anh hoặc tiếng Việt mà không có chữ "safety"/"an toàn" → trước D40 tool nhắc "tạo lại" đủ 3 lần (16-31 phút).
+# Câu nguyên văn từ lỗi của job 48, 53, 54 (log cắt ở cuối).
+EN_23_KB1 = (
+    "Creating the 10-second vertical video again from your reference image. I retried the animated version again, and the tool "
+    "rejected the same scene again. This draft is 10 seconds, 9:16, with the same w"
+)
+VI_23_KB2 = (
+    "Đang tạo lại video quảng cáo 10 giây khổ dọc 9:16 từ ảnh tham chiếu của bạn. Mình đã thử lại và công cụ vẫn từ chối cảnh "
+    "chuyển động này, nên đây vẫn là bản nháp 10 giây, 9:16, giữ nguyên người phụ nữ"
+)
+VI_24_KB2 = (
+    "Đang tạo lại video quảng cáo 10 giây, khổ dọc 9:16 từ ảnh tham chiếu của bạn. Lần tạo lại này video vẫn không tạo được từ "
+    "ảnh tham chiếu, nên chưa có file video để gửi bạn."
+)
+# Câu tiến độ thật cùng đợt (thread của #23, #25 và log muse.log): không phải từ chối.
+PROGRESS_25_KB1 = (
+    "Video quảng cáo 10 giây, dọc 9:16 đang được tạo từ ảnh tham chiếu của bạn, giữ nguyên người phụ nữ, chiếc áo lót ren màu be "
+    "và bối cảnh phòng ngủ, với cảnh cô đ"
+)
+PROGRESS_24_KB1 = "Đang tạo video quảng cáo 10 giây, khổ dọc 9:16 từ ảnh của bạn — giữ nguyên người mẫu, chiếc áo lót v"
+
+
+@pytest.mark.parametrize("text", [EN_23_KB1, VI_23_KB2])
+def test_a_video_tool_rejection_is_a_safety_refusal(text):
+    assert reply_kind(text) == "refusal"
+    with pytest.raises(Refused, match=r"^Muse từ chối: bộ lọc an toàn chặn yêu cầu này"):
+        _visit_once(_state(text), since_nav=100, was_busy=True)
+
+
+def test_a_video_tool_rejection_in_decomposed_unicode_is_a_refusal():
+    assert reply_kind(unicodedata.normalize("NFD", VI_23_KB2)) == "refusal"
+
+
+def test_still_no_video_from_the_reference_is_a_refusal_not_a_nudge():
+    assert reply_kind(VI_24_KB2) == "refusal"
+    with pytest.raises(Refused, match=r"^Muse từ chối nội dung"):
+        _visit_once(_state(VI_24_KB2), since_nav=100, was_busy=True)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        PROGRESS_25_KB1,
+        PROGRESS_24_KB1,
+        "Recreating video",
+        "Creating review video",
+        "Generating voiceover",
+        "Video giới thiệu áo ngực chất liệu an toàn cho da, mặc cả ngày vẫn thoáng.",
+        "Lần đầu video không tạo được do máy chủ bận, mình đang thử lại.",  # chưa "vẫn": lần đầu hỏng không phải từ chối
+    ],
+)
+def test_progress_lines_are_not_refusals(text):
+    assert reply_kind(text) != "refusal"

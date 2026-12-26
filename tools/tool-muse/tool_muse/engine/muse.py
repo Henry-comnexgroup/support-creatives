@@ -187,10 +187,15 @@ def framing_reply(text: str) -> str:
 # D39 (bench 26/12, Gmail #15 và #17): brief tiếng Việt → Muse từ chối bằng tiếng Việt ("Ảnh này đã bị chặn bởi kiểm tra an toàn…",
 # "…bị chặn ở bước kiểm tra an toàn của công cụ video…"). Câu mở đầu "Tôi sẽ tạo…" khớp ASK_RE, nên mẫu tiếng Việt phải nằm ở đây
 # (reply_kind xét SAFETY_RE trước ASK_RE). Không thêm "an toàn" đứng một mình: "chất liệu an toàn cho da" không phải câu chặn.
+# D40 (N1, khảo sát 26/12, Gmail #23 và #24): công cụ video từ chối cảnh chuyển động mà không nói "safety"/"an toàn"
+# ("the tool rejected the same scene again", "công cụ vẫn từ chối cảnh chuyển động này"). Mẫu luôn có "tool"/"công cụ" đi kèm,
+# để câu tiến độ ("Recreating video", "… đang được tạo …") không bị tính là từ chối.
 SAFETY_RE = re.compile(
     r"blocked (the|this|your|that|my) (request|prompt|image|video|generation)|safety (check|filter|system|review|polic(y|ies))|"
     r"(was|were|got) blocked by (a|the|its) safety|"
-    r"bị chặn (bởi|ở) (bước )?(kiểm tra|bộ lọc) an toàn|(kiểm tra|bộ lọc) an toàn của công cụ|bộ lọc an toàn (đã )?chặn",
+    r"bị chặn (bởi|ở) (bước )?(kiểm tra|bộ lọc) an toàn|(kiểm tra|bộ lọc) an toàn của công cụ|bộ lọc an toàn (đã )?chặn|"
+    r"\btool (rejected|refused|blocked)\b|rejected the (same )?(scene|request|prompt|image|video)|"
+    r"công cụ (tạo )?(video |ảnh )?(vẫn |đã |lại )?(từ chối|chặn)",
     re.I,
 )
 
@@ -254,7 +259,10 @@ REFUSAL_RE = re.compile(
     r"not able to (create|generate)|unable to (create|generate)|against (our|the) (policy|guidelines)|"
     r"violat(es|ing)|i won['’]t be able to|safer version|"
     # 23/11: Muse trả lời tiếng Việt "Mình (vẫn) không tạo được video cho khung hình ... Hướng mình có thể làm ..."
-    r"không (thể )?tạo được video cho khung hình|không tạo được video cho cảnh|hướng (khác|mình có thể làm)",
+    r"không (thể )?tạo được video cho khung hình|không tạo được video cho cảnh|hướng (khác|mình có thể làm)|"
+    # D40 (N1, Gmail #24): sau lời nhắc "Lần tạo lại này video vẫn không tạo được từ ảnh tham chiếu" — "vẫn" = hỏng lặp lại,
+    # nhắc thêm vô ích. Lần hỏng đầu (không có "vẫn") vẫn được nhắc như cũ.
+    r"vẫn không tạo được (video )?(từ|cho) (ảnh|cảnh)",
     re.I,
 )
 # 28/10: "couldn't generate / didn't come through / won't repeat" KHÔNG còn tính là từ chối — thread Vyron 21/10 và 4 thread 27/10 đều là
