@@ -1,4 +1,6 @@
+import io
 import re
+import uuid
 from collections.abc import Callable
 from pathlib import Path
 
@@ -8,6 +10,8 @@ from playwright.sync_api import Page, expect
 
 from app.modules.media.models import MediaItem
 from app.modules.media.service import store_file
+from tests.browser.test_chat_picker import assert_square_with_the_name_below, tile_layout
+from tests.browser.test_viewer import bmp
 
 pytestmark = pytest.mark.browser
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "media"
@@ -54,3 +58,30 @@ def test_the_kind_filter_reloads_the_grid(page_as: Callable[..., Page], live_app
     expect(page).to_have_url(re.compile(r"/media\?kind=video(&|$)"))
     expect(page.locator(f'.mt[data-media-id="{clip}"]')).to_be_visible()
     expect(page.locator(f'.mt[data-media-id="{photo}"]')).to_have_count(0)
+
+
+def test_store_tiles_are_square_with_the_name_below(
+    page_as: Callable[..., Page], live_app: FastAPI
+) -> None:
+    """D31 and spec B2: a square picture, its name under it, clear of the next row."""
+    tag = uuid.uuid4().hex[:8]
+    sizes = [(40, 20), (20, 40), (20, 20)] + [(24, 24)] * 6
+    with live_app.state.sessionmaker() as db:
+        for n, (width, height) in enumerate(sizes):
+            store_file(
+                db,
+                live_app.state.settings,
+                io.BytesIO(bmp(width, height)),
+                f"{tag}-{n}.bmp",
+                "demo",
+            )
+
+    page = page_as("member")
+    page.goto(f"/media?q={tag}")
+    tiles = page.locator(".media-grid .mt")
+    expect(tiles).to_have_count(len(sizes))
+    expect(page.locator('.media-grid .mt[data-thumb-status="ready"]')).to_have_count(
+        len(sizes), timeout=20_000
+    )
+
+    assert_square_with_the_name_below(tile_layout(tiles))

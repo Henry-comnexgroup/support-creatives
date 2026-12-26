@@ -254,7 +254,7 @@ def test_choose_paste_and_drop_land_on_top_chosen_and_a_pdf_is_refused(
 
     expect(modal.locator(".mp-drop-note")).to_have_text("")  # the last batch had no PDF
     expect(pinned).to_have_count(3)
-    expect(modal.locator("[data-mp-pinned] .mt.picked")).to_have_count(3)
+    expect(modal.locator("[data-mp-pinned] .mt.mt-picked")).to_have_count(3)
     expect(modal.locator("[data-mp-pinned] .mt.uploading")).to_have_count(0, timeout=15_000)
     expect(modal.locator("[data-mp-count]")).to_have_text("Đã chọn 3")
     assert stored_names(live_app, "bang-gia.pdf") == 0
@@ -283,7 +283,7 @@ def test_a_file_already_in_the_store_is_chosen_on_its_own_tile(
     modal.locator("[data-mp-input]").set_input_files(str(again))
 
     expect(modal.locator(f'[data-mp-grid] .mt[data-media-id="{known}"]')).to_have_class(
-        re.compile(r"\bpicked\b")
+        re.compile(r"\bmt-picked\b")
     )
     expect(modal.locator("[data-mp-pinned] .mt")).to_have_count(0)
     expect(modal.locator("[data-mp-count]")).to_have_text("Đã chọn 1")
@@ -398,3 +398,193 @@ def test_without_media_view_the_modal_only_uploads(
     expect(modal.locator(".mp-store")).to_have_count(0)
     page.wait_for_timeout(300)
     assert asked == []
+
+
+# ----- how a tile looks: SPEC-chat-typing-picker B1-B3 -----
+
+AC = "rgb(37, 99, 235)"  # --ac
+RD = "rgb(220, 38, 38)"  # --rd
+
+LAYOUT_JS = """(tiles) => tiles.map((tile) => {
+  const box = (el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x, y: r.y, w: r.width, h: r.height };
+  };
+  return { id: tile.dataset.mediaId, tile: box(tile), picture: box(tile.querySelector('.mt-open')),
+           name: box(tile.querySelector('.mt-cap')) };
+})"""
+
+
+def tile_layout(tiles: Locator) -> list[dict]:
+    """The boxes of each tile, its picture and its name, read in one go."""
+    return tiles.evaluate_all(LAYOUT_JS)
+
+
+def assert_square_with_the_name_below(layout: list[dict]) -> None:
+    """D31: a square picture, the name under it inside the tile, clear of the next row."""
+    assert layout
+    for one in layout:
+        frame, picture, name = one["tile"], one["picture"], one["name"]
+        assert abs(picture["w"] - picture["h"]) <= 1, one
+        assert abs(picture["w"] - frame["w"]) <= 1, one
+        assert name["h"] > 0 and name["y"] >= picture["y"] + picture["h"] - 1, one
+        assert name["y"] + name["h"] <= frame["y"] + frame["h"] + 1, one
+        below = [other["tile"]["y"] for other in layout if other["tile"]["y"] > frame["y"] + 1]
+        if below:
+            assert name["y"] + name["h"] <= min(below) + 1, one
+
+
+def assert_same_box(before: dict, after: dict) -> None:
+    for part in ("tile", "picture", "name"):
+        for key in ("x", "y", "w", "h"):
+            assert abs(before[part][key] - after[part][key]) <= 1, (part, key, before, after)
+
+
+def ring(locator: Locator) -> dict[str, str]:
+    """The ring over the picture (::after of the tile's button) and the button's own shadow."""
+    return locator.evaluate(
+        """(button) => { const over = getComputedStyle(button, '::after');
+          const own = getComputedStyle(button).boxShadow;
+          return { over: over.boxShadow, position: over.position, own }; }"""
+    )
+
+
+def make_thumbs(page: Page, tag: str, count: int) -> None:
+    """Make the thumbnails of the files named <tag>… on the store page, then come back.
+
+    Waiting for them in the modal is flaky: typing the search reloads its grid, and a tile of the
+    new grid gets a 409 (and keeps its placeholder) for a thumbnail an old tile made meanwhile."""
+    back = page.url
+    page.goto(f"/media?q={tag}")
+    expect(page.locator('.media-grid .mt[data-thumb-status="ready"]')).to_have_count(
+        count, timeout=20_000
+    )
+    page.goto(back)
+
+
+def test_choosing_a_tile_keeps_its_size(page_as: Callable[..., Page], live_app: FastAPI) -> None:
+    tag = uuid.uuid4().hex[:8]
+    (media_id,) = store_images(live_app, tag, 1)
+    page = chat_page(page_as, live_app)
+    make_thumbs(page, tag, 1)
+    figure = page.locator(f'dialog.mp [data-mp-grid] .mt[data-media-id="{media_id}"]')
+
+    open_modal(page, tag)
+    expect(figure).to_have_attribute("data-thumb-status", "ready")
+    (before,) = tile_layout(figure)
+    tile(page, media_id).click()
+    expect(figure).to_have_class(re.compile(r"\bmt-picked\b"))
+    (after,) = tile_layout(figure)
+
+    assert_same_box(before, after)
+    assert figure.evaluate("(el) => getComputedStyle(el).display") == "block"
+
+
+def test_a_new_upload_tile_has_the_store_tile_size(
+    page_as: Callable[..., Page], live_app: FastAPI, tmp_path: Path
+) -> None:
+    tag = uuid.uuid4().hex[:8]
+    store_images(live_app, tag, 1)
+    photo = tmp_path / f"moi-{tag}.bmp"
+    photo.write_bytes(bmp(30, 20))
+    page = chat_page(page_as, live_app)
+    modal = page.locator("dialog.mp")
+
+    open_modal(page, tag)
+    modal.locator("[data-mp-input]").set_input_files(str(photo))
+    pinned = modal.locator("[data-mp-pinned] .mt")
+    expect(pinned).to_have_class(re.compile(r"\bmt-picked\b"))
+    expect(modal.locator("[data-mp-pinned] .mt.uploading")).to_have_count(0, timeout=15_000)
+    (stored_tile,) = tile_layout(modal.locator("[data-mp-grid] .mt"))
+    (new_tile,) = tile_layout(pinned)
+
+    for part in ("tile", "picture", "name"):
+        for key in ("w", "h"):
+            assert abs(stored_tile[part][key] - new_tile[part][key]) <= 1, (part, key)
+
+
+@pytest.mark.parametrize("thumbs", ["made", "missing"])
+def test_tiles_are_square_with_the_name_below(
+    page_as: Callable[..., Page], live_app: FastAPI, thumbs: str
+) -> None:
+    tag = uuid.uuid4().hex[:8]
+    sizes = [(40, 20), (20, 40), (20, 20)] + [(24, 24)] * 6  # wide, tall, square: two rows of six
+    with live_app.state.sessionmaker() as db:
+        for n, (width, height) in enumerate(sizes):
+            service.store_file(
+                db,
+                live_app.state.settings,
+                io.BytesIO(bmp(width, height)),
+                f"{tag}-{n}.bmp",
+                "demo",
+            )
+    page = chat_page(page_as, live_app)
+    if thumbs == "made":
+        make_thumbs(page, tag, len(sizes))
+    else:  # thumbnails cannot be made: the tiles keep their placeholder
+        page.route("**/media/*/thumb", lambda route: route.abort())
+    modal = page.locator("dialog.mp")
+    tiles = modal.locator("[data-mp-grid] .mt")
+
+    open_modal(page, tag)
+    expect(tiles).to_have_count(len(sizes))
+    if thumbs == "made":
+        expect(modal.locator('[data-mp-grid] .mt[data-thumb-status="ready"]')).to_have_count(
+            len(sizes)
+        )
+    else:
+        page.wait_for_timeout(500)
+        expect(modal.locator("[data-mp-grid] .mt .mt-ph")).to_have_count(len(sizes))
+    tiles.first.locator(".mt-pick").click()
+
+    assert_square_with_the_name_below(tile_layout(tiles))
+
+
+def test_the_chosen_ring_is_drawn_over_the_picture(
+    page_as: Callable[..., Page], live_app: FastAPI
+) -> None:
+    tag = uuid.uuid4().hex[:8]
+    store_images(live_app, tag, 2)
+    page = chat_page(page_as, live_app)
+    make_thumbs(page, tag, 2)
+    modal = page.locator("dialog.mp")
+    buttons = modal.locator("[data-mp-grid] .mt-pick")
+
+    open_modal(page, tag)
+    expect(modal.locator('[data-mp-grid] .mt[data-thumb-status="ready"]')).to_have_count(2)
+    buttons.first.click()
+    chosen = ring(buttons.first)
+    assert AC in chosen["over"] and "inset" in chosen["over"] and "3px" in chosen["over"], chosen
+    assert chosen["position"] == "absolute" and chosen["own"] == "none", chosen
+
+    # the keyboard ring of the next tile is drawn the same way
+    page.keyboard.press("Tab")
+    expect(buttons.nth(1)).to_be_focused()
+    focused = ring(buttons.nth(1))
+    assert AC in focused["over"] and "inset" in focused["over"], focused
+    assert focused["own"] == "none", focused
+
+
+def test_a_failed_upload_is_ringed_red_over_the_picture(
+    page_as: Callable[..., Page], live_app: FastAPI, tmp_path: Path
+) -> None:
+    tag = uuid.uuid4().hex[:8]
+    photo = tmp_path / f"loi-{tag}.bmp"
+    photo.write_bytes(bmp(22, 22))
+    page = chat_page(page_as, live_app)
+    page.route(
+        "**/media/uploads",
+        lambda route: route.fulfill(
+            status=500, content_type="application/json", body='{"error": "Hỏng"}'
+        ),
+    )
+    modal = page.locator("dialog.mp")
+
+    open_modal(page)
+    modal.locator("[data-mp-input]").set_input_files(str(photo))
+    failed = modal.locator("[data-mp-pinned] .mt.upload-error")
+    expect(failed).to_have_count(1)
+
+    red = ring(failed.locator(".mt-open"))
+    assert RD in red["over"] and "inset" in red["over"], red
+    assert red["own"] == "none", red
