@@ -266,7 +266,7 @@ khi gate của nó xanh; gate đỏ thì sửa bằng commit mới.
 
 - [x] Task 14: Bỏ CSS của hai ô (test trình duyệt dời vào Task 12)
 - [x] Task 15: Tài liệu và e2e chỉ dán Gmail
-- [ ] Task 16: Soát trên bench, người dùng soát bằng dữ liệu thật
+- [ ] Task 16: Soát trên bench, người dùng soát bằng dữ liệu thật (merge `49768b5` gộp với D38, e2e 46 passed / 1 skipped; chờ người dùng soát)
 
 #### Checkpoint cuối của sửa đổi
 
