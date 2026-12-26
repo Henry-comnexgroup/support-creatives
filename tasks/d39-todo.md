@@ -9,7 +9,7 @@ Trước mỗi commit:
 
 ## Phần 1: tool-muse
 
-- [ ] **T1: nhận ra câu chặn an toàn tiếng Việt (L9)** (S)
+- [x] **T1: nhận ra câu chặn an toàn tiếng Việt (L9)** (S): gate tool-muse 128 passed
   - Acceptance:
     - `reply_kind` trả `"refusal"` cho cả 6 câu thật ngày 2026-12-26 (spec, mục "Câu trả lời của Muse"): #15 KB1 lần 1, #15 KB1
       lần 2, #15 KB2, câu tiếng Anh của #15, #17 KB1, #17 KB2 trộn hai thứ tiếng; trả như vậy cả khi câu ở dạng NFD;
