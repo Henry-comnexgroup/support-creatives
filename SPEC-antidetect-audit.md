@@ -87,6 +87,13 @@ bị (`datr`) xuất từ Camoucat được nạp vào Google Chrome của `tool
 #1 và #6 sống qua nhiều ngày với cách này. Vậy đây không phải thứ làm Gmail mới bị giữ ngay, nhưng vẫn là rủi ro lâu dài cho
 Gmail còn tốt (#15).
 
+**P5b. Chrome của tool-muse vẽ WebGL bằng SwiftShader (đo trên bench sau F4, 2026-12-26).** Trang đọc được renderer
+"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device …))". Đó là bộ vẽ phần mềm của Chrome khi máy không có GPU, dấu hiệu quen
+thuộc của máy ảo hay bot. Cờ khởi chạy không đổi được nó. Hướng xử lý cần người dùng chọn (`tasks/antidetect-baseline.md`).
+
+**P8. Camoucat bốc ngôn ngữ ở mỗi lần mở (phát hiện khi làm F4, đã sửa).** Với IP Mỹ là en-US 88%, es-US 9%, còn lại
+zh/ru/ko... Một profile có thể đổi ngôn ngữ giữa các lần mở. Nay lần mở truyền ngôn ngữ phổ biến nhất của nước đó.
+
 **P6. Thử lại liên tục trên tài khoản đã bị giữ (đọc code và log).** Mỗi việc `tool-muse` thử tối đa 4 lần, mỗi lần mở Chrome
 mới. Bridge đăng nhập lại bằng mật khẩu khi thấy `die` (`app/modules/muse_bridge/service.py:318-324`). Phần nhận ra
 checkpoint rồi dừng hẳn là việc của D37.

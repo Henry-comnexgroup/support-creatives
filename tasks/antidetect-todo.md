@@ -116,7 +116,7 @@ danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. C
     sách hiện có)
   - Dependencies: không (làm sau T6 cho cùng PR)
 
-- [ ] **T8: Lên bench F1** (S)
+- [x] **T8: Lên bench F1** (S)
   - Acceptance:
     - các bước bench theo quyết định 8 của plan;
     - `fpcheck --launches 2` trên profile 1 và "fpcheck-linux": không có LeakWarning `canvas_noise`, canvas ổn định cả trong
@@ -180,7 +180,7 @@ danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. C
   - Files: `app/modules/proxies/service.py`, `tests/unit/proxies/test_service.py` (hoặc tệp hiện có)
   - Dependencies: không
 
-- [ ] **T13: Lên bench F2** (S)
+- [x] **T13: Lên bench F2** (S)
   - Acceptance:
     - các bước bench theo quyết định 8 của plan;
     - trang Proxy: proxy 1 hiện 5 Gmail và "Vượt giới hạn"; proxy 1 và 4 có "Trùng dải";
@@ -244,7 +244,7 @@ Trước khi làm: đọc diff của muse-recovery và muse-history trên local 
   - Files: `app/modules/muse_bridge/service.py`, `tests/integration/muse_bridge/test_send.py` (hoặc tệp hiện có)
   - Dependencies: T1 (có sẵn trên nhánh F0)
 
-- [ ] **T18: Lên bench F3** (S)
+- [x] **T18: Lên bench F3** (S)
   - Acceptance:
     - các bước bench theo quyết định 8 của plan;
     - e2e xanh;
@@ -259,9 +259,11 @@ Trước khi làm: đọc diff của muse-recovery và muse-history trên local 
 - [ ] Gate và image test xanh; tiêu chí 4 của spec đạt trong test
 - [ ] Người dùng xem. Đồng ý thì mở PR F3
 
-## Phần 4 (F4): Chrome của tool-muse bớt khác. Nhánh `vu-diep/antidetect-tool-muse` (từ F0)
+## Phần 4 (F4): Chrome của tool-muse bớt khác. Nhánh `vu-diep/antidetect-tool-muse` (từ `origin/main` `72535c5`, đã gộp F3)
 
-- [ ] **T19: `python -m tool_muse fpcheck --account <id>`** (M)
+Phát hiện thêm khi làm F4: Camoucat bốc ngôn ngữ cho IP ra ở **mỗi lần mở**. Với IP Mỹ là en-US 88%, es-US 9%, còn lại zh/ru/ko..., nên cùng một profile có thể đổi ngôn ngữ giữa các lần mở. Sửa: lần mở truyền ngôn ngữ phổ biến nhất của nước đó (en-US cho Mỹ) làm `locale` của Camoucat (commit `7a92f10`). Chrome của tool-muse nhận đúng ngôn ngữ đó.
+
+- [x] **T19: `python -m tool_muse fpcheck --account <id>`** (M)
   - Acceptance:
     - mở Chrome bằng đúng cách khởi chạy của nick (`_launch`, có proxy), ở `about:blank`, không bao giờ vào muse.ai;
     - chạy bản chép của `PROBE`, in JSON cùng dạng với bản của app;
@@ -271,7 +273,7 @@ Trước khi làm: đọc diff của muse-recovery và muse-history trên local 
     `tools/tool-muse/tests/test_fpcheck.py`
   - Dependencies: không (làm đầu Phần 4 để có mốc Chrome)
 
-- [ ] **T20: App gửi múi giờ và ngôn ngữ cho tool-muse** (M)
+- [x] **T20: App gửi múi giờ và ngôn ngữ cho tool-muse** (M)
   - Acceptance:
     - app tra múi giờ và ngôn ngữ từ IP ra của proxy bằng GeoIP của Camoucat, giống Firefox của profile;
     - `put_account` gửi thêm `timezone`, `locale`. Thiếu IP ra thì không gửi hai trường đó;
@@ -281,7 +283,7 @@ Trước khi làm: đọc diff của muse-recovery và muse-history trên local 
     muse_bridge
   - Dependencies: không
 
-- [ ] **T21: tool-muse dùng múi giờ và ngôn ngữ đó** (M)
+- [x] **T21: tool-muse dùng múi giờ và ngôn ngữ đó** (M)
   - Acceptance:
     - `PUT /accounts/{id}` nhận `timezone`, `locale` (không bắt buộc, kiểm định dạng) và lưu vào `accounts.json`;
     - `_launch` đặt `timezone_id` và `locale` theo nick. Không có thì như cũ;
@@ -291,7 +293,7 @@ Trước khi làm: đọc diff của muse-recovery và muse-history trên local 
     `tools/tool-muse/tests/test_runner.py`, `tools/tool-muse/tests/test_server.py`
   - Dependencies: T20
 
-- [ ] **T22: Bỏ dấu tự động, kiểm phiên trong trang** (S)
+- [x] **T22: Bỏ dấu tự động, kiểm phiên trong trang** (S)
   - Acceptance:
     - `ignore_default_args=["--enable-automation"]`;
     - `_session` hỏi `/api/session` bằng `fetch` trong một tab của chính Chrome, không dùng `ctx.request`;
@@ -300,7 +302,7 @@ Trước khi làm: đọc diff của muse-recovery và muse-history trên local 
   - Files: `tools/tool-muse/tool_muse/engine/muse.py`, `tools/tool-muse/tests/test_engine_pure.py`
   - Dependencies: T19
 
-- [ ] **T23: Lên bench F4** (S)
+- [x] **T23: Lên bench F4** (S)
   - Acceptance:
     - các bước bench theo quyết định 8 của plan (build cả app và tool-muse);
     - `fpcheck` của tool-muse trên nick `gmail-1` và `gmail-6`: múi giờ khớp IP proxy, ngôn ngữ như Chrome thật, không có
