@@ -28,7 +28,13 @@ PICK = "Chọn Gmail khác rồi bấm Gửi lại."
 NONE_LEFT = "Không còn Gmail nào còn lượt: thêm Gmail mới, hoặc đợi tới lúc đó rồi bấm Gửi lại."
 NONE_LEFT_UNDATED = "Không còn Gmail nào còn lượt: thêm Gmail mới rồi bấm Gửi lại."
 SAFETY_PREFIX = "Muse từ chối: bộ lọc an toàn"  # tool-muse's refusal for Muse's safety check (D36)
-SAFETY = "Muse từ chối: bộ lọc an toàn chặn yêu cầu này. Đổi mô tả hoặc ảnh kèm rồi gửi lại."
+# D39: say what Muse blocks (bench 2026-12-26: a person in underwear, in the reference or in the
+# words) and what to send instead
+SAFETY = (
+    "Muse từ chối: bộ lọc an toàn chặn yêu cầu này. "
+    "Muse hay chặn ảnh kèm hoặc mô tả có người mặc đồ lót; "
+    "đổi sang ảnh sản phẩm không có người, hoặc mô tả trang phục kín hơn, rồi gửi lại."
+)
 # D37: Meta holds the Gmail at a check a person must pass; the Gmail turns "Cần xác minh"
 CHECKPOINT_PICK = "trong lúc chờ, chọn Gmail khác rồi bấm Gửi lại."
 CHECKPOINT_NONE_LEFT = (

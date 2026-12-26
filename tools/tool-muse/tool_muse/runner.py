@@ -716,6 +716,9 @@ class Runner:
         if kind == "refusal":
             self._fail(j, msg, "refusal")
             return
+        if kind == "stalled":  # D39 (L12): engine đã nhắc đủ số lần trong thread; chạy lại cả lượt chỉ lặp lại đúng chuyện đó
+            self._fail(j, msg, "other")
+            return
         if kind == "toolfail" and j.get("conv") and j.get("toolfailRounds", 0) < TOOLFAIL_ROUNDS:
             j["toolfailRounds"] = j.get("toolfailRounds", 0) + 1
             when = time.strftime("%H:%M", time.localtime(now + TOOLFAIL_DELAY))

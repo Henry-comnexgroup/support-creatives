@@ -86,6 +86,8 @@ Bài học từ lần thử, đã đưa vào phần "Thay đổi hành vi":
 6. **Lỗi máy chủ Muse và lỗi khác:** giữ cách của bản gốc.
    - Lỗi máy chủ: nhắn tạo lại trong thread sau 2, 6, 15 phút; rồi tạo lại sau 20 phút, tối đa 4 vòng.
    - Lỗi khác, kể cả đính ảnh quá 3 phút khi máy ảo Muse còn ngủ: thử lại tối đa 4 lần, vẫn trên nick đó.
+   - **Trừ khi đã nhắc đủ số lần** (D39): Muse vẫn chỉ trả lời bằng chữ, không có thẻ, không phải lỗi máy chủ → engine ném lỗi
+     `stalled`, runner báo `failed` (`errorKind = other`) ngay, không chạy lại cả lượt.
    - Hết lượt thử thì `errorKind` là `toolfail` hoặc `other`.
 7. **Mỗi nick một video một lúc** (quy trình mục 2: không gửi dồn). `museParallel` mặc định 1, đổi được bằng biến môi trường.
 8. **An toàn API:**
@@ -139,6 +141,11 @@ Theo spike S5 ngày 2026-12-26 (`tasks/d36-spike.md`):
 - **Câu chặn an toàn** của Muse ("… blocked the request on its safety check …") là từ chối (`refusal`), xét trước mẫu lỗi máy
   chủ, nên không tự tạo lại. Lỗi của việc ghi "Muse từ chối: bộ lọc an toàn chặn yêu cầu này. <câu của Muse>". Muse chặn mọi ảnh
   kèm có người mặc đồ lót, kể cả ảnh do chính Muse tạo.
+- **Câu chặn an toàn tiếng Việt** (D39, `SPEC-amend-d39.md`):
+  - Muse trả lời theo ngôn ngữ của brief, nên brief tiếng Việt nhận câu chặn tiếng Việt ("… bị chặn bởi kiểm tra an toàn …", "…
+    bị chặn ở bước kiểm tra an toàn của công cụ video …");
+  - `SAFETY_RE` có các mẫu đó, xét trước "hỏi lại" (câu mở đầu "Tôi sẽ tạo…" không thắng được);
+  - chữ trả lời được chuẩn hóa Unicode về NFC trước khi so mẫu.
 
 ## Chạy trong Docker
 

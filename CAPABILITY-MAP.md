@@ -227,6 +227,19 @@ WebSocket), không thêm module, không migration. Nhánh `vu-diep/muse-checkpoi
 - **`SC_BROWSER_DISPLAY`:** `window` (local), `stream` (máy chủ Linux: Xvfb + x11vnc + noVNC qua WebSocket của app), `headless`.
 - **Không bao giờ** tự vượt captcha hay tự đọc mã trong hộp thư.
 
+## Muse từ chối bằng tiếng Việt, ô chọn Gmail sau đăng nhập (D39, đã duyệt 2026-12-26)
+
+Từ lần test mọi Gmail đã nhập trên bench ngày 2026-12-26 (kịch bản ảnh áo lót → video review). Spec `SPEC-amend-d39.md`, plan
+`tasks/d39-plan.md`. Sửa `tool-muse` và `muse-bridge`, không thêm module, không migration. Nhánh `vu-diep/d39-muse-refusal`.
+
+### D39
+
+- **tool-muse:** câu chặn an toàn tiếng Việt của Muse là từ chối ngay ở lần đọc đầu (chuẩn hóa NFC trước khi so); hết lời nhắc
+  thì báo lỗi luôn, không chạy lại cả lượt.
+- **Bộ chọn Gmail:** hỏi "đang đăng nhập?" trước khi đọc trạng thái, nên không kẹt ở "chưa có cookie" sau khi đăng nhập xong.
+- **Câu lỗi:** câu chặn an toàn nói Muse hay chặn gì và nên gửi gì thay.
+- **Không thuộc D39:** L13 (đăng nhập chờ trang tải, câu lỗi thô) giao cho D38 pha B; Meta giữ tài khoản thuộc D37 và antidetect.
+
 ## Tài liệu
 
 | File | Trạng thái |
@@ -248,3 +261,4 @@ WebSocket), không thêm module, không migration. Nhánh `vu-diep/muse-checkpoi
 | `SPEC-mcp.md` | Đã duyệt 2026-12-25 (D33); code xong T1–T12 (nhánh `vu-diep/mcp`, xếp chồng lên `vu-diep/select-gmail-per-chat`, migration `0014`), chờ soát trên bench; plan `tasks/mcp-plan.md`; hướng dẫn `docs/mcp.md` |
 | `SPEC-amend-d36.md` | Đã duyệt 2026-12-26 (D36: chat tạo ảnh Muse, dùng lại ảnh để tạo video); code xong T1–T11 (nhánh `vu-diep/muse-image`, xếp chồng lên `vu-diep/mcp`, migration `0015`), chờ soát trên bench; plan `tasks/d36-plan.md` |
 | `SPEC-amend-d37.md` | Đã duyệt 2026-12-26 (D37: Meta chặn xác minh → Gmail "Cần xác minh"; chế độ `stream` xem và thao tác trình duyệt qua web); code xong T1–T12 (nhánh `vu-diep/muse-checkpoint`, cắt từ `origin/main`), đã soát trên bench 2026-12-26, tiêu chí 6 chờ người dùng; plan `tasks/d37-plan.md` |
+| `SPEC-amend-d39.md` | Đã duyệt 2026-12-26 (D39: Muse từ chối bằng tiếng Việt được báo ngay, hết lời nhắc không chạy lại, ô chọn Gmail không kẹt sau đăng nhập, câu chặn an toàn có gợi ý); nhánh `vu-diep/d39-muse-refusal`; plan `tasks/d39-plan.md` |

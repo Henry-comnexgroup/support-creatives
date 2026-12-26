@@ -90,10 +90,12 @@ def resting_short(account: muse_login.MuseAccount) -> str:
     return f"hết lượt tới {local.strftime('%d/%m' if account.block_kind == 'week' else '%H:%M')}"
 
 
-def choice(account: muse_login.MuseAccount, now: datetime) -> Choice:
+def choice(account: muse_login.MuseAccount, now: datetime, running: bool | None = None) -> Choice:
+    """running: whether the login was running when the caller asked, before reading the state (D39,
+    L10); None asks now."""
     resting = resting_label(account, now)
     short = ""
-    if muse_login.login_running(account.gmail_id):
+    if muse_login.login_running(account.gmail_id) if running is None else running:
         label = "đang đăng nhập…"
     elif resting:
         label, short = resting, resting_short(account)
@@ -121,13 +123,16 @@ def unusable_label(item: muse_login.Unusable) -> str:
     return f"{item.email} — {reason}"
 
 
-def options(db: Session, cipher: Cipher) -> tuple[list[Choice], list[Unusable]]:
+def options(
+    db: Session, cipher: Cipher, running: frozenset[int] = frozenset()
+) -> tuple[list[Choice], list[Unusable]]:
     """The picker's Gmails: those usable for Muse with their state, then those held by a profile
-    that miss a condition, with the reason (SPEC-muse-login 1: say which condition is missing)."""
+    that miss a condition, with the reason (SPEC-muse-login 1: say which condition is missing).
+    running: Gmails whose login the caller saw running before this read (D39, L10)."""
     now = clock.now()
     usable, unusable = muse_login.accounts_by_use(db, cipher)
     return (
-        [choice(account, now) for account in usable],
+        [choice(account, now, True if account.gmail_id in running else None) for account in usable],
         [Unusable(item.gmail_id, unusable_label(item)) for item in unusable],
     )
 
@@ -168,15 +173,18 @@ def save_settings(
     return row
 
 
-def picked(db: Session, cipher: Cipher, row: MuseConversation | None) -> tuple[Choice | None, str]:
-    """The conversation's Gmail as a Choice, or a warning when it can no longer be used."""
+def picked(
+    db: Session, cipher: Cipher, row: MuseConversation | None, running: bool | None = None
+) -> tuple[Choice | None, str]:
+    """The conversation's Gmail as a Choice, or a warning when it can no longer be used. running:
+    as in `choice`."""
     if row is None or row.gmail_account_id is None:
         return None, ""
     try:
         account = muse_login.muse_account(db, cipher, row.gmail_account_id)
     except NotEligible as error:
         return None, f"Gmail đã chọn không còn dùng được cho Muse: {error}"
-    return choice(account, clock.now()), ""
+    return choice(account, clock.now(), running), ""
 
 
 # ---------- sending (B7) ----------
