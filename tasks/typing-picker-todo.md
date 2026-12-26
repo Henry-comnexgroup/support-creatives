@@ -74,7 +74,7 @@ chat-scratch, không commit.
 
 ## Phần A: chỉ báo "đang trả lời"
 
-- [ ] **A1: dòng ba chấm ở cuối khung tin khi còn tin `sending`** (M)
+- [x] **A1: dòng ba chấm ở cuối khung tin khi còn tin `sending`** (M)
   - Acceptance:
     - hội thoại có handler (giả): gửi tin, dòng `[data-chat-typing]` hiện, là phần tử cuối của `#chat-messages`, nằm bên trái
       (class `chat-typing`), có `role="status"` và chữ ẩn "Đang trả lời";
@@ -94,7 +94,7 @@ chat-scratch, không commit.
     - `tests/browser/test_chat_typing.py`.
   - Phụ thuộc: không (độc lập với phần B).
 
-- [ ] **A2: "Gửi lại" làm hiện lại, cuộn theo, vòng xoay trên nút Gửi** (S)
+- [x] **A2: "Gửi lại" làm hiện lại, cuộn theo, vòng xoay trên nút Gửi** (S)
   - Acceptance:
     - tin `failed` có nút "Gửi lại" (có retry handler giả): bấm thì tin về `sending`, dòng ba chấm hiện lại;
     - đang ở đáy khung khi dòng ba chấm xuất hiện: khung cuộn để thấy nó. Đã cuộn lên đọc tin cũ: vị trí cuộn không đổi;
@@ -110,9 +110,9 @@ chat-scratch, không commit.
 
 ### Checkpoint A
 
-- [ ] Gate xanh, coverage ≥ 80%.
-- [ ] Commit phần A: `feat(chat): hiện "đang trả lời" khi chờ bên kia, vòng xoay trên nút Gửi`.
-- [ ] Spec và todo cập nhật trạng thái, commit `docs`.
+- [x] Gate: 1838 passed, coverage 97,54%. Vẫn chỉ 2 test `test_fingerprint.py` đỏ vì đường dẫn worktree có dấu (như Checkpoint B).
+- [x] Commit phần A: `feat(chat): hiện "đang trả lời" khi chờ bên kia, vòng xoay trên nút Gửi`.
+- [x] Plan ghi hai chỗ sửa khi code (class `chat-typing`, `MutationObserver`); commit cùng phần A.
 
 ## Phần C: bench
 

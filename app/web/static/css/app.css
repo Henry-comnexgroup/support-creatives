@@ -532,6 +532,14 @@ body.mv-open { overflow: hidden; }
 .bubble { padding: 10px 15px; border-radius: 18px; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg.out .bubble { background: #D6E4FF; color: var(--fg); }
 .msg.in .bubble { background: #EEF0F3; color: var(--fg); }
+/* "đang trả lời": three dots on the answering side while a message is still "sending" (chat.js) */
+.chat-typing { display: flex; margin-top: 16px; }
+.msg.in + .chat-typing { margin-top: 6px; }
+.chat-typing .bubble { display: inline-flex; align-items: center; gap: 5px; padding: 14px 16px; background: #EEF0F3; }
+.chat-typing .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--fa); animation: typing 1.2s ease-in-out infinite; }
+.chat-typing .dot:nth-child(2) { animation-delay: .2s; }
+.chat-typing .dot:nth-child(3) { animation-delay: .4s; }
+@keyframes typing { 0%, 60%, 100% { opacity: .35; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
 .composer { padding: 8px 20px 18px; }
 .composer-box { max-width: 760px; margin: 0 auto; padding: 6px; border: 1px solid var(--ln); border-radius: 28px; background: #fff; box-shadow: 0 2px 12px rgba(15, 23, 42, .08); }
 .composer-box:focus-within { border-color: #C7D2FE; }
@@ -545,6 +553,10 @@ body.mv-open { overflow: hidden; }
 .composer-send:hover { background: var(--ac2); }
 .composer-send .ico { width: 18px; height: 18px; }
 .composer-send:disabled { background: var(--ln2); color: var(--fa); cursor: default; }
+/* while the server takes the message the arrow turns into a spinner (chat.js) */
+.composer-send.busy .ico { display: none; }
+.composer-send.busy::after { content: ""; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .composer-note { max-width: 760px; margin: 6px auto 0; padding: 0 16px; color: var(--rd); font-size: 12.5px; }
 .composer-note:empty { display: none; }
 .chat-new { position: sticky; bottom: 12px; display: flex; align-items: center; gap: 6px; margin: 0 auto; padding: 6px 14px; border: 1px solid var(--ln); border-radius: 999px; background: #fff; color: var(--ac2); font-size: 13px; font-weight: 500; box-shadow: var(--pop); cursor: pointer; }

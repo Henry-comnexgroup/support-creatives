@@ -61,11 +61,10 @@ B và A không chạm cùng đoạn code: B ở `app.css` dòng 348 và 372–41
    - Không có `data-message-id`, nên `lastMessageId`, `fragment` (chống trùng) và `loadOlder` bỏ qua nó.
    - Một hàm `updateTyping()` quyết định hiện hay ẩn, và giữ dòng đó ở cuối: còn `.msg.out[data-status="sending"]` thì hiện và
      chuyển xuống cuối, hết thì gỡ.
-   - Gọi `updateTyping()` ở các chỗ:
-     - cuối `appendMessages` (nút Gửi và lần hỏi định kỳ);
-     - sau khi `refreshSending` thay tin;
-     - lúc dựng trang (`setUpMessages`);
-     - sau `htmx:afterSwap` trong `#chat-messages`: nút "Gửi lại" thay tin bằng htmx.
+   - Sửa khi code A1: `updateTyping()` chạy một lần lúc dựng trang, rồi qua một `MutationObserver` theo dõi các con của
+     `#chat-messages`, thay vì gọi ở bốn chỗ (sau `appendMessages`, sau `refreshSending`, lúc dựng trang, sau `htmx:afterSwap`).
+     Lý do: nút "Gửi lại" thay tin bằng htmx `outerHTML`, nên sự kiện có thể phát trên phần tử đã bị gỡ. Mọi đường đổi khung
+     tin đều là đổi con của danh sách, nên observer bắt được hết.
    - Margin riêng: 16px sau tin gửi, 6px sau tin nhận, như khoảng cách giữa các tin.
    - Ba chấm dùng `@keyframes typing` (đậm nhạt và nảy nhẹ, lệch pha 0,2 s). Giảm chuyển động thì luật chung ở `app.css:317` đã tắt
      animation.
