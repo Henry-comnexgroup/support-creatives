@@ -1432,7 +1432,11 @@ class MuseEngine(Engine):
                 e = RuntimeError(f"Muse lỗi máy chủ (công cụ video) sau {nudges} lần tạo lại: " + rl.strip().replace("\n", " ")[:160])
                 e.kind = "toolfail"  # type: ignore[attr-defined]
                 raise e
-            raise RuntimeError(f"Muse không ra {_what(job.want)} sau {nudges} lần nhắc: " + (rl.strip().replace("\n", " ")[:200] or "(không có chữ)"))
+            # D39 (L12): đã nhắc đủ số lần mà Muse vẫn chỉ trả lời bằng chữ → runner báo lỗi luôn, không chạy lại cả lượt (bench 26/12:
+            # một video bị bộ lọc an toàn chặn chạy 4 lượt × 3 lời nhắc, 28 phút vẫn chưa báo).
+            e = RuntimeError(f"Muse không ra {_what(job.want)} sau {nudges} lần nhắc: " + (rl.strip().replace("\n", " ")[:200] or "(không có chữ)"))
+            e.kind = "stalled"  # type: ignore[attr-defined]
+            raise e
         if not job.was_busy and now - base > 2 * NOT_STARTED_SEC + job.max_wait:
             raise RuntimeError("Muse không nhận việc sau " + str(int((now - base) // 60)) + " phút — bấm Tạo lại.")
         return "released"

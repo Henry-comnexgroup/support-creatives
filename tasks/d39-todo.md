@@ -23,7 +23,7 @@ Trước mỗi commit:
     `tools/tool-muse/tests/test_quota.py`
   - Dependencies: không
 
-- [ ] **T2: hết lời nhắc thì báo lỗi luôn (L12)** (S)
+- [x] **T2: hết lời nhắc thì báo lỗi luôn (L12)** (S): gate tool-muse 131 passed
   - Acceptance:
     - `_visit`: đã nhắc đủ `retries` lần, Muse đã trả lời bằng chữ, không có thẻ, không phải lỗi máy chủ → `RuntimeError` có
       `kind == "stalled"`, câu "Muse không ra … sau N lần nhắc: …" như cũ;
@@ -40,7 +40,7 @@ Trước mỗi commit:
 
 ### Checkpoint 1
 
-- [ ] Gate tool-muse xanh (pytest, ruff check, ruff format --check).
+- [x] Gate tool-muse xanh (pytest, ruff check, ruff format --check): 131 passed, ruff sạch.
 
 ## Phần 2: muse-bridge
 

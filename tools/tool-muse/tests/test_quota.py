@@ -154,3 +154,14 @@ def test_a_vietnamese_safety_block_fails_at_the_first_read_without_a_nudge(text,
 def test_a_decomposed_safety_block_fails_at_the_first_read_too():
     with pytest.raises(Refused, match=r"^Muse từ chối: bộ lọc an toàn"):
         _visit_once(_state(unicodedata.normalize("NFD", VI_17_KB1)), since_nav=100)
+
+
+def test_a_job_that_ran_out_of_nudges_raises_a_stalled_error():
+    """D39 (L12): đã nhắc đủ số lần, Muse vẫn chỉ trả lời bằng chữ, không có thẻ → lỗi "stalled" (runner không chạy lại)."""
+    engine = MuseEngine({}, None)
+    engine._state = lambda page, marker="": _state("Đang tạo lại video theo đúng brief, tôi sẽ gửi file ngay khi hoàn thành.")
+    job = _Job(None, "marker", set(), None, 1200, lambda *a, **k: None, "video", 80, "nudge")
+    job.was_busy, job.idle_visits, job.nudges = True, 1, engine.retries
+    with pytest.raises(RuntimeError, match=f"sau {engine.retries} lần nhắc") as caught:
+        engine._visit({"page": None, "nav": time.time() - 100}, job, {})
+    assert getattr(caught.value, "kind", None) == "stalled"
