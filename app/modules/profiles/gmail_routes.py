@@ -14,6 +14,7 @@ from app.modules.identity.deps import require
 from app.modules.identity.models import User
 from app.modules.profiles import autosetup, fingerprint, service
 from app.modules.profiles.permissions import PROFILES_MANAGE
+from app.modules.profiles.service import ProfileFormError
 from app.modules.proxies import service as proxy_service
 from app.web.toast import hx_toast
 
@@ -92,7 +93,10 @@ async def auto_proxy(request: Request, _user: CanManage, profile_id: int) -> Res
             proxy = proxy_service.get_proxy(db, proxy_id)
             if profile is None or proxy is None or profile.proxy_id is not None:
                 return None  # changed meanwhile: leave it as the other person set it
-            autosetup.attach_proxy(db, profile, proxy.id)
+            try:
+                autosetup.attach_proxy(db, profile, proxy.id, state.settings.max_gmail_per_proxy)
+            except ProfileFormError:  # filled up meanwhile by another save
+                return None
             return f"Đã gắn {autosetup.proxy_text(proxy)} cho profile “{profile.name}”."
 
     message = await run_in_threadpool(attach)

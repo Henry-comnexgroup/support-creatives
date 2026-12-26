@@ -388,3 +388,115 @@ def test_the_buttons_follow_the_permissions(
 
     assert 'id="add-profile"' not in reader and f"/profiles/{profile_id}/edit" not in reader
     assert 'id="add-profile"' in manager and f'hx-get="/profiles/{profile_id}/edit"' in manager
+
+
+# ----- antidetect-audit T10: a proxy carries at most SC_MAX_GMAIL_PER_PROXY Gmail -----
+
+FULL = "Proxy này đã có 2 Gmail, lưu sẽ thành 3 (tối đa 2 Gmail mỗi proxy)."
+
+
+def full_proxy(app: FastAPI) -> int:
+    """A proxy already carrying two Gmail accounts (the default cap)."""
+    with app.state.sessionmaker() as db:
+        proxy = add_proxy(db, name="Đã đủ")
+        for n in range(2):
+            profile = add_profile(db, f"Có {n}", proxy_id=proxy.id)
+            link(db, profile, add_gmail(db, f"co{n}@gmail.com"))
+        return proxy.id
+
+
+def test_creating_a_profile_with_a_gmail_on_a_full_proxy_is_refused(
+    app: FastAPI, client: TestClient
+) -> None:
+    proxy_id = full_proxy(app)
+    with app.state.sessionmaker() as db:
+        account = add_gmail(db, "moi@gmail.com")
+
+    response = client.post(
+        "/profiles",
+        data={"name": "Mới", "proxy_id": str(proxy_id), "gmail_ids": [str(account.id)]},
+        headers=HX,
+    )
+
+    assert response.status_code == 422
+    assert FULL in unescape(response.text)
+    assert stored(app, "Mới") is None
+
+
+def test_a_profile_without_gmail_may_still_use_a_full_proxy(
+    app: FastAPI, client: TestClient
+) -> None:
+    proxy_id = full_proxy(app)
+
+    response = client.post(
+        "/profiles", data={"name": "Trống", "proxy_id": str(proxy_id)}, headers=HX
+    )
+
+    assert response.status_code == 200
+    assert stored(app, "Trống") is not None
+
+
+def test_moving_a_profile_with_gmail_onto_a_full_proxy_or_adding_a_gmail_is_refused(
+    app: FastAPI, client: TestClient
+) -> None:
+    proxy_id = full_proxy(app)
+    with app.state.sessionmaker() as db:
+        elsewhere = add_profile(db, "Nơi khác")
+        link(db, elsewhere, add_gmail(db, "khac@gmail.com"))
+        extra = add_gmail(db, "them@gmail.com")
+        on_full = db.scalar(select(Profile).where(Profile.name == "Có 0"))
+        assert on_full is not None
+        elsewhere_id, on_full_id = elsewhere.id, on_full.id
+        own = service.profile_gmail_ids(elsewhere)
+        held = service.profile_gmail_ids(on_full)
+
+    moved = client.post(
+        f"/profiles/{elsewhere_id}",
+        data={"name": "Nơi khác", "proxy_id": str(proxy_id), "gmail_ids": [str(i) for i in own]},
+        headers=HX,
+    )
+    added = client.post(
+        f"/profiles/{on_full_id}",
+        data={
+            "name": "Có 0",
+            "proxy_id": str(proxy_id),
+            "gmail_ids": [*(str(i) for i in held), str(extra.id)],
+        },
+        headers=HX,
+    )
+
+    assert moved.status_code == 422 and added.status_code == 422
+    assert FULL in unescape(moved.text) and FULL in unescape(added.text)
+
+
+def test_a_proxy_over_the_cap_from_before_still_lets_its_profiles_be_renamed(
+    app: FastAPI, client: TestClient
+) -> None:
+    proxy_id = full_proxy(app)
+    with app.state.sessionmaker() as db:
+        crowded = add_profile(db, "Thứ ba", proxy_id=proxy_id)  # 3rd Gmail, made before the rule
+        link(db, crowded, add_gmail(db, "thu.ba@gmail.com"))
+        crowded_id, held = crowded.id, service.profile_gmail_ids(crowded)
+
+    response = client.post(
+        f"/profiles/{crowded_id}",
+        data={
+            "name": "Thứ ba (đổi tên)",
+            "proxy_id": str(proxy_id),
+            "gmail_ids": [str(i) for i in held],
+        },
+        headers=HX,
+    )
+
+    assert response.status_code == 200
+    assert stored(app, "Thứ ba (đổi tên)") is not None
+
+
+def test_proxy_options_show_how_many_gmail_each_proxy_carries(
+    app: FastAPI, client: TestClient
+) -> None:
+    full_proxy(app)
+
+    html = options(client, "/profiles/_proxy-options")
+
+    assert "Đã đủ" in html and "2/2 Gmail" in html

@@ -234,10 +234,13 @@ def create_for_gmail(
     return create_profile(db, settings, actor, form, generator)
 
 
-def attach_proxy(db: Session, profile: Profile, proxy_id: int) -> None:
-    """Give a profile without a proxy this one; name, notes and accounts stay."""
+def attach_proxy(
+    db: Session, profile: Profile, proxy_id: int, max_gmail_per_proxy: int | None = None
+) -> None:
+    """Give a profile without a proxy this one; name, notes and accounts stay. Refused
+    (ProfileFormError) when the proxy would carry more than `max_gmail_per_proxy` Gmail."""
     form = ProfileForm(profile.name, proxy_id, profile_gmail_ids(profile), profile.notes)
-    update_profile(db, profile, form)
+    update_profile(db, profile, form, max_gmail_per_proxy=max_gmail_per_proxy)
 
 
 def failure_reason(error: Exception) -> str:
