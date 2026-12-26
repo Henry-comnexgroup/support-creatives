@@ -299,6 +299,7 @@ Module `muse-login` (D32, `SPEC-muse-login.md`) giữ phiên muse.ai của từn
   docker compose exec app python -m app.tools.muse logout --email <gmail>
   docker compose exec app python -m app.tools.muse reset  --email <gmail>   # Muse xóa dữ liệu agent, không hoàn tác
   docker compose exec app python -m app.tools.muse recover --kind muse_session_broken --email <gmail>   # reset, đăng xuất, xóa cookie, đăng nhập lại
+  docker compose exec app python -m app.tools.muse recover-video --job 48,50   # D41: lấy video Muse đã làm trong thread của việc thất bại (không tốn lượt)
   ```
 
 ### Gmail bị Meta chặn ở bước xác minh (D37)

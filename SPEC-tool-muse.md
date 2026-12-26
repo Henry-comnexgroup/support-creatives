@@ -158,6 +158,19 @@ Theo spike S5 ngày 2026-12-26 (`tasks/d36-spike.md`):
 - **Câu lỗi và log** (D40): lỗi từ chối trích **câu chứa chỗ khớp** (tối đa 300 ký tự), không phải phần đầu câu trả lời.
   `muse.log` ghi câu trả lời đầy đủ (đã che) và thread của mọi việc bị từ chối, hết lời nhắc hay lỗi máy chủ; dòng "lỗi" trong
   `tool-muse.log` có thread của việc.
+- **Thẻ video phải được mở** (D41, `SPEC-amend-d41.md`, spike S1–S2): trên giao diện Muse hiện tại, thẻ
+  `hatch-chat-attachment-presentation-video` không có `video` cho tới khi được bấm (chỉ có chữ "Video duration: 0:10").
+  - Thẻ sau tin của mình mà chưa có `src` thì được bấm mở. Tab ở lại tối đa `CARD_OPEN_SEC` (30 giây) cho tới khi `video` có
+    `src` (blob), rồi video được đọc bằng blob trong trang. Hộp xem được đóng bằng Escape.
+  - Chữ "Video duration" mà chưa thấy thẻ thì chờ tối đa `CARD_SETTLE_SEC` (60 giây).
+  - Chỉ sau đó mới xếp loại từ chối, im lặng hay hỏi lại. Đường dò lại (`_cards_of`) cũng mở thẻ như vậy.
+- **Video thay thế** (D41): Muse không làm được cảnh xin thì gửi bản khác (cận cảnh sản phẩm, hoặc bản nháp người mẫu đứng
+  yên có zoom, phụ đề, giọng đọc) kèm câu "công cụ … chặn/từ chối". Video đó là kết quả. `result.note` (và `note` trong
+  `GET /jobs`) là câu từ chối cộng câu ngay sau nó, tối đa 400 ký tự.
+- **Dò lại muộn** (D41): việc hết lời nhắc mà có thread thì được xếp lại một lần ở chế độ chỉ xem sau 180 giây, không tính lượt.
+  Không thấy thẻ thì thất bại, câu lỗi thêm "(đã dò lại thread sau 3 phút)".
+- **Lấy lại video** (D41): `POST /jobs` nhận `recheck` (URL `https://muse.ai/thread/…`). Việc đó chỉ xem thread, tìm tin gốc
+  bằng "Video brief:", không gửi gì, không dò lại muộn, không thử lại. Nhận cả khi nick đang hết lượt.
 
 ## Chạy trong Docker
 
