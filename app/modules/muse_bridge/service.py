@@ -27,6 +27,7 @@ from app.modules.muse_bridge.models import (
     MuseJob,
     MuseKind,
 )
+from app.modules.muse_login import cookies as cookie_rules
 from app.modules.muse_login import service as muse_login
 from app.modules.muse_login.errors import HELD_TEXT, Checkpoint, LoginFailed, NotEligible
 from app.web.render import LOCAL_TZ
@@ -283,6 +284,15 @@ class _StopError(Exception):
         self.failure = failure
 
 
+def _refuse_held(account: muse_login.MuseAccount, cookies: list[dict]) -> None:
+    """antidetect-audit F3: cookies carrying Meta's checkpoint mark never go to tool-muse (it
+    would open Chrome on the held account up to four times) and are not logged in again: the
+    send stops as D37's checkpoint, so the Gmail turns "Cần xác minh"."""
+    if cookie_rules.flags(cookies).checkpoint:
+        text = errors.CHECKPOINT.format(email=account.email)
+        raise _StopError(errors.Failure("checkpoint", text, state_note=HELD_TEXT))
+
+
 def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
     """Steps 4.1-4.6 of SPEC-muse-bridge.md for one outgoing message ("sending"). Runs in the
     bridge's sender thread; never raises (every failure lands under the message)."""
@@ -335,6 +345,7 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
             stage(carried)
         account_id = f"{ACCOUNT_PREFIX}{gmail_id}"
         cookies = _login(app, account, stage)
+        _refuse_held(account, cookies)
         try:
             client.put_account(account_id, account.email, cookies, account.proxy_url)
             if client.account(account_id).get("status") == "die":  # step 4.5: log in again, once
@@ -343,6 +354,7 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
                         db, gmail_id, "tool-muse báo Muse đã đăng xuất nick này"
                     )
                 cookies = _login(app, account, stage)
+                _refuse_held(account, cookies)
                 client.put_account(account_id, account.email, cookies, account.proxy_url)
             images = [
                 payload.data_url(path, item) for path, item in zip(paths, built.images, strict=True)
