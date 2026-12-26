@@ -76,7 +76,9 @@ def test_a_missing_element_names_its_code_and_not_its_xpath() -> None:
     with pytest.raises(LoginFailed) as caught:
         run(site)
 
-    assert str(caught.value) == "Không thấy login.use_password sau 0.05 giây"
+    assert (
+        str(caught.value) == "Không thấy login.use_password sau 0.05 giây (tab ở muse.ai/ · «Muse»)"
+    )
     assert "//" not in str(caught.value)
 
 
@@ -708,3 +710,47 @@ def test_saved_cookies_whose_session_drops_to_401_before_the_redirect_are_a_chec
 
     assert caught.value.reason == "checkpoint"
     assert site.fills() == []
+
+
+# D40 (N6, khảo sát 2026-12-26, Gmail #22 và #26): "Đăng nhập Muse chưa xong sau 60 giây" không
+# cho biết tab dừng ở đâu, nên không phân biệt được captcha, 2FA, sai mật khẩu hay proxy chậm.
+FB_LOGIN = (
+    "https://www.facebook.com/login/device-based/regular/login/?login_attempt=1"
+    "&next=https%3A%2F%2Fmuse.ai&token=secret-123#frag"
+)
+
+
+def test_a_login_that_runs_out_of_time_says_where_the_tab_stood() -> None:
+    site = MuseSite(status=401).login_page(works=False)
+    site.location, site.title = FB_LOGIN, "Log in to Facebook"
+
+    with pytest.raises(LoginFailed) as caught:
+        run(site)
+
+    assert str(caught.value) == (
+        "Đăng nhập Muse chưa xong sau 0.1 giây "
+        "(tab ở www.facebook.com/login/device-based/regular/login/ · «Log in to Facebook»)"
+    )
+    assert not isinstance(caught.value, Checkpoint)
+
+
+def test_the_tab_note_never_shows_the_query_or_the_fragment() -> None:
+    class Page:
+        url = FB_LOGIN
+
+        async def title(self) -> str:
+            return "x" * 100
+
+    note = asyncio.run(actions._tab_note(Page()))
+    assert note == f" (tab ở www.facebook.com/login/device-based/regular/login/ · «{'x' * 60}»)"
+    assert "token" not in note and "next=" not in note and "frag" not in note
+
+
+def test_a_tab_that_cannot_be_read_adds_nothing() -> None:
+    class Page:
+        url = "https://muse.ai/"
+
+        async def title(self) -> str:
+            raise PlaywrightError("Target page, context or browser has been closed")
+
+    assert asyncio.run(actions._tab_note(Page())) == ""

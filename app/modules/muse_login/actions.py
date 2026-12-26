@@ -186,6 +186,29 @@ async def require_session(page: Any, target: Target, timing: Timing, fail: Calla
 # ----- login -----
 
 
+class StepMissing(LoginFailed):
+    """A step of the login form did not show in time (D40: the error says where the tab stood)."""
+
+
+async def _tab_note(page: Any) -> str:
+    """D40 (N6): " (tab ở <host><path> · «<title>»)" for a login error saying a wait ran out.
+
+    Host and path only: a query or a fragment can hold a token. The title is cut at 60
+    characters. A tab that cannot be read adds nothing (bench 2026-12-26, Gmail #22 and #26: the
+    error said only "chưa xong sau 60 giây", so a captcha, a code page, a wrong password and a slow
+    proxy all read the same).
+    """
+    parts = urlsplit(page.url or "")
+    if not parts.hostname:
+        return ""
+    try:
+        title = (await page.title()).strip()
+    except PlaywrightError:
+        return ""
+    shown = f" · «{title[:60]}»" if title else ""
+    return f" (tab ở {parts.hostname}{parts.path or '/'}{shown})"
+
+
 async def _fill(page: Any, plan: LoginPlan) -> None:
     """The user's steps (app/modules/login, 2026-12-25), for the Gmail asked for.
 
@@ -194,19 +217,21 @@ async def _fill(page: Any, plan: LoginPlan) -> None:
     """
     try:
         await _fill_steps(page, plan)
-    except LoginFailed:
+    except LoginFailed as error:
         if reason := held_reason(page.url):
             raise Checkpoint(reason) from None
+        if isinstance(error, StepMissing):  # D40 (N6): say where the tab stood
+            raise StepMissing(str(error) + await _tab_note(page)) from None
         raise
 
 
 async def _fill_steps(page: Any, plan: LoginPlan) -> None:
     xpaths, timing = plan.xpaths, plan.timing
-    await (await visible(page, xpaths, "input.input", timing, LoginFailed)).fill(plan.target.email)
-    await (await visible(page, xpaths, "login.button_continue", timing, LoginFailed)).click()
-    await (await visible(page, xpaths, "login.use_password", timing, LoginFailed)).click()
-    await (await visible(page, xpaths, "input.password", timing, LoginFailed)).fill(plan.password)
-    await (await visible(page, xpaths, "login.password_confirm", timing, LoginFailed)).click()
+    await (await visible(page, xpaths, "input.input", timing, StepMissing)).fill(plan.target.email)
+    await (await visible(page, xpaths, "login.button_continue", timing, StepMissing)).click()
+    await (await visible(page, xpaths, "login.use_password", timing, StepMissing)).click()
+    await (await visible(page, xpaths, "input.password", timing, StepMissing)).fill(plan.password)
+    await (await visible(page, xpaths, "login.password_confirm", timing, StepMissing)).click()
 
 
 async def _error_text(error: Any) -> str | None:
@@ -245,7 +270,8 @@ async def _wait_logged_in(page: Any, plan: LoginPlan) -> None:
             if loop.time() - on_auth_since >= timing.held:
                 raise Checkpoint(reason)
         if loop.time() >= deadline:
-            raise LoginFailed(f"Đăng nhập Muse chưa xong sau {timing.login:g} giây")
+            note = await _tab_note(page)  # D40 (N6)
+            raise LoginFailed(f"Đăng nhập Muse chưa xong sau {timing.login:g} giây{note}")
         await asyncio.sleep(timing.poll)
 
 
