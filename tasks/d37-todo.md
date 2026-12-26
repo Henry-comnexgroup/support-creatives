@@ -219,7 +219,9 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
     `tests/integration/browser_runtime/test_stream.py`, `tests/unit/identity/…`
   - Dependencies: T7
 
-- [ ] **T10: trang xem `/browser/{id}/view` với noVNC** (M)
+- [x] **T10: trang xem `/browser/{id}/view` với noVNC** (M): noVNC 1.7.0 (tag `v1.7.0`, SHA-256 tarball
+  `b1003a11…52c6`), kèm pako (MIT) noVNC tự mang theo; "Gửi chữ" dán qua clipboard rồi Ctrl+V; e2e `e2e/test_browser_stream.py`
+  tự bỏ qua khi bench không ở `stream` (đọc `SC_BROWSER_DISPLAY` trong container)
   - Acceptance:
     - noVNC (bản phát hành mới nhất lúc làm, chỉ `core/` và `vendor/pako`) nằm trong `app/web/static/vendor/novnc/`, có ghi phiên
       bản, SHA-256 của gói tải về, và giấy phép MPL-2.0 trong `LICENSES.md` và `licenses/`;

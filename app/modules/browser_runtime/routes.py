@@ -132,6 +132,15 @@ def close_browser(request: Request, db: DbSession, profile_id: int, _user: CanRu
 # ----- D37: stream -----
 
 
+@router.get("/{profile_id}/view", response_class=HTMLResponse)
+def view(request: Request, db: DbSession, profile_id: int, _user: CanRun) -> HTMLResponse:
+    """The stream browser full page (noVNC). Says so when the profile has no stream to show."""
+    profile = _get(db, profile_id)
+    runtime = getattr(request.app.state, "browser_runtime", None)
+    streaming = runtime is not None and runtime.stream_port(profile_id) is not None
+    return render(request, "runtime/view.html", p=profile, streaming=streaming)
+
+
 @router.websocket("/{profile_id}/stream")
 async def stream_socket(websocket: WebSocket, profile_id: int) -> None:
     """noVNC's bytes to and from the profile's x11vnc. Checks everything before it accepts."""
