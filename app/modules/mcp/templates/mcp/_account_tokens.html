@@ -1,0 +1,35 @@
+{% from "_macros.html" import table, button, field, note, csrf_field, empty_row, pill %}
+<section class="box" id="mcp-tokens">
+  <h2>Kết nối Claude (MCP)</h2>
+  {% if section.new_token %}
+  <div class="secret-box" data-mcp-new>
+    <code id="mcp-command" class="wrap" data-secret>{{ section.command }}</code>
+    <button class="btn" type="button" data-copy="#mcp-command">{{ icon("copy") }}<span>Sao chép</span></button>
+  </div>
+  {{ note("Token chỉ hiện một lần. Dán lệnh này vào terminal của máy có Claude Code.", "amber") }}
+  {% endif %}
+  {% call table(["Nhãn", "Token", "Tạo lúc", "Dùng lần cuối", "Hết hạn", ""], label="Token MCP của tôi") %}
+    {% for t in section.tokens %}
+    <tr data-token-row>
+      <td>{{ t.label }}</td>
+      <td><code>{{ t.prefix }}…</code></td>
+      <td>{{ t.created_at | dt }}</td>
+      <td>{% if t.last_used_at %}{{ t.last_used_at | dt }}{% else %}chưa dùng{% endif %}</td>
+      <td>{{ t.expires_at | dt }}{% if t.expires_at <= section.now %} {{ pill("Hết hạn", "red") }}{% endif %}</td>
+      <td class="actions">
+        <form method="post" action="/account/mcp-tokens/{{ t.id }}/delete" data-confirm="Thu hồi token “{{ t.label }}”? Claude dùng token này sẽ không vào được nữa." data-confirm-ok="Thu hồi">
+          {{ csrf_field(csrf_token) }}
+          {{ button("Thu hồi", "danger", "trash-2", type="submit") }}
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    {{ empty_row(6, "Chưa có token nào.") }}
+    {% endfor %}
+  {% endcall %}
+  <form method="post" action="/account/mcp-tokens" class="stack-form after-table">
+    {{ csrf_field(csrf_token) }}
+    {{ field("label", "Nhãn token", value=section.label_value, required=True, error=section.label_error, help="Ví dụ: Laptop Vũ. Mỗi máy nên có một token riêng.") }}
+    <div class="form-actions start">{{ button("Tạo token", "primary", "plus", type="submit") }}</div>
+  </form>
+</section>

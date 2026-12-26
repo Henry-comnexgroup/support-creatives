@@ -39,4 +39,8 @@
   </form>
   {% endif %}
 </section>
+
+{% for section_template, section in account_sections %}
+{% include section_template %}
+{% endfor %}
 {% endblock %}

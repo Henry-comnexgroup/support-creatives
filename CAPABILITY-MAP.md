@@ -164,6 +164,31 @@ Tạo video Muse từ chat qua `tool-muse`.
 - **Quyền:** `muse.use` (chọn Gmail, gửi sang Muse) cấp mặc định cho `member` và `admin`. Nhóm `member` có thêm quyền thứ tư,
   ngoài ba quyền của D27.
 
+## Cho Claude dùng app qua MCP (D33, đã duyệt 2026-12-25)
+
+Người dùng muốn "đấu" Claude vào hệ thống. TOOL-MUSE gốc có một MCP cho Claude tạo video, nhưng phần đó bị bỏ khi rút gọn thành
+`tool-muse`. Module này làm lại MCP bên trong app.
+
+| Module id | Trách nhiệm | Phụ thuộc |
+|---|---|---|
+| `mcp` | MCP server ở `/mcp` của app cho Claude Code: token cá nhân, quyền `mcp.use`, tool gọi `service.py` của các module (kho media, chat; tra cứu profile, proxy, Gmail, XPath, trình duyệt; Muse), link ngắn hạn để tải tệp lên và về | identity, media, chat, profiles, proxies, gmail-accounts, xpaths, browser-runtime, muse-login, muse-bridge |
+
+Nhánh `vu-diep/mcp` xếp chồng lên `vu-diep/select-gmail-per-chat` (migration `0014_mcp`), nên PR vào sau PR của muse.
+
+### D33
+
+- **Hướng:** app là MCP server, Claude Code trên máy người dùng là client. App không gọi Claude.
+- **Đường nối:** Streamable HTTP ở `/mcp` của chính app (cổng 8000), không giữ trạng thái giữa các request. Không thêm service hay
+  cổng. Claude Desktop qua `mcp-remote` chỉ có hướng dẫn.
+- **Xác thực:** token cá nhân `scm_…`, người dùng tự tạo ở `/account`, hạn 90 ngày, database chỉ giữ SHA-256. `/mcp` chỉ nhận
+  token, không nhận cookie phiên; token không mở được trang khác. Request có `Origin` bị từ chối.
+- **Quyền:** `mcp.use`, mặc định chỉ `admin`. Claude làm việc với đúng quyền của người tạo token; tool nào thiếu quyền thì không
+  hiện. Khóa tài khoản hay đặt lại mật khẩu thì xóa token.
+- **Bí mật:** không đưa qua MCP, dù người dùng có quyền xem: mật khẩu, 2FA, mã dự phòng, thông tin khôi phục của Gmail; tên đăng
+  nhập và mật khẩu proxy; cookie; fingerprint; tệp sniff; token. Email Gmail, tên profile, IP proxy, prompt và ảnh thì có đi.
+- **Tệp:** tải lên và tải về qua link có ký, hạn ngắn; Claude Code chạy `curl`.
+- **Không có** tool xóa, tool sửa quyền hay tài khoản, OAuth, connector của claude.ai hay Claude API.
+
 ## Tài liệu
 
 | File | Trạng thái |
@@ -182,3 +207,4 @@ Tạo video Muse từ chat qua `tool-muse`.
 | `SPEC-muse-login.md` | Đã duyệt 2026-12-25 (D32); code xong T0–T10, đã soát trên bench 2026-12-25 (thêm bước `settings.menu_settings`); plan `tasks/muse-login-plan.md` |
 | `SPEC-tool-muse.md` | Đã duyệt 2026-12-25 (D32, bản 2: service Linux trong `compose.yaml` theo kết quả thử); code xong M1–M6 (nhánh `vu-diep/tool-muse`), đã soát trên bench 2026-12-25 trừ cổng S3 (video thật, cần Gmail còn lượt); plan `tasks/muse-video-plan.md` |
 | `SPEC-muse-bridge.md` | Đã duyệt 2026-12-25 (D32; chọn Gmail chưa có cookie sống thì đăng nhập ngay); code xong B1–B9 (nhánh `vu-diep/select-gmail-per-chat`, migration `0013`), đã soát trên bench 2026-12-25 (hết lượt tuần hiện dưới tin) trừ cổng S3; plan `tasks/muse-video-plan.md` |
+| `SPEC-mcp.md` | Đã duyệt 2026-12-25 (D33); code xong T1–T12 (nhánh `vu-diep/mcp`, xếp chồng lên `vu-diep/select-gmail-per-chat`, migration `0014`), chờ soát trên bench; plan `tasks/mcp-plan.md`; hướng dẫn `docs/mcp.md` |
