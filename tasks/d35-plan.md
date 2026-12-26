@@ -260,7 +260,7 @@ khi gate của nó xanh; gate đỏ thì sửa bằng commit mới.
 
 #### Checkpoint 5
 
-- [ ] Gate xanh; không còn `proxy_text`, `prepare_import`, `check_known_schemes` trong `app/`; ranh giới module giữ nguyên
+- [x] Gate xanh; không còn `proxy_text`, `prepare_import`, `check_known_schemes` trong `app/`; ranh giới module giữ nguyên (gate `bea6aae` 1660 passed)
 
 #### Phase 6: giao diện, tài liệu, bench
 

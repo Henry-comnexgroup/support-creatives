@@ -458,7 +458,9 @@ rồi gate đầy đủ.
 
 ### Checkpoint 5
 
-- [ ] Gate xanh; `rg "proxy_text|prepare_import|check_known_schemes|import_input_" app` không ra gì; ranh giới module giữ nguyên
+- [x] Gate xanh; `rg "proxy_text|prepare_import|check_known_schemes|import_input_" app` không ra gì; ranh giới module giữ nguyên
+      (2026-12-26: gate `3c3e363` 1662 passed; gate `bea6aae` 1660 passed, coverage 96,67%; hai test của cờ bỏ ở Task 13; chỉ còn
+      `proxy_text` là tên hàm của D34 trong `profiles`, không phải ô Proxy)
 
 ---
 
