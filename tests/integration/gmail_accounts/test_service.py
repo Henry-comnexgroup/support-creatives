@@ -411,3 +411,31 @@ def test_get_accounts_returns_the_ones_that_exist_by_id(app: FastAPI) -> None:
         found = service.get_accounts(db, [first, 999])
 
     assert list(found) == [first] and found[first].email == "mot@gmail.com"
+
+
+# ----- D37: Meta holds a Gmail -----
+
+
+@pytest.mark.parametrize("status", ["new", "active"])
+def test_flag_verify_turns_a_usable_gmail_to_verify(app: FastAPI, status: str) -> None:
+    gid = add_account(app, status=status)
+
+    with app.state.sessionmaker() as db:
+        assert service.flag_verify(db, gid) is True
+    with app.state.sessionmaker() as db:
+        assert db.get(GmailAccount, gid).status == "verify"  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize("status", ["verify", "disabled"])
+def test_flag_verify_leaves_a_status_a_person_chose(app: FastAPI, status: str) -> None:
+    gid = add_account(app, status=status)
+
+    with app.state.sessionmaker() as db:
+        assert service.flag_verify(db, gid) is False
+    with app.state.sessionmaker() as db:
+        assert db.get(GmailAccount, gid).status == status  # type: ignore[union-attr]
+
+
+def test_flag_verify_of_a_gmail_that_is_gone_does_nothing(app: FastAPI) -> None:
+    with app.state.sessionmaker() as db:
+        assert service.flag_verify(db, 999_999) is False

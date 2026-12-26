@@ -68,7 +68,8 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
     `tests/unit/muse_login/test_actions*.py` (tên tệp đúng xem lúc làm)
   - Dependencies: không
 
-- [ ] **T3: `mark_checkpoint` và hook sau khi mở** (M)
+- [x] **T3: `mark_checkpoint` và hook sau khi mở** (M): viết lại sau khi worktree bị xóa dở lúc 10:04–10:07 (không
+  rõ ai xóa); commit sau test liên quan + ruff, gate đầy đủ chạy trên commit
   - Acceptance:
     - `gmail_accounts.service.flag_verify(db, gmail_id) -> bool`: Gmail đang `new` hoặc `active` thì sang `verify` và trả True;
       Gmail ở trạng thái khác hoặc không có thì không đổi, trả False;

@@ -265,6 +265,12 @@ async def login(plan: LoginPlan, context: Any) -> list[cookie_rules.Cookie]:
         raise LoginFailed(str(error)) from None
 
 
+async def open_home(base_url: str, context: Any) -> None:
+    """D37: show muse.ai in the person's tab, filling nothing (a Gmail Meta holds)."""
+    page = context.pages[-1] if context.pages else await context.new_page()
+    await page.goto(base_url)
+
+
 # ----- the Settings dialog (logout and reset) -----
 
 

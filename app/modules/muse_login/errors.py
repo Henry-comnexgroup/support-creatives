@@ -19,6 +19,11 @@ CHECKPOINT_TEXT = (
 )
 CODE_TEXT = "Meta đòi mã đăng nhập gửi về email; cần người làm tay trên trình duyệt của profile."
 CHECKPOINT_TEXTS = {"checkpoint": CHECKPOINT_TEXT, "code": CODE_TEXT}
+# Said when tool-muse finds the tab on auth.meta.com while sending: which page it is is not known
+HELD_TEXT = (
+    "Meta đang giữ tài khoản ở bước xác minh (auth.meta.com); "
+    "cần người làm tay trên trình duyệt của profile."
+)
 
 
 class Checkpoint(LoginFailed):

@@ -29,6 +29,7 @@ from app.modules.muse_login import actions, states
 from app.modules.muse_login import cookies as cookie_rules
 from app.modules.muse_login.eligibility import Candidate, problem
 from app.modules.muse_login.errors import ActionFailed as ActionFailed
+from app.modules.muse_login.errors import Checkpoint as Checkpoint
 from app.modules.muse_login.errors import LoginFailed as LoginFailed
 from app.modules.muse_login.errors import NotEligible as NotEligible
 from app.modules.muse_login.errors import NotLoggedIn as NotLoggedIn
@@ -196,6 +197,24 @@ def _save_failed(app: FastAPI, gmail_id: int, reason: str) -> None:
         _save(db, gmail_id, state="login_failed", state_message=reason[:MAX_STATE_MESSAGE])
 
 
+def mark_checkpoint(db: Session, gmail_id: int, reason: str) -> None:
+    """D37: Meta holds this Gmail at a check a person must pass.
+
+    The Gmail turns "Cần xác minh" (unless a person set it otherwise), so it leaves the picker, and
+    its Muse state is `login_failed` with `reason`. Logs the Gmail's id only.
+    """
+    flagged = gmail_service.flag_verify(db, gmail_id)
+    _save(db, gmail_id, state="login_failed", state_message=reason[:MAX_STATE_MESSAGE])
+    logger.warning(
+        "Meta holds the Muse account of Gmail %s; status set to verify: %s", gmail_id, flagged
+    )
+
+
+def _save_checkpoint(app: FastAPI, gmail_id: int, reason: str) -> None:
+    with app.state.sessionmaker() as db:
+        mark_checkpoint(db, gmail_id, reason)
+
+
 def mark_expired(db: Session, gmail_id: int, reason: str) -> None:
     """Muse logged this Gmail out: the next `ensure_cookies` logs in again."""
     _save(db, gmail_id, state="expired", state_message=reason[:MAX_STATE_MESSAGE])
@@ -280,6 +299,9 @@ def _log_in(app: FastAPI, account: MuseAccount, plan: actions.LoginPlan) -> list
         with _profile_open(app, account.profile_id) as runtime:
             action = partial(actions.login, plan)
             cookies = runtime.submit_on(account.profile_id, action, timeout=LOGIN_TIMEOUT).result()
+    except Checkpoint as error:
+        _save_checkpoint(app, account.gmail_id, str(error))
+        raise
     except Exception as error:
         _save_failed(app, account.gmail_id, _failure_text(error))
         logger.warning(
@@ -435,10 +457,31 @@ def _refresh(app: FastAPI, account: MuseAccount) -> None:
         action = partial(actions.login, plan)
         try:
             cookies = runtime.submit_on(account.profile_id, action, timeout=LOGIN_TIMEOUT).result()
+        except Checkpoint as error:
+            _save_checkpoint(app, account.gmail_id, str(error))
+            raise
         except LoginFailed as error:
             _save_failed(app, account.gmail_id, str(error))
             raise
         _save_live(app, account.gmail_id, cookies)
+
+
+def _held_gmail_of_profile(db: Session, profile_id: int) -> int | None:
+    """D37: the profile's Gmail when it waits for a person ("Cần xác minh"), else None."""
+    profile = profiles.get_profile(db, profile_id)
+    ids = profiles.profile_gmail_ids(profile) if profile is not None else []
+    if len(ids) != 1:
+        return None
+    account = gmail_service.get_account(db, ids[0])
+    return account.id if account is not None and account.status == "verify" else None
+
+
+def _show_muse(app: FastAPI, profile_id: int) -> None:
+    """D37: muse.ai in the person's tab, so they see Meta's check at once; nothing is filled."""
+    runtime = browser.runtime_of(app)
+    runtime.wait_running(profile_id, timeout=OPEN_TIMEOUT)
+    action = partial(actions.open_home, actions.MUSE_URL)
+    runtime.submit_on(profile_id, action, timeout=ACTION_TIMEOUT).result()
 
 
 def run_after_open(app: FastAPI, profile_id: int) -> None:
@@ -446,7 +489,12 @@ def run_after_open(app: FastAPI, profile_id: int) -> None:
     profile id and what happened only (no email, password or cookie)."""
     try:
         with app.state.sessionmaker() as db:
-            account = _gmail_of_profile(db, app.state.cipher, profile_id)
+            held = _held_gmail_of_profile(db, profile_id)
+            account = None if held else _gmail_of_profile(db, app.state.cipher, profile_id)
+        if held:
+            _show_muse(app, profile_id)
+            logger.info("Profile %s: its Gmail waits for a person; muse.ai shown", profile_id)
+            return
         if account is None:
             return
         _refresh(app, account)
