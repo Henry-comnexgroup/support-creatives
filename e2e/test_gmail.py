@@ -214,10 +214,12 @@ def test_a_four_column_line_keeps_the_code_and_the_muse_cookie(page: Page, base_
     expect(page.locator("#panel")).to_contain_text("Đã lưu 2 cookie · Chưa thử.")
     assert cookie not in page.locator("#panel").inner_html()
     page.keyboard.press("Escape")
+    expect(page.locator("#panel")).to_be_hidden()  # it slides out before the row is clickable
 
     row(page, email).get_by_role("button", name=f"Đăng nhập {email}").click()
     expect(page.locator("#panel #gmail-extra-code")).to_have_text(code)
     page.keyboard.press("Escape")
+    expect(page.locator("#panel")).to_be_hidden()
 
     delete_rows_matching(page, base_url, f"e2e-{t}")
 
