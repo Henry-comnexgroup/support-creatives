@@ -8,6 +8,7 @@ so a test reads in codes. The shared `FakeContext` of tests/support/browser.py s
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeout
@@ -75,6 +76,7 @@ class MuseSite:
         self.accepts = accepts  # add_cookies() with a cookie of this name turns the session 200
         self.add_cookies_error = add_cookies_error  # add_cookies() raises, as Playwright can
         self.added: list[list[dict[str, Any]]] = []  # what each add_cookies() call was given
+        self.cleared: list[tuple[str, str, str]] = []  # (name, domain, path) of filtered clears
         self.cookies = cookies if cookies is not None else [cookie("hatch_sess"), cookie("c_user")]
         self.broken_fetches = broken_fetches  # evaluate() raises "context destroyed" this often
         self.elements: dict[str, Element] = {}
@@ -254,5 +256,19 @@ class MuseContext:
         if site.accepts is not None and any(item.get("name") == site.accepts for item in cookies):
             site.status = 200
 
-    async def clear_cookies(self) -> None:
-        self.site.cookies.clear()
+    async def clear_cookies(
+        self, name: str | None = None, domain: str | None = None, path: str | None = None
+    ) -> None:
+        """Every cookie, or (D38) the ones matching name, domain and path, as Playwright filters."""
+        if name is None and domain is None and path is None:
+            self.site.cookies.clear()
+            return
+        self.site.cleared.append((name or "", domain or "", path or ""))
+        self.site.cookies = [c for c in self.site.cookies if _where(c) != (name, domain, path)]
+
+
+def _where(cookie: dict[str, Any]) -> tuple[str, str, str]:
+    """(name, domain, path) of a cookie once in the browser: a url cookie lives on its host at /."""
+    if url := cookie.get("url"):
+        return cookie["name"], urlsplit(url).hostname or "", "/"
+    return cookie["name"], cookie.get("domain", ""), cookie.get("path") or "/"

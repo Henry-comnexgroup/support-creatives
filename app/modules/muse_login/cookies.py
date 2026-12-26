@@ -6,6 +6,7 @@ secure, sameSite), which TOOL-MUSE's `parse_cookies` reads as it is.
 
 import json
 from typing import Any
+from urllib.parse import urlsplit
 
 from app.crypto import Cipher
 
@@ -25,9 +26,16 @@ def _kept(domain: str) -> bool:
     return any(host == keep or host.endswith("." + keep) for keep in KEEP_DOMAINS)
 
 
+def _host(cookie: Cookie) -> str:
+    """The cookie's domain, or the host of its url (a pasted __Host- cookie has a url, D38)."""
+    if domain := str(cookie.get("domain", "")):
+        return domain
+    return urlsplit(str(cookie.get("url", ""))).hostname or ""
+
+
 def keep(cookies: list[Cookie]) -> list[Cookie]:
     """Only the cookies of muse.ai, meta.com and facebook.com (and their subdomains), unchanged."""
-    return [cookie for cookie in cookies if _kept(str(cookie.get("domain", "")))]
+    return [cookie for cookie in cookies if _kept(_host(cookie))]
 
 
 def require_session(cookies: list[Cookie]) -> None:
