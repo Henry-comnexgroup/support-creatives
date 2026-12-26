@@ -1,0 +1,30 @@
+{% from "_macros.html" import panel, button %}
+{% macro row(label, id, value, block=False) %}
+<div class="login-row">
+  <dt>{{ label }}</dt>
+  <dd>
+    {% if block %}<pre id="{{ id }}">{{ value }}</pre>{% else %}<code id="{{ id }}">{{ value }}</code>{% endif %}
+    <button class="btn" type="button" data-copy="#{{ id }}" aria-label="Sao chép {{ label | lower }}">{{ icon("copy") }}<span>Sao chép</span></button>
+  </dd>
+</div>
+{% endmacro %}
+{% call panel("Đăng nhập " ~ account.email) %}
+<div class="panel-b">
+  <dl class="login-list">
+    {{ row("Email", "gmail-email", account.email) }}
+    {{ row("Mật khẩu", "gmail-password", secrets.password) }}
+    {% if account.has_totp %}
+    <div class="login-row">
+      <dt>Mã 2FA</dt>
+      <dd class="grow">{% include "gmail/_totp.html" %}</dd>
+    </div>
+    {% endif %}
+    {% if account.recovery_email %}{{ row("Email khôi phục", "gmail-recovery-email", account.recovery_email) }}{% endif %}
+    {% if account.recovery_phone %}{{ row("Số điện thoại khôi phục", "gmail-recovery-phone", account.recovery_phone) }}{% endif %}
+    {% if secrets.backup_codes %}{{ row("Mã dự phòng", "gmail-backup-codes", secrets.backup_codes, block=True) }}{% endif %}
+  </dl>
+</div>
+<div class="panel-f">
+  {{ button("Đóng", "primary", attrs={"data-panel-close": ""}) }}
+</div>
+{% endcall %}

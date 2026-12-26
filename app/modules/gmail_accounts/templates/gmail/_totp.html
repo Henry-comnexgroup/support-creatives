@@ -1,0 +1,6 @@
+{# Swapped in place every 30 seconds; the delay carries a 300 ms margin so the request lands after the code changes. #}
+<div class="totp-box" id="gmail-totp" hx-get="/gmail/{{ account.id }}/totp" hx-trigger="load delay:{{ code.seconds_left * 1000 + 300 }}ms" hx-swap="outerHTML">
+  <code id="gmail-totp-code" aria-label="Mã 2FA hiện tại">{{ code.code }}</code>
+  <span class="totp-left"><b data-countdown="{{ code.seconds_left }}">{{ code.seconds_left }}</b> giây</span>
+  <button class="btn" type="button" data-copy="#gmail-totp-code">{{ icon("copy") }}<span>Sao chép</span></button>
+</div>

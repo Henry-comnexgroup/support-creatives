@@ -1,0 +1,19 @@
+{% from "_macros.html" import pill, icon_button %}
+{% set tones = {"new": "gray", "active": "green", "verify": "amber", "disabled": "red"} %}
+<tr data-gmail-row="{{ a.email }}" id="gmail-{{ a.id }}">
+  <td class="pick">{% if can("gmail.manage") %}<input type="checkbox" name="ids" value="{{ a.id }}" form="gmail-bulk" aria-label="Chọn {{ a.email }}">{% endif %}</td>
+  <td><b>{{ a.email }}</b>{% if a.notes %}<small class="sub">{{ a.notes | truncate(60) }}</small>{% endif %}</td>
+  <td>{{ pill(a.status_label, tones[a.status]) }}</td>
+  <td>{{ a.recovery_email or "—" }}</td>
+  <td>{% if a.has_totp %}<span class="chip">Có</span>{% else %}<span class="dash">—</span>{% endif %}</td>
+  <td>{{ a.updated_at | dt }}</td>
+  <td class="act">
+    {% if can("gmail.reveal") %}
+    {{ icon_button("key-round", "Đăng nhập " ~ a.email, attrs={"hx-get": "/gmail/%d/login" % a.id, "hx-target": "#panel-body"}) }}
+    {% endif %}
+    {% if can("gmail.manage") %}
+    {{ icon_button("pencil", "Sửa " ~ a.email, attrs={"hx-get": "/gmail/%d/edit" % a.id, "hx-target": "#panel-body"}) }}
+    {{ icon_button("trash-2", "Xóa " ~ a.email, "danger", attrs={"hx-post": "/gmail/%d/delete" % a.id, "hx-swap": "none", "hx-confirm": "Xóa tài khoản " ~ a.email ~ "?", "data-confirm-ok": "Xóa"}) }}
+    {% endif %}
+  </td>
+</tr>

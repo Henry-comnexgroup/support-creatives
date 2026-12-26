@@ -135,6 +135,49 @@
   document.addEventListener("sc:toast", (event) => showToast(event.detail.message, event.detail.tone));
   document.querySelectorAll("#toasts .toast").forEach(armToast);
 
+  // ---------- copy ----------
+  // The Clipboard API only exists on HTTPS pages and on localhost; the app is often opened over
+  // plain http by IP inside a network, so fall back to a hidden textarea and execCommand.
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise((resolve, reject) => {
+      const previous = document.activeElement;
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.cssText = "position:fixed;top:0;left:0;opacity:0;";
+      ($("#panel") || document.body).appendChild(area);
+      area.select();
+      let copied = false;
+      try {
+        copied = document.execCommand("copy");
+      } catch (error) {
+        copied = false;
+      }
+      area.remove();
+      if (previous && previous.focus) previous.focus();
+      if (copied) resolve();
+      else reject(new Error("copy failed"));
+    });
+  }
+
+  // ---------- countdowns ----------
+  // <b data-countdown="N">: counts down from N seconds in the browser (the server sent N when it
+  // rendered), and marks its .totp-left parent "low" for the last five seconds.
+  function tickCountdowns() {
+    const now = Date.now();
+    document.querySelectorAll("[data-countdown]").forEach((el) => {
+      if (!el.dataset.countdownEnd) {
+        el.dataset.countdownEnd = String(now + Number(el.dataset.countdown) * 1000);
+      }
+      const left = Math.max(0, Math.ceil((Number(el.dataset.countdownEnd) - now) / 1000));
+      if (el.textContent !== String(left)) el.textContent = String(left);
+      const holder = el.closest(".totp-left");
+      if (holder) holder.classList.toggle("low", left <= 5);
+    });
+  }
+  setInterval(tickCountdowns, 500);
+
   // ---------- popovers (user menu) ----------
   function closePopovers(except) {
     document.querySelectorAll('[data-popover][aria-expanded="true"]').forEach((button) => {
@@ -196,8 +239,8 @@
     const copy = target.closest("[data-copy]");
     if (copy) {
       const source = document.querySelector(copy.dataset.copy);
-      if (source && navigator.clipboard) {
-        navigator.clipboard.writeText(source.textContent.trim()).then(
+      if (source) {
+        copyText(source.textContent.trim()).then(
           () => showToast("Đã sao chép.", "success"),
           () => showToast("Không sao chép được, hãy chọn và sao chép thủ công.", "error"),
         );

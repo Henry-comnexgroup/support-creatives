@@ -1,0 +1,217 @@
+"""SPEC-gmail-accounts success criteria in a real browser against the bench.
+
+Only made-up addresses (e2e-<tag>@example.com) are used and nothing leaves the machine.
+Every test removes what it created.
+"""
+
+import base64
+import hashlib
+import hmac
+import os
+import re
+import struct
+import time
+import uuid
+from typing import Any
+
+from playwright.sync_api import Browser, Page, expect
+
+from e2e.conftest import new_context
+
+
+def tag() -> str:
+    return uuid.uuid4().hex[:8]
+
+
+def new_key() -> str:
+    return base64.b32encode(os.urandom(10)).decode()
+
+
+def code_at(secret: str, at: float) -> str:
+    """RFC 6238, written out here on purpose so the check does not reuse the app's own code."""
+    key = base64.b32decode(secret)
+    digest = hmac.new(key, struct.pack(">Q", int(at) // 30), hashlib.sha1).digest()
+    offset = digest[-1] & 15
+    return f"{(struct.unpack('>I', digest[offset : offset + 4])[0] & 0x7FFFFFFF) % 10**6:06d}"
+
+
+def open_gmail(page: Page, base_url: str, query: str = "") -> None:
+    page.goto(f"{base_url}/gmail" + (f"?q={query}" if query else ""))
+    expect(page.locator("#gmail-table")).to_be_visible()
+
+
+def delete_rows_matching(page: Page, base_url: str, query: str) -> None:
+    open_gmail(page, base_url, query)
+    if page.locator('#gmail-table input[form="gmail-bulk"]').count() == 0:
+        return
+    page.locator('[data-select-all="gmail-bulk"]').check()
+    page.click("#bulk-delete")
+    page.locator("#confirm-dialog").get_by_role("button", name="Xóa").click()
+    expect(page.locator("#toasts .toast").last).to_contain_text("Đã xóa")
+    expect(page.locator('#gmail-table input[form="gmail-bulk"]')).to_have_count(0)
+
+
+def add_account(page: Page, email: str, password: str, **extra: str) -> None:
+    page.click("#add-gmail")
+    page.fill("#panel #f-email", email)
+    page.fill("#panel #f-password", password)
+    for name, value in extra.items():
+        page.fill(f"#panel #f-{name}", value)
+    page.locator("#panel").get_by_role("button", name="Thêm tài khoản").click()
+    expect(page.locator("#panel")).to_be_hidden()
+
+
+def row(page: Page, email: str):  # type: ignore[no-untyped-def]
+    return page.locator(f'tr[data-gmail-row="{email}"]')
+
+
+def displayed_code_is_current(page: Page, secret: str) -> str:
+    shown = page.locator("#gmail-totp-code").inner_text()
+    now = time.time()
+    assert shown in {code_at(secret, now), code_at(secret, now - 2)}, shown
+    return shown
+
+
+def test_secrets_stay_out_of_the_table_and_the_panel_gives_a_live_2fa_code(
+    page: Page, base_url: str
+) -> None:
+    t = tag()
+    email, password, key = f"e2e-{t}@example.com", f"mat-khau-{t}", new_key()
+    open_gmail(page, base_url)
+    add_account(page, email, password, totp_secret=key, backup_codes=f"ma-{t}-1\nma-{t}-2")
+
+    content = page.content()
+    for secret in (password, key, f"ma-{t}-1"):
+        assert secret not in content
+    expect(row(page, email).locator(".chip", has_text="Có")).to_be_visible()
+
+    row(page, email).get_by_role("button", name=f"Đăng nhập {email}").click()
+    panel = page.locator("#panel")
+    expect(panel.locator("#gmail-password")).to_have_text(password)
+    expect(panel.locator("#gmail-backup-codes")).to_contain_text(f"ma-{t}-2")
+    expect(page.locator("#gmail-totp-code")).to_have_text(re.compile(r"^\d{6}$"))
+    first = displayed_code_is_current(page, key)
+    left = int(page.locator("[data-countdown]").inner_text())
+    assert 0 <= left <= 30
+
+    # the countdown runs in the browser and the box asks for a new code once the period ends
+    expect(page.locator("#gmail-totp-code")).not_to_have_text(first, timeout=36_000)
+    displayed_code_is_current(page, key)
+
+    page.keyboard.press("Escape")
+    expect(page.locator("#gmail-totp")).to_have_count(0)
+    delete_rows_matching(page, base_url, f"e2e-{t}")
+
+
+def test_blank_secrets_are_kept_and_the_clear_box_drops_the_2fa_key(
+    page: Page, base_url: str
+) -> None:
+    t = tag()
+    email, password, key = f"e2e-{t}@example.com", f"mat-khau-{t}", new_key()
+    open_gmail(page, base_url)
+    add_account(page, email, password, totp_secret=key, backup_codes=f"ma-{t}")
+
+    row(page, email).get_by_role("button", name=f"Sửa {email}").click()
+    expect(page.locator("#panel #f-password")).to_have_value("")
+    expect(page.locator("#panel #f-totp_secret")).to_have_value("")
+    expect(page.locator("#panel")).to_contain_text("Đã lưu")
+    page.fill("#panel #f-notes", "đã sửa")
+    page.locator("#panel").get_by_role("button", name="Lưu thay đổi").click()
+    expect(page.locator("#panel")).to_be_hidden()
+    expect(row(page, email)).to_contain_text("đã sửa")
+
+    row(page, email).get_by_role("button", name=f"Sửa {email}").click()
+    page.check("#panel input[name=clear_totp]")
+    page.locator("#panel").get_by_role("button", name="Lưu thay đổi").click()
+    expect(page.locator("#panel")).to_be_hidden()
+    expect(row(page, email).locator(".chip")).to_have_count(0)
+
+    row(page, email).get_by_role("button", name=f"Đăng nhập {email}").click()
+    expect(page.locator("#panel #gmail-password")).to_have_text(password)
+    expect(page.locator("#panel #gmail-backup-codes")).to_have_text(f"ma-{t}")
+    expect(page.locator("#gmail-totp")).to_have_count(0)
+    page.keyboard.press("Escape")
+
+    delete_rows_matching(page, base_url, f"e2e-{t}")
+
+
+def test_pasting_a_list_reports_each_line_without_echoing_passwords(
+    page: Page, base_url: str
+) -> None:
+    t = tag()
+    lines = [
+        f"e2e-{t}-a@example.com|mat-khau-a",
+        f"e2e-{t}-b@example.com:mat-khau-b",
+        f"e2e-{t}-c@example.com\tmat|khau|c",
+        f"e2e-{t}-a@example.com|mat-khau-lai",
+        "khong-phai-email|mat-khau-bi-mat-e",
+        f"e2e-{t}-d@example.com",
+    ]
+    open_gmail(page, base_url)
+    page.click("#import-gmail")
+    page.fill("#panel #f-text", "\n".join(lines))
+    page.locator("#panel").get_by_role("button", name="Nhập").click()
+
+    expect(page.locator("[data-import-added]")).to_have_attribute("data-import-added", "3")
+    expect(page.locator("[data-import-duplicates]")).to_have_attribute(
+        "data-import-duplicates", "1"
+    )
+    expect(page.locator("#panel")).to_contain_text("Dòng 5")
+    expect(page.locator("#panel")).to_contain_text("Dòng 6")
+    assert "mat-khau-bi-mat-e" not in page.locator("#panel").inner_text()
+    page.locator("#panel").get_by_role("button", name="Xong").click()
+
+    email_c = f"e2e-{t}-c@example.com"
+    row(page, email_c).get_by_role("button", name=f"Đăng nhập {email_c}").click()
+    expect(page.locator("#panel #gmail-password")).to_have_text("mat|khau|c")
+    page.keyboard.press("Escape")
+
+    delete_rows_matching(page, base_url, f"e2e-{t}")
+
+
+def test_change_the_status_of_several_accounts_then_delete_them(page: Page, base_url: str) -> None:
+    t = tag()
+    open_gmail(page, base_url)
+    page.click("#import-gmail")
+    page.fill("#panel #f-text", "\n".join(f"e2e-{t}-{n}@example.com|p{n}" for n in range(3)))
+    page.locator("#panel").get_by_role("button", name="Nhập").click()
+    page.locator("#panel").get_by_role("button", name="Xong").click()
+
+    open_gmail(page, base_url, f"e2e-{t}")
+    page.locator('[data-select-all="gmail-bulk"]').check()
+    expect(page.locator('[data-selected-count="gmail-bulk"]')).to_have_text("3 đã chọn")
+    page.select_option("#gmail-bulk select[name=new_status]", "disabled")
+    page.click("#bulk-status")
+
+    expect(page.locator("#toasts .toast").last).to_contain_text("Đã đổi 3 tài khoản sang Bị khóa.")
+    expect(page.locator("#gmail-table .pill", has_text="Bị khóa")).to_have_count(3)
+    page.select_option("select[name=status]", "disabled")  # the list filter
+    expect(page.locator("#gmail-table tbody tr[data-gmail-row]")).to_have_count(3)
+
+    delete_rows_matching(page, base_url, f"e2e-{t}")
+
+
+def test_copy_works_when_the_page_has_no_clipboard_api(
+    browser: Browser, admin_state: dict[str, Any], base_url: str
+) -> None:
+    """Over plain http by IP the browser hides navigator.clipboard; the button must still copy."""
+    t = tag()
+    email, password = f"e2e-{t}@example.com", f"mat-khau-{t}"
+    context = new_context(browser, storage_state=admin_state)
+    context.add_init_script("Object.defineProperty(navigator, 'clipboard', {value: undefined})")
+    page = context.new_page()
+    try:
+        open_gmail(page, base_url)
+        add_account(page, email, password)
+        row(page, email).get_by_role("button", name=f"Đăng nhập {email}").click()
+        page.locator("#panel").get_by_role("button", name="Sao chép mật khẩu").click()
+        expect(page.locator("#toasts .toast").last).to_contain_text("Đã sao chép.")
+
+        page.keyboard.press("Escape")
+        page.focus("input[name=q]")
+        page.keyboard.press("Control+V")
+        expect(page.locator("input[name=q]")).to_have_value(password)
+        page.fill("input[name=q]", "")
+        delete_rows_matching(page, base_url, f"e2e-{t}")
+    finally:
+        context.close()
