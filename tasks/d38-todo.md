@@ -120,3 +120,12 @@ Lệnh test theo module (trong worktree ticket):
 - `e2e/test_gmail.py`: 8 passed. Toàn bộ e2e: 47 passed, 2 skipped (bench không ở chế độ stream; gửi Muse thật cần
   `SC_E2E_MUSE_GMAIL`). Đã xóa 7 tài khoản giả `e2e-…-k@example.com` của các lần chạy đỏ.
 - Chưa đăng nhập Meta thật bằng một dòng thật (câu hỏi mở 5: chờ người dùng chọn Gmail).
+
+## Sau T12: dòng 3 cột (2026-12-26, lock 14:51–14:54)
+
+- File thật `Downloads\import_email.txt` có 8 dòng `email|mật khẩu|cookie`, không có mã. D38 bản đầu báo lỗi cả 8 dòng
+  ("Mật khẩu tối đa 200 ký tự"). Người dùng duyệt hai đề xuất: nhận dòng 3 cột khi cột cuối là cookie (từ 2 cookie, hoặc JSON);
+  chuỗi `tên=giá trị` có cookie `hatch_*` thì cả chuỗi thuộc `.muse.ai`. Commit `8b9906a`; gate 2157 passed, 27 skipped.
+- Bench: merge `a341e42` (cùng xung đột `CAPABILITY-MAP.md`, gỡ đúng như người dùng đã chọn lần trước), build lại, healthy,
+  `e2e/test_gmail.py` 8 passed (có dòng 3 cột). Kiểm file thật bằng script chỉ đếm: cả 8 dòng đọc được, 8 cookie mỗi dòng,
+  tất cả thuộc `.muse.ai`.
