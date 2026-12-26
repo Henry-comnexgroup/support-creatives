@@ -569,7 +569,10 @@ async def import_submit(
     found = await run_in_threadpool(run)
     response = render(request, "gmail/_import_result.html", result=found)
     if text.strip():
-        message, tone = f"Đã thêm {found.added} tài khoản.", "success" if found.added else "info"
+        message = f"Đã thêm {found.added} tài khoản."
+        if found.updated:  # D38
+            message += f" Cập nhật mã/cookie cho {found.updated} tài khoản."
+        tone = "success" if found.added or found.updated else "info"
     else:
         message, tone = "Đã nhập xong.", "success"
     return hx_toast(response, message, tone, extra=CHANGED)

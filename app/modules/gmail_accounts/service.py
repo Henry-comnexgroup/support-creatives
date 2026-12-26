@@ -72,6 +72,8 @@ class GmailSecrets:
 class ImportResult:
     added: int = 0
     duplicates: int = 0
+    updated: int = 0  # D38: stored accounts that got the code or cookie of their line
+    added_with_cookie: int = 0  # D38
     errors: list[tuple[int, str, str]] = field(default_factory=list)
     added_ids: list[int] = field(default_factory=list)  # the new accounts, in line order
     notes: list[str] = field(default_factory=list)  # what extensions did with them (D34)
@@ -391,10 +393,24 @@ def set_status_many(db: Session, ids: list[int], status: str) -> int:
 IMPORT_STATUS = "active"  # D35: a pasted list is meant to be used, so "Đang dùng" by default
 
 
+def _attach(account: GmailAccount, cipher: Cipher, code: str, cookie: str) -> None:
+    """D38: the code and cookie of a pasted line; an empty one keeps what is stored. A new cookie
+    starts untried: it gets its one try at the next Muse login."""
+    if code:
+        account.extra_code_encrypted = cipher.encrypt(code)
+    if cookie:
+        account.cookies_encrypted = cipher.encrypt(cookie)
+        account.cookie_state = "untried"
+        account.cookie_tried_at = None
+
+
 def import_accounts(
     db: Session, cipher: Cipher, text: str, status: str = IMPORT_STATUS
 ) -> ImportResult:
-    """Add every readable line with `status`; emails already stored or repeated are only counted.
+    """Add every readable line with `status`; emails repeated in the paste are only counted.
+
+    An email already stored keeps its password, status and profile. When its line has a code or a
+    cookie (D38) those are stored on it and it counts as updated; otherwise as a duplicate.
 
     Raises AccountLineError over the line limit, GmailActionError for an unknown status (before
     anything is added).
@@ -404,19 +420,32 @@ def import_accounts(
     parsed = parse_many(text)
     result = ImportResult(errors=parsed.errors)
     wanted = {item.email for _number, item in parsed.items}
-    seen = set(db.scalars(select(GmailAccount.email).where(GmailAccount.email.in_(wanted))))
+    known = {
+        account.email: account
+        for account in db.scalars(select(GmailAccount).where(GmailAccount.email.in_(wanted)))
+    }
+    seen: set[str] = set()
     added: list[GmailAccount] = []
     for _number, item in parsed.items:
-        if item.email in seen:
+        if item.email in seen:  # the first line of an email is the one used
             result.duplicates += 1
             continue
         seen.add(item.email)
+        if (account := known.get(item.email)) is not None:
+            if item.code or item.cookie:
+                _attach(account, cipher, item.code, item.cookie)
+                result.updated += 1
+            else:
+                result.duplicates += 1
+            continue
         account = GmailAccount(
             email=item.email, password_encrypted=cipher.encrypt(item.password), status=status
         )
+        _attach(account, cipher, item.code, item.cookie)
         db.add(account)
         added.append(account)
         result.added += 1
+        result.added_with_cookie += bool(item.cookie)
     db.flush()
     result.added_ids = [account.id for account in added]
     db.commit()
