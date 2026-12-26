@@ -17,6 +17,7 @@ from functools import partial
 from typing import Any
 
 from fastapi import FastAPI
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.crypto import Cipher
@@ -167,6 +168,33 @@ def eligible_accounts(db: Session, cipher: Cipher) -> list[MuseAccount]:
 def read_cookies(db: Session, cipher: Cipher, gmail_id: int) -> list[cookie_rules.Cookie]:
     row = _row(db, gmail_id)
     return cookie_rules.decrypt(cipher, row.cookies) if row is not None else []
+
+
+@dataclass(frozen=True)
+class CookieAudit:
+    """A Gmail with a Muse row and the marks its stored cookies carry (antidetect-audit F0)."""
+
+    gmail_id: int
+    email: str
+    state_label: str
+    flags: cookie_rules.CookieFlags
+
+
+def cookie_audit(db: Session, cipher: Cipher) -> list[CookieAudit]:
+    """Every Gmail with a Muse row, by id, with the marks of its stored cookies. Names only: the
+    values never leave this function, and no browser is touched."""
+    rows = list(db.scalars(select(MuseAccountRow).order_by(MuseAccountRow.gmail_account_id)))
+    accounts = gmail_service.get_accounts(db, [row.gmail_account_id for row in rows])
+    return [
+        CookieAudit(
+            gmail_id=row.gmail_account_id,
+            email=accounts[row.gmail_account_id].email,
+            state_label=states.state_label(row.state, row.cookies_at, row.state_message),
+            flags=cookie_rules.flags(cookie_rules.decrypt(cipher, row.cookies)),
+        )
+        for row in rows
+        if row.gmail_account_id in accounts
+    ]
 
 
 # ----- writing -----

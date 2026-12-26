@@ -71,3 +71,20 @@ def test_a_url_cookie_is_kept_by_its_host() -> None:
     )
 
     assert [c["name"] for c in kept] == ["__Host-a"]
+
+
+# ----- antidetect-audit T1: the marks a login leaves in the cookies -----
+
+
+def test_flags_read_the_session_the_verified_mark_and_the_checkpoint_by_name() -> None:
+    good = cookies.flags([cookie("hatch_sess", "muse.ai"), cookie("hatch_vml", "muse.ai")])
+    held = cookies.flags(
+        [cookie("hatch_sess", "muse.ai"), cookie("__Host-hatch_checkpoint_resume", "muse.ai")]
+    )
+
+    assert good == cookies.CookieFlags(session=True, vml=True, checkpoint=False)
+    assert held == cookies.CookieFlags(session=True, vml=False, checkpoint=True)
+
+
+def test_flags_of_no_cookies_are_all_false() -> None:
+    assert cookies.flags([]) == cookies.CookieFlags(session=False, vml=False, checkpoint=False)
