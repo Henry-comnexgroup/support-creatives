@@ -44,7 +44,7 @@ Trước mỗi commit:
 
 ## Phần 2: muse-bridge
 
-- [ ] **T3: ô chọn Gmail không kẹt "chưa có cookie" sau khi đăng nhập xong (L10)** (S)
+- [x] **T3: ô chọn Gmail không kẹt "chưa có cookie" sau khi đăng nhập xong (L10)** (S): gate app 2039 passed, coverage 97,42%
   - Acceptance:
     - `_picker` chụp `login_running(selected)` sau `settings_of` và trước mọi lần đọc trạng thái Gmail;
     - nhãn của Gmail đang chọn theo lần chụp đó: chụp được "đang chạy" thì nhãn là "đang đăng nhập…";
@@ -58,7 +58,7 @@ Trước mỗi commit:
     `tests/integration/muse_bridge/test_picker.py`
   - Dependencies: không
 
-- [ ] **T4: câu báo chặn an toàn có gợi ý (quyết định 3)** (XS)
+- [x] **T4: câu báo chặn an toàn có gợi ý (quyết định 3)** (XS): cùng lần gate với T3
   - Acceptance:
     - `errors.SAFETY` là: "Muse từ chối: bộ lọc an toàn chặn yêu cầu này. Muse hay chặn ảnh kèm hoặc mô tả có người mặc đồ lót; đổi
       sang ảnh sản phẩm không có người, hoặc mô tả trang phục kín hơn, rồi gửi lại.";
@@ -71,7 +71,7 @@ Trước mỗi commit:
 
 ### Checkpoint 2
 
-- [ ] Gate app xanh (ruff check, ruff format --check, pytest --cov ≥ 80%).
+- [x] Gate app xanh (ruff check, ruff format --check, pytest --cov ≥ 80%): 2039 passed, 26 skipped, 97,42%; sửa 5 dòng quá 100 ký tự sau đó, ruff sạch, test muse_bridge 108 passed.
 
 ## Phần 3: tài liệu và bench
 

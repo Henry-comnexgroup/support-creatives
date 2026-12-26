@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 
 from app.modules.muse_bridge.errors import blocked, classify, none_left
+from app.modules.muse_bridge.models import MAX_ERROR
 
 EMAIL = "a@gmail.com"
 PICK = "Chọn Gmail khác rồi bấm Gửi lại."
@@ -88,9 +89,19 @@ def test_a_safety_block_says_what_to_change():
     }
     failure = classify(job, EMAIL, kind="image")
     assert failure.kind == "other" and failure.block_kind is None
-    assert failure.text == (
-        "Muse từ chối: bộ lọc an toàn chặn yêu cầu này. Đổi mô tả hoặc ảnh kèm rồi gửi lại."
+    assert failure.text == (  # D39: the sentence says what Muse blocks and what to send instead
+        "Muse từ chối: bộ lọc an toàn chặn yêu cầu này. "
+        "Muse hay chặn ảnh kèm hoặc mô tả có người mặc đồ lót; "
+        "đổi sang ảnh sản phẩm không có người, hoặc mô tả trang phục kín hơn, rồi gửi lại."
     )
+    assert len(failure.text) < MAX_ERROR
+
+
+def test_another_refusal_keeps_the_words_of_tool_muse():
+    job = {"errorKind": "refusal", "error": "Muse từ chối nội dung: I can't help with that"}
+    failure = classify(job, EMAIL)
+    assert failure.kind == "other"
+    assert failure.text == "Muse từ chối nội dung: I can't help with that"
 
 
 def test_none_left_replaces_the_ask_to_pick_another_gmail():
