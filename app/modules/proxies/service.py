@@ -2,6 +2,7 @@
 
 import asyncio
 import ipaddress
+import logging
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -25,6 +26,8 @@ from app.modules.proxies.models import SCHEMES, STATUSES, Proxy
 from app.modules.proxies.parsing import ParsedProxy, ParseResult, parse_many, valid_host
 from app.pagination import Page, paginate
 from app.text import search_key
+
+logger = logging.getLogger(__name__)
 
 UsageCounter = Callable[[Session, int], int]
 _usage_counters: list[UsageCounter] = []
@@ -274,9 +277,23 @@ def apply_check_result(db: Session, proxy: Proxy, result: CheckResult) -> None:
     db.commit()
 
 
+def _masked(ip: str) -> str:
+    """'203.0.113.7' -> '203.0.x.x': enough to tell two exit IPs apart in a log."""
+    parts = ip.split(".")
+    return ".".join([*parts[:2], "x", "x"]) if len(parts) == 4 else ip.split(":")[0] + ":…"
+
+
 def _apply(proxy: Proxy, result: CheckResult) -> None:
     proxy.last_checked_at = clock.now()
     if result.ok:
+        if proxy.exit_ip and result.exit_ip and result.exit_ip != proxy.exit_ip:
+            # antidetect-audit F2: the proxies are static, so a moving exit IP is worth knowing
+            logger.warning(
+                "Proxy %s exit IP changed: %s -> %s",
+                proxy.id,
+                _masked(proxy.exit_ip),
+                _masked(result.exit_ip),
+            )
         proxy.status = "ok"
         proxy.exit_ip, proxy.country_code = result.exit_ip, result.country_code
         proxy.latency_ms, proxy.last_error = result.latency_ms, None
