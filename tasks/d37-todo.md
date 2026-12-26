@@ -272,7 +272,37 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
   - Files: các tệp trên
   - Dependencies: T2–T10
 
-- [ ] **T12: bench** (M)
+- [x] **T12: bench** (M): kết quả 2026-12-26
+  - **Khóa và merge:** chờ ba phiên khác dùng bench (khóa giữ từ 10:09 tới 12:08); lấy khóa lúc 12:08. Trong lúc chờ, main local
+    đi tiếp (fix-modal-media, PR #11 bench-sync, D38 cookie trước, D35 Sửa đổi 1), nên bản merge làm lại ba lần trong worktree
+    tạm, chạy hết pytest trên đó (2137, rồi 2245 passed, 1 test chat chập chờn), rồi main tua tới.
+    - xung đột với muse-recovery (`_login_on`) và D38 (7 tệp `muse_login`), gỡ trên main bench theo người dùng chọn;
+    - phần chỉ có trên bench: các bước thử cookie của D38 chấm theo quy tắc D37 (`_session_works`), bước `login` của
+      `recover()` gọi `mark_checkpoint`.
+  - **Build:** cả hai dịch vụ healthy; `alembic current` 0016 (head, không phải của D37); image có Xvfb và x11vnc.
+  - **e2e (`window`):** 46 passed, 2 skipped (test stream tự bỏ qua; gửi Muse thật vẫn tắt như trước).
+  - **Tiêu chí 1:** chọn Gmail #8 ở chat mới → khoảng 30 giây sau Gmail "Cần xác minh", lý do "Meta bắt xác minh tài khoản…".
+    Bench lộ ra ba lỗ, đã sửa trên nhánh (gate xanh) rồi merge lại:
+    - `08a745a`: phiên trả "unavailable" ngay, còn tab sang auth.meta.com khoảng 10 giây sau → chờ tới `Timing.held`;
+    - `a2b9a8f`: tab chuyển trang đúng lúc hỏi `/api/session` (404 ở auth.meta.com) → đọc địa chỉ tab sau khi hỏi;
+    - `b84c78e`: phiên bị giữ trả 401 trên muse.ai trước khi chuyển trang → sau "unavailable" không coi 401 là "điền
+      form"; bước điền form không hiện mà tab ở trang của Meta → `Checkpoint`.
+  - **Tiêu chí 2:** gửi Loại Ảnh bằng #7 (cookie dở vẫn ghi "sống") → 20 giây sau báo câu checkpoint, không có "thử lại";
+    #7 sang "Cần xác minh". Tin cũ sáng nay mất 5 phút mới ra câu sai.
+  - **Tiêu chí 3:** gửi Loại Ảnh bằng #1 → ảnh về sau khoảng 45 giây.
+  - **Tiêu chí 4:** e2e `test_browser_runtime` mở trình duyệt thật ở `window`.
+  - **Tiêu chí 5 (người dùng cho đổi tạm `.env`):** `SC_BROWSER_DISPLAY=stream`, mở profile của #8:
+    - trang xem kết nối, canvas 1920, hiện muse.ai "Log into Muse" (hook chỉ mở muse.ai, không điền);
+    - bấm và cuộn qua stream đổi được trang;
+    - "Gửi chữ" bản đầu (clipboard + Ctrl+V) không dán được gì, đã đổi sang gõ từng phím (`035da44`). Gõ đúng
+      `Abc$123-xyz tiếng`, cả chữ có dấu;
+    - e2e stream và browser runtime: 6 passed;
+    - Xvfb/x11vnc: 1 khi mở, 0 sau khi tắt;
+    - trả `.env` về như cũ (so từng byte giống bản trước), dựng lại app ở `window`.
+  - **Tiêu chí 6:** chờ người dùng. Trang Meta đòi: #7 "Confirm you're human"; #8 "Upload a verification selfie" (ảnh chụp
+    mặt).
+  - **Tiêu chí 7:** WebSocket không cookie → 403; `/browser/1/view` không đăng nhập → về trang đăng nhập; chỉ cổng 8000.
+  - **Log:** không có email #7/#8, mật khẩu hay giá trị cookie trong log app và tool-muse.
   - Acceptance:
     - lấy khóa bench trong một lệnh riêng; `git switch main`; `git merge --no-ff vu-diep/muse-checkpoint`. Gặp xung đột (nhất là với
       muse-recovery ở `muse_login`, hay muse-history ở `muse_bridge/service.py`) thì dừng và hỏi người dùng;
@@ -294,5 +324,5 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 
 ### Checkpoint 3: xong
 
-- [ ] Tiêu chí 1–5 và 7–8 đạt; tiêu chí 6 chờ người dùng.
+- [x] Tiêu chí 1–5 và 7–8 đạt; tiêu chí 6 chờ người dùng.
 - [ ] PR chỉ mở khi người dùng bảo.
