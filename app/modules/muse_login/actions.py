@@ -174,7 +174,20 @@ async def require_session(page: Any, target: Target, timing: Timing, fail: Calla
 
 
 async def _fill(page: Any, plan: LoginPlan) -> None:
-    """The user's steps (app/modules/login, 2026-12-25), for the Gmail asked for."""
+    """The user's steps (app/modules/login, 2026-12-25), for the Gmail asked for.
+
+    D37: a step that does not show while the tab sits on Meta's auth pages is a `Checkpoint`, not
+    a missing element (bench, Gmail #8: muse.ai moved the tab there while the form was awaited).
+    """
+    try:
+        await _fill_steps(page, plan)
+    except LoginFailed:
+        if reason := held_reason(page.url):
+            raise Checkpoint(reason) from None
+        raise
+
+
+async def _fill_steps(page: Any, plan: LoginPlan) -> None:
     xpaths, timing = plan.xpaths, plan.timing
     await (await visible(page, xpaths, "input.input", timing, LoginFailed)).fill(plan.target.email)
     await (await visible(page, xpaths, "login.button_continue", timing, LoginFailed)).click()
@@ -232,19 +245,21 @@ async def _already_in(page: Any, timing: Timing) -> bool:
     """
     loop = asyncio.get_running_loop()
     start = loop.time()
+    held = False  # "unavailable" seen: how a session Meta holds answers (bench, 2026-12-26)
     while True:
         status, body = await _session(page)
         # asked after the fetch: the tab may have gone to auth.meta.com meanwhile, where the same
         # fetch answers 404 (bench, Gmail #8, 2026-12-26)
         if reason := held_reason(page.url):
             raise Checkpoint(reason)
-        if status is not None and status != 200:
+        held = held or body == UNAVAILABLE
+        # a held session then answers 401 on muse.ai before the tab goes to auth.meta.com some
+        # seconds later: that 401 is no reason to fill the form, so wait as long as for a held page
+        if status is not None and status != 200 and not held:
             return False
         if _usable(status, body):
             return True
-        # "unavailable" is how a held session answers; muse.ai sends the tab to auth.meta.com some
-        # 10 seconds later (bench, 2026-12-26), so wait as long as for a held page
-        limit = timing.held if body == UNAVAILABLE else timing.step
+        limit = timing.held if held else timing.step
         if loop.time() - start >= limit:
             if status is None:
                 raise LoginFailed(f"Không hỏi được trạng thái đăng nhập Muse sau {limit:g} giây")

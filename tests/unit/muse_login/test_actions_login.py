@@ -295,3 +295,59 @@ def test_a_redirect_to_meta_during_the_session_check_is_a_checkpoint_not_a_logou
 
     assert caught.value.reason == "checkpoint"
     assert site.actions == []
+
+
+class Answers(MuseSite):
+    """/api/session answers in turn, then the tab goes to `then` (a held account on the bench)."""
+
+    def __init__(self, answers: list[tuple[int, str | None]], then: str | None = None) -> None:
+        super().__init__(status=answers[0][0])
+        self.answers, self.then = list(answers), then
+
+    def fetch(self) -> dict:
+        self.fetches += 1
+        if self.answers:
+            self.status, self.session_body = self.answers.pop(0)
+        elif self.then:
+            self.location = self.then
+        return {"status": self.status, "body": self.session_body}
+
+
+def test_a_held_session_that_drops_to_401_before_the_redirect_is_a_checkpoint() -> None:
+    """Bench, Gmail #8: 200 "unavailable", then 401 on muse.ai, then auth.meta.com/checkpoints/."""
+    site = Answers([(200, "unavailable"), (401, None), (401, None)], then=CHECKPOINT_URL)
+    site.login_page()
+    patient = actions.Timing(step=0.001, check=0.05, login=10, held=10, poll=0.001)
+    held_plan = actions.LoginPlan(
+        target=TARGET, password="mat-khau-1", xpaths=xpaths(LOGIN_CODES), timing=patient
+    )
+
+    with pytest.raises(Checkpoint) as caught:
+        asyncio.run(actions.login(held_plan, site.context()))
+
+    assert caught.value.reason == "checkpoint"
+    assert site.actions == []
+
+
+def test_the_form_not_showing_while_on_meta_is_a_checkpoint_not_a_missing_element() -> None:
+    class MovesWhileFilling(MuseSite):
+        def __init__(self) -> None:
+            self.reads = 0
+            super().__init__(status=401)
+
+        @property
+        def location(self) -> str | None:
+            self.reads += 1
+            return CHECKPOINT_URL if self.reads > 1 else None  # after the first check
+
+        @location.setter
+        def location(self, value: str | None) -> None:
+            pass
+
+    site = MovesWhileFilling().login_page()
+    site.hide("input.input")
+
+    with pytest.raises(Checkpoint) as caught:
+        run(site)
+
+    assert caught.value.reason == "checkpoint"
