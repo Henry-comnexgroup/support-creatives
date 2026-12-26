@@ -423,7 +423,9 @@ def test_a_meta_page_the_login_only_passes_through_is_not_a_checkpoint() -> None
     assert [c["name"] for c in result] == ["hatch_sess", "c_user"]
 
 
-def test_an_unavailable_session_is_not_logged_in_after_the_password() -> None:
+def test_an_unavailable_session_after_the_password_is_held() -> None:
+    """D41 (N11): "unavailable" that lasts `timing.held` is Meta holding the account, even with no
+    redirect (bench, Gmail #22 and #26: the login waited 60 s on it and said only "chưa xong")."""
     site = MuseSite(status=401).login_page(works=False)
 
     def confirm() -> None:
@@ -431,8 +433,10 @@ def test_an_unavailable_session_is_not_logged_in_after_the_password() -> None:
 
     site.when_clicked("login.password_confirm", confirm)
 
-    with pytest.raises(LoginFailed, match=r"Đăng nhập Muse chưa xong sau 0\.1 giây"):
+    with pytest.raises(Checkpoint) as caught:
         run(site)
+
+    assert caught.value.reason == "unavailable"
 
 
 def test_a_browser_meta_already_holds_fills_nothing_and_is_a_checkpoint() -> None:
@@ -446,13 +450,16 @@ def test_a_browser_meta_already_holds_fills_nothing_and_is_a_checkpoint() -> Non
     assert site.actions == []  # filling again would only have Meta send another code
 
 
-def test_an_unavailable_session_that_stays_on_muse_is_a_plain_login_failure() -> None:
+def test_an_unavailable_session_that_stays_on_muse_is_held_too() -> None:
+    """D41 (N11, user's choice A): no longer a plain failure saying "thử lại sau"; the Gmail turns
+    "Cần xác minh" like a D37 checkpoint. The form is not filled (that only sends another code)."""
     site = MuseSite(status=200, session_body="unavailable").login_page()
 
-    with pytest.raises(LoginFailed, match="chưa dùng được") as caught:
+    with pytest.raises(Checkpoint) as caught:
         run(site)
 
-    assert not isinstance(caught.value, Checkpoint)
+    assert caught.value.reason == "unavailable"
+    assert "unavailable" in str(caught.value) and "thử lại sau" not in str(caught.value)
     assert site.actions == []
 
 
@@ -510,15 +517,16 @@ def test_a_pasted_cookie_of_a_held_account_is_a_checkpoint_and_counts_as_used() 
     assert site.fills() == []
 
 
-def test_saved_cookies_that_only_give_unavailable_go_on_to_the_password() -> None:
+def test_saved_cookies_that_only_give_unavailable_are_held_not_a_password_try() -> None:
+    """D41 (N11): before, the password steps ran next (and Meta held the account the same way)."""
     site = HeldOnCookies("stored_sess", redirect=False).login_page()
     given = plan_with([cookie("stored_sess"), cookie("hatch_sess")])
 
-    with pytest.raises(LoginFailed) as caught:
+    with pytest.raises(Checkpoint) as caught:
         asyncio.run(actions.login(given, site.context()))
 
-    assert ("input.password", "mat-khau-1") in site.fills()  # the password steps did run
-    assert not isinstance(caught.value, Checkpoint)
+    assert caught.value.reason == "unavailable"
+    assert site.fills() == []
 
 
 def test_an_unavailable_session_waits_for_the_redirect_to_meta() -> None:
@@ -795,3 +803,16 @@ def test_a_tab_that_cannot_be_read_adds_nothing() -> None:
             raise PlaywrightError("Target page, context or browser has been closed")
 
     assert asyncio.run(actions._tab_note(Page())) == ""
+
+
+def test_a_pasted_cookie_that_only_gives_unavailable_is_used_and_held() -> None:
+    """D41 (N11): Meta took the pasted cookie but holds the account: "used", "Cần xác minh"."""
+    site = HeldOnCookies("c_user", redirect=False).login_page()
+    given = plan_seed([fb("c_user"), fb("xs")])
+
+    with pytest.raises(Checkpoint) as caught:
+        asyncio.run(actions.login(given, site.context()))
+
+    assert caught.value.reason == "unavailable"
+    assert given.seed_report.outcome == "used"
+    assert site.fills() == []
