@@ -3,6 +3,110 @@
 Trạng thái: **đã duyệt** ngày 2026-12-25, cả năm câu hỏi theo đề xuất. Nhánh `vu-diep/import-munty-email`, xếp chồng lên nhánh D34
 `vu-diep/xu-ly-gmail-voi-profile-proxy` (câu hỏi 1). Plan: `tasks/d35-plan.md`, `tasks/d35-todo.md`.
 
+## Sửa đổi 1 (2026-12-26): bỏ ô Proxy khỏi panel nhập
+
+Trạng thái: **đã duyệt** ngày 2026-12-26, cả ba câu hỏi theo đề xuất. Plan: mục "Sửa đổi 1" trong `tasks/d35-plan.md`,
+Task 12–16 trong `tasks/d35-todo.md`.
+
+Người dùng ngày 2026-12-26, sau khi xem D35 trên bench:
+
+> trong trang /gmail với chức năng nhập danh sách bỏ Danh sách proxy ở đây chỉ nhập nguyên gmail thôi
+
+### Objective
+
+Panel "Nhập danh sách" ở `/gmail` chỉ còn **ô dán Gmail**. Proxy chỉ nhập ở trang `/proxies` ("Nhập hàng loạt"). Gmail mới vẫn tự
+có profile riêng và proxy sống lấy từ kho proxy có sẵn, theo luật chia của D35 (proxy chưa có Gmail trước, rồi proxy ít Gmail nhất).
+
+Quyết định 4, 5 và phần "Proxy" của bảng kết quả bên dưới **không còn áp dụng**. Phần còn lại của D35 giữ nguyên.
+
+### Giữ và bỏ
+
+| Phần của D35 | Sau sửa đổi |
+|---|---|
+| Ô "Danh sách proxy" trong panel nhập, kiểm tra proxy dán vào, 403 khi thiếu `proxies.manage` (QĐ 4, 5) | **Bỏ** |
+| Panel rộng với hai ô cạnh nhau | **Bỏ**: panel về độ rộng thường như D34 |
+| Phần "Proxy" của bảng kết quả (thêm mới, trùng, sống/lỗi, dòng lỗi proxy) và nhãn "(mới)" | **Bỏ** |
+| Câu "Dán ít nhất một dòng proxy hoặc Gmail." | **Bỏ**: ô trống báo lại "Dán ít nhất một dòng email\|mật khẩu." như D16 |
+| Dấu cách làm dấu ngăn email/mật khẩu (QĐ 7) | Giữ |
+| Ô chọn "Trạng thái của tài khoản mới", mặc định "Đang dùng" (QĐ 6) | Giữ (câu hỏi 3) |
+| ☑ "Tạo profile và tự gắn proxy cho mỗi tài khoản mới" (D34) | Giữ (câu hỏi 3) |
+| Luật chia proxy đếm theo Gmail, cho mọi chỗ tự chọn (QĐ 3) | Giữ |
+| Bảng "Proxy của từng Gmail" (email → proxy, hoặc "Chưa có proxy") | Giữ (câu hỏi 2), lấy proxy từ kho |
+| `/proxies` → "Nhập hàng loạt": dòng "Tự nhận" dò ra loại thì lưu "Hoạt động" ngay (QĐ 8) | Giữ: đây là đường nhập proxy duy nhất cho lượt nhập Gmail |
+| Chữ "Đang nhập…" trên nút khi chờ | Giữ (tạo tới 100 profile mất khoảng 20 giây), bỏ vế "proxy dán vào đang được kiểm tra" |
+
+### Giả định (sửa giúp nếu sai)
+
+1. **Code chỉ phục vụ ô Proxy thì xóa, không để lại code chết:**
+   - ở `gmail-accounts`: chỗ gắn `import_input_template`, `import_input_fields` và câu `EMPTY_BOXES`;
+   - ở `profiles`: đọc ô Proxy, `_safe_error`, phần proxy của `PastedProxies`, template `_gmail_import_proxies.html`;
+   - ở `proxies`: nhánh `check_known_schemes=True` của `import_and_check` (kiểm cả dòng có ghi loại, kiểm lại proxy đã có);
+   - CSS hai ô.
+
+   Bảng "Proxy của từng Gmail" vẫn cần đường truyền dữ liệu từ `after_import` tới bảng kết quả; hình dạng cụ thể chốt ở plan.
+2. **Request cũ còn gửi `proxy_text`** (trang mở từ trước khi cập nhật) thì trường đó bị bỏ qua: không lưu, không kiểm proxy nào,
+   Gmail vẫn nhập bình thường.
+3. **Test của phần bị bỏ thì xóa cùng phần đó**, test của phần giữ lại thì sửa cho khớp:
+   - xóa: test ô Proxy trong `tests/integration/profiles/test_gmail_import_proxies.py`, test chỗ gắn ô riêng trong
+     `tests/integration/gmail_accounts/test_import_extension.py`, test `check_known_schemes` trong
+     `tests/integration/proxies/test_import_check.py`, hai test bố cục hai ô trong `tests/browser/test_gmail_import.py`;
+   - thay: e2e `test_pasting_proxies_beside_gmails_hands_out_only_live_ones` bằng e2e chỉ dán Gmail.
+4. **Không migration**, không bảng, cột, thư viện hay biến môi trường mới.
+5. Docs cập nhật theo: phần đầu spec này, `SPEC-gmail-accounts.md`, `SPEC-proxies.md`, `README.md`, dòng D35 trong
+   `CAPABILITY-MAP.md`, `tasks/d35-*`.
+
+### Commands, cấu trúc, code style
+
+Như D35 ở dưới: gate `uv run ruff check . && uv run ruff format --check . && uv run pytest --cov` (coverage ≥ 80%), e2e
+`SC_BASE_URL=http://localhost:8000 uv run pytest e2e/test_gmail.py` chỉ trên bench khi mọi việc xong.
+
+File chạm tới:
+- `app/modules/gmail_accounts/{routes,service}.py`
+- `gmail/_import_panel.html`
+- `app/modules/profiles/gmail_extension.py`, `profiles/_gmail_import_result.html`; xóa `profiles/_gmail_import_proxies.html`
+- `app/modules/proxies/service.py`
+- `app/web/static/css/app.css`
+- các test và docs nêu ở trên
+
+### Boundaries
+
+- **Luôn làm:** chạy gate trước mỗi commit; giữ ranh giới `gmail-accounts` không import `profiles`, `proxies`; không đưa mật khẩu
+  vào trang, log hay thông báo.
+- **Hỏi trước:** đổi luật chia proxy; đổi trang `/proxies`; bỏ ô chọn trạng thái hoặc ô "Tạo profile".
+- **Không bao giờ:** push `main`; viết lại lịch sử nhánh D34 hay D35; tự gắn proxy "Lỗi" hay "Chưa kiểm tra".
+
+### Success Criteria
+
+1. Ở `/gmail` → "Nhập danh sách", với mọi nhóm quyền: không có ô "Danh sách proxy", panel có độ rộng thường, chỉ một ô dán Gmail.
+2. Kho có proxy A ("Hoạt động", đã gắn 1 Gmail), B ("Hoạt động", chưa Gmail nào) và C ("Lỗi"). Dán 3 dòng
+   `e2e-x@example.org  p#1` (hai dấu cách), để mặc định. Kết quả:
+   - 3 Gmail "Đang dùng", mỗi Gmail một profile;
+   - Gmail 1 nhận B (chưa có Gmail nào); khi đó A và B đều có 1 Gmail, nên Gmail 2 và 3 mỗi Gmail nhận một trong hai (xét độ
+     trễ, rồi `id`);
+   - C không nhận Gmail nào;
+   - bảng "Proxy của từng Gmail" ghi đúng từng email → proxy.
+3. Ô trống → 422 "Dán ít nhất một dòng email|mật khẩu.", không lưu gì.
+4. Gửi kèm `proxy_text` có dòng proxy → không có proxy nào được thêm hay kiểm tra, Gmail vẫn được nhập.
+5. `/proxies` → "Nhập hàng loạt" chạy như D35 (dòng "Tự nhận" sống → "Hoạt động" ngay).
+6. Không trang hay log nào chứa mật khẩu Gmail vừa dán.
+7. Gate xanh, coverage ≥ 80%; e2e xanh trên bench; Gmail nhập theo mục 2 hiện trong bộ chọn Gmail Muse.
+
+### Open Questions
+
+**Đã chốt** ngày 2026-12-26: người dùng trả lời "duyệt", cả ba câu theo đề xuất (sửa trên nhánh D35, giữ bảng "Proxy của
+từng Gmail", giữ ô trạng thái và ô "Tạo profile"). Nội dung giữ lại để tra.
+
+1. **Sửa trên nhánh nào?**
+   - Đề xuất: **commit tiếp trên nhánh D35 `vu-diep/import-munty-email`** (worktree `import-munty-email`). D35 chưa push, nên PR
+     D35 sẽ không bao giờ có ô Proxy. Sửa xong thì merge lại vào `main` trên bench.
+   - Cách khác: nhánh mới xếp trên D35, PR riêng sau PR D35. Người review sẽ thấy ô Proxy được thêm rồi bị bỏ ở hai PR.
+2. **Bảng "Proxy của từng Gmail"** trong kết quả nhập:
+   - Đề xuất: **giữ**, để biết ngay Gmail nào nhận proxy nào.
+   - Cách khác: bỏ, chỉ còn dòng tóm tắt của D34 ("Tạo N profile; M profile chưa có proxy").
+3. **"Chỉ nhập nguyên Gmail"** có gồm bỏ cả ô chọn trạng thái và ô "Tạo profile" không?
+   - Đề xuất: **giữ cả hai**, panel còn: ô Gmail, ô chọn trạng thái (mặc định "Đang dùng"), ☑ "Tạo profile…" (mặc định bật).
+   - Cách khác: chỉ còn ô Gmail; trạng thái luôn "Đang dùng", luôn tạo profile.
+
 Số D35 vì D32 là Muse, D33 là MCP, D34 là "thêm Gmail là xong" (`SPEC-amend-d34.md`, nhánh
 `vu-diep/xu-ly-gmail-voi-profile-proxy`). D35 **xây trên D34** (câu hỏi 1): D34 đã có profile riêng cho mỗi Gmail, bộ chọn proxy
 tự động và chỗ gắn vào lượt nhập Gmail. D35 chỉ thêm phần còn thiếu so với yêu cầu dưới đây.
