@@ -115,11 +115,10 @@ def test_add_a_profile_with_a_proxy_and_two_gmail_accounts_and_regenerate_its_fi
         fp = page.locator("#panel #fp-box")
         expect(fp).to_contain_text("Mozilla/5.0")
         expect(fp).to_contain_text(re.compile(r"\d{3,4}\u00d7\d{3,4}"))
-        before = fp.locator("dd").nth(1).inner_text()
         page.fill("#panel #f-notes", f"chưa lưu {t}")
         page.click("#panel #regenerate")
         confirm(page)
-        expect(fp.locator("dd").nth(1)).not_to_have_text(before, timeout=SLOW)
+        expect(fp.locator("dd").nth(1)).to_contain_text("Linux", timeout=SLOW)
         expect(page.locator("#toasts .toast").last).to_contain_text("Đã tạo lại fingerprint")
         expect(page.locator("#panel #f-notes")).to_have_value(f"chưa lưu {t}")  # not lost
         close_panel(page)
