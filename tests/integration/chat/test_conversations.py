@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import pytest
 from fastapi import FastAPI
 from sqlalchemy.orm import Session
@@ -116,7 +118,10 @@ def test_my_conversations_newest_activity_first(app: FastAPI, db: Session) -> No
     first = create_conversation(db, owner.id)
     second = create_conversation(db, owner.id)
     create_conversation(db, member(app).id)
-    message = add_message(db, first)
+    # D40 (N10): the message is surely newer than `second`. On Windows the clock moves in ~15.6 ms
+    # steps, so made in the same step it had the same time, and the id tie-break put `second` first
+    # (about one run in two failed, on origin/main too).
+    message = add_message(db, first, created_at=second.created_at + timedelta(seconds=1))
     first.last_message_at = message.created_at
     db.commit()
 
