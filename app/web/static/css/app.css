@@ -217,7 +217,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ac); }
 /* ---------------- forms ---------------- */
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 24px; max-width: 880px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field label { font-size: 13px; font-weight: 500; color: var(--t2); }
+.field label, .field .label { font-size: 13px; font-weight: 500; color: var(--t2); }
 .field .req { color: var(--rd); margin-left: 2px; }
 .field input:not([type="checkbox"]):not([type="radio"]), .field textarea, .field select { width: 100%; min-height: 36px; padding: 7px 10px; border: 1px solid var(--ln); border-radius: var(--r-sm); background: #fff; font-size: 14px; color: var(--fg); outline: none; transition: border-color .14s ease, box-shadow .14s ease; }
 .field textarea { resize: vertical; line-height: 1.5; }
@@ -328,3 +328,16 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .totp-box code { flex: 1; padding: 0; border: 0; background: none; font-size: 24px; font-weight: 600; letter-spacing: .12em; }
 .totp-left { color: var(--fa); font-size: 12px; white-space: nowrap; }
 .totp-left.low b { color: var(--rd); }
+
+/* XPath list: the code with its copy button, and the value as a single clipped line */
+.code-line { display: inline-flex; align-items: center; gap: 4px; }
+.xpath-value { background: none; padding: 0; color: var(--t2); }
+
+/* XPath history panel */
+.history { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.history li { padding: 10px 12px; border: 1px solid var(--ln); border-radius: var(--r); background: #fff; display: grid; gap: 8px; }
+.history li.current { border-color: var(--gr); background: var(--grs); }
+.history-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--t2); }
+.history-v { display: flex; align-items: flex-start; gap: 6px; }
+.history-v code { flex: 1; min-width: 0; margin: 0; padding: 7px 10px; background: var(--bg); border: 1px solid var(--ln); border-radius: var(--r-sm); font-size: 13px; color: var(--fg); word-break: break-all; white-space: pre-wrap; }
+.history-act { display: flex; justify-content: flex-end; }

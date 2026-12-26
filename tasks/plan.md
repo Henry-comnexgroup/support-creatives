@@ -1,66 +1,63 @@
-# Implementation Plan: gmail-accounts (support-creatives)
+# Implementation Plan: xpaths (support-creatives)
 
-Spec: `SPEC-gmail-accounts.md` (đã duyệt 2026-12-24). Bản đồ: `CAPABILITY-MAP.md` (D16). Chi tiết từng task: `tasks/todo.md`.
-Plan cũ: `tasks/archive/`. Trạng thái: **code xong, đang ở bench chờ bạn soát** (chưa push).
+Spec: `SPEC-xpaths.md` (đã duyệt 2026-12-25). Bản đồ: `CAPABILITY-MAP.md` (D17). Chi tiết từng task: `tasks/todo.md`.
+Plan cũ: `tasks/archive/`. Trạng thái: **code xong, đã duyệt ở bench, PR #5 đã mở**.
 
 ## Overview
 
-Thêm kho tài khoản Gmail (chỉ lưu trữ, D7):
+Thêm kho XPath cho phần tự động hóa trình duyệt, chỉ admin dùng:
 
-- thêm, sửa, xóa; dán danh sách `email|mật khẩu` để nhập một lần;
-- đổi trạng thái và xóa hàng loạt;
-- panel thông tin đăng nhập: mật khẩu, mã 2FA tự đổi theo chu kỳ 30 giây, mã dự phòng, mỗi thứ sao chép được;
-- hàm cho `profiles` dùng sau này (lấy tài khoản, chặn xóa tài khoản đang gán).
+- thêm, sửa giá trị, xóa; mã định danh cố định không đổi được;
+- kiểm tra giá trị là XPath 1.0 hợp lệ khi lưu;
+- lịch sử đổi giá trị, "Dùng lại" giá trị cũ;
+- hàm `get_xpath` / `get_xpaths` cho `browser-runtime` dùng sau này.
 
-Làm trong worktree `D:\support-creatives-gmail`, nhánh `feat/gmail-accounts`, xếp chồng lên `feat/proxies`. PR sẽ có nhánh
-đích là `feat/proxies`; khi các PR trước merge thì rebase `--onto`.
+Làm trong worktree `D:\support-creatives-xpaths`, nhánh `feat/xpaths`, xếp chồng lên `feat/gmail-accounts`. PR sẽ có nhánh
+đích là `feat/gmail-accounts`; khi các PR trước merge thì rebase `--onto`.
 
 ## Architecture Decisions
 
-- **Đi theo khuôn của `proxies`:** model + service + routes + template, panel bên phải, bảng tự làm mới qua sự kiện
-  `gmailChanged`, chọn nhiều dòng bằng thanh `bulk-bar` có sẵn. Không thêm thư viện.
-- **Chép, chưa gom phần giống `proxies`:** `register_usage_counter` và khung nhập hàng loạt chỉ khoảng chục dòng. Khi
-  `profiles` là nơi dùng thứ ba thì mới cân nhắc gom thành helper chung.
-- **TOTP là hàm thuần** trong `totp.py`:
-  - `normalize(secret)` bỏ dấu cách, đổi chữ hoa, kiểm tra base32, sai thì báo lỗi tiếng Việt;
-  - `code(secret, at)` trả 6 số; `seconds_left(at)` trả số giây còn lại của chu kỳ;
-  - giờ lấy qua `totp.now()` để test đặt được thời điểm (thời điểm 59 của RFC 6238).
-- **Ô mã 2FA tự đổi:**
-  - server trả một đoạn HTML có `hx-trigger="load delay:<số giây còn lại>s"` để tự lấy mã mới đúng lúc hết chu kỳ;
-  - số giây hiển thị do `app.js` đếm lùi mỗi giây (`data-countdown`), không gọi server;
-  - đóng panel thì đoạn HTML bị gỡ, htmx tự thôi gọi.
-- **Bí mật chỉ đi qua panel thông tin đăng nhập** (`gmail.reveal`, `Cache-Control: no-store`). Bảng và panel sửa không bao
-  giờ chứa bí mật; panel sửa chỉ hiện chữ "Đã lưu".
-- **Sửa bí mật:** ô để trống là giữ nguyên; ô "Bỏ giá trị đang lưu" (khóa 2FA, mã dự phòng) xóa giá trị. Mật khẩu bắt
-  buộc nên không bỏ được.
-- **Sao chép có đường dự phòng:** Clipboard API chỉ chạy trên HTTPS hoặc localhost. Ngoài hai trường hợp đó, `app.js` chép
-  qua một `textarea` tạm và `document.execCommand("copy")`. Nút sao chép ở trang proxy cũng hưởng luôn.
-- **Đọc dòng dán** là hàm thuần `parse_line(line)`: email kết thúc ở ký tự đầu tiên thuộc `|` `:` `;` `,` hoặc tab; phần còn
-  lại là mật khẩu. Kiểm tra trùng bằng một truy vấn lấy các email đã có, cộng một tập email đã gặp trong lần dán.
-- **Kiểm tra email:** một `@`, phần trước không rỗng và không có khoảng trắng hay dấu ngăn, tên miền có dấu chấm; tối đa
-  254 ký tự; lưu chữ thường.
-- **Route đồng bộ** (không có việc mạng), giống phần thêm/sửa của `proxies`.
+- **Đi theo khuôn của `proxies` và `gmail-accounts`:** model + service + routes + template, panel bên phải, bảng tự làm mới
+  qua sự kiện `xpathsChanged` (tên không có dấu `:` vì htmx).
+- **Kiểm tra làm sớm (Phase 1)** vì `lxml` là thư viện mới duy nhất và là phần rủi ro nhất: cài được trong image Linux không,
+  và có bắt đúng các ca đã thử không (đã thấy một ca: hàm nằm trong `[...]` không bị bắt khi chạy thử trên tài liệu rỗng).
+- **`validation.py` là hàm thuần:**
+  - `validate_code(code)` trả mã đã chuẩn hóa hoặc ném `XPathCodeError` (tiếng Việt);
+  - `validate_value(value)` biên dịch bằng `lxml` (chỉ biên dịch, không chạy) để bắt lỗi cú pháp, rồi đọc biểu thức đã bỏ
+    phần trong dấu nháy để tìm hàm ngoài XPath 1.0, tiền tố, biến; ném `XPathValueError` kèm lý do dễ hiểu. Không chạy thử
+    trên tài liệu mẫu vì hàm trong `[...]` chỉ bị tra khi có phần tử khớp.
+- **Mã định danh không đổi được:** form sửa không có ô mã, và route sửa không đọc trường `code` nên gửi kèm mã khác cũng bị
+  bỏ qua; `update_xpath` không nhận mã.
+- **Ghi lịch sử cùng giao dịch với thay đổi giá trị** (một `commit`), để không có giá trị nào đổi mà thiếu dòng lịch sử.
+  Lúc tạo ghi dòng đầu; lúc sửa chỉ ghi khi giá trị khác giá trị đang có.
+- **"Dùng lại" đi qua cùng đường với "Sửa"** (`revert_xpath` gọi `update_xpath` với giá trị cũ), nên được kiểm tra lại bằng
+  `lxml` và ghi dòng lịch sử mới như mọi lần đổi.
+- **Tên người sửa:** `xpaths` không truy vấn thẳng bảng `users` (ranh giới module). Thêm vào identity một hàm đọc nhỏ
+  `service_users.display_names(db, ids) -> dict[int, str]`; `xpaths.service` gọi hàm đó.
+- **Nhóm tính từ mã** (`code.partition(".")[0]`), không có cột riêng. Danh sách nhóm cho bộ lọc lấy bằng một truy vấn
+  `SUBSTR` trên cột `code`.
+- **`get_xpath` đọc database mỗi lần gọi**, không có cache: SQLite cục bộ đủ nhanh, và sửa giá trị có hiệu lực ngay (tiêu chí 3).
+- **Admin-only qua quyền không có `default_roles`**, không cần mã đặc biệt: admin có mọi quyền (`ALL`).
+- **Menu ở nhóm `admin`** của thanh bên, `order=30` (sau Tài khoản, Nhóm quyền).
+- **Icon `history`** lấy từ `lucide-static` 1.96.0, cùng phiên bản các icon có sẵn; cập nhật `LICENSES.md` nếu cần.
 
 ## Task List
 
-### Phase 1: Dữ liệu và hàm lõi
+### Phase 1: Dữ liệu và phần rủi ro
 
-- [x] Task 1: Model `GmailAccount`, migration `0004_gmail_accounts`, quyền, đăng ký module
-- [x] Task 2: Hàm thuần: TOTP và đọc dòng dán
-- [x] Task 3: Service: thêm/sửa/xóa, mã hóa bí mật, nhập hàng loạt, đổi trạng thái hàng loạt, xem bí mật, đếm profile đang
-      dùng, lọc
+- [x] Task 1: Model `XPath` + `XPathRevision`, migration `0005_xpaths`, quyền, đăng ký module
+- [x] Task 2: Thư viện `lxml`, `validation.py`: mã định danh và kiểm tra giá trị
+- [x] Task 3: Service: thêm/sửa/xóa, lịch sử, "Dùng lại", `get_xpath`/`get_xpaths`, tìm và lọc; hàm `display_names` ở identity
 
 ### Checkpoint 1
 
-- [x] Gate xanh
+- [x] Gate xanh; test Linux xanh (image cài được `lxml`)
 
 ### Phase 2: Màn hình
 
-- [x] Task 4: `/gmail`: bảng, tìm, lọc, phân trang, menu
-- [x] Task 5: Panel thêm/sửa, xóa một tài khoản
-- [x] Task 6: Panel thông tin đăng nhập, ô mã 2FA tự đổi, sao chép có đường dự phòng
-- [x] Task 7: Panel dán danh sách
-- [x] Task 8: Chọn nhiều dòng: đổi trạng thái, xóa
+- [x] Task 4: `/xpaths`: bảng, tìm, lọc nhóm, phân trang, menu
+- [x] Task 5: Panel thêm/sửa, xóa một XPath
+- [x] Task 6: Panel lịch sử và "Dùng lại"
 
 ### Checkpoint 2
 
@@ -68,23 +65,24 @@ Làm trong worktree `D:\support-creatives-gmail`, nhánh `feat/gmail-accounts`, 
 
 ### Phase 3: Hoàn tất
 
-- [x] Task 9: e2e Gmail, README, đưa lên bench, chuẩn bị PR
+- [x] Task 7: e2e xpaths, README, đưa lên bench, chuẩn bị PR
 
 ### Checkpoint cuối
 
-- [x] Đủ 8 tiêu chí trong `SPEC-gmail-accounts.md` → Success Criteria
-- [ ] Bạn soát bench rồi mới push và mở PR
+- [x] Đủ 8 tiêu chí trong `SPEC-xpaths.md` → Success Criteria
+- [x] Bạn soát bench rồi mới push và mở PR
 
 ## Risks and Mitigations
 
 | Rủi ro | Mức | Cách xử lý |
 |---|---|---|
-| Bí mật lọt ra bảng, panel sửa, thông báo lỗi hoặc log | Cao | Test integration tìm chuỗi bí mật trong mọi trang không phải panel đăng nhập và trong log (`caplog`); `repr(GmailAccount)` không có bí mật; form lỗi không trả lại ô bí mật đã gõ |
-| Nút sao chép không chạy khi mở app qua `http://<IP LAN>` | Trung bình | Đường dự phòng `execCommand`; e2e chạy trên `localhost` nên kiểm tra thêm bằng tay qua IP máy |
-| Mã 2FA lệch vì đồng hồ server sai | Thấp | Container dùng đồng hồ máy chủ; README ghi cần đồng bộ giờ (NTP) |
-| Ô mã 2FA cứ gọi server mãi khi panel mở | Thấp | Mỗi 30 giây một request nhỏ; đóng panel là dừng |
-| Migration `0004` nối sau `0003` của nhánh `feat/proxies`; thứ tự merge PR đổi thì sai chuỗi | Thấp | PR xếp chồng đúng thứ tự; nếu đổi thì sửa `down_revision` |
-| Nhập 5.000 dòng chậm vì mã hóa từng mật khẩu | Thấp | Fernet mã hóa nhanh; một truy vấn lấy email đã có; một lần commit |
+| `lxml` không cài được trong image Linux hoặc làm image phình | Trung bình | Task 2 thêm thư viện; Checkpoint 1 build image test và chạy; lockfile ghim bản có wheel |
+| `lxml` nhận một biểu thức mà trình duyệt từ chối (hoặc ngược lại) | Thấp | Spec đã nói chỉ kiểm tra cú pháp XPath 1.0; test có danh sách XPath thường dùng của Google và các hàm XPath 2.0 bị từ chối; không hứa tìm ra phần tử |
+| Admin lưu nhầm giá trị làm hỏng tự động hóa | Trung bình | Lịch sử giữ mãi và "Dùng lại" một thao tác; mọi lần đổi đều có người và giờ |
+| Hai admin sửa cùng lúc, lần lưu sau đè lần trước | Thấp | Chấp nhận ở v1 (spec); cả hai giá trị đều có trong lịch sử |
+| Sửa thêm vào module identity (hàm `display_names`) | Thấp | Chỉ thêm một hàm đọc, có test riêng; không đổi hành vi cũ |
+| Icon `history` không lấy được từ `lucide-static` | Thấp | Dùng icon có sẵn thay thế (`refresh-cw` hoặc `eye`) và ghi chú |
+| Migration `0005` nối sau `0004` của nhánh `feat/gmail-accounts`; thứ tự merge PR đổi thì sai chuỗi | Thấp | PR xếp chồng đúng thứ tự; nếu đổi thì sửa `down_revision` |
 
 ## Open Questions
 

@@ -17,7 +17,7 @@ from app.config import Settings
 from app.main import create_app
 from app.migrate import upgrade
 from app.modules.identity import sessions as identity_sessions
-from app.modules.identity.models import Role, User
+from app.modules.identity.models import Permission, Role, User
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
@@ -156,3 +156,26 @@ def prod_client(tmp_path: Path, migrated_db_template: Path) -> Iterator[TestClie
 def db(app: FastAPI) -> Iterator[Session]:
     with app.state.sessionmaker() as session:
         yield session
+
+
+@pytest.fixture
+def client_with(
+    app: FastAPI, make_user: MakeUser, client_as: Callable[[User], TestClient]
+) -> Callable[..., TestClient]:
+    """Open a logged-in client whose only role grants exactly the given permissions."""
+    counter = iter(range(1000))
+
+    def _open(*permissions: str) -> TestClient:
+        key = f"limited_{next(counter)}"
+        with app.state.sessionmaker() as db:
+            db.add(
+                Role(
+                    key=key,
+                    name=key,
+                    permissions=[db.get(Permission, p) for p in permissions],
+                )
+            )
+            db.commit()
+        return client_as(make_user(roles=(key,)))
+
+    return _open

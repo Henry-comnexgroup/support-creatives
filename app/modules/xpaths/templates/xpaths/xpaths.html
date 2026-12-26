@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, search_box, select, button %}
+{% block title %}XPath{% endblock %}
+{% block content %}
+{% call page_header("XPath", "Code gọi theo mã định danh; đổi giá trị ở đây có hiệu lực ngay, không cần sửa code.") %}
+  {% if can("xpaths.manage") %}
+  {{ button("Thêm XPath", "primary", "plus", attrs={"hx-get": "/xpaths/new", "hx-target": "#panel-body", "id": "add-xpath"}) }}
+  {% endif %}
+{% endcall %}
+<form class="filters" id="xpath-filters" action="/xpaths" method="get" hx-get="/xpaths" hx-target="#xpaths-table" hx-push-url="true"
+      hx-trigger="input changed delay:300ms from:find input[name=q], change from:find select">
+  {{ search_box(value=filters.q, placeholder="Tìm mã, mô tả, giá trị") }}
+  {{ select("group", group_options, value=filters.group, label="Nhóm") }}
+</form>
+<div id="xpaths-table" hx-get="/xpaths" hx-include="#xpath-filters" hx-trigger="xpathsChanged from:body" hx-target="this">
+  {% include "xpaths/_table.html" %}
+</div>
+{% endblock %}
