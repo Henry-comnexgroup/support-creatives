@@ -89,7 +89,8 @@ Bảng `gmail_accounts` thêm 4 cột (migration `0016_gmail_cookie`):
 Có cookie mới (lúc nhập hay ở panel Sửa) thì `cookie_state` về `untried` và `cookie_tried_at` để trống.
 
 **Email đã có trong kho** (câu hỏi mở 2, đề xuất): dòng có mã hoặc cookie thì **cập nhật mã và cookie** của Gmail đó. Cột trống thì
-giữ giá trị đang lưu. Mật khẩu, trạng thái và profile không đổi. Dòng như vậy được đếm vào "Cập nhật mã/cookie". Dòng không có mã
+giữ giá trị đang lưu. Cột giống hệt giá trị đang lưu cũng được giữ nguyên, kể cả tình trạng cookie: dán lại cùng một danh sách
+không cho cookie đã thử được thử thêm lần nữa, và dòng đó đếm là "Trùng" (thêm khi làm, 2026-12-26). Mật khẩu, trạng thái và profile không đổi. Dòng như vậy được đếm vào "Cập nhật mã/cookie". Dòng không có mã
 hay cookie thì vẫn là "Trùng, bỏ qua" như hôm nay. Email lặp lại trong cùng một lần dán thì dòng đầu tiên được dùng, như hôm nay.
 
 ### 4. Màn hình Gmail
