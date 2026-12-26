@@ -1,0 +1,10 @@
+{% from "_macros.html" import table, empty_row, pagination %}
+<p class="tbl-meta" data-total="{{ page.total }}">{{ page.total }} proxy</p>
+{% call table([("", "pick"), "Proxy", "Đăng nhập", "Trạng thái", "IP ra", ("Độ trễ", "num"), "Kiểm tra lúc", ("", "act")], label="Danh sách proxy") %}
+  {% for p in page.items %}
+  {% include "proxies/_row.html" %}
+  {% else %}
+  {{ empty_row(8, "Chưa có proxy nào khớp bộ lọc.", "Thêm proxy hoặc dán danh sách của nhà cung cấp.") }}
+  {% endfor %}
+{% endcall %}
+{{ pagination(page, "/proxies", params, target="#proxies-table") }}

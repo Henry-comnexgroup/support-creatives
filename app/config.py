@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     session_days: int = Field(default=7, ge=1, le=90)
     admin_email: str = ""
     admin_password: str = Field(default="", repr=False)
+    proxy_check_url: str = "https://api.ipify.org?format=json"
+    proxy_check_timeout: float = Field(default=10, gt=0, le=60)
+    proxy_check_concurrency: int = Field(default=20, ge=1, le=100)
+    geoip_db: str = ""
 
     @model_validator(mode="after")
     def _require_valid_keys(self) -> "Settings":

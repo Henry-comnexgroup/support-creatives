@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, search_box, select, button %}
+{% block title %}Proxy{% endblock %}
+{% block content %}
+{% call page_header("Proxy") %}
+  {% if can("proxies.manage") %}
+  {{ button("Kiểm tra tất cả", icon_name="refresh-cw", attrs={"hx-post": "/proxies/check", "hx-vals": '{"all": "1"}', "hx-include": "#proxy-filters", "hx-target": "#check-progress", "id": "check-all"}) }}
+  {{ button("Nhập danh sách", icon_name="copy", attrs={"hx-get": "/proxies/import", "hx-target": "#panel-body", "id": "import-proxies"}) }}
+  {{ button("Thêm proxy", "primary", "plus", attrs={"hx-get": "/proxies/new", "hx-target": "#panel-body", "id": "add-proxy"}) }}
+  {% endif %}
+{% endcall %}
+<form class="filters" id="proxy-filters" action="/proxies" method="get" hx-get="/proxies" hx-target="#proxies-table" hx-push-url="true"
+      hx-trigger="input changed delay:300ms from:find input[name=q], change from:find select">
+  {{ search_box(value=filters.q, placeholder="Tìm tên, host, IP ra") }}
+  {{ select("status", status_options, value=filters.status, label="Trạng thái") }}
+  {{ select("scheme", scheme_options, value=filters.scheme, label="Loại") }}
+  {{ select("country", country_options, value=filters.country, label="Quốc gia") }}
+</form>
+{% if can("proxies.manage") %}
+{# hx-* sit on the buttons, not the form: htmx would let the delete confirmation leak into "check" #}
+<form id="proxy-bulk" class="bulk-bar" onsubmit="return false">
+  <label class="check-inline"><input type="checkbox" data-select-all="proxy-bulk"> Chọn tất cả trên trang</label>
+  <span class="muted" data-selected-count="proxy-bulk">0 đã chọn</span>
+  <span class="sp"></span>
+  {{ button("Kiểm tra đã chọn", icon_name="refresh-cw", attrs={"hx-post": "/proxies/check", "hx-target": "#check-progress", "id": "check-selected"}) }}
+  {{ button("Xóa đã chọn", "danger", "trash-2", attrs={"hx-post": "/proxies/bulk-delete", "hx-swap": "none", "hx-confirm": "Xóa các proxy đã chọn? Proxy đang được profile dùng sẽ được giữ lại.", "data-confirm-ok": "Xóa", "id": "bulk-delete"}) }}
+</form>
+{% endif %}
+<div id="check-progress">{% if check_run %}{% set run = check_run %}{% include "proxies/_progress.html" %}{% endif %}</div>
+<div id="proxies-table" hx-get="/proxies" hx-include="#proxy-filters" hx-trigger="proxiesChanged from:body" hx-target="this">
+  {% include "proxies/_table.html" %}
+</div>
+{% endblock %}

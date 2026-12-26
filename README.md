@@ -35,6 +35,19 @@ uv run python -m app.tools.genkeys      # dán hai dòng in ra vào .env
   chặn route bằng `require("module.hanh_dong")`, và ẩn/hiện nút bằng `can("module.hanh_dong")` trong template
   (xem `SPEC-identity.md`).
 
+## Proxy
+
+- Trang `/proxies` (quyền `proxies.view`; thêm, sửa, nhập, kiểm tra cần `proxies.manage`). Nhóm Thành viên có cả hai
+  quyền theo mặc định.
+- **Nhập danh sách:** dán mỗi dòng một proxy, tối đa 5.000 dòng. Nhận các dạng `host:port`, `host:port:user:pass`,
+  `user:pass@host:port` và `scheme://user:pass@host:port`.
+- **Kiểm tra:** gửi một request qua proxy tới `SC_PROXY_CHECK_URL` (mặc định `https://api.ipify.org?format=json`) để lấy
+  IP ra.
+  - Quốc gia tra offline bằng database GeoIP có sẵn trong image Camoucat (`SC_GEOIP_DB` để chỉ file khác).
+  - Kiểm tra nhiều proxy thì chạy nền, tối đa `SC_PROXY_CHECK_CONCURRENCY` (mặc định 20) proxy cùng lúc, mỗi proxy chờ
+    tối đa `SC_PROXY_CHECK_TIMEOUT` giây.
+- Mật khẩu proxy được mã hóa khi lưu và chỉ hiện khi bấm "Hiện mật khẩu đang lưu".
+
 ## Kiểm tra (gate)
 
 Phải xanh trước mỗi commit:

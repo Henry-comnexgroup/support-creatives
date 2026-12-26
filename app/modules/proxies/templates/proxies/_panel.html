@@ -1,0 +1,35 @@
+{% from "_macros.html" import panel, field, button %}
+{% call panel(("Sửa proxy " ~ proxy.label) if proxy else "Thêm proxy") %}
+<form class="panel-form" hx-post="{{ '/proxies/%d' % proxy.id if proxy else '/proxies' }}" hx-target="#panel-body">
+  <div class="panel-b">
+    {{ field("name", "Tên gợi nhớ", value=form.name, error=errors.name, help="Không bắt buộc; trống thì hiện host:cổng.", attrs={"autofocus": True}) }}
+    <div class="field{% if errors.scheme %} invalid{% endif %}">
+      <label for="f-scheme">Loại<span class="req" aria-hidden="true">*</span></label>
+      <select id="f-scheme" name="scheme">
+        {% for s in schemes %}<option value="{{ s }}"{% if s == form.scheme %} selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+      {% if errors.scheme %}<p class="err">{{ errors.scheme }}</p>{% endif %}
+    </div>
+    <div class="form-row">
+      {{ field("host", "Host", value=form.host, required=True, error=errors.host, placeholder="103.21.40.12 hoặc proxy.example.com", autocomplete="off") }}
+      {{ field("port", "Cổng", value=form.port, type="number", required=True, error=errors.port, placeholder="8080") }}
+    </div>
+    {{ field("username", "Tên đăng nhập", value=form.username, error=errors.username, autocomplete="off") }}
+    <div class="field{% if errors.password %} invalid{% endif %}">
+      <label for="f-password">Mật khẩu</label>
+      <input id="f-password" name="password" type="password" value="" autocomplete="new-password"{% if proxy and proxy.password_encrypted %} placeholder="Để trống nếu không đổi"{% endif %}{% if errors.password %} aria-invalid="true" aria-describedby="f-password-err"{% endif %}>
+      {% if proxy and proxy.password_encrypted %}
+      <div class="reveal" id="proxy-password-reveal">
+        <button class="btn ghost" type="button" hx-get="/proxies/{{ proxy.id }}/password" hx-target="#proxy-password-reveal" hx-swap="innerHTML">{{ icon("eye") }}<span>Hiện mật khẩu đang lưu</span></button>
+      </div>
+      {% endif %}
+      {% if errors.password %}<p class="err" id="f-password-err">{{ errors.password }}</p>{% endif %}
+    </div>
+    {{ field("notes", "Ghi chú", value=form.notes, type="textarea", error=errors.notes) }}
+  </div>
+  <div class="panel-f">
+    {{ button("Hủy", attrs={"data-panel-close": ""}) }}
+    {{ button("Lưu thay đổi" if proxy else "Thêm proxy", "primary", type="submit") }}
+  </div>
+</form>
+{% endcall %}
