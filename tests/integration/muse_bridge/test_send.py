@@ -409,3 +409,58 @@ def test_a_dead_session_whose_new_cookies_are_held_stops_without_a_third_try(
     assert bridge.logins == [gid, gid]
     assert bridge.fake.submitted() == []
     assert _message(db).error.startswith("Meta đang bắt xác minh")
+
+
+# ----- antidetect-audit T20: tool-muse's Chrome gets the profile's time zone and language -----
+
+
+class _GeoUS:
+    def country_of(self, ip: str) -> str | None:
+        return "US"
+
+    def timezone_of(self, ip: str) -> str | None:
+        return "America/Chicago" if ip == "203.0.113.7" else None
+
+
+def _with_exit(app, gid: int, exit_ip: str | None, country: str | None) -> None:  # type: ignore[no-untyped-def]
+    from app.modules.profiles.models import Profile, ProfileGmailAccount
+    from app.modules.proxies.models import Proxy
+
+    with app.state.sessionmaker() as db:
+        link = db.scalar(
+            select(ProfileGmailAccount).where(ProfileGmailAccount.gmail_account_id == gid)
+        )
+        profile = db.get(Profile, link.profile_id)
+        proxy = db.get(Proxy, profile.proxy_id)
+        proxy.exit_ip, proxy.country_code = exit_ip, country
+        db.commit()
+
+
+def test_the_account_carries_the_exit_s_time_zone_and_main_language(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    bridge.app.state.geoip = _GeoUS()
+    gid = add_muse_gmail(bridge.app)
+    _with_exit(bridge.app, gid, "203.0.113.7", "US")
+    owner, cid = _conversation(bridge, db, gid)
+
+    _send(client_as(owner), cid, "cảnh A")
+    bridge.drain()
+
+    account = bridge.fake.accounts[f"gmail-{gid}"]
+    assert (account["timezone"], account["locale"]) == ("America/Chicago", "en-US")
+
+
+def test_without_an_exit_ip_nothing_is_sent_and_tool_muse_keeps_its_own(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    bridge.app.state.geoip = _GeoUS()
+    gid = add_muse_gmail(bridge.app)
+    _with_exit(bridge.app, gid, None, None)
+    owner, cid = _conversation(bridge, db, gid)
+
+    _send(client_as(owner), cid, "cảnh A")
+    bridge.drain()
+
+    account = bridge.fake.accounts[f"gmail-{gid}"]
+    assert "timezone" not in account and "locale" not in account

@@ -244,3 +244,43 @@ def test_the_member_group_no_longer_has_browser_run(app: FastAPI) -> None:
     with app.state.sessionmaker() as db:
         member = db.scalars(select(Role).where(Role.key == "member")).one()
         assert "browser.run" not in {p.key for p in member.permissions}  # D27
+
+
+# ----- antidetect-audit F4: one language per exit, not a draw at each launch -----
+
+
+class _GeoUS:
+    def country_of(self, ip: str) -> str | None:
+        return "US"
+
+    def timezone_of(self, ip: str) -> str | None:
+        return "America/New_York"
+
+
+def test_the_browser_speaks_the_exit_country_s_main_language_every_time(
+    ready: FastAPI, launcher: FakeLauncher, http_proxy_port: int
+) -> None:
+    ready.state.geoip = _GeoUS()
+    proxy_id = make_proxy(ready, "127.0.0.1", http_proxy_port)
+    profile_id = make_profile(ready, proxy_id=proxy_id)
+
+    for _ in range(2):
+        assert service.open_profile(ready, profile_id, None) is True
+        settled(ready, profile_id)
+        service.close_profile(ready, profile_id)
+        wait_until(lambda: state_of(ready, profile_id) is None)
+
+    assert [call.get("locale") for call in launcher.calls] == ["en-US", "en-US"]
+
+
+def test_an_unknown_country_leaves_the_language_to_camoucat(
+    ready: FastAPI, launcher: FakeLauncher, http_proxy_port: int
+) -> None:
+    ready.state.geoip = None
+    proxy_id = make_proxy(ready, "127.0.0.1", http_proxy_port)
+    profile_id = make_profile(ready, proxy_id=proxy_id)
+
+    assert service.open_profile(ready, profile_id, None) is True
+    settled(ready, profile_id)
+
+    assert "locale" not in launcher.calls[-1]

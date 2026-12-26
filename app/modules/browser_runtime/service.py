@@ -24,6 +24,7 @@ from app.modules.browser_runtime.runtime import ProfileNotRunning as ProfileNotR
 from app.modules.profiles import service as profiles
 from app.modules.proxies import service as proxies
 from app.modules.proxies.checker import CheckResult, check
+from app.modules.proxies.geoip import locale_for
 
 BUSY_REASON = "Đang mở trình duyệt, tắt trước"
 NO_REAL_IP = "Không mở trình duyệt để tránh lộ IP thật."
@@ -128,6 +129,10 @@ async def _prepare(app: FastAPI, profile_id: int) -> PreparedOpen:
     elif not result.ok:
         raise LaunchError(f"Không tra được IP của máy: {result.error}")
     options = camoucat_options(spec, result.exit_ip or "", settings)
+    # antidetect-audit F4: Camoucat draws the exit's language at every launch (es-US one time in
+    # ten for the US); one fixed language keeps the profile the same person
+    if locale := locale_for(result.country_code):
+        options["locale"] = locale
     return PreparedOpen(options=options, direct=direct)
 
 
