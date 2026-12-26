@@ -160,13 +160,20 @@ Theo spike S5 ngày 2026-12-26 (`tasks/d36-spike.md`):
   `tool-muse.log` có thread của việc.
 - **Thẻ video phải được mở** (D41, `SPEC-amend-d41.md`, spike S1–S2): trên giao diện Muse hiện tại, thẻ
   `hatch-chat-attachment-presentation-video` không có `video` cho tới khi được bấm (chỉ có chữ "Video duration: 0:10").
-  - Thẻ sau tin của mình mà chưa có `src` thì được bấm mở. Tab ở lại tối đa `CARD_OPEN_SEC` (30 giây) cho tới khi `video` có
-    `src` (blob), rồi video được đọc bằng blob trong trang. Hộp xem được đóng bằng Escape.
+  - Thẻ sau tin của mình mà chưa có `src` thì được bấm mở: thẻ hiện được `CARD_CLICK_DELAY` (5 giây) mới bấm (bấm ngay thì Muse
+    bỏ qua), chưa mở thì bấm lại sau `CARD_RECLICK_SEC` (6 giây). Tab ở lại tối đa `CARD_OPEN_SEC` (40 giây) cho tới khi
+    `video` có `src` (blob), rồi video được đọc bằng blob trong trang. Hộp xem được đóng bằng Escape.
+  - Cú bấm thường hết giờ (N15) thì `muse.log` ghi lý do Playwright đưa ra (chỉ các dòng lý do, không bao giờ cả Call log) rồi
+    bấm `force=True`. Spike S5: Muse cần chuột thật, `dispatch_event("click")` không mở được thẻ.
+  - Thẻ có mà không mở được trong `CARD_OPEN_SEC` thì **không xếp loại theo chữ** (đã có thẻ là đã có video): tab rời đi, lần
+    thăm sau là trang mới; `CARD_LOADS` (2) lần nạp vẫn không được thì lỗi "waited", runner dò lại chỉ xem một lần. Dò lại
+    thấy thẻ không mở được thì cũng là "waited", không nhắn tạo lại.
   - Chữ "Video duration" mà chưa thấy thẻ thì chờ tối đa `CARD_SETTLE_SEC` (60 giây).
   - Chỉ sau đó mới xếp loại từ chối, im lặng hay hỏi lại. Đường dò lại (`_cards_of`) cũng mở thẻ như vậy.
 - **Video thay thế** (D41): Muse không làm được cảnh xin thì gửi bản khác (cận cảnh sản phẩm, hoặc bản nháp người mẫu đứng
   yên có zoom, phụ đề, giọng đọc) kèm câu "công cụ … chặn/từ chối". Video đó là kết quả. `result.note` (và `note` trong
-  `GET /jobs`) là câu từ chối cộng câu ngay sau nó, tối đa 400 ký tự.
+  `GET /jobs`) là câu từ chối **cuối cùng trước dòng "Video duration"** (tức của tin có video) cộng câu ngay sau nó, tối đa 400
+  ký tự, cắt ở ranh giới từ. Giờ của giao diện ("9:24 AM") bị bỏ; dấu câu dính liền chữ hoa ("từ chối.Tôi") được tách (N14).
 - **Dò lại muộn** (D41): việc hết lời nhắc mà có thread thì được xếp lại một lần ở chế độ chỉ xem sau 180 giây, không tính lượt.
   Không thấy thẻ thì thất bại, câu lỗi thêm "(đã dò lại thread sau 3 phút)".
 - **Lấy lại video** (D41): `POST /jobs` nhận `recheck` (URL `https://muse.ai/thread/…`). Việc đó chỉ xem thread, tìm tin gốc
