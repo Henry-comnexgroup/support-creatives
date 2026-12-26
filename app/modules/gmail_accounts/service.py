@@ -11,8 +11,10 @@ from sqlalchemy.orm import Session
 
 from app.crypto import Cipher
 from app.modules.gmail_accounts import totp
+from app.modules.gmail_accounts.cookie_text import CookieTextError
+from app.modules.gmail_accounts.cookie_text import parse as parse_cookie
 from app.modules.gmail_accounts.models import STATUSES, GmailAccount
-from app.modules.gmail_accounts.parsing import MAX_PASSWORD, parse_many, valid_email
+from app.modules.gmail_accounts.parsing import MAX_CODE, MAX_PASSWORD, parse_many, valid_email
 from app.modules.identity.models import User
 from app.pagination import Page, paginate
 from app.text import search_key
@@ -49,6 +51,10 @@ class GmailForm:
     notes: str = ""
     clear_totp: bool = False
     clear_backup_codes: bool = False
+    extra_code: str = ""  # D38; never pre-filled; blank on edit keeps the stored one
+    cookie: str = ""  # D38; never pre-filled; blank on edit keeps the stored one
+    clear_extra_code: bool = False
+    clear_cookie: bool = False
 
     @classmethod
     def of(cls, account: GmailAccount) -> "GmailForm":
@@ -66,6 +72,8 @@ class GmailSecrets:
     password: str = field(repr=False)
     totp_secret: str = field(repr=False)
     backup_codes: str = field(repr=False)
+    extra_code: str = field(default="", repr=False)  # D38
+    cookie: str = field(default="", repr=False)  # D38: as pasted
 
 
 @dataclass(slots=True)
@@ -244,7 +252,19 @@ def reveal(cipher: Cipher, account: GmailAccount) -> GmailSecrets:
         plain(account.password_encrypted),
         plain(account.totp_secret_encrypted),
         plain(account.backup_codes_encrypted),
+        plain(account.extra_code_encrypted),
+        plain(account.cookies_encrypted),
     )
+
+
+def cookie_count(cipher: Cipher, account: GmailAccount) -> int:
+    """How many cookies the stored Muse cookie holds; 0 when there is none or it cannot be read."""
+    if not account.has_cookie:
+        return 0
+    try:
+        return len(parse_cookie(cipher.decrypt(account.cookies_encrypted)))
+    except Exception:  # a changed key or damaged data: the panel just shows no count
+        return 0
 
 
 def current_code(cipher: Cipher, account: GmailAccount) -> totp.TotpCode | None:
@@ -323,6 +343,27 @@ def _clean(
         values["backup_codes_encrypted"] = cipher.encrypt(codes)
     elif form.clear_backup_codes:
         values["backup_codes_encrypted"] = ""
+
+    code = form.extra_code.strip()
+    if len(code) > MAX_CODE:
+        errors["extra_code"] = f"Mã tối đa {MAX_CODE} ký tự."
+    elif code:
+        values["extra_code_encrypted"] = cipher.encrypt(code)
+    elif form.clear_extra_code:
+        values["extra_code_encrypted"] = ""
+
+    cookie = form.cookie.strip()
+    if cookie:
+        try:
+            parse_cookie(cookie)
+        except CookieTextError as error:
+            errors["cookie"] = str(error)
+        else:  # a new cookie gets its own try at the next Muse login
+            values["cookies_encrypted"] = cipher.encrypt(cookie)
+            values["cookie_state"], values["cookie_tried_at"] = "untried", None
+    elif form.clear_cookie:
+        values["cookies_encrypted"] = ""
+        values["cookie_state"], values["cookie_tried_at"] = "", None
 
     if form.status not in STATUSES:
         errors["status"] = "Trạng thái không hợp lệ."

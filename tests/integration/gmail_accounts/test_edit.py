@@ -1,5 +1,6 @@
 import json
 import re
+from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -221,3 +222,111 @@ def test_the_edit_panel_does_not_fold(app: FastAPI, client: TestClient) -> None:
     page = client.get(f"/gmail/{account_id}/edit", headers=HX).text
     assert "<details" not in page
     assert 'name="recovery_phone"' in page
+
+
+# ---------- D38: the pasted code and the Muse cookie ----------
+
+COOKIE = "c_user=1000123; xs=12%3Abi-mat-cookie"
+
+
+def code_and_cookie(app: FastAPI) -> tuple[str, str]:
+    secrets = service.reveal(app.state.cipher, stored(app))  # type: ignore[arg-type]
+    return secrets.extra_code, secrets.cookie
+
+
+def test_create_keeps_the_code_and_the_cookie_encrypted_and_untried(
+    app: FastAPI, client: TestClient
+) -> None:
+    response = client.post(
+        "/gmail", data=FORM | {"extra_code": " MA-BI-MAT ", "cookie": f" {COOKIE} "}, headers=HX
+    )
+
+    assert response.status_code == 200
+    account = stored(app)
+    assert code_and_cookie(app) == ("MA-BI-MAT", COOKIE)
+    assert "MA-BI-MAT" not in account.extra_code_encrypted  # type: ignore[union-attr]
+    assert account.cookie_state == "untried" and account.cookie_tried_at is None  # type: ignore[union-attr]
+
+    panel = client.get(f"/gmail/{account.id}/edit", headers=HX).text  # type: ignore[union-attr]
+    assert "Đã lưu 2 cookie · Chưa thử. Để trống nếu không đổi." in panel
+    assert panel.count("Đã lưu") == 5  # password, 2FA, backup codes, code, cookie
+    assert 'name="clear_extra_code"' in panel and 'name="clear_cookie"' in panel
+    assert "MA-BI-MAT" not in panel and "bi-mat-cookie" not in panel
+
+
+def test_the_cookie_note_says_how_its_try_went(app: FastAPI, client: TestClient) -> None:
+    create(client, cookie=COOKIE)
+    with app.state.sessionmaker() as db:
+        account = db.scalars(select(GmailAccount)).one()
+        account.cookie_state = "dead"
+        account.cookie_tried_at = datetime(2026, 12, 26, 7, 30, tzinfo=UTC)
+        db.commit()
+        account_id = account.id
+
+    panel = client.get(f"/gmail/{account_id}/edit", headers=HX).text
+
+    assert "Đã lưu 2 cookie · Không vào được Muse lúc 26/12/2026 14:30." in panel
+
+
+def test_a_new_cookie_starts_untried_again_and_blank_keeps_it(
+    app: FastAPI, client: TestClient
+) -> None:
+    create(client, extra_code="MA-1", cookie=COOKIE)
+    with app.state.sessionmaker() as db:
+        account = db.scalars(select(GmailAccount)).one()
+        account.cookie_state = "used"
+        account.cookie_tried_at = datetime(2026, 12, 26, tzinfo=UTC)
+        db.commit()
+        account_id = account.id
+    blank = {"password": "", "totp_secret": "", "backup_codes": ""}
+
+    client.post(f"/gmail/{account_id}", data=FORM | blank, headers=HX)
+    assert code_and_cookie(app) == ("MA-1", COOKIE) and stored(app).cookie_state == "used"  # type: ignore[union-attr]
+
+    client.post(f"/gmail/{account_id}", data=FORM | blank | {"cookie": "c_user=2"}, headers=HX)
+    account = stored(app)
+    assert code_and_cookie(app) == ("MA-1", "c_user=2")
+    assert account.cookie_state == "untried" and account.cookie_tried_at is None  # type: ignore[union-attr]
+
+
+def test_the_clear_boxes_drop_the_code_and_the_cookie(app: FastAPI, client: TestClient) -> None:
+    create(client, extra_code="MA-1", cookie=COOKIE)
+    account_id = stored(app).id  # type: ignore[union-attr]
+    assert code_and_cookie(app) == ("MA-1", COOKIE)
+    blank = {"password": "", "totp_secret": "", "backup_codes": ""}
+
+    client.post(
+        f"/gmail/{account_id}",
+        data=FORM | blank | {"clear_extra_code": "1", "clear_cookie": "1"},
+        headers=HX,
+    )
+
+    account = stored(app)
+    assert not account.has_extra_code and not account.has_cookie  # type: ignore[union-attr]
+    assert account.cookie_state == ""  # type: ignore[union-attr]
+    assert account.has_totp  # type: ignore[union-attr]
+
+
+def test_a_bad_cookie_or_long_code_is_refused_on_its_field_without_echo(
+    app: FastAPI, client: TestClient
+) -> None:
+    response = client.post(
+        "/gmail",
+        data=FORM | {"cookie": "khong-doc-duoc-bi-mat", "extra_code": "m" * 501},
+        headers=HX,
+    )
+
+    assert response.status_code == 422
+    assert "Không đọc được cookie" in response.text and "Mã tối đa 500 ký tự." in response.text
+    assert "khong-doc-duoc-bi-mat" not in response.text and "m" * 501 not in response.text
+    assert '<details class="more" open>' in response.text
+    assert stored(app) is None
+
+
+def test_the_add_panel_folds_the_code_and_the_cookie(client: TestClient) -> None:
+    page = client.get("/gmail/new", headers=HX).text
+    folded = page.split('<details class="more">')[1].split("</details>")[0]
+
+    assert 'name="extra_code"' in folded and 'type="password"' in folded
+    assert '<textarea id="f-cookie" name="cookie"' in folded
+    assert "Mã kèm theo" in folded and "Cookie Muse" in folded
