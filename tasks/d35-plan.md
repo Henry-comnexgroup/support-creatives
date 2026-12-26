@@ -256,7 +256,7 @@ khi gate của nó xanh; gate đỏ thì sửa bằng commit mới.
 #### Phase 5: bỏ ô Proxy
 
 - [x] Task 12: Panel nhập chỉ còn ô Gmail; `after_import` trả `ImportPart`; bảng "Proxy của từng Gmail" lấy từ kho
-- [ ] Task 13: `proxies.import_and_check` bỏ nhánh kiểm cả dòng có ghi loại
+- [x] Task 13: `proxies.import_and_check` bỏ nhánh kiểm cả dòng có ghi loại
 
 #### Checkpoint 5
 

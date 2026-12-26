@@ -424,7 +424,8 @@ rồi gate đầy đủ.
 
 **Mô tả:** `proxies/service.py`:
 - bỏ tham số `check_known_schemes`, hàm `_match_stored`, cờ `check_all` của `_check_lines`;
-- bỏ `ImportResult.new_ids` nếu grep không còn chỗ nào dùng;
+- bỏ `ImportResult.new_ids` nếu grep không còn chỗ nào dùng (lúc làm: `ids`, `new_ids`, `alive`, `dead` đều chỉ ô Proxy dùng, nên
+  bỏ cả bốn; `ImportResult` về lại ba trường của D34);
 - docstring chỉ còn luật của `/proxies`: dòng "Tự nhận" dò loại và giữ kết quả, dòng có ghi loại lưu "Chưa kiểm tra".
 
 `proxies/routes.py` gọi `import_and_check(state, parsed)`.
@@ -434,19 +435,22 @@ rồi gate đầy đủ.
 - sửa `test_the_same_proxy_twice_is_listed_and_checked_once` và `test_no_more_proxies_are_checked_at_once_than_the_setting_allows`
   sang dòng "Tự nhận";
 - đổi tên `test_without_the_flag_lines_naming_their_type_are_not_checked` thành
-  `test_lines_naming_their_type_are_stored_unchecked`.
+  `test_lines_naming_their_type_are_stored_unchecked`;
+- `tests/integration/proxies/test_detect_scheme.py` (D35 Task 2): test cuối bỏ các assert về `ids`, `new_ids`, `alive`, `dead`,
+  kiểm trạng thái lưu thay vào, đổi tên thành `test_import_and_check_stores_each_proxy_of_the_paste_once`.
 
 **Acceptance criteria:**
 
-- [ ] `/proxies` → "Nhập hàng loạt" như cũ: dòng "Tự nhận" sống → "Hoạt động" kèm IP, nước, độ trễ; dòng có ghi loại → "Chưa kiểm tra"
+- [x] `/proxies` → "Nhập hàng loạt" như cũ: dòng "Tự nhận" sống → "Hoạt động" kèm IP, nước, độ trễ; dòng có ghi loại → "Chưa kiểm tra"
       (test D35 Task 2 và `tests/integration/proxies` xanh).
-- [ ] Không còn `check_known_schemes`, `_match_stored` trong `app/`.
+- [x] Không còn `check_known_schemes`, `_match_stored` trong `app/`.
 
 **Verification:** `uv run pytest tests/integration/proxies -q`; rồi gate đầy đủ.
 
 **Phụ thuộc:** Task 12.
 
-**Files:** `app/modules/proxies/service.py`, `app/modules/proxies/routes.py`, `tests/integration/proxies/test_import_check.py`.
+**Files:** `app/modules/proxies/service.py`, `tests/integration/proxies/test_import_check.py`,
+`tests/integration/proxies/test_detect_scheme.py` (`routes.py` đã gọi `import_and_check(state, parsed)`, không phải sửa).
 
 **Cỡ:** S.
 
