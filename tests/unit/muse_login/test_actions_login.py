@@ -618,3 +618,93 @@ def test_saved_cookies_that_move_the_tab_during_the_check_are_a_checkpoint() -> 
 
     assert caught.value.reason == "checkpoint"
     assert site.fills() == []
+
+
+class Answers(MuseSite):
+    """/api/session answers in turn, then the tab goes to `then` (a held account on the bench)."""
+
+    def __init__(self, answers: list[tuple[int, str | None]], then: str | None = None) -> None:
+        super().__init__(status=answers[0][0])
+        self.answers, self.then = list(answers), then
+
+    def fetch(self) -> dict:
+        self.fetches += 1
+        if self.answers:
+            self.status, self.session_body = self.answers.pop(0)
+        elif self.then:
+            self.location = self.then
+        return {"status": self.status, "body": self.session_body}
+
+
+def test_a_held_session_that_drops_to_401_before_the_redirect_is_a_checkpoint() -> None:
+    """Bench, Gmail #8: 200 "unavailable", then 401 on muse.ai, then auth.meta.com/checkpoints/."""
+    site = Answers([(200, "unavailable"), (401, None), (401, None)], then=CHECKPOINT_URL)
+    site.login_page()
+    patient = actions.Timing(step=0.001, check=0.05, login=10, held=10, poll=0.001)
+    held_plan = actions.LoginPlan(
+        target=TARGET, password="mat-khau-1", xpaths=xpaths(LOGIN_CODES), timing=patient
+    )
+
+    with pytest.raises(Checkpoint) as caught:
+        asyncio.run(actions.login(held_plan, site.context()))
+
+    assert caught.value.reason == "checkpoint"
+    assert site.actions == []
+
+
+def test_the_form_not_showing_while_on_meta_is_a_checkpoint_not_a_missing_element() -> None:
+    class MovesWhileFilling(MuseSite):
+        def __init__(self) -> None:
+            self.reads = 0
+            super().__init__(status=401)
+
+        @property
+        def location(self) -> str | None:
+            self.reads += 1
+            return CHECKPOINT_URL if self.reads > 1 else None  # after the first check
+
+        @location.setter
+        def location(self, value: str | None) -> None:
+            pass
+
+    site = MovesWhileFilling().login_page()
+    site.hide("input.input")
+
+    with pytest.raises(Checkpoint) as caught:
+        run(site)
+
+    assert caught.value.reason == "checkpoint"
+
+
+def test_saved_cookies_whose_session_drops_to_401_before_the_redirect_are_a_checkpoint() -> None:
+    """Bench, Gmail #8, as traced: after the saved cookies, 200 "unavailable", then 401 on
+    muse.ai, then auth.meta.com/checkpoints/. Not a reason to go to the form."""
+
+    class DropsThenMoves(MuseSite):
+        def __init__(self) -> None:
+            self.after = [(200, "unavailable"), (401, None), (401, None)]
+            super().__init__(status=401, accepts="stored_sess")
+
+        def fetch(self) -> dict:
+            if self.status == 200 or not self.after or self.after[0][0] != 200 or self.added:
+                if self.added and self.after:
+                    self.status, self.session_body = self.after.pop(0)
+                elif self.added:
+                    self.location = "https://auth.meta.com/checkpoints/1/"
+            return super().fetch()
+
+    site = DropsThenMoves().login_page()
+    patient = actions.Timing(step=0.001, check=0.05, login=10, held=10, poll=0.001)
+    given = actions.LoginPlan(
+        target=TARGET,
+        password="mat-khau-1",
+        xpaths=xpaths(LOGIN_CODES),
+        timing=patient,
+        stored_cookies=[cookie("stored_sess"), cookie("hatch_sess")],
+    )
+
+    with pytest.raises(Checkpoint) as caught:
+        asyncio.run(actions.login(given, site.context()))
+
+    assert caught.value.reason == "checkpoint"
+    assert site.fills() == []
