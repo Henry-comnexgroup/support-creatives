@@ -116,7 +116,9 @@ chat-scratch, không commit.
 
 ## Phần C: bench
 
-- [ ] **T6: lên bench, e2e, ảnh chụp** (S)
+- [x] **T6: lên bench, e2e, ảnh chụp** (S). Làm 2026-12-26 11:28–11:56: `main` local `b5f89bb`, build `app`, e2e toàn bộ 45 passed,
+  1 skipped (gửi Muse thật), 1 lỗi chập chờn ở `test_xpaths.py` (chạy lại 5/5 xanh). Lần merge đầu (`4016504`) lộ ra `.picked` còn dùng
+  ở `_gmail_setup.html`, nên B1 đổi hướng (`bcfb818`) trước khi build; bench chưa từng chạy bản đầu.
   - Acceptance:
     - lấy khóa: chạy riêng `mkdir ~/.claude/bench-locks/support-creatives`, mkdir lỗi thì dừng. Ghi `owner`;
     - ở `D:\support-creatives`: `git switch main`, rồi `git merge --no-ff vu-diep/fix-modal-media-và-hiệu-ứng-loading-khi-chat`.
