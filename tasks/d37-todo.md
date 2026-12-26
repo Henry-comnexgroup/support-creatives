@@ -199,7 +199,8 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
   - Files: `Dockerfile`
   - Dependencies: T1
 
-- [ ] **T9: WebSocket `/browser/{id}/stream`** (M)
+- [x] **T9: WebSocket `/browser/{id}/stream`** (M): log ghi mã người dùng, không ghi tên; thêm trường hợp không có
+  runtime (4404) và `Origin` giả dạng `testserver.evil.example`
   - Acceptance:
     - `identity.middleware.websocket_identity(websocket) -> (User | None, frozenset[str])`, dùng chung `_load`. Người phải đổi mật
       khẩu thì coi như chưa đăng nhập;
