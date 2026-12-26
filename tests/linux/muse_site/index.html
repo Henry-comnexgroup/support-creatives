@@ -17,6 +17,11 @@ function login() {
   app.innerHTML = '<form onsubmit="return false"><input type="text" id="email">'
     + '<button type="button" data-pel-click="login_contact_continue_click">Continue</button></form>';
   const form = app.querySelector("form");
+  // antidetect-audit T16: count the keys the email field gets (a fill() would send none). In the
+  // DOM, not in a global: Camoucat's evaluate runs in an isolated world that cannot see globals.
+  const email = document.getElementById("email");
+  email.dataset.keys = "0";
+  email.addEventListener("keydown", () => { email.dataset.keys = String(Number(email.dataset.keys) + 1); });
   form.querySelector("button").onclick = () => {
     const usePassword = el('<button type="button" data-pel-click="login_use_password_click">Use password</button>');
     form.appendChild(usePassword);

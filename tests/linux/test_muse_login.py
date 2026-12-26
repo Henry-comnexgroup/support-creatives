@@ -131,6 +131,9 @@ def test_login_reset_and_logout_on_a_real_browser(
                 try:
                     with pytest.raises(LoginFailed, match=r"^Sai mật khẩu$"):
                         await actions.login(login_plan("sai"), context)
+                    outcome["email_keys"] = await context.pages[-1].evaluate(
+                        "() => Number(document.getElementById('email').dataset.keys)"
+                    )
                     cookies = await actions.login(login_plan(PASSWORD), context)
                     outcome["cookies"] = sorted(c["name"] for c in cookies)
                     again = await actions.login(login_plan("sai"), context)  # already in
@@ -148,6 +151,8 @@ def test_login_reset_and_logout_on_a_real_browser(
 
         asyncio.run(scenario())
 
+    # typed key by key (antidetect T16): a key per character, plus Shift for "@"; fill() sends none
+    assert outcome["email_keys"] >= len(TARGET.email)
     assert outcome["cookies"] == ["c_user", "hatch_sess"]
     assert outcome["again"] == 2
     assert outcome["agent"] == "Muse"

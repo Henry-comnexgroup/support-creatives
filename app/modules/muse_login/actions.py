@@ -7,6 +7,7 @@ fix the value in the store without touching code. Nothing here logs.
 
 import asyncio
 import contextlib
+import random
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -76,6 +77,42 @@ class Timing:
     login: float = 60  # the session to turn 200 after the password
     held: float = 20  # D37: this long on auth.meta.com (not /checkpoints/) after it = held
     poll: float = 0.5
+
+
+@dataclass(frozen=True)
+class Pace:
+    """How a person fills the login form, in seconds (antidetect-audit F3): a look at the page
+    before the first field, a moment between the steps, a key at a time. `fill()` would set the
+    whole value at once with no key at all, which is how a script types. Tests use NO_PACE."""
+
+    settle: tuple[float, float] = (2.0, 5.0)
+    step: tuple[float, float] = (0.5, 1.5)
+    key: tuple[float, float] = (0.06, 0.18)
+    session_poll: float = 2.5  # the session check while the login finishes (was every 0.5 s)
+
+
+NO_PACE = Pace(settle=(0, 0), step=(0, 0), key=(0, 0), session_poll=0)
+PACE = Pace()  # read at each login, so tests can swap it
+_sleep = asyncio.sleep  # the pauses' sleep, swapped in tests
+
+
+async def _pause(span: tuple[float, float]) -> None:
+    low, high = span
+    if high > 0:
+        await _sleep(random.uniform(low, high))  # noqa: S311 - a pause, not a secret
+
+
+def login_poll(timing: "Timing") -> float:
+    """How long the login's session check waits between two asks."""
+    return max(timing.poll, PACE.session_poll)
+
+
+async def _type(field: Any, text: str, pace: Pace) -> None:
+    """Empty the field, then type `text` key by key with a person's pauses."""
+    await field.clear()
+    for char in text:
+        await field.press_sequentially(char)
+        await _pause(pace.key)
 
 
 @dataclass(frozen=True)
@@ -201,11 +238,18 @@ async def _fill(page: Any, plan: LoginPlan) -> None:
 
 
 async def _fill_steps(page: Any, plan: LoginPlan) -> None:
-    xpaths, timing = plan.xpaths, plan.timing
-    await (await visible(page, xpaths, "input.input", timing, LoginFailed)).fill(plan.target.email)
+    xpaths, timing, pace = plan.xpaths, plan.timing, PACE
+    await _pause(pace.settle)
+    email = await visible(page, xpaths, "input.input", timing, LoginFailed)
+    await _type(email, plan.target.email, pace)
+    await _pause(pace.step)
     await (await visible(page, xpaths, "login.button_continue", timing, LoginFailed)).click()
+    await _pause(pace.step)
     await (await visible(page, xpaths, "login.use_password", timing, LoginFailed)).click()
-    await (await visible(page, xpaths, "input.password", timing, LoginFailed)).fill(plan.password)
+    await _pause(pace.step)
+    password = await visible(page, xpaths, "input.password", timing, LoginFailed)
+    await _type(password, plan.password, pace)
+    await _pause(pace.step)
     await (await visible(page, xpaths, "login.password_confirm", timing, LoginFailed)).click()
 
 
@@ -246,7 +290,7 @@ async def _wait_logged_in(page: Any, plan: LoginPlan) -> None:
                 raise Checkpoint(reason)
         if loop.time() >= deadline:
             raise LoginFailed(f"Đăng nhập Muse chưa xong sau {timing.login:g} giây")
-        await asyncio.sleep(timing.poll)
+        await asyncio.sleep(login_poll(timing))  # antidetect-audit F3: not every 0.5 s
 
 
 async def _already_in(page: Any, timing: Timing) -> bool:

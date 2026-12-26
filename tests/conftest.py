@@ -57,6 +57,15 @@ def make_settings(tmp_path: Path, template: Path, env: str = "test") -> Settings
     )
 
 
+@pytest.fixture(autouse=True)
+def _no_login_pauses(monkeypatch: pytest.MonkeyPatch) -> None:
+    """antidetect-audit F3: muse-login types like a person, seconds per login; tests do not wait.
+    The pacing tests put their own Pace back."""
+    from app.modules.muse_login import actions
+
+    monkeypatch.setattr(actions, "PACE", actions.NO_PACE)
+
+
 @pytest.fixture
 def settings(tmp_path: Path, migrated_db_template: Path) -> Settings:
     return make_settings(tmp_path, migrated_db_template)
