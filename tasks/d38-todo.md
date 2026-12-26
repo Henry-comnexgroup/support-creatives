@@ -70,7 +70,7 @@ Lệnh test theo module (trong worktree ticket):
   - Verify: `uv run pytest tests/integration/gmail_accounts/test_service.py -q`
   - Files: `service.py`, `tests/integration/gmail_accounts/test_service.py`
 
-- [ ] CP-A: gate đầy đủ xanh ở worktree gate (`ruff check`, `ruff format --check`, `pytest --cov` ≥ 80%).
+- [x] CP-A: gate đầy đủ xanh ở worktree gate (`ruff check`, `ruff format --check`, `pytest --cov` ≥ 80%). `5b95d33`: 2123 passed, 26 skipped, coverage 97,43%.
 
 ## Pha B: muse-login (sau khi phiên login-cookie-first đã commit)
 
@@ -102,7 +102,7 @@ Lệnh test theo module (trong worktree ticket):
   - Verify: đọc lại; `uv run ruff check .`
   - Files: các file trên
 
-- [ ] CP-B: gate đầy đủ xanh ở worktree gate.
+- [x] CP-B: gate đầy đủ xanh ở worktree gate. `e913801` (gồm bản sửa "dán lại cùng danh sách"): 2145 passed, 27 skipped.
 
 - [ ] T12: Bench (quy tắc một bench)
   - Acceptance: lấy lock, `git switch main`, `git merge --no-ff` nhánh ticket (xung đột thì dừng hỏi), migration chạy, restart
