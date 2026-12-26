@@ -1,3 +1,4 @@
+import os
 import re
 from pathlib import Path
 
@@ -95,3 +96,32 @@ def test_a_link_that_points_outside_is_refused(tmp_path: Path) -> None:
         storage.remove(tmp_path, KEY)
 
     assert (outside / "file").read_text() == "x"
+
+
+# D40 (N10): in a full test run on Windows, opening two browsers at once once failed with
+# "Thư mục dữ liệu nằm ngoài vùng dữ liệu của profile" for a folder inside it. Windows' resolve()
+# can give the same folder another spelling (a \\?\ prefix) while another process holds it.
+def _other_spelling(path: Path, tmp_path: Path) -> Path:
+    if os.name == "nt":
+        return Path("\\\\?\\" + str(path))
+    alias = tmp_path / "alias"
+    if not alias.exists():
+        alias.symlink_to(path.parent, target_is_directory=True)
+    return alias / path.name
+
+
+def test_another_spelling_of_the_same_folder_is_inside(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "profiles" / KEY).mkdir(parents=True)
+    real_resolve = Path.resolve
+
+    def resolve(self: Path, strict: bool = False) -> Path:
+        real = real_resolve(self, strict)
+        return _other_spelling(real, tmp_path) if real.name == KEY else real
+
+    monkeypatch.setattr(type(tmp_path), "resolve", resolve)
+
+    path = storage.data_dir(tmp_path, KEY)
+
+    assert path == (tmp_path / "profiles").resolve() / KEY  # the usual spelling comes back
