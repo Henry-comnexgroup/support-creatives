@@ -366,21 +366,45 @@ async def _session_works(page: Any, timing: Timing) -> bool:
         await asyncio.sleep(timing.poll)
 
 
-async def login(plan: LoginPlan, context: Any) -> list[cookie_rules.Cookie]:
-    """Log in and return the cookies to keep: the browser's own session first, then the Gmail's
-    saved cookies, then the cookie pasted with it (D38, once), then the password steps."""
+async def _export(context: Any) -> list[cookie_rules.Cookie]:
+    try:
+        return cookie_rules.export(await context.cookies())
+    except cookie_rules.CookieError as error:
+        raise LoginFailed(str(error)) from None
+
+
+async def restore(plan: LoginPlan, context: Any) -> list[cookie_rules.Cookie] | None:
+    """The logins that need no password: the browser's own session, then the Gmail's saved
+    cookies, then the cookie pasted with it (D38, once). The cookies to keep, or None when only
+    the password steps are left (antidetect-audit F3: those take a turn, see `pacing`)."""
     page = context.pages[-1] if context.pages else await context.new_page()
     await page.goto(plan.base_url)
     logged_in = await _already_in(page, plan.timing)  # D37: a held session is a Checkpoint here
     if not logged_in:
         logged_in = await _try_stored(page, plan, context) or await _try_seed(page, plan, context)
-    if not logged_in:
-        await _fill(page, plan)
-        await _wait_logged_in(page, plan)
-    try:
-        return cookie_rules.export(await context.cookies())
-    except cookie_rules.CookieError as error:
-        raise LoginFailed(str(error)) from None
+    return await _export(context) if logged_in else None
+
+
+async def password_login(
+    plan: LoginPlan, context: Any, *, reload: bool = False
+) -> list[cookie_rules.Cookie]:
+    """The password steps, once `restore` found no login. `reload` opens muse.ai afresh first:
+    after a wait for the turn the form may have sat there a while."""
+    page = context.pages[-1] if context.pages else await context.new_page()
+    if reload:
+        await page.goto(plan.base_url)
+    await _fill(page, plan)
+    await _wait_logged_in(page, plan)
+    return await _export(context)
+
+
+async def login(plan: LoginPlan, context: Any) -> list[cookie_rules.Cookie]:
+    """Log in and return the cookies to keep: `restore`, then the password steps (no turn: the
+    service takes the turn between the two, see `service._login_on`)."""
+    cookies = await restore(plan, context)
+    if cookies is not None:
+        return cookies
+    return await password_login(plan, context)
 
 
 async def open_home(base_url: str, context: Any) -> None:
