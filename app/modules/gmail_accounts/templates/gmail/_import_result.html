@@ -6,6 +6,11 @@
     <dt>Trùng, bỏ qua</dt><dd data-import-duplicates="{{ result.duplicates }}">{{ result.duplicates }}</dd>
     <dt>Dòng lỗi</dt><dd>{{ result.errors | length }}</dd>
   </dl>
+  {% if result.notes %}
+  <ul class="import-notes">{% for note in result.notes %}<li>{{ note }}</li>{% endfor %}</ul>
+  {% endif %}
+  {#- D35: each extension's part, with what its prepare_import returned as `info` -#}
+  {% for template, info in result.sections %}{% include template %}{% endfor %}
   {% if result.errors %}
   {# Only the email is shown for a bad line: never the password, and never the first column of a line whose columns are swapped. #}
   <ul class="import-errors">

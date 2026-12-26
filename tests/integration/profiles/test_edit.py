@@ -1,5 +1,4 @@
 import json
-import re
 from collections.abc import Callable
 from html import unescape
 from typing import Any
@@ -53,16 +52,16 @@ def test_the_page_has_an_add_button_for_managers(client: TestClient) -> None:
     assert 'id="add-profile"' in html and 'hx-get="/profiles/new"' in html
 
 
-def test_the_add_panel_asks_for_name_system_proxy_accounts_and_notes(client: TestClient) -> None:
+def test_the_add_panel_asks_for_name_proxy_accounts_and_notes_and_says_linux(
+    client: TestClient,
+) -> None:
     html = client.get("/profiles/new", headers=HX).text
 
     assert 'id="panel-title"' in html and "Thêm profile" in html
     assert 'name="name"' in html and 'name="notes"' in html
-    assert re.search(r'<select id="f-os" name="os">', html)
-    assert all(label in html for label in ("Windows", "macOS", "Linux"))
+    assert 'name="os"' not in html and "Linux" in html
     assert 'name="proxy_id"' in html and 'hx-get="/profiles/_proxy-options"' in html
     assert 'hx-get="/profiles/_gmail-options"' in html
-    assert "Không đổi được sau khi tạo" in html
 
 
 def test_create_with_a_proxy_and_two_accounts(
@@ -76,7 +75,6 @@ def test_create_with_a_proxy_and_two_accounts(
         "/profiles",
         data={
             "name": "Máy 1",
-            "os": "macos",
             "proxy_id": str(proxy.id),
             "gmail_ids": [str(first.id), str(second.id)],
             "notes": "ghi chú",
@@ -89,9 +87,9 @@ def test_create_with_a_proxy_and_two_accounts(
         events(response)["sc:panel-close"] is True and events(response)["profilesChanged"] is True
     )
     profile = stored(app)
-    assert profile is not None and profile.os == "macos" and profile.proxy_id == proxy.id
+    assert profile is not None and profile.os == "linux" and profile.proxy_id == proxy.id
     assert sorted(link.gmail_account_id for link in profile.gmail_links) == [first.id, second.id]
-    assert generator.calls == ["macos"]
+    assert generator.calls == ["linux"]
     assert "Máy 1" in client.get("/profiles").text
 
 
@@ -103,6 +101,7 @@ def test_create_without_proxy_or_accounts(app: FastAPI, client: TestClient) -> N
     profile = stored(app)
     assert response.status_code == 200
     assert profile is not None and profile.proxy_id is None and profile.gmail_links == []
+    assert profile.os == "linux"  # the os the client sent is ignored
 
 
 def test_errors_come_back_under_their_fields_with_what_was_typed(
@@ -119,7 +118,6 @@ def test_errors_come_back_under_their_fields_with_what_was_typed(
         "/profiles",
         data={
             "name": "  đã CÓ ",
-            "os": "windows",
             "proxy_id": str(proxy.id),
             "gmail_ids": [str(taken.id), str(free.id)],
             "notes": "ghi chú đã gõ",
@@ -138,11 +136,11 @@ def test_errors_come_back_under_their_fields_with_what_was_typed(
     assert stored(app, "đã CÓ") is None
 
 
-def test_a_bad_system_or_missing_name_is_reported(client: TestClient) -> None:
-    response = client.post("/profiles", data={"name": "", "os": "amiga"}, headers=HX)
+def test_a_missing_name_is_reported(client: TestClient) -> None:
+    response = client.post("/profiles", data={"name": ""}, headers=HX)
 
     assert response.status_code == 422
-    assert "Nhập tên profile." in response.text and "Chọn hệ điều hành." in response.text
+    assert "Nhập tên profile." in response.text
 
 
 def test_a_proxy_id_that_is_not_a_number_is_a_form_error(client: TestClient) -> None:
@@ -168,10 +166,9 @@ def test_the_edit_panel_shows_the_choices_and_the_read_only_fingerprint(
 
     assert "Sửa profile Máy 1" in html
     # shown, not editable: only the "Tạo lại fingerprint" block has a system choice
-    assert 'id="f-os"' not in html and "Windows" in html
-    assert html.count('name="os"') == 1 and html.index('id="regen-os"') > html.index('id="fp-box"')
+    assert 'id="f-os"' not in html and 'name="os"' not in html and "Linux" in html
     assert "Proxy VN" in html and "dang.dung@gmail.com" in html and "ghi chú" in html
-    assert "fake windows #1" in html  # the user agent
+    assert "fake linux #1" in html  # the user agent
     assert SAMPLE["navigator"]["platform"] in html
     assert SAMPLE["gpu"]["renderer"] in html
     assert "1920" in html and "1080" in html
@@ -212,9 +209,9 @@ def test_update_saves_name_notes_proxy_and_accounts(
 
     assert response.status_code == 200 and events(response)["profilesChanged"] is True
     profile = stored(app, "Tên mới")
-    assert profile is not None and profile.os == "windows" and profile.notes == "đổi"
+    assert profile is not None and profile.os == "linux" and profile.notes == "đổi"
     assert profile.proxy_id == proxy.id and len(profile.gmail_links) == 1
-    assert generator.calls == ["windows"]  # no new fingerprint
+    assert generator.calls == ["linux"]  # no new fingerprint
 
 
 def test_saving_without_a_change_says_so(

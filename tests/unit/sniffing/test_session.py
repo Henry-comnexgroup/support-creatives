@@ -1,8 +1,9 @@
 import asyncio
+import base64
 import json
 
 from app.modules.sniffing.session import SniffSession
-from tests.unit.sniffing.fakes import FakeContext, FakeRequest, FakeResponse
+from tests.unit.sniffing.fakes import FakeContext, FakeRequest, FakeResponse, FakeWebSocket
 
 
 def _session(tmp_path, **over):
@@ -157,24 +158,112 @@ def test_in_flight_request_settles_then_is_marked_incomplete(tmp_path):
 
 
 def test_websocket_is_recorded_by_url_on_old_and_new_pages(tmp_path):
-    ws = type("WS", (), {"url": "wss://x.com/live"})
-
     async def go():
         ctx, s = FakeContext(), _session(tmp_path)
         old = ctx.new_page()  # open before the recording
         await s.start(ctx)
         new = ctx.new_page()  # opened during it
-        old.emit("websocket", ws())
-        new.emit("websocket", ws())
+        sockets = [FakeWebSocket(), FakeWebSocket()]
+        old.emit("websocket", sockets[0])
+        new.emit("websocket", sockets[1])
         await _settle()
         await s.stop()
         assert old.listener_count() == 0 and new.listener_count() == 0
         assert ctx.listener_count() == 0
+        assert [x.listener_count() for x in sockets] == [0, 0]
         return s
 
     lines = _lines(run(go()))
     sockets = [x for x in lines if x.get("resource_type") == "websocket"]
     assert len(sockets) == 2 and sockets[0]["url"] == "wss://x.com/live"
+
+
+def test_websocket_frames_error_and_close_are_recorded(tmp_path):
+    async def go():
+        ctx, s = FakeContext(), _session(tmp_path, max_body_bytes=10)
+        page = ctx.new_page()
+        await s.start(ctx)
+        sock = FakeWebSocket()
+        page.emit("websocket", sock)
+        sock.emit("framesent", "hi")
+        sock.emit("framereceived", b"\x00\xff\x01\x02")
+        sock.emit("framereceived", "y" * 25)
+        sock.emit("socketerror", "reset")
+        sock.emit("close", sock)
+        await _settle()
+        assert s.stats.entries == 1 and s.stats.ws_frames == 3
+        await s.stop()
+        assert sock.listener_count() == 0
+        return s
+
+    meta, opened, sent, got, big, error, closed, end = _lines(run(go()))
+    assert meta["version"] == 2
+    assert opened["type"] == "entry" and opened["resource_type"] == "websocket"
+    assert [x["ws_id"] for x in (sent, got, big, error, closed)] == [opened["id"]] * 5
+    assert sent["type"] == "ws_frame" and sent["direction"] == "sent"
+    assert sent["payload"] == "hi" and sent["payload_encoding"] == "text"
+    assert got["direction"] == "received" and got["payload_encoding"] == "base64"
+    assert base64.b64decode(got["payload"]) == b"\x00\xff\x01\x02" and got["payload_size"] == 4
+    assert big["payload"] == "y" * 10 and big["payload_truncated"] and big["payload_size"] == 25
+    assert error["type"] == "ws_error" and error["error"] == "reset"
+    assert closed["type"] == "ws_close"
+    assert end["entries"] == 1 and end["ws_frames"] == 3 and end["dropped"] == 0
+
+
+def test_frames_after_stop_is_pressed_are_not_recorded(tmp_path):
+    async def go():
+        ctx, s = FakeContext(), _session(tmp_path, settle_seconds=0.2)
+        page = ctx.new_page()
+        await s.start(ctx)
+        sock = FakeWebSocket()
+        page.emit("websocket", sock)
+        sock.emit("framesent", "before")
+        ctx.emit("request", FakeRequest("https://x.com/slow"))  # keeps the stop settling a while
+        stopping = asyncio.ensure_future(s.stop())
+        await asyncio.sleep(0.05)
+        assert sock.listener_count() > 0  # still attached while the stop settles...
+        sock.emit("framereceived", "during-stop")  # ...yet ignored
+        await stopping
+        assert sock.listener_count() == 0
+        return s
+
+    lines = _lines(run(go()))
+    assert [x["payload"] for x in lines if x["type"] == "ws_frame"] == ["before"]
+    assert lines[-1]["ws_frames"] == 1
+
+
+def test_full_queue_drops_frames_and_counts_them(tmp_path):
+    async def go():
+        ctx, s = FakeContext(), _session(tmp_path, queue_max=1)
+        page = ctx.new_page()
+        await s.start(ctx)
+        sock = FakeWebSocket()
+        page.emit("websocket", sock)  # takes the only place in the queue
+        for i in range(3):  # the writer cannot run between these synchronous emits
+            sock.emit("framereceived", str(i))
+        await s.stop()
+        return s
+
+    end = _lines(run(go()))[-1]
+    assert end["dropped"] == 3 and end["entries"] == 1 and end["ws_frames"] == 0
+
+
+def test_a_websocket_that_cannot_be_watched_is_still_recorded(tmp_path):
+    class Odd(FakeWebSocket):
+        def on(self, event, handler):
+            raise RuntimeError("gone")
+
+    async def go():
+        ctx, s = FakeContext(), _session(tmp_path)
+        page = ctx.new_page()
+        await s.start(ctx)
+        page.emit("websocket", Odd())
+        await _settle()
+        await s.stop()
+        return s
+
+    lines = _lines(run(go()))
+    assert [x.get("resource_type") for x in lines[1:-1]] == ["websocket"]
 
 
 def test_page_opened_while_stopping_is_not_watched(tmp_path):

@@ -6,6 +6,8 @@ Trạng thái: **đã duyệt** 2026-12-25. Cập nhật cùng ngày theo yêu c
 gắn `_start_login` vào việc mở profile để đăng nhập và lấy cookie, thêm dịch vụ đăng xuất và dịch vụ reset agent. Người dùng
 trả lời 4 câu hỏi mở cùng ngày (xem cuối spec). Plan: `tasks/muse-login-plan.md`.
 
+Chuỗi chữa từng loại lỗi (reset → đăng xuất → xóa cookie → đăng nhập lại, mỗi loại lỗi một tên): xem `SPEC-muse-recovery.md`.
+
 Quy ước chung theo `SPEC-core.md`; cách viết module dùng trình duyệt theo `docs/browser-modules.md`. Spec này chỉ ghi phần riêng
 của `muse-login`.
 

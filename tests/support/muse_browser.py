@@ -239,3 +239,6 @@ class MuseContext:
 
     async def cookies(self) -> list[dict[str, Any]]:
         return [dict(item) for item in self.site.cookies]
+
+    async def clear_cookies(self) -> None:
+        self.site.cookies.clear()

@@ -12,10 +12,12 @@ TEMPLATES = Path(__file__).resolve().parent / "templates"
 
 
 def register(app: FastAPI) -> None:
-    from app.modules.profiles import routes
+    from app.modules.profiles import gmail_extension, gmail_routes, routes
 
     service.register_usage_counters()
+    gmail_extension.register_once()  # the Profile column and buttons on /gmail (D34)
     app.state.templates.env.loader.loaders.append(FileSystemLoader(TEMPLATES))
+    app.include_router(gmail_routes.router)
     app.include_router(routes.router)
     app.state.nav.register(
         NavItem(

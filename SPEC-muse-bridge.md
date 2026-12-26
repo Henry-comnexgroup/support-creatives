@@ -62,6 +62,7 @@ module là xong:** trên bench, một tin chat ra được video thật (cần G
    **Thời lượng cố định 10 giây** như quy trình (người dùng chốt ngày 2026-12-25), không có ô chọn. Đổi bộ chọn lúc nào cũng được,
    áp dụng cho tin gửi sau. Lưu theo hội thoại.
 3. **Một tin gửi là một video**, chạy trong một thread Muse mới (`tool-muse` tự mở `thread/new`, đúng mục 2 của quy trình).
+   - **Lịch sử đi cùng (2026-12-26):** mọi tin kèm các tin cũ của hội thoại (chữ, ảnh) trong prompt, để đổi Gmail vẫn giữ ngữ cảnh; xem `SPEC-muse-history.md`.
    - Tin phải có chữ (prompt).
    - Tệp kèm: 0–9 ảnh JPG/PNG/WEBP. Thứ tự trong tin là Image 1, 2, 3…
    - Có video hoặc định dạng khác, quá 9 ảnh, hoặc không có chữ: tin `failed` ngay với lý do, không gọi `tool-muse`. Chat vẫn

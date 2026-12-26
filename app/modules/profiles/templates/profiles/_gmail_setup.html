@@ -1,0 +1,42 @@
+{#- D34: the "Profile và proxy" part of the Thêm tài khoản form (profiles.manage).
+    A first render switches it on with "Tự chọn"; after a 422 it shows what was sent (`setup_shown` says the part was in the form). -#}
+{% set sent = ext_values.get("setup_shown") %}
+{% set on = ext_values.get("auto_profile") if sent else True %}
+{% set mode = ext_values.get("proxy_mode", "auto") if sent else "auto" %}
+{% set modes = [("auto", "Tự chọn proxy đang sống"), ("pick", "Chọn trong kho")] %}
+{% if can("proxies.manage") %}{% set modes = modes + [("paste", "Dán proxy mới")] %}{% endif %}
+{% set modes = modes + [("none", "Không gắn proxy")] %}
+<fieldset class="field gmail-setup" data-gmail-setup>
+  <legend>Profile và proxy</legend>
+  <input type="hidden" name="setup_shown" value="1">
+  <label class="check-inline"><input type="checkbox" name="auto_profile" value="1"{% if on %} checked{% endif %} data-setup-toggle> Tạo profile riêng cho Gmail này</label>
+  <div class="setup-body" data-setup-body>
+    <div class="setup-modes{% if ext_errors.proxy_mode %} invalid{% endif %}" role="radiogroup" aria-label="Proxy cho profile">
+      {% for value, label in modes %}
+      <label class="check-inline"><input type="radio" name="proxy_mode" value="{{ value }}"{% if value == mode %} checked{% endif %}{% if not on %} disabled{% endif %} data-setup-mode> {{ label }}</label>
+      {% endfor %}
+      {% if ext_errors.proxy_mode %}<p class="err">{{ ext_errors.proxy_mode }}</p>{% endif %}
+    </div>
+
+    <div class="field{% if ext_errors.proxy_id %} invalid{% endif %}" data-picker="proxy" data-setup-panel="pick"{% if mode != "pick" %} hidden{% endif %}>
+      <label for="f-setup-proxy-q">Proxy trong kho</label>
+      <input type="hidden" name="proxy_id" value="{{ ext_values.get('proxy_id', '') if sent else '' }}"{% if not on %} disabled{% endif %}>
+      <input type="hidden" name="proxy_label" value="{{ ext_values.get('proxy_label', '') if sent else '' }}"{% if not on %} disabled{% endif %}>
+      <div class="picked" data-picked>{{ (ext_values.get("proxy_label") if sent else "") or "Chưa chọn proxy" }}</div>
+      <p class="help warn" data-picker-warn hidden>Proxy này đang lỗi ở lần kiểm tra gần nhất, trình duyệt sẽ không mở được qua nó cho tới khi proxy chạy lại.</p>
+      <input id="f-setup-proxy-q" type="search" name="q" data-picker-search autocomplete="off" placeholder="Gõ để tìm theo tên, host, IP ra hoặc quốc gia"
+             hx-get="/profiles/_proxy-options" hx-trigger="input changed delay:250ms, focus" hx-target="next [data-picker-results]" hx-swap="innerHTML"{% if not on %} disabled{% endif %}>
+      <ul class="picker-results" data-picker-results></ul>
+      {% if ext_errors.proxy_id %}<p class="err">{{ ext_errors.proxy_id }}</p>{% endif %}
+    </div>
+
+    {% if can("proxies.manage") %}
+    {#- The line holds the proxy's password: it is never sent back into the panel. -#}
+    <div class="field{% if ext_errors.proxy_line %} invalid{% endif %}" data-setup-panel="paste"{% if mode != "paste" %} hidden{% endif %}>
+      <label for="f-setup-proxy-line">Proxy mới</label>
+      <input id="f-setup-proxy-line" name="proxy_line" class="mono" autocomplete="off" spellcheck="false" placeholder="host:port:user:pass"{% if not on %} disabled{% endif %}>
+      {% if ext_errors.proxy_line %}<p class="err">{{ ext_errors.proxy_line }}</p>{% else %}<p class="help">Một dòng dạng <code>host:port</code>, <code>host:port:user:pass</code>, <code>user:pass@host:port</code> hoặc <code>scheme://user:pass@host:port</code>. Không ghi loại thì hệ thống tự dò. Proxy mới được thêm vào kho proxy.</p>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</fieldset>

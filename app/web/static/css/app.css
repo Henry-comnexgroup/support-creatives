@@ -246,6 +246,15 @@ fieldset.field legend { font-size: 13px; font-weight: 500; color: var(--t2); pad
 .check b { display: block; font-weight: 500; font-size: 13px; }
 .check small { display: block; color: var(--fa); font-size: 12px; }
 fieldset.field.invalid .check { border-color: #FECACA; }
+/* D34: "Profile và proxy" in the Thêm tài khoản form */
+.gmail-setup { padding: 12px; border: 1px solid var(--ln); border-radius: 10px; }
+.gmail-setup .setup-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.gmail-setup .setup-modes { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.gmail-setup .setup-modes .err { flex-basis: 100%; margin: 0; }
+.gmail-profile .btn.ghost { padding: 0 6px; height: 28px; }
+details.more { border-top: 1px solid var(--ln); padding-top: 12px; }
+details.more > summary { cursor: pointer; font-size: 13px; font-weight: 500; color: var(--t2); }
+details.more > .more-b { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; }
 .secret-box { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px dashed #CBD5E1; border-radius: var(--r); background: var(--bg); }
 .secret-box code { flex: 1; font-size: 16px; letter-spacing: .04em; background: none; padding: 0; color: var(--fg); }
 .secret-box code.wrap { font-size: 13px; letter-spacing: 0; word-break: break-all; }
@@ -278,6 +287,11 @@ fieldset.field.invalid .check { border-color: #FECACA; }
 .panel-f { flex-shrink: 0; display: flex; gap: 8px; justify-content: flex-end; padding: 12px 20px; border-top: 1px solid var(--ln); }
 .panel-section { border-top: 1px solid var(--ln); padding-top: 14px; }
 .panel-section h3 { font-size: 13px; font-weight: 600; margin-bottom: 10px; color: var(--t2); }
+/* D35: the Gmail import panel takes proxies and accounts side by side (one column when narrow) */
+.import-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px 20px; align-items: start; }
+.panel:has(.import-boxes > .field + .field) { width: min(880px, 100vw); }
+.import-busy { display: none; margin-right: auto; align-self: center; font-size: 13px; }
+.panel-form.htmx-request .import-busy { display: inline; }
 body.panel-open { overflow: hidden; }
 @keyframes slide-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 

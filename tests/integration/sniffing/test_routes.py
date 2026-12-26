@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from app.modules.sniffing import filesize
 from tests.integration.browser_runtime.test_routes import profile, settled
 from tests.integration.sniffing.conftest import wait_until
-from tests.integration.sniffing.test_service import context_closed, fetch
+from tests.integration.sniffing.test_service import context_closed, fetch, websocket_frames
 from tests.support.browser import FakeLauncher
 
 HX = {"HX-Request": "true"}
@@ -42,7 +42,9 @@ def test_buttons_follow_the_browser_and_the_recording(
     settled(ready, pid)
     html = client.get(f"/sniff/{pid}/cell", headers=HX).text
     assert f"/sniff/{pid}/start" in html and 'hx-swap-oob="true"' in html
-    assert 'aria-label="Bắt đầu Sniff Máy 1"' in html  # polling must not blank the name
+    assert 'aria-label="Bắt đầu Sniff Máy 1. ' in html  # polling must not blank the name
+    hint = "WebSocket đã mở trước khi bấm sẽ không ghi được, bấm xong hãy tải lại trang (F5)."
+    assert f'title="Bắt đầu Sniff Máy 1. {hint}"' in html
 
     started = client.post(f"/sniff/{pid}/start", headers=HX)
     assert started.status_code == 200 and "Đang ghi" in started.text
@@ -160,3 +162,20 @@ def test_start_and_stop_also_refresh_the_browser_close_button(
     assert f'id="browser-actions-{pid}"' in started and "hx-confirm" in started
     stopped = client.post(f"/sniff/{pid}/stop", headers=HX).text
     assert f'id="browser-actions-{pid}"' in stopped and "hx-confirm" not in stopped
+
+
+def test_cell_counts_websocket_frames_only_when_there_are_some(
+    client: TestClient, ready: FastAPI, launcher: FakeLauncher
+) -> None:
+    pid = open_running(client, ready)
+    client.post(f"/sniff/{pid}/start", headers=HX)
+    fetch(ready, launcher, "https://x.com/a")
+    wait_until(lambda: "1 request" in client.get(f"/sniff/{pid}/cell", headers=HX).text)
+    assert "frame WS" not in client.get(f"/sniff/{pid}/cell", headers=HX).text
+
+    websocket_frames(ready, launcher, 340)
+    wait_until(lambda: "340 frame WS" in client.get(f"/sniff/{pid}/cell", headers=HX).text)
+    assert "2 request · 340 frame WS · " in client.get(f"/sniff/{pid}/cell", headers=HX).text
+
+    stopped = client.post(f"/sniff/{pid}/stop", headers=HX)
+    assert "Đã lưu" in stopped.text and "2 request · 340 frame WS" in stopped.text

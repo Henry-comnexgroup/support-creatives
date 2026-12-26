@@ -284,3 +284,11 @@ async def reset(plan: ActionPlan, context: Any) -> str:
         return name
     finally:
         await page.close()
+
+
+# ----- the browser's cookies -----
+
+
+async def clear_browser_cookies(context: Any) -> None:
+    """Every cookie of the profile browser context (Google's too: the next login is by password)."""
+    await context.clear_cookies()

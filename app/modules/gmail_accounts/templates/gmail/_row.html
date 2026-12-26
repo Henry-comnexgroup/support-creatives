@@ -6,6 +6,7 @@
   <td>{{ pill(a.status_label, tones[a.status]) }}</td>
   <td>{{ a.recovery_email or "—" }}</td>
   <td>{% if a.has_totp %}<span class="chip">Có</span>{% else %}<span class="dash">—</span>{% endif %}</td>
+  {% for ext, ext_rows in ext_columns %}{% with info = ext_rows.get(a.id) %}{% include ext.cell_template %}{% endwith %}{% endfor %}
   <td>{{ a.updated_at | dt }}</td>
   <td class="act">
     {% if can("gmail.reveal") %}
@@ -13,7 +14,9 @@
     {% endif %}
     {% if can("gmail.manage") %}
     {{ icon_button("pencil", "Sửa " ~ a.email, attrs={"hx-get": "/gmail/%d/edit" % a.id, "hx-target": "#panel-body"}) }}
-    {{ icon_button("trash-2", "Xóa " ~ a.email, "danger", attrs={"hx-post": "/gmail/%d/delete" % a.id, "hx-swap": "none", "hx-confirm": "Xóa tài khoản " ~ a.email ~ "?", "data-confirm-ok": "Xóa"}) }}
+    {% set ns = namespace(confirm="Xóa tài khoản " ~ a.email ~ "?") %}
+    {% for ext, ext_rows in ext_columns %}{% set info = ext_rows.get(a.id) %}{% if info and info.delete_confirm and can(ext.manage_permission) %}{% set ns.confirm = info.delete_confirm %}{% endif %}{% endfor %}
+    {{ icon_button("trash-2", "Xóa " ~ a.email, "danger", attrs={"hx-post": "/gmail/%d/delete" % a.id, "hx-swap": "none", "hx-confirm": ns.confirm, "data-confirm-ok": "Xóa"}) }}
     {% endif %}
   </td>
 </tr>
