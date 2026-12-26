@@ -23,7 +23,7 @@ def make_runtime():
     runtimes: list[BrowserRuntime] = []
 
     def make(launcher: FakeLauncher, headed: bool = False) -> BrowserRuntime:
-        runtime = BrowserRuntime(launcher, 3, 5, headed=headed)
+        runtime = BrowserRuntime(launcher, 3, 5, "window" if headed else "headless")
         runtime.start()
         runtimes.append(runtime)
         return runtime

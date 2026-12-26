@@ -96,12 +96,18 @@ def _seconds(value: float) -> str:
 
 class BrowserRuntime:
     def __init__(
-        self, launcher: Launcher, concurrency: int, timeout: float, headed: bool = False
+        self,
+        launcher: Launcher,
+        concurrency: int,
+        timeout: float,
+        display_mode: str = "headless",
     ) -> None:
         self._launcher = launcher
         self._concurrency = max(1, concurrency)
         self._timeout = timeout
-        self._headed = headed
+        self._display_mode = display_mode
+        # a person can close a window (D20), also one seen through the stream (D37)
+        self._headed = display_mode in ("window", "stream")
         self._lock = threading.Lock()
         self._states: dict[int, RunState] = {}
         self._handles: dict[int, Handle] = {}

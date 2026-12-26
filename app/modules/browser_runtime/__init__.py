@@ -33,7 +33,7 @@ def register(app: FastAPI) -> None:
         browser_close_note=service.close_note,
     )
     app.include_router(routes.router)
-    if app.state.settings.browser_headed and display_problem(os.environ) is not None:
+    if app.state.settings.display_mode == "window" and display_problem(os.environ) is not None:
         logger.warning(
             "SC_BROWSER_HEADED=1 but there is no display (DISPLAY=%r or its X socket is missing): "
             "every open will fail until WSLg is set up or SC_BROWSER_HEADED=0",

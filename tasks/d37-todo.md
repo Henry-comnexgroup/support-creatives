@@ -141,7 +141,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 
 ## Phần 2: chế độ `stream`
 
-- [ ] **T6: cấu hình `SC_BROWSER_DISPLAY`** (S)
+- [x] **T6: cấu hình `SC_BROWSER_DISPLAY`** (S): giá trị lạ báo qua `_browser_problems` như các khóa khác
   - Acceptance:
     - `Settings.browser_display: Literal["window", "stream", "headless"] | None`. Thuộc tính `display_mode` suy từ
       `browser_headed` khi chưa đặt (`True` → `window`, `False` → `headless`). Giá trị lạ thì app không chạy và nói rõ, như các

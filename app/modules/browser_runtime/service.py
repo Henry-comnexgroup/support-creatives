@@ -57,7 +57,7 @@ def runtime_of(app: FastAPI) -> BrowserRuntime:
                 factory(),
                 settings.browser_launch_concurrency,
                 settings.browser_launch_timeout,
-                settings.browser_headed,
+                settings.display_mode,
             )
             runtime.start()
             app.state.browser_runtime = runtime

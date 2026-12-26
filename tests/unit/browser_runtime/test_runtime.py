@@ -34,7 +34,7 @@ def make_runtime():
     def make(
         launcher: FakeLauncher, concurrency: int = 3, timeout: float = 5, headed: bool = False
     ) -> BrowserRuntime:
-        runtime = BrowserRuntime(launcher, concurrency, timeout, headed)
+        runtime = BrowserRuntime(launcher, concurrency, timeout, "window" if headed else "headless")
         runtime.start()
         runtimes.append(runtime)
         return runtime
