@@ -11,7 +11,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 
 ## Phần 0 (F0): đo. Nhánh `vu-diep/antidetect-browser`
 
-- [ ] **T1: Dấu checkpoint trong cookie và `muse audit`** (S)
+- [x] **T1: Dấu checkpoint trong cookie và `muse audit`** (S)
   - Acceptance:
     - `cookies.flags(cookies)` trả `{session, vml, checkpoint}`, đọc theo tên `hatch_sess`, `hatch_vml`,
       `__Host-hatch_checkpoint_resume`;
@@ -23,7 +23,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
     `app.tools.muse`
   - Dependencies: không
 
-- [ ] **T2: Script đo fingerprint** (M)
+- [x] **T2: Script đo fingerprint** (M)
   - Acceptance:
     - `browser_runtime/fpcheck.py` có `PROBE` (JS) trả đủ các trường ở quyết định 2 của plan. Hash canvas đọc hai lần, cùng
       một hình vẽ cố định;
@@ -35,7 +35,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
   - Files: `app/modules/browser_runtime/fpcheck.py`, `tests/unit/browser_runtime/test_fpcheck.py`, `tests/linux/test_fpcheck.py`
   - Dependencies: không
 
-- [ ] **T3: Lệnh `python -m app.tools.fpcheck`** (M)
+- [x] **T3: Lệnh `python -m app.tools.fpcheck`** (M)
   - Acceptance:
     - `--profile <id> [--launches 1|2]`: mở profile bằng runtime riêng với `actor=None`, mở tab `about:blank`, chạy `PROBE`,
       tắt, in JSON của `report`;
@@ -66,7 +66,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 
 ## Phần 1 (S1 + F1): hết nhiễu canvas. Nhánh `vu-diep/antidetect-canvas` (từ F0)
 
-- [ ] **T5: Spike S1, GPU máy trong container** (S)
+- [x] **T5: Spike S1, GPU máy trong container** (S)
   - Acceptance: trả lời cho hai chế độ:
     - (a) chạy ngầm không có `DISPLAY` (như server);
     - (b) có cửa sổ với socket X của WSLg (như bench);
@@ -82,6 +82,9 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
   - Verify: tệp spike có đủ (a), (b); không có IP
   - Files: `tasks/antidetect-spike.md`
   - Dependencies: T2
+
+Kết quả T5 (2026-12-26, làm sớm trong lúc bench bận): cả hai chế độ đều vẽ bằng `llvmpipe` (`Mesa/X.org`), không có trong
+danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. Chi tiết và ba cách ở `tasks/antidetect-spike.md`.
 
 ### Checkpoint S1
 
