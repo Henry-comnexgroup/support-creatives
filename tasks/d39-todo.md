@@ -89,7 +89,7 @@ Trước mỗi commit:
 
 ### Checkpoint 3
 
-- [ ] Gate đầy đủ, app và tool-muse, xanh trên commit cuối.
+- [x] Gate đầy đủ, app và tool-muse, xanh trên commit cuối: `0c76b57`, app 2039 passed, 26 skipped, ruff sạch; tool-muse 131 passed, ruff sạch.
 
 - [ ] **T6: bench (luật một bench)** (M)
   - Các bước:
