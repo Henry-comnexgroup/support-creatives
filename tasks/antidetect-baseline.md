@@ -51,3 +51,29 @@ lớp này đi thì canvas giống hệt giữa các lần mở. Ở `about:blan
 
 Đây là hành vi của Firefox thật nên giữ nguyên. `fpcheck` đo ở `about:blank` để thấy nhiễu của Camoucat. Trên trang thật,
 tiêu chí là canvas đứng yên trong một lần mở. Nhiễu Camoucat thì đổi ở mỗi lần đọc.
+
+## Sau F1, F2, F3 lên bench (2026-12-26 16:18–16:31)
+
+Bench local `main` `4435cc7` (merge F1 `vu-diep/antidetect-canvas`, F2 `vu-diep/antidetect-proxy-cap`, F3
+`vu-diep/antidetect-login-pace` vào `72535c5`, cả ba sạch). Trước khi build: 1464 test liên quan xanh ngay trên bench.
+`docker compose up -d --build`: app healthy. e2e: **47 passed, 2 skipped**.
+
+### `fpcheck --launches 2` (ở `about:blank`, cửa sổ WSLg), so với mốc
+
+| Profile | Hệ điều hành | Canvas trong một lần mở | Canvas giữa hai lần mở | Nhiễu Camoucat | Ngôn ngữ |
+|---|---|---|---|---|---|
+| 1 (#1) | Linux | **giống nhau** (trước: khác) | **giống nhau** (trước: khác) | **không** (trước: có) | en-US, en |
+| 2 (#6) | Windows | khác nhau | khác nhau | có (cố ý giữ, dòng có nhãn "Canvas nhiễu") | en-US, en |
+| 15 (thử) | Linux | **giống nhau** | **giống nhau** | **không** | en-US, en |
+
+### Luật proxy (F2), đọc trên bench
+
+`SC_MAX_GMAIL_PER_PROXY=2`.
+- Proxy 1 có 5 Gmail và proxy 8 có 3 Gmail: được đánh dấu "Vượt giới hạn" và giữ nguyên.
+- Proxy 1 và 4 cùng dải /24, được đánh dấu "Trùng dải".
+- **Mọi proxy đều đã có từ 2 Gmail trở lên**, nên tự gán không còn chỗ. Gmail thêm mới sẽ chưa có proxy (kèm câu báo) cho tới khi
+  thêm proxy.
+
+### Nhịp đăng nhập (F3)
+
+`SC_LOGIN_MIN_GAP_SECONDS=60`. Không đăng nhập thật trên bench vì người dùng chưa đồng ý. Nhịp thật sẽ xem ở lần thử thực tế.
