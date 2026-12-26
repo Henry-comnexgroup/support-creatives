@@ -10,7 +10,8 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 
 ## Phần 0: Spike
 
-- [ ] **T1: Spike S6** (S): Camoucat vẽ lên Xvfb của app, x11vnc phục vụ màn hình đó
+- [x] **T1: Spike S6** (S): Camoucat vẽ lên Xvfb của app, x11vnc phục vụ màn hình đó. Kết quả ở `tasks/d37-spike.md`: đạt;
+  màn hình ảo cố định 1920×1080; khoảng 110 MB RAM mỗi trình duyệt stream; image thêm khoảng 20 MB
   - Acceptance: trả lời được năm câu, ghi vào `tasks/d37-spike.md`:
     - (a) Camoucat mở có cửa sổ trên `Xvfb :N` do script chạy (`-displayfd`), với `virtual_display=":N"`, `headless=False`, vân tay
       sinh mới, profile tạm. Ghi lại: cửa sổ rộng bao nhiêu so với màn hình; `screen.width/height` trong trang có khớp vân tay
@@ -35,8 +36,8 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 
 ### Checkpoint 0
 
-- [ ] (a) hoặc (b) hỏng: dừng Phần C, báo người dùng, hỏi có chuyển sang phương án ảnh chụp kèm chuyển cú bấm không. Phần A vẫn
-  làm.
+- [x] (a) và (b) đạt, làm tiếp Phần C. (Nếu hỏng thì dừng Phần C, báo người dùng, hỏi có chuyển sang phương án ảnh chụp kèm chuyển cú bấm không. Phần A vẫn
+  làm.)
 
 ## Phần 1: nhận ra checkpoint và tự chuyển "Cần xác minh"
 
@@ -158,12 +159,12 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 - [ ] **T7: `StreamDisplays` và vòng đời mở/đóng** (M)
   - Acceptance:
     - `browser_runtime/display.py`:
-      - `StreamDisplays.start(profile_id, width, height) -> str` (`":N"`): chạy `Xvfb -displayfd <fd> -screen 0 WxHx24 -nolisten
-        tcp`, rồi `x11vnc -display :N -localhost -rfbport <cổng trống> -shared -forever -nopw -quiet`;
+      - `StreamDisplays.start(profile_id) -> str` (`":N"`): chạy `Xvfb -displayfd <fd> -screen 0 1920x1080x24 -nolisten tcp`
+        (hằng `STREAM_SCREEN`, theo S6), rồi `x11vnc -display :N -localhost -rfbport <cổng trống> -shared -forever -nopw -quiet`;
       - `port(profile_id)`; `stop(profile_id)` tắt x11vnc rồi Xvfb (SIGTERM, chờ, rồi SIGKILL), và không lỗi khi gọi hai lần;
       - `stop_all()` khi runtime tắt;
     - `BrowserRuntime._open`, khi chế độ là `stream`:
-      - `start` trước `prepare`, kích thước lấy từ vân tay (`screen.width/height`; không có thì 1920×1080);
+      - `start` trước `prepare`;
       - gộp `virtual_display` vào `options`;
       - mở lỗi, quá giờ hay bị hủy thì `stop`;
     - `_close_and_forget`, `_on_browser_closed`, `shutdown` đều gọi `stop`;

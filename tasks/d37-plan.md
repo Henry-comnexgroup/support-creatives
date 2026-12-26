@@ -51,9 +51,9 @@ thái bằng tay (đã có sẵn).
    - `headless="virtual"` tự chạy Xvfb nhưng không cho biết số màn hình, nên không gắn x11vnc vào được.
    - App chạy Xvfb bằng `-displayfd`, giống cách `camoucore.virtdisplay` làm để không tranh số, rồi đưa `virtual_display=":N"` và
      `headless=False` cho Camoucat. Đây là tham số công khai của Camoucat: nó đặt `DISPLAY` cho trình duyệt.
-   - Kích thước màn hình lấy theo màn hình trong vân tay của profile.
+   - Màn hình ảo cố định 1920×1080 (spike S6: cỡ vừa khít vân tay làm cửa sổ tràn và Camoucat đổi `screen.width`).
 7. **`StreamDisplays` là một lớp riêng (`browser_runtime/display.py`), cắm vào `BrowserRuntime` qua tham số.**
-   - Runtime gọi `start(profile_id, size)` trước khi chạy `prepare()`, rồi gộp `virtual_display` vào `options`. Mở lỗi hay bị hủy thì
+   - Runtime gọi `start(profile_id)` trước khi chạy `prepare()`, rồi gộp `virtual_display` vào `options`. Mở lỗi hay bị hủy thì
      gọi `stop(profile_id)`; đóng, hoặc trình duyệt tự đóng, cũng gọi `stop(profile_id)`.
    - `port(profile_id)` cho route WebSocket biết cổng x11vnc.
    - Ở chế độ `window` và `headless` không có `StreamDisplays`, nên code hiện tại không đổi.
@@ -104,11 +104,11 @@ Phần A và Phần C không đụng nhau, nên làm song song được. Plan v�
 
 ### Phần 0: Spike
 
-- [ ] T1: Spike S6: Camoucat vẽ lên Xvfb của app qua `virtual_display`, x11vnc phục vụ được màn hình đó (S)
+- [x] T1: Spike S6: Camoucat vẽ lên Xvfb của app qua `virtual_display`, x11vnc phục vụ được màn hình đó (S): `tasks/d37-spike.md`
 
 ### Checkpoint 0
 
-- [ ] S6 chạy được thì làm tiếp. Không chạy được thì dừng Phần C và hỏi người dùng (phương án ảnh chụp kèm chuyển cú bấm). Phần A
+- [x] S6 chạy được thì làm tiếp. Không chạy được thì dừng Phần C và hỏi người dùng (phương án ảnh chụp kèm chuyển cú bấm). Phần A
   vẫn làm.
 
 ### Phần 1: nhận ra checkpoint và tự chuyển "Cần xác minh"

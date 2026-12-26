@@ -153,8 +153,9 @@ Danh sách lỗi:
    Không đặt `SC_BROWSER_DISPLAY` thì app suy từ `SC_BROWSER_HEADED` như cũ (`1` → `window`, `0` → `headless`). Bench local giữ
    `window`; production Linux đặt `stream`. README và `.env.example` ghi cả ba cách.
 9. **Cách stream (đề xuất: noVNC).** Mỗi trình duyệt mở ở chế độ `stream`:
-   - **Màn hình ảo:** app chạy một Xvfb riêng, số màn hình còn trống từ `:100`, kích thước bằng màn hình của profile
-     (`screen_width × screen_height` trong vân tay; không có thì 1920×1080).
+   - **Màn hình ảo:** app chạy một Xvfb riêng (`-displayfd`, tự chọn số màn hình còn trống), cỡ cố định 1920×1080. Vân tay của app
+     tối đa 1920×1080, nên màn hình ảo luôn lớn bằng hoặc hơn màn hình giả, như chế độ `window` trên màn hình Full HD. Spike S6
+     (`tasks/d37-spike.md`) thấy màn hình ảo vừa khít vân tay làm cửa sổ tràn ra ngoài và Camoucat đổi `screen.width`.
    - **Trình duyệt:** Camoucat mở có cửa sổ trên màn hình đó, cùng vân tay và proxy như cũ.
    - **Máy chủ VNC:** app chạy `x11vnc`, chỉ nghe ở `127.0.0.1`, trên một cổng còn trống, không mật khẩu. Từ ngoài container không
      tới được.
@@ -169,8 +170,8 @@ Danh sách lỗi:
    - **Tắt trình duyệt** (bằng nút Tắt, hoặc người dùng đóng cửa sổ trong stream) thì app tắt `x11vnc` và Xvfb, trang xem báo
      "Trình duyệt đã tắt".
    - Không thêm cổng publish nào. `compose.yaml` giữ nguyên `ports`.
-10. **Image:** thêm gói `xvfb` và `x11vnc` vào stage `base`, ước khoảng 30–40 MB. Không thêm gói Python: `uvicorn[standard]` đã
-    có `websockets`. Mỗi trình duyệt stream tốn thêm khoảng 30–60 MB RAM cho Xvfb và x11vnc, nhỏ so với khoảng 1 GB của chính
+10. **Image:** thêm gói `xvfb` và `x11vnc` vào stage `base`, S6 đo được khoảng 20 MB. Không thêm gói Python: `uvicorn[standard]`
+    đã có `websockets`. Mỗi trình duyệt stream tốn thêm khoảng 110 MB RAM cho Xvfb và x11vnc (S6), nhỏ so với khoảng 1 GB của chính
     trình duyệt.
 11. **Trang Profiles:**
     - ở chế độ `stream`, dòng của profile đang mở có thêm nút icon "Xem và thao tác" (`monitor`), mở `/browser/{id}/view` ở tab
@@ -201,7 +202,7 @@ Gửi (tool-muse → bridge)
                 → muse_login.mark_checkpoint(gmail) → như trên
 
 Mở trình duyệt (browser_runtime), SC_BROWSER_DISPLAY=stream
-  open(profile) → Display.start(): Xvfb :N (kích thước của profile) → Camoucat headless=False, env DISPLAY=:N
+  open(profile) → Display.start(): Xvfb :N 1920×1080 → Camoucat headless=False, virtual_display=":N"
                 → x11vnc -display :N -localhost -rfbport P -shared -forever -nopw
   GET  /browser/{id}/view    → trang noVNC (browser.run)
   WS   /browser/{id}/stream  → proxy byte ↔ 127.0.0.1:P (browser.run, Origin)
