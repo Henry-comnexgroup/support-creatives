@@ -305,17 +305,36 @@ def test_tool_failure_retries_in_the_same_thread_then_fails(make_runner):
     assert runner.list_jobs([jid])[0]["errorKind"] == "toolfail"
 
 
-def test_a_job_that_ran_out_of_nudges_fails_at_once(make_runner):
-    """D39 (L12): Muse đã được nhắc đủ số lần mà vẫn chỉ trả lời bằng chữ → báo lỗi luôn, không chạy lại cả lượt."""
+def test_a_job_that_ran_out_of_nudges_is_rechecked_once_later_then_fails(make_runner):
+    """D39 (L12) + D41 T3: nudged as often as allowed and still words only → no rerun; one look at the thread 3 minutes
+    later (check only, nothing sent: Muse once finished a video 3 minutes after tool-muse gave up), then the failure."""
     engine = FakeEngine()
     runner = make_runner(engine)
     _ready(runner)
     jid = _job(runner, "STALL")
     runner.schedule()
-    job = runner.list_jobs([jid])[0]
-    assert (job["status"], job["errorKind"]) == ("failed", "other")
-    assert "sau 3 lần nhắc" in job["error"]
-    assert len(engine.calls) == 1
+    job = runner.jobs[jid]
+    assert job["status"] == "queued" and "Dò lại thread sau 3 phút" in job["stage"]
+    assert job["holdUntil"] > time.time() + 170
+    job["holdUntil"] = 0
+    runner.schedule()
+    view = runner.list_jobs([jid])[0]
+    assert (view["status"], view["errorKind"]) == ("failed", "other")
+    assert "sau 3 lần nhắc" in view["error"] and "(đã dò lại thread sau 3 phút)" in view["error"]
+    assert engine.check_only == [False, True] and len(engine.calls) == 2
+    assert runner.jobs[jid]["attempts"] == 1
+
+
+def test_the_late_recheck_takes_a_video_muse_finished_after_the_nudges(make_runner):
+    engine = FakeEngine()
+    runner = make_runner(engine)
+    _ready(runner)
+    jid = _job(runner, "STALL LATE")
+    runner.schedule()
+    runner.jobs[jid]["holdUntil"] = 0
+    runner.schedule()
+    assert runner.list_jobs([jid])[0]["status"] == "done"
+    assert engine.check_only == [False, True]
 
 
 def test_another_error_is_still_retried_on_the_same_account(make_runner):

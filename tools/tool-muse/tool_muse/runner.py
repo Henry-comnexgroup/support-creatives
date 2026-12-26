@@ -34,6 +34,7 @@ TOOLFAIL_DELAY = 20 * 60  # Muse lỗi công cụ video sau các lần nhắn tr
 TOOLFAIL_ROUNDS = 4
 RETRY_DELAY = 120  # lỗi khác (đã có thread) → thử lại trong thread cũ sau 2 phút
 MAX_ATTEMPTS = 4
+LATE_CHECK_SEC = 180  # D41 T3: hết lời nhắc → dò lại thread (chỉ xem) sau chừng này
 MAX_IMAGES = 9  # engine Muse chỉ đính tối đa 9 ảnh (MAX_REF_IMAGES)
 RATIOS = ("9:16", "16:9", "1:1", "4:3", "3:4", "21:9")
 ACCOUNT_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -596,6 +597,13 @@ class Runner:
         self.touch()
         self.log("lỗi", kind, j["id"], j.get("ref") or "", j.get("conv") or "-", redact(msg)[:200])  # D40 (N2): kèm thread
 
+    @staticmethod
+    def _after_late_check(j: dict, msg: str) -> str:
+        """D41 T3: việc đã được dò lại muộn mà vẫn không có video → câu gốc (hết lời nhắc) kèm ghi chú đã dò lại."""
+        if j.get("lateChecked") and j.get("stalledMsg"):
+            return f"{j['stalledMsg']} (đã dò lại thread sau 3 phút)"
+        return msg
+
     def _requeue(self, j: dict, delay: float, stage: str) -> None:
         j.update(status="queued", stage=stage, progress=0, holdUntil=time.time() + delay)
         self.touch()
@@ -744,7 +752,12 @@ class Runner:
             self._fail(j, msg, "refusal")
             return
         if kind == "stalled":  # D39 (L12): engine đã nhắc đủ số lần trong thread; chạy lại cả lượt chỉ lặp lại đúng chuyện đó
-            self._fail(j, msg, "other")
+            if j.get("conv") and not j.get("lateChecked"):  # D41 T3: Muse từng làm xong video 3 phút sau khi tool bỏ cuộc
+                j["lateChecked"], j["checkOnly"], j["waitedOnce"], j["stalledMsg"] = True, True, True, msg
+                j["attempts"] = max(0, j.get("attempts", 1) - 1)
+                self._requeue(j, LATE_CHECK_SEC, "Dò lại thread sau 3 phút (Muse có thể làm xong muộn, không gửi lại)")
+                return
+            self._fail(j, self._after_late_check(j, msg), "other")
             return
         if kind == "waited":  # D40 (N3): quá giờ chờ → dò lại đúng thread đó MỘT lần, chỉ xem; không "thử lại (n/4)", không tốn lượt
             if j.get("conv") and not j.get("waitedOnce"):
@@ -752,7 +765,7 @@ class Runner:
                 j["attempts"] = max(0, j.get("attempts", 1) - 1)
                 self._requeue(j, 60, "Dò lại thread đã gửi một lần (quá giờ chờ, không gửi lại)")
                 return
-            self._fail(j, msg, "other")
+            self._fail(j, self._after_late_check(j, msg), "other")
             return
         if kind == "toolfail" and j.get("conv") and j.get("toolfailRounds", 0) < TOOLFAIL_ROUNDS:
             j["toolfailRounds"] = j.get("toolfailRounds", 0) + 1
