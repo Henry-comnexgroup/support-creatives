@@ -72,3 +72,20 @@ S1 → T1 → T2 → T3 → T5a (tool-muse) → CP-A → T4 (muse-login) → T5b
 
 - [x] **T1b** (`2b932e8`): bấm thẻ 5 giây sau khi hiện, bấm lại mỗi 6 giây (tìm ra ở T8: bấm ngay bị Muse bỏ qua).
 - Kết quả T7–T8 và lỗi còn lại N14, N15: mục "Kết quả bench và test lại" của spec.
+
+## Sửa N15, N14 (duyệt 2026-12-26, "Có sửa")
+
+Spec: mục "Sửa N15, N14" của `SPEC-amend-d41.md`.
+
+- [ ] **T9: N15, thẻ không mở được trong tab đang theo dõi** (S)
+  - Chấp nhận:
+    - bấm thường hết giờ thì log có lý do (không có dòng cookie) rồi bấm `force=True`;
+    - thẻ chờ mở quá `CARD_OPEN_SEC` không bị xếp từ chối: lần nạp đầu "released", lần nạp thứ `CARD_LOADS` thì `WaitedTooLong`;
+    - `_begin_retry` thấy thẻ không mở được thì `WaitedTooLong`, không nhắn tạo lại.
+  - File: `tools/tool-muse/tool_muse/engine/muse.py`, `tools/tool-muse/tests/test_quota.py`.
+- [ ] **T10: N14, ghi chú sạch** (XS)
+  - Chấp nhận: chữ thật của job 52 cho ghi chú bắt đầu bằng câu "…đã bị công cụ chặn…", có câu tả bản thay thế, không có
+    "9:24 AM", không có chữ hoa dính dấu câu; ghi chú của #23, #24 không đổi.
+  - File: `engine/muse.py`, `tests/test_quota.py`.
+- [ ] **T11: bench + 1 lượt video #23** (M): khóa, merge, build lại tool-muse, e2e, gửi 1 video ở chat 44, ghi kết quả vào spec,
+  nhả khóa; hỏi trước khi push và mở PR.
