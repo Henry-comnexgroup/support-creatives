@@ -83,7 +83,8 @@ Chi tiết ở `SPEC-amend-d37.md`, spike ở `tasks/d37-spike.md`. Cấu hình 
 
 Để trống thì suy từ `SC_BROWSER_HEADED` như cũ (`1` → `window`, `0` → `headless`). Giá trị khác thì app không chạy và nói rõ.
 
-- **Màn hình ảo:** mỗi trình duyệt `stream` có một Xvfb riêng (`-displayfd`, cỡ cố định 1920×1080, lớn bằng hoặc hơn vân tay)
+- **Màn hình ảo:** mỗi trình duyệt `stream` có một Xvfb riêng (số màn hình từ `:100`, không đụng màn hình của máy như WSLg `:0`;
+  cỡ cố định 1920×1080, lớn bằng hoặc hơn vân tay)
   và một x11vnc chỉ nghe `127.0.0.1`, không mật khẩu (`browser_runtime/display.py`). Camoucat vẽ lên đó qua
   `virtual_display=":N"`. Runtime tắt cả hai ở mọi đường thoát: mở lỗi, hủy, Tắt, người dùng đóng trình duyệt, tắt app.
 - **Kênh web:** WebSocket `/browser/{id}/stream` chuyển byte giữa noVNC và x11vnc. `AuthMiddleware` bỏ qua WebSocket, nên route

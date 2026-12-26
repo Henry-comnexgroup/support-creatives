@@ -162,7 +162,8 @@ Danh sách lỗi:
    Không đặt `SC_BROWSER_DISPLAY` thì app suy từ `SC_BROWSER_HEADED` như cũ (`1` → `window`, `0` → `headless`). Bench local giữ
    `window`; production Linux đặt `stream`. README và `.env.example` ghi cả ba cách.
 9. **Cách stream (đề xuất: noVNC).** Mỗi trình duyệt mở ở chế độ `stream`:
-   - **Màn hình ảo:** app chạy một Xvfb riêng (`-displayfd`, tự chọn số màn hình còn trống), cỡ cố định 1920×1080. Vân tay của app
+   - **Màn hình ảo:** app chạy một Xvfb riêng trên số màn hình còn trống **từ `:100`** (không bao giờ `:0`–`:99`: bench dùng chung thư mục socket X
+     với WSLg, và lần thử đầu Xvfb lấy `:0` đã xóa mất socket X của WSLg), cỡ cố định 1920×1080. Vân tay của app
      tối đa 1920×1080, nên màn hình ảo luôn lớn bằng hoặc hơn màn hình giả, như chế độ `window` trên màn hình Full HD. Spike S6
      (`tasks/d37-spike.md`) thấy màn hình ảo vừa khít vân tay làm cửa sổ tràn ra ngoài và Camoucat đổi `screen.width`.
    - **Trình duyệt:** Camoucat mở có cửa sổ trên màn hình đó, cùng vân tay và proxy như cũ.
