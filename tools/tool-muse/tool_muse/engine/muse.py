@@ -76,6 +76,26 @@ AUTH_SETTLE_SEC = 5  # tab nằm ở auth.meta.com chừng này giây thì thôi
 CHECKPOINT_TEXT = "Meta đang bắt xác minh tài khoản (auth.meta.com); cần người làm tay."
 THREAD_NEW_URL = "https://muse.ai/thread/new"  # "New side chat": hội thoại trống, cùng ô soạn / ô chọn tệp (đo 20/10)
 SESSION_URL = "https://muse.ai/api/session?vm_state=live"  # 200 = còn đăng nhập · 401 = hết phiên
+# tool-muse (antidetect-audit F4): hỏi phiên từ một tab Chrome trên muse.ai, không bằng ctx.request (TLS của Node, không phải Chrome)
+SESSION_JS = """async (url) => {
+    const response = await fetch(url, {credentials: "include", cache: "no-store", headers: {accept: "application/json"}});
+    return response.status;
+}"""
+DEFAULT_LOCALE = "en-US"
+
+
+def chrome_identity(account: dict) -> dict:
+    """Múi giờ và ngôn ngữ của Chrome theo nick (antidetect-audit F4): đúng nơi Firefox của profile báo (app gửi kèm PUT /accounts).
+
+    --lang/--accept-lang cho Chrome tự đặt navigator.languages ["en-US","en"] và Accept-Language "en-US,en;q=0.9" như Chrome thật;
+    `locale` của Playwright chỉ gửi "en-US" trơn. Không có múi giờ thì để như cũ (múi giờ của container).
+    """
+    locale = str(account.get("locale") or DEFAULT_LOCALE)
+    base = locale.split("-", 1)[0]
+    accept = locale if base == locale else f"{locale},{base}"
+    return {"timezone_id": account.get("timezone") or None, "args": [f"--lang={locale}", f"--accept-lang={accept}"]}
+
+
 COMPOSER = 'textarea[aria-label="Message"]'
 SEND_BTN = 'button[aria-label="Send"]'
 STOP_BTN = '[data-testid="hatch-composer-stop-button"]'
@@ -578,11 +598,13 @@ class MuseEngine(Engine):
         return os.path.join(profiles_dir(), sub, key)
 
     def _launch(self, p, account: dict, headless: bool, passive: bool = False):
-        """passive=True: chỉ đọc (kiểm phiên) → headless thật; có gửi tin mà đang chọn chạy ẩn → cửa sổ Chrome ngoài màn hình."""
+        """Chạy ẩn → cửa sổ Chrome ngoài màn hình (cả khi chỉ kiểm phiên, passive: antidetect-audit F4, Chrome headless có chữ
+        "HeadlessChrome" trong user agent); hiddenMode=headless mới dùng Chrome không cửa sổ."""
         prof = self._profile(account)
         os.makedirs(prof, exist_ok=True)
-        offscreen = bool(headless) and not passive and self.hidden_mode == "offscreen"
-        args = ["--disable-blink-features=AutomationControlled", "--no-default-browser-check", "--mute-audio"]
+        offscreen = bool(headless) and self.hidden_mode == "offscreen"
+        identity = chrome_identity(account)
+        args = ["--disable-blink-features=AutomationControlled", "--no-default-browser-check", "--mute-audio", *identity["args"]]
         if offscreen:
             args += _d.OFFSCREEN_ARGS
         elif not headless:
@@ -592,11 +614,13 @@ class MuseEngine(Engine):
         kwargs = dict(
             user_data_dir=prof,
             headless=bool(headless) and not offscreen,
-            locale="en-US",
             accept_downloads=True,
             viewport={"width": 1280, "height": 900},
             args=args,
+            ignore_default_args=["--enable-automation"],  # antidetect-audit F4: Playwright thêm cờ này cho mọi Chrome
         )
+        if identity["timezone_id"]:
+            kwargs["timezone_id"] = identity["timezone_id"]
         if self.browser_path:
             kwargs["executable_path"] = self.browser_path
         proxy = account.get("proxy") or {}
@@ -638,11 +662,15 @@ class MuseEngine(Engine):
 
     @staticmethod
     def _session(ctx) -> str:
-        """Hỏi /api/session bằng kho cookie của hồ sơ (không mở trang) → "in" | "out" | "" (không rõ)."""
-        r = ctx.request.get(SESSION_URL, headers={"referer": HOME_URL, "accept": "application/json"}, timeout=20000, fail_on_status_code=False)
-        if r.status == 200:
+        """Hỏi /api/session từ một tab Chrome trên muse.ai (antidetect-audit F4: không bằng ctx.request, vốn đi bằng TLS của Node và
+        không có client hint của Chrome) → "in" | "out" | "" (không rõ)."""
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        if not str(page.url or "").startswith(HOME_URL):
+            page.goto(HOME_URL, wait_until="domcontentloaded", timeout=60000)
+        status = int(page.evaluate(SESSION_JS, SESSION_URL) or 0)
+        if status == 200:
             return "in"
-        if r.status in (401, 403):
+        if status in (401, 403):
             return "out"
         return ""
 
@@ -1735,7 +1763,7 @@ class MuseEngine(Engine):
                             st = self._session(ctx)
                     except Exception as e:  # noqa: BLE001
                         self._proxy_ok(account)
-                        reason = str(e).splitlines()[0].replace("APIRequestContext.get: ", "")[:90]
+                        reason = str(e).splitlines()[0].replace("Page.evaluate: ", "").replace("Page.goto: ", "")[:90]
                         raise RuntimeError(f"Không kết nối được muse.ai ({reason}) — kiểm tra mạng / proxy của tài khoản.") from None
                     if st:
                         return st

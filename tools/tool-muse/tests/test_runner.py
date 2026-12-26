@@ -375,3 +375,31 @@ def test_limit_until(msg, reason, hours):
     until, label = limit_until(msg, 1000.0)
     assert label == reason
     assert until == pytest.approx(1000.0 + hours * 3600)
+
+
+# ------------------------------------------------------------------ antidetect-audit F4: the place
+def test_upsert_keeps_the_place_and_hands_it_to_the_engine(make_runner):
+    runner = make_runner()
+    body = {"name": "a", "cookies": COOKIES, "proxy": PROXY, "timezone": "America/Chicago", "locale": "en-US"}
+
+    assert runner.upsert_account("gmail-1", body)["changed"] == ["cookies", "proxy", "place"]
+    assert runner.upsert_account("gmail-1", body)["changed"] == []
+    wrapped = runner._wrap(runner.accounts["gmail-1"])
+    assert (wrapped["timezone"], wrapped["locale"]) == ("America/Chicago", "en-US")
+
+
+def test_an_older_app_sends_no_place_and_nothing_changes(make_runner):
+    runner = make_runner()
+    _ready(runner)
+    wrapped = runner._wrap(runner.accounts["gmail-1"])
+    assert wrapped.get("timezone") is None and wrapped.get("locale") is None
+
+
+WRONG_PLACES = [("timezone", "America Chicago"), ("timezone", "x" * 80), ("timezone", "../etc"), ("locale", "en_US;q=1"), ("locale", 5)]
+
+
+@pytest.mark.parametrize(("key", "value"), WRONG_PLACES)
+def test_a_wrong_place_is_refused(make_runner, key, value):
+    runner = make_runner()
+    with pytest.raises(ValueError):
+        runner.upsert_account("gmail-1", {"cookies": COOKIES, "proxy": PROXY, key: value})

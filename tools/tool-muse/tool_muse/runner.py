@@ -100,6 +100,24 @@ def _thread(target: Callable, *args) -> None:
     threading.Thread(target=target, args=args, daemon=True).start()
 
 
+LOCALE_RE = re.compile(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$")
+# tên múi giờ IANA ("America/Chicago", "UTC"); không dùng zoneinfo: image slim có thể thiếu dữ liệu múi giờ, Chrome tự kiểm lúc mở
+TIMEZONE_RE = re.compile(r"^[A-Za-z_]+(/[A-Za-z0-9_+\-]+){0,2}$")
+
+
+def _place_of(body: dict) -> tuple[str | None, str | None] | None:
+    """(timezone, locale) app gửi kèm (antidetect-audit F4); None khi app không gửi (bản cũ): giữ nguyên như cũ. Sai thì ValueError."""
+    if "timezone" not in body and "locale" not in body:
+        return None
+    timezone, locale = body.get("timezone"), body.get("locale")
+    bad_timezone = not isinstance(timezone, str) or len(timezone) > 64 or not TIMEZONE_RE.match(timezone)
+    if timezone is not None and bad_timezone:
+        raise ValueError("Múi giờ không hợp lệ (dạng America/Chicago).")
+    if locale is not None and (not isinstance(locale, str) or not LOCALE_RE.match(locale)):
+        raise ValueError("Ngôn ngữ không hợp lệ (dạng en-US).")
+    return timezone or None, locale or None
+
+
 class Runner:
     def __init__(self, engine, *, home: str | None = None, spawn: Callable | None = None, proxy_check: Callable | None = None, bridges=None) -> None:
         self.engine = engine
@@ -218,6 +236,8 @@ class Runner:
             "provider": "muse",
             "cookies": acc.get("cookies") or "",
             "proxy": acc.get("proxy") or {},
+            "timezone": acc.get("timezone") or None,  # antidetect-audit F4: nơi Firefox của profile báo
+            "locale": acc.get("locale") or None,
         }
 
     def upsert_account(self, aid: str, body: dict) -> dict:
@@ -234,6 +254,7 @@ class Runner:
         if not proxy_raw:
             raise ValueError("Thiếu proxy: Muse chặn tạo video khi không đi qua proxy Mỹ.")
         name = str(body.get("name") or aid).strip()[:60] or aid
+        place = _place_of(body)
         with self.lock:
             acc = dict(self.accounts.get(aid) or {"id": aid, "createdAt": time.time(), "status": "", "message": ""})
         changed, warn = [], ""
@@ -250,6 +271,9 @@ class Runner:
             warn = self._set_proxy(acc, proxy_raw)
             acc["proxyDigest"] = proxy_digest
             changed.append("proxy")
+        if place is not None and (acc.get("timezone"), acc.get("locale")) != place:
+            acc["timezone"], acc["locale"] = place
+            changed.append("place")
         acc["name"] = name
         with self.lock:
             self.accounts[aid] = acc
