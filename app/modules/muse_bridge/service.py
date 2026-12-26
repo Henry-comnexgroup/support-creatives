@@ -4,6 +4,7 @@ import logging
 import tempfile
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from fastapi import FastAPI
 from sqlalchemy import and_, func, or_, select
@@ -29,6 +30,9 @@ from app.modules.muse_bridge.models import (
 )
 from app.modules.muse_login import service as muse_login
 from app.modules.muse_login.errors import HELD_TEXT, Checkpoint, LoginFailed, NotEligible
+from app.modules.profiles import service as profiles
+from app.modules.proxies import service as proxies
+from app.modules.proxies.geoip import locale_for
 from app.web.render import LOCAL_TZ
 
 logger = logging.getLogger(__name__)
@@ -273,6 +277,25 @@ def _login(app: FastAPI, account: muse_login.MuseAccount, stage: Stage) -> list[
         raise _StopError(_other(f"Đăng nhập Muse lỗi: {error or type(error).__name__}")) from None
 
 
+@dataclass(frozen=True, slots=True)
+class Place:
+    """Where the profile's Firefox says it is: its exit's time zone and main language."""
+
+    timezone: str | None = None
+    locale: str | None = None
+
+
+def place_of(db: Session, geoip: Any, profile_id: int) -> Place:
+    """antidetect-audit F4: the time zone Camoucat gives the profile's Firefox (from its proxy's
+    exit IP) and the language the launch fixes (`locale_for`), for tool-muse's Chrome."""
+    profile = profiles.get_profile(db, profile_id)
+    proxy = proxies.get_proxy(db, profile.proxy_id) if profile and profile.proxy_id else None
+    if proxy is None or not proxy.exit_ip:
+        return Place()
+    timezone = geoip.timezone_of(proxy.exit_ip) if geoip is not None else None
+    return Place(timezone, locale_for(proxy.country_code))
+
+
 class _StopError(Exception):
     """Ends a send early with the failure to show."""
 
@@ -309,6 +332,7 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
                 account = muse_login.muse_account(db, app.state.cipher, gmail_id)
             except NotEligible as error:
                 raise _StopError(_other(f"Gmail này không dùng được cho Muse: {error}")) from None
+            place = place_of(db, getattr(app.state, "geoip", None), account.profile_id)
             built = history.build(
                 history_of(db, db.get(Message, message_id)), content.prompt, content.images
             )
@@ -334,14 +358,28 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
         account_id = f"{ACCOUNT_PREFIX}{gmail_id}"
         cookies = _login(app, account, stage)
         try:
-            client.put_account(account_id, account.email, cookies, account.proxy_url)
+            client.put_account(
+                account_id,
+                account.email,
+                cookies,
+                account.proxy_url,
+                timezone=place.timezone,
+                locale=place.locale,
+            )
             if client.account(account_id).get("status") == "die":  # step 4.5: log in again, once
                 with app.state.sessionmaker() as db:
                     muse_login.mark_expired(
                         db, gmail_id, "tool-muse báo Muse đã đăng xuất nick này"
                     )
                 cookies = _login(app, account, stage)
-                client.put_account(account_id, account.email, cookies, account.proxy_url)
+                client.put_account(
+                    account_id,
+                    account.email,
+                    cookies,
+                    account.proxy_url,
+                    timezone=place.timezone,
+                    locale=place.locale,
+                )
             images = [
                 payload.data_url(path, item) for path, item in zip(paths, built.images, strict=True)
             ]

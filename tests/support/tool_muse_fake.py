@@ -156,6 +156,9 @@ class FakeToolMuse:
                 acc.update(
                     name=body.get("name"), cookies=body.get("cookies"), proxy=body.get("proxy")
                 )
+                for key in ("timezone", "locale"):  # antidetect-audit F4, optional
+                    if key in body:
+                        acc[key] = body[key]
                 return httpx2.Response(
                     200,
                     json={
