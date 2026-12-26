@@ -302,7 +302,7 @@ Phát hiện thêm khi làm F4: Camoucat bốc ngôn ngữ cho IP ra ở **mỗi
   - Files: `tools/tool-muse/tool_muse/engine/muse.py`, `tools/tool-muse/tests/test_engine_pure.py`
   - Dependencies: T19
 
-- [ ] **T23: Lên bench F4** (S)
+- [x] **T23: Lên bench F4** (S)
   - Acceptance:
     - các bước bench theo quyết định 8 của plan (build cả app và tool-muse);
     - `fpcheck` của tool-muse trên nick `gmail-1` và `gmail-6`: múi giờ khớp IP proxy, ngôn ngữ như Chrome thật, không có

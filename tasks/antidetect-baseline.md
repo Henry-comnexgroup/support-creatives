@@ -77,3 +77,23 @@ Bench local `main` `4435cc7` (merge F1 `vu-diep/antidetect-canvas`, F2 `vu-diep/
 ### Nhịp đăng nhập (F3)
 
 `SC_LOGIN_MIN_GAP_SECONDS=60`. Không đăng nhập thật trên bench vì người dùng chưa đồng ý. Nhịp thật sẽ xem ở lần thử thực tế.
+
+## Sau F4 lên bench (2026-12-26 16:35–16:42)
+
+Bench local `main` `adc29e1` (merge F4 `vu-diep/antidetect-tool-muse`, sạch). 177 test liên quan và 160 test tool-muse xanh
+trên bench. `docker compose up -d --build`: app và tool-muse healthy. e2e: **47 passed, 2 skipped**. selfcheck tool-muse OK.
+
+Múi giờ và ngôn ngữ được gửi cho `gmail-1`, `gmail-6` bằng đúng bước `PUT /accounts` của app (cookie và proxy cũ, không gọi Meta).
+Kết quả `tool_muse fpcheck` (ở `about:blank`):
+
+| Nick | Múi giờ | Ngôn ngữ | `webdriver` | HeadlessChrome | Canvas | WebGL |
+|---|---|---|---|---|---|---|
+| gmail-1 | America/Chicago (trùng Firefox của profile) | en-US, en | false | không | đứng yên | **SwiftShader** |
+| gmail-6 | America/Chicago | en-US, en | false | không | đứng yên | **SwiftShader** |
+
+**Phát hiện mới:** Chrome của tool-muse vẽ WebGL bằng SwiftShader (bộ vẽ phần mềm của Google, vì container không có GPU), và
+trang đọc được đúng chữ "SwiftShader". Đây là dấu hiệu máy ảo hay bot rất quen thuộc, không sửa được bằng cờ khởi chạy. Ba
+hướng xử lý, cần người dùng chọn:
+- (a) cho việc Muse chạy ngay trên Camoucat của profile (F4 bản đầy đủ, một trình duyệt cho một phiên);
+- (b) gắn GPU thật vào container tool-muse trên server;
+- (c) để nguyên. #1 và #6 vẫn sống nhiều ngày với cách này.
