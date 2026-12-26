@@ -41,7 +41,8 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
 
 ## Phần 1: nhận ra checkpoint và tự chuyển "Cần xác minh"
 
-- [ ] **T2: `muse_login` nhận ra checkpoint lúc đăng nhập** (M)
+- [x] **T2: `muse_login` nhận ra checkpoint lúc đăng nhập** (M): gate 1844 passed, coverage 97,5%; sau đó sửa 2 dòng
+  ruff, và cho test "đi ngang qua trang Meta" một mốc `held` dài để không phụ thuộc đồng hồ
   - Acceptance:
     - `errors.py` có `Checkpoint(LoginFailed)` với `reason` là `"checkpoint"` hoặc `"code"`, cùng hai câu của spec (giả định 2);
     - `_FETCH_STATUS` trả `{status, bodyStatus}` (`bodyStatus` là trường `status` của JSON, hoặc `null`). `_status()` vẫn trả mã
