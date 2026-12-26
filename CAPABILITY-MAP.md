@@ -240,6 +240,20 @@ Từ lần test mọi Gmail đã nhập trên bench ngày 2026-12-26 (kịch b�
 - **Câu lỗi:** câu chặn an toàn nói Muse hay chặn gì và nên gửi gì thay.
 - **Không thuộc D39:** L13 (đăng nhập chờ trang tải, câu lỗi thô) giao cho D38 pha B; Meta giữ tài khoản thuộc D37 và antidetect.
 
+## Sửa lỗi của đợt khảo sát `import_email.txt` (D40, đã duyệt 2026-12-26)
+
+Từ lần nhập 8 Gmail và chạy kịch bản ảnh áo lót → video trên bench ngày 2026-12-26. Spec `SPEC-amend-d40.md`, plan
+`tasks/d40-plan.md`. Sửa `tool-muse`, `muse-login`, e2e; N7 (nước ra của proxy) sửa `profiles` trên nhánh riêng
+`vu-diep/d40-proxy-country`, xếp chồng lên antidetect F2. Không thêm module, không migration.
+
+### D40
+
+- **tool-muse:** công cụ video từ chối ("tool rejected…", "công cụ vẫn từ chối…") là từ chối ngay ở lần đọc đầu; lỗi trích đúng
+  câu từ chối; log có câu đầy đủ và thread; quá giờ chờ chỉ dò lại thread một lần, không gửi lại; tiến độ không tụt.
+- **muse-login:** lỗi hết giờ và lỗi không thấy bước điền ghi tab đang dừng ở đâu (host, đường dẫn, tiêu đề).
+- **e2e:** mỗi lần chạy dọn các dòng e2e mà lần chạy bị dừng trước đó để lại.
+- **Không thuộc D40:** Meta không làm video người mặc đồ lót (chính sách); nhập mã email bằng tay cho Gmail bị giữ.
+
 ## Tài liệu
 
 | File | Trạng thái |
@@ -262,3 +276,4 @@ Từ lần test mọi Gmail đã nhập trên bench ngày 2026-12-26 (kịch b�
 | `SPEC-amend-d36.md` | Đã duyệt 2026-12-26 (D36: chat tạo ảnh Muse, dùng lại ảnh để tạo video); code xong T1–T11 (nhánh `vu-diep/muse-image`, xếp chồng lên `vu-diep/mcp`, migration `0015`), chờ soát trên bench; plan `tasks/d36-plan.md` |
 | `SPEC-amend-d37.md` | Đã duyệt 2026-12-26 (D37: Meta chặn xác minh → Gmail "Cần xác minh"; chế độ `stream` xem và thao tác trình duyệt qua web); code xong T1–T12 (nhánh `vu-diep/muse-checkpoint`, cắt từ `origin/main`), đã soát trên bench 2026-12-26, tiêu chí 6 chờ người dùng; plan `tasks/d37-plan.md` |
 | `SPEC-amend-d39.md` | Đã duyệt 2026-12-26 (D39: Muse từ chối bằng tiếng Việt được báo ngay, hết lời nhắc không chạy lại, ô chọn Gmail không kẹt sau đăng nhập, câu chặn an toàn có gợi ý); nhánh `vu-diep/d39-muse-refusal`; plan `tasks/d39-plan.md` |
+| `SPEC-amend-d40.md` | Đã duyệt 2026-12-26 (D40: sửa lỗi của đợt khảo sát `import_email.txt`: lời từ chối của công cụ video, câu lỗi và log, quá giờ chờ không gửi lại, tiến độ, lỗi đăng nhập ghi chỗ tab, e2e tự dọn, nước ra của proxy); nhánh `vu-diep/d40-survey-fixes` (N7: `vu-diep/d40-proxy-country`); plan `tasks/d40-plan.md` |

@@ -61,6 +61,9 @@ Module tiếp quản code người dùng đã viết:
    - 401 thì nạp cookie đã lưu của Gmail (nếu có) và hỏi lại; vẫn 401 thì chạy các bước của code hiện có, cho **đúng Gmail được yêu cầu** (bỏ `random.choice`);
    - sau khi điền, chờ tối đa 60 giây cho `/api/session` trả 200. Thấy thông báo lỗi (mã `login.error_login`) thì dừng và báo
      chữ của thông báo. Hết 60 giây mà vẫn 401 thì báo "Đăng nhập Muse chưa xong sau 60 giây".
+   - (D40) Câu hết giờ đó, và câu "Không thấy <mã> sau N giây" của các bước điền, kèm chỗ tab đang dừng:
+     "… (tab ở <host><đường dẫn> · «<tiêu đề>»)". Chỉ host và đường dẫn: query và fragment có thể chứa token. Tiêu đề cắt ở
+     60 ký tự. Không đọc được tab thì không kèm gì. Không chụp ảnh, vì ảnh trang đăng nhập có thể lộ email.
 3. **Xuất cookie:**
    - lấy `context.cookies()`, chỉ giữ cookie của `muse.ai`, `meta.com`, `facebook.com` (cùng luật với `parse_cookies` của
      TOOL-MUSE);

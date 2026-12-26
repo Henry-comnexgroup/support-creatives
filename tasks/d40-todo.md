@@ -16,7 +16,7 @@ uv run --directory tools/tool-muse pytest -q && uv run --directory tools/tool-mu
 
 ## Phần 1: tool-muse (nhánh `vu-diep/d40-survey-fixes`)
 
-- [ ] **T1: N1, nhận ra lời từ chối của công cụ video** (S)
+- [x] **T1: N1, nhận ra lời từ chối của công cụ video** (S)
   - Chấp nhận:
     - `reply_kind()` trả `"refusal"` và `SAFETY_RE` khớp với "I retried the animated version again, and the tool rejected the
       same scene again." và với "Mình đã thử lại và công cụ vẫn từ chối cảnh chuyển động này, nên đây vẫn là bản nháp…";
@@ -27,7 +27,7 @@ uv run --directory tools/tool-muse pytest -q && uv run --directory tools/tool-mu
     mới sửa. Gate tool-muse xanh.
   - File: `tools/tool-muse/tool_muse/engine/muse.py`, `tools/tool-muse/tests/test_quota.py`.
 
-- [ ] **T2: N2, trích đúng câu đã khớp, ghi câu đầy đủ vào log** (S–M)
+- [x] **T2: N2, trích đúng câu đã khớp, ghi câu đầy đủ vào log** (S–M)
   - Chấp nhận:
     - `Refused` và "không ra video sau 3 lần nhắc" mang câu chứa chỗ khớp (tối đa 300 ký tự), không còn 160 ký tự đầu;
     - runner ghi một dòng log cho mỗi việc thất bại: id, account, `conv`, loại lỗi, câu trả lời đầy đủ đã qua `redact()`.
@@ -35,7 +35,7 @@ uv run --directory tools/tool-muse pytest -q && uv run --directory tools/tool-mu
   - File: `engine/muse.py`, `runner.py`, `tests/test_quota.py`, `tests/fakes.py`.
   - Phụ thuộc: T1.
 
-- [ ] **T3: N3, quá giờ chờ không chạy lại cả việc** (M)
+- [x] **T3: N3, quá giờ chờ không chạy lại cả việc** (M)
   - Chấp nhận:
     - engine ném `WaitedTooLong`;
     - việc đã có `conv` thì dò lại thread đó một lần, lần sau vẫn quá giờ thì thất bại, `attempts` không tăng, không thấy
@@ -45,7 +45,7 @@ uv run --directory tools/tool-muse pytest -q && uv run --directory tools/tool-mu
   - File: `engine/muse.py`, `runner.py`, `tests/fakes.py`, `tests/test_runner.py`.
   - Phụ thuộc: T1 (cùng tệp).
 
-- [ ] **T4: N8, tiến độ không tụt trong một lượt chạy** (S)
+- [x] **T4: N8, tiến độ không tụt trong một lượt chạy** (S)
   - Chấp nhận:
     - `progress()` nhận 44 rồi 10 thì `job["progress"]` vẫn 44, còn `_requeue` vẫn đặt về 0;
     - dòng trạng thái chờ sau lời nhắc ghi "nhắc lại n/3".
@@ -54,11 +54,11 @@ uv run --directory tools/tool-muse pytest -q && uv run --directory tools/tool-mu
 
 ### Checkpoint A (sau T1–T4)
 
-- [ ] Gate tool-muse xanh; một commit mỗi task.
+- [x] Gate tool-muse xanh (163 passed, ruff sạch); một commit mỗi task: T1 `0c5ad6e`, T2 `2da589d`, T3 `ee24d33`, T4 `c865831`.
 
 ## Phần 2: muse-login và e2e (cùng nhánh)
 
-- [ ] **T5: N6, lỗi đăng nhập hết giờ cho biết tab đang ở đâu** (S)
+- [x] **T5: N6, lỗi đăng nhập hết giờ cho biết tab đang ở đâu** (S)
   - Chấp nhận:
     - hết `timing.login` thì `LoginFailed` có dạng "Đăng nhập Muse chưa xong sau 60 giây (tab ở <host><path> · «<tiêu đề>»)";
     - `visible()` khi gọi từ các bước điền form cũng kèm phần này;
@@ -66,15 +66,16 @@ uv run --directory tools/tool-muse pytest -q && uv run --directory tools/tool-mu
   - Kiểm tra: test trong `tests/unit/muse_login/test_actions_login.py`, dùng page giả có URL chứa `?next=…&token=…`.
   - File: `app/modules/muse_login/actions.py`, `tests/unit/muse_login/test_actions_login.py`.
 
-- [ ] **T6: N9, e2e dọn dữ liệu của chính nó** (S)
+- [x] **T6: N9, e2e dọn dữ liệu của chính nó** (S)
   - Chấp nhận:
     - fixture cấp session xóa, lúc bắt đầu và lúc kết thúc, proxy có tên khớp `^Hỏng [0-9a-f]{8} \d$` hoặc host khớp
       `^e2e-[0-9a-f]{8}`, và Gmail khớp `^e2e-[0-9a-f]{8}`;
     - không đụng dòng nào khác; các test dọn trong `try/finally`.
   - Kiểm tra: chạy `uv run pytest e2e/test_proxies.py` trên bench (ở T9) sau khi tạo tay một proxy "Hỏng deadbeef 1".
+  - Commit: T5 `e8d3bb0`, T6 `d7a8451` (mẫu chỉ khớp dòng e2e: đã thử với email thật và IP proxy thật).
   - File: `e2e/conftest.py`, `e2e/test_proxies.py`, có thể thêm `e2e/test_gmail.py`.
 
-- [ ] **T7: tài liệu** (XS)
+- [x] **T7: tài liệu** (XS)
   - Chấp nhận: `SPEC-tool-muse.md` (mẫu từ chối mới, quá giờ, log), `SPEC-muse-login.md` (câu lỗi có tab) và
     `CAPABILITY-MAP.md` (dòng D40) đã cập nhật.
   - File: 3 tệp trên và `SPEC-amend-d40.md`.
