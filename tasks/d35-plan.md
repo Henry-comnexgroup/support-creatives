@@ -264,7 +264,7 @@ khi gate của nó xanh; gate đỏ thì sửa bằng commit mới.
 
 #### Phase 6: giao diện, tài liệu, bench
 
-- [ ] Task 14: Bỏ CSS của hai ô (test trình duyệt dời vào Task 12)
+- [x] Task 14: Bỏ CSS của hai ô (test trình duyệt dời vào Task 12)
 - [ ] Task 15: Tài liệu và e2e chỉ dán Gmail
 - [ ] Task 16: Soát trên bench, người dùng soát bằng dữ liệu thật
 

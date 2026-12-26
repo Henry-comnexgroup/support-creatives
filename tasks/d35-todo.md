@@ -473,8 +473,8 @@ rồi gate đầy đủ.
 
 **Acceptance criteria:**
 
-- [ ] Panel nhập có cùng độ rộng với panel thêm một Gmail; không có luật CSS nào nhắc `.import-boxes`.
-- [ ] Nút "Nhập" hiện "Đang nhập…" khi chờ.
+- [x] Panel nhập có cùng độ rộng với panel thêm một Gmail; không có luật CSS nào nhắc `.import-boxes`.
+- [x] Nút "Nhập" hiện "Đang nhập…" khi chờ.
 
 **Verification:** `uv run pytest tests/browser/test_gmail_import.py -q`; rồi gate đầy đủ.
 
