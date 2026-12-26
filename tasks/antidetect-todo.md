@@ -196,12 +196,12 @@ danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. C
 - [ ] Gate xanh; bench đạt tiêu chí 3 của spec
 - [ ] Hỏi người dùng khi nào mở PR cho D34/D35/profile-linux. PR F2 mở sau các PR đó.
 
-## Phần 3 (F3): nhịp và cách đăng nhập. Nhánh `vu-diep/antidetect-login-pace` (từ F0)
+## Phần 3 (F3): nhịp và cách đăng nhập. Nhánh `vu-diep/antidetect-login-pace` (từ `origin/main` `72535c5`, đã có F0)
 
 Trước khi làm: đọc diff của muse-recovery và muse-history trên local `main` ở `muse_login/service.py` và
 `muse_bridge/service.py`, để biết chỗ sẽ xung đột.
 
-- [ ] **T14: Hàng đợi đăng nhập chung (`LoginGate`)** (M)
+- [x] **T14: Hàng đợi đăng nhập chung (`LoginGate`)** (M)
   - Acceptance:
     - cấu hình `SC_LOGIN_MIN_GAP_SECONDS` (mặc định 60, từ 0 tới 3600), có trong `.env.example`;
     - `muse_login/pacing.py`: mỗi lúc một lượt, hai lượt cách nhau ít nhất số giây đó (tính từ lúc bắt đầu), đồng hồ thay
@@ -215,7 +215,7 @@ Trước khi làm: đọc diff của muse-recovery và muse-history trên local 
     `app/modules/muse_login/service.py`
   - Dependencies: không
 
-- [ ] **T15: Ô chọn Gmail ghi "Đang chờ lượt đăng nhập"** (S)
+- [x] **T15: Ô chọn Gmail ghi "Đang chờ lượt đăng nhập"** (S)
   - Acceptance:
     - Gmail đang chờ lượt thì ô chọn và câu trạng thái của tin ghi "Đang chờ lượt đăng nhập";
     - tới lượt thì ghi lại "Đang đăng nhập Muse bằng …" như cũ.
@@ -223,7 +223,7 @@ Trước khi làm: đọc diff của muse-recovery và muse-history trên local 
   - Files: `app/modules/muse_bridge/service.py`, template ô chọn của muse_bridge, `tests/integration/muse_bridge/test_picker.py`
   - Dependencies: T14
 
-- [ ] **T16: Gõ từng phím, dừng tự nhiên, kiểm phiên thưa hơn** (M)
+- [x] **T16: Gõ từng phím, dừng tự nhiên, kiểm phiên thưa hơn** (M)
   - Acceptance:
     - email và mật khẩu nhập bằng `press_sequentially` với độ trễ ngẫu nhiên 60–180 ms mỗi phím;
     - sau khi trang tải xong, dừng ngẫu nhiên 2–5 giây trước khi điền; giữa các bước dừng 0,5–1,5 giây;
@@ -235,7 +235,7 @@ Trước khi làm: đọc diff của muse-recovery và muse-history trên local 
     `tests/linux/test_muse_login.py`, `tests/linux/muse_site/` (trang giả đếm phím)
   - Dependencies: T14
 
-- [ ] **T17: Bridge không đăng nhập lại khi cookie đã có dấu checkpoint** (S)
+- [x] **T17: Bridge không đăng nhập lại khi cookie đã có dấu checkpoint** → chặn sớm hơn: cookie có dấu thì không gửi tool-muse, tin dừng như checkpoint của D37 (S)
   - Acceptance:
     - bước 4.5 (`tool-muse` báo `die`): cookie đang lưu có dấu checkpoint (`cookies.flags`) thì không đăng nhập lại; tin báo
       "Meta đang giữ Gmail này ở bước xác minh, cần xác minh tay";
