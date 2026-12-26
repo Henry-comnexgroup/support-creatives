@@ -277,3 +277,21 @@ def test_an_unavailable_session_waits_for_the_redirect_to_meta() -> None:
 
     assert caught.value.reason == "code"
     assert site.actions == []
+
+
+def test_a_redirect_to_meta_during_the_session_check_is_a_checkpoint_not_a_logout() -> None:
+    """Bench, Gmail #8: the tab went to auth.meta.com/checkpoints/ while /api/session was asked;
+    there the fetch answers 404, which must not read as "logged out, fill the form"."""
+
+    class RedirectDuringFetch(MuseSite):
+        def fetch(self) -> dict:
+            self.location = CHECKPOINT_URL
+            return {"status": 404, "body": None}
+
+    site = RedirectDuringFetch(status=401).login_page()
+
+    with pytest.raises(Checkpoint) as caught:
+        run(site)
+
+    assert caught.value.reason == "checkpoint"
+    assert site.actions == []
