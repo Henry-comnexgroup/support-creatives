@@ -599,6 +599,21 @@ def test_a_note_comes_from_the_message_with_the_video_without_ui_words():
     assert len(note) <= 400 and not note.endswith(" ")
 
 
+# D41 T11 (bench 2026-12-26, job 60 on #23, thread 0d35d35c): the fallback draft came with "Công cụ tạo chuyển động vẫn từ chối…"
+# and reached the chat without a note, since "tạo chuyển động" was not a tool name the pattern knew.
+FALLBACK_23_MOTION = (
+    "Đang tạo video quảng cáo 10 giây khổ dọc 9:16 từ ảnh tham chiếu của bạn.\nCông cụ tạo chuyển động vẫn từ chối cảnh này, nên đây "
+    "là bản nháp video quảng cáo 10 giây, khổ dọc 9:16, giữ nguyên người phụ nữ, bộ đồ lót be ren và phòng ngủ trong ảnh, kèm zoom "
+    "chậm, giọng đọc review tiếng Việt và phụ đề về dây bản to không hằn vai, nâng đỡ tốt, mềm thoáng; phần còn thiếu là cử động miệng "
+    "và tay của người mẫu.\nVideo duration: 0:10\n0:10"
+)
+
+
+def test_the_motion_tool_refusing_gives_the_draft_a_note():
+    assert reply_kind(FALLBACK_23_MOTION) == "refusal"
+    assert _note_of(FALLBACK_23_MOTION).startswith("Công cụ tạo chuyển động vẫn từ chối cảnh này, nên đây là bản nháp")
+
+
 def test_a_ui_time_after_the_refusal_is_not_its_next_sentence():
     reply = "Mình đã thử lại và công cụ vẫn từ chối cảnh này.\n9:24 AM\nVideo duration: 0:10"
     assert _note_of(reply) == "Mình đã thử lại và công cụ vẫn từ chối cảnh này."

@@ -152,7 +152,8 @@ Theo spike S5 ngày 2026-12-26 (`tasks/d36-spike.md`):
   - `SAFETY_RE` có các mẫu đó, xét trước "hỏi lại" (câu mở đầu "Tôi sẽ tạo…" không thắng được);
   - chữ trả lời được chuẩn hóa Unicode về NFC trước khi so mẫu.
 - **Công cụ video từ chối cảnh** (D40, khảo sát 2026-12-26): Muse có khi không nói "safety"/"an toàn" mà nói "*the tool
-  rejected the same scene again*" hay "*công cụ vẫn từ chối cảnh chuyển động này*". Các câu đó nằm trong `SAFETY_RE` (luôn cần
+  rejected the same scene again*", "*công cụ vẫn từ chối cảnh chuyển động này*" hay (D41) "*công cụ tạo chuyển động vẫn từ chối
+  cảnh này*". Các câu đó nằm trong `SAFETY_RE` (luôn cần
   "tool"/"công cụ" đi kèm, để câu tiến độ không khớp). "*… vẫn không tạo được (video) từ ảnh …*" (hỏng lặp lại sau lời nhắc)
   nằm trong `REFUSAL_RE`.
 - **Câu lỗi và log** (D40): lỗi từ chối trích **câu chứa chỗ khớp** (tối đa 300 ký tự), không phải phần đầu câu trả lời.

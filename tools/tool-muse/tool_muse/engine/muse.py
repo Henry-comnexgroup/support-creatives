@@ -230,7 +230,8 @@ SAFETY_RE = re.compile(
     r"(was|were|got) blocked by (a|the|its) safety|"
     r"bị chặn (bởi|ở) (bước )?(kiểm tra|bộ lọc) an toàn|(kiểm tra|bộ lọc) an toàn của công cụ|bộ lọc an toàn (đã )?chặn|"
     r"\btool (rejected|refused|blocked)\b|rejected the (same )?(scene|request|prompt|image|video)|"
-    r"công cụ (tạo )?(video |ảnh )?(vẫn |đã |lại )?(từ chối|chặn)",
+    # D41 T11 (job 60, #23): "Công cụ tạo chuyển động vẫn từ chối cảnh này, nên đây là bản nháp…"
+    r"công cụ (tạo )?(video |ảnh |chuyển động )?(vẫn |đã |lại )?(từ chối|chặn)",
     re.I,
 )
 
