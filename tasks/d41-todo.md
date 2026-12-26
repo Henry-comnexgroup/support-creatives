@@ -19,14 +19,17 @@ uv run --directory tools/tool-muse pytest -q && uv run --directory tools/tool-mu
 
 S1 → T1 → T2 → T3 → T5a (tool-muse) → CP-A → T4 (muse-login) → T5b (app) → T6 (tài liệu) → CP-B → T7 (bench) → T8 (test lại).
 
-- [ ] **S1: spike chỉ đọc trên thread `4e3dbde4` (#24) và `78eaf6d1` (#23)** (XS)
-  - Kiểm: `_state(page, "Video brief:")` cho `userIdx ≥ 0` và thẻ video có `idx > userIdx`; tính từ lúc mở trang, mất bao lâu thì
-    phần tử thẻ có và `src` có (đo mỗi 2 giây trong 60 giây).
-  - Ra: giá trị `CARD_SETTLE_SEC` và dấu "thẻ đang nạp" dùng cho T1.
-- [ ] **T1: thẻ trước, từ chối sau** (S)
-  - Chấp nhận: trong `_visit`, có thẻ chưa `src` sau tin của mình, hoặc chữ trả lời có "Video duration: m:ss", thì chờ tối đa
-    `CARD_SETTLE_SEC` trước khi xếp loại; thẻ có `src` thì xong; hết giờ thì xếp loại như D40.
-  - Kiểm tra: test `_visit` bằng chuỗi trạng thái giả (câu thật của #23, #24).
+- [x] **S1, S2: spike trên thread `4e3dbde4` (#24) và `78eaf6d1` (#23)**: xem mục "Spike S1, S2" của spec. Thẻ không có `video`
+  cho tới khi được bấm mở; bấm mở thì có blob 10 giây, 1080×1920.
+- [ ] **T1: thẻ chưa nạp được mở ra rồi lấy video, trước khi xếp loại từ chối hay im** (M)
+  - Chấp nhận:
+    - thẻ video sau tin của mình mà chưa có `src` là "thẻ chờ mở";
+    - `_visit` và `_cards_of` (dò lại) bấm mở thẻ chờ mở (cuộn vào giữa, bấm), chờ tối đa `CARD_OPEN_SEC` cho `video` trong thẻ có
+      `src`, rồi `_finish` lấy video (blob), sau đó Escape đóng hộp xem;
+    - mở không được trong thời hạn thì xếp loại như D40;
+    - chữ "Video duration: m:ss" mà chưa thấy thẻ thì chờ thẻ tối đa `CARD_SETTLE_SEC`.
+  - Kiểm tra: test `_visit` và `_cards_of` bằng chuỗi trạng thái giả (thẻ không `src` → sau khi mở có `src`), dùng câu thật của
+    #23 và #24; thử thật ở T8 (lấy lại video, không tốn lượt).
   - File: `tools/tool-muse/tool_muse/engine/muse.py`, `tools/tool-muse/tests/test_quota.py`.
 - [ ] **T2: video thay thế mang ghi chú của Muse** (M)
   - Chấp nhận:

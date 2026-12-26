@@ -18,6 +18,19 @@ Ngoài phạm vi:
 - N4 (chính sách Meta);
 - lách bộ lọc an toàn của Muse: video thay thế là thứ Muse **tự** gửi, D41 chỉ không vứt nó đi.
 
+## Spike S1, S2 (2026-12-26, thread #24 `4e3dbde4`, #23 `78eaf6d1`)
+
+- Dấu "Video brief:" tìm đúng tin gốc trong thread (`userIdx = 1`). Thẻ video và chữ "Video duration: 0:10" hiện sau khoảng 15
+  giây kể từ khi mở trang.
+- **Thẻ video trên giao diện Muse hiện tại không chứa phần tử `video`**, và hàng tin chỉ có các nút React, Share, More options
+  (không có "Download video"). Sau 60 giây `src` vẫn rỗng. Cuộn thẻ vào vùng nhìn thấy cũng không đổi gì. Video blob trong bảng
+  `hatch-status-panel-sliding-surface` là ảnh động avatar của Muse (480×480, 5 giây), không phải video đã tạo.
+- **Bấm vào thẻ** thì thẻ mới dựng `video` (blob, 10 giây, 1080×1920), và hộp xem `media-edit-composer` mở ra với nút
+  "View video-quang-cao-ao-lot-10s.mp4". Mạng nhận một `video/mp4` khoảng 2,4 MB.
+- Hệ quả: tool-muse chỉ nhận thẻ có `src` (`mine`), nên **không bao giờ nhận được video nào trên giao diện này**, kể cả video bình
+  thường. Điều này khớp với cổng S3 (video thật) vẫn mở từ 25/12. N12 vì vậy lớn hơn "chờ thẻ 60 giây": phải **mở thẻ** để nạp
+  video, rồi đọc blob trong trang (`_blob_to_file` đã có, là đường dự phòng khi không có nút Download).
+
 ## Quyết định (đã duyệt)
 
 1. N11 = A: "unavailable" kéo dài (≥ `timing.held`) ở trình duyệt có sẵn phiên, ở cookie đã lưu hoặc dán vào, hay sau khi điền
