@@ -755,7 +755,7 @@
     }
     if (button) button.disabled = inMessage || tile.classList.contains("upload-error");
     const index = pickIndex(id, tile);
-    tile.classList.toggle("picked", index >= 0);
+    tile.classList.toggle("mt-picked", index >= 0); // not "picked": the profile panels own that class
     if (index >= 0) tile.dataset.order = String(index + 1);
     else delete tile.dataset.order;
     if (button) button.setAttribute("aria-pressed", index >= 0 ? "true" : "false");

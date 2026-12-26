@@ -35,6 +35,8 @@ import signal
 import tempfile
 import threading
 import time
+import unicodedata
+from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
 
@@ -68,6 +70,10 @@ def _dbg(*a) -> None:
 
 # ------------------------------------------------------------------ HẰNG SỐ
 HOME_URL = "https://muse.ai/"
+# D37: Meta giữ tài khoản ở bước xác minh thì muse.ai chuyển tab sang auth.meta.com ("Confirm you're human", nhập mã, chọn tài khoản)
+AUTH_HOST = "auth.meta.com"
+AUTH_SETTLE_SEC = 5  # tab nằm ở auth.meta.com chừng này giây thì thôi chờ ô soạn tin
+CHECKPOINT_TEXT = "Meta đang bắt xác minh tài khoản (auth.meta.com); cần người làm tay."
 THREAD_NEW_URL = "https://muse.ai/thread/new"  # "New side chat": hội thoại trống, cùng ô soạn / ô chọn tệp (đo 20/10)
 SESSION_URL = "https://muse.ai/api/session?vm_state=live"  # 200 = còn đăng nhập · 401 = hết phiên
 COMPOSER = 'textarea[aria-label="Message"]'
@@ -178,11 +184,22 @@ def framing_reply(text: str) -> str:
 
 # D36 (spike S5 26/12): "I couldn't generate that one — the image tool blocked the request on its safety check" là bộ lọc an
 # toàn của Muse, không phải lỗi máy chủ: tạo lại vẫn bị chặn → tính là từ chối, xét TRƯỚC TOOLFAIL_RE ("couldn't generate").
+# D39 (bench 26/12, Gmail #15 và #17): brief tiếng Việt → Muse từ chối bằng tiếng Việt ("Ảnh này đã bị chặn bởi kiểm tra an toàn…",
+# "…bị chặn ở bước kiểm tra an toàn của công cụ video…"). Câu mở đầu "Tôi sẽ tạo…" khớp ASK_RE, nên mẫu tiếng Việt phải nằm ở đây
+# (reply_kind xét SAFETY_RE trước ASK_RE). Không thêm "an toàn" đứng một mình: "chất liệu an toàn cho da" không phải câu chặn.
 SAFETY_RE = re.compile(
     r"blocked (the|this|your|that|my) (request|prompt|image|video|generation)|safety (check|filter|system|review|polic(y|ies))|"
-    r"(was|were|got) blocked by (a|the|its) safety",
+    r"(was|were|got) blocked by (a|the|its) safety|"
+    r"bị chặn (bởi|ở) (bước )?(kiểm tra|bộ lọc) an toàn|(kiểm tra|bộ lọc) an toàn của công cụ|bộ lọc an toàn (đã )?chặn",
     re.I,
 )
+
+
+def _nfc(text: str) -> str:
+    """Chữ đọc từ trang có thể ở dạng dấu tách rời (NFD); mẫu tiếng Việt viết ở dạng NFC → chuẩn hóa trước khi so (D39)."""
+    return unicodedata.normalize("NFC", text) if text else text
+
+
 # công cụ video lỗi (502, upstream…) và agent không tự thử lại → nhắc "retry now" ngay
 TOOLFAIL_RE = re.compile(
     r"upstream error|\b50[234]\b|failed (after|with|upstream)|came back unavailable|generator (failed|error)|"
@@ -213,6 +230,7 @@ def reply_kind(text: str) -> str:
     hết lượt mạnh > lỗi máy chủ > hết lượt yếu > từ chối > hỏi lại."""
     if not text:
         return ""
+    text = _nfc(text)
     if QUOTA_STRONG_RE.search(text):
         return "quota"
     if SAFETY_RE.search(text):
@@ -339,6 +357,17 @@ class Refused(RuntimeError):
     """Muse từ chối nội dung — đổi tài khoản không giúp gì."""
 
     kind = "refusal"
+
+
+class Checkpoint(RuntimeError):
+    """D37: Meta giữ tài khoản ở bước xác minh (auth.meta.com) — người phải làm tay; nick nghỉ tới khi có cookie mới, không thử lại."""
+
+    kind = "checkpoint"
+
+
+def on_auth(url: str) -> bool:
+    """Tab đang ở trang xác minh / đăng nhập của Meta (auth.meta.com) chứ không phải muse.ai (D37)."""
+    return (urlsplit(url or "").hostname or "").lower() == AUTH_HOST
 
 
 def _want(task: dict) -> str:
@@ -721,6 +750,9 @@ class MuseEngine(Engine):
             _dbg("muse: trang báo chưa đăng nhập → nạp lại cookie, tải lại")
             page.reload(wait_until="domcontentloaded", timeout=60000)
             st = self._wait_page(page, wait_ms)
+        if not st.get("hasComposer") and on_auth(page.url):
+            ctx.close()
+            raise Checkpoint(CHECKPOINT_TEXT)
         if st.get("login") and not st.get("hasComposer"):
             ctx.close()
             raise LoggedOut("Tài khoản chưa đăng nhập trên muse.ai (DIE) — phiên đã hết hạn, dán cookie mới cho tài khoản này.")
@@ -738,7 +770,11 @@ class MuseEngine(Engine):
             st = self._wait_page(page, 45000)
             if st.get("hasComposer") and not st.get("login"):
                 return True
+            if on_auth(page.url):
+                raise Checkpoint(CHECKPOINT_TEXT)
             _dbg("muse: thread/new không hiện ô soạn → dùng hội thoại hiện tại")
+        except Checkpoint:
+            raise
         except Exception as e:
             if _closed_err(e):
                 raise
@@ -757,6 +793,8 @@ class MuseEngine(Engine):
         try:
             page.goto(HOME_URL, wait_until="domcontentloaded", timeout=60000)
             st = self._wait_page(page, 45000)
+            if not st.get("hasComposer") and on_auth(page.url):
+                raise Checkpoint(CHECKPOINT_TEXT)
             if st.get("login") and not st.get("hasComposer"):
                 raise LoggedOut("Muse đã đăng xuất tài khoản này giữa chừng (DIE) — dán cookie mới cho tài khoản này.")
             return page
@@ -770,6 +808,7 @@ class MuseEngine(Engine):
     def _wait_page(self, page, wait_ms: int) -> dict:
         t0 = time.time()
         st: dict = {}
+        auth_since = 0.0
         while time.time() - t0 < wait_ms / 1000:
             try:
                 st = self._state(page)
@@ -779,6 +818,12 @@ class MuseEngine(Engine):
                 st = {}
             if st.get("hasComposer") or st.get("login"):
                 break
+            if on_auth(page.url):  # D37: Meta giữ tài khoản → không chờ ô soạn tin cho hết giờ
+                auth_since = auth_since or time.time()
+                if time.time() - auth_since >= AUTH_SETTLE_SEC:
+                    break
+            else:
+                auth_since = 0.0
             page.wait_for_timeout(1000)
         if st.get("hasComposer"):
             page.wait_for_timeout(1500)  # trang vẽ nốt bảng trạng thái / lịch sử
@@ -1357,7 +1402,7 @@ class MuseEngine(Engine):
         if since_nav < IDLE_SETTLE_SEC:
             return "wait"
         rl = st.get("replyLast")
-        rl = reply if rl is None else rl  # trả lời SAU tin nhắn cuối của mình — câu lỗi cũ trước lời nhắc không tính lại
+        rl = _nfc(reply if rl is None else rl)  # trả lời SAU tin nhắn cuối của mình — câu lỗi cũ trước lời nhắc không tính lại
         kind = reply_kind(rl)  # tool-muse: một chỗ phân loại; câu "try again later" đi cùng lỗi 502 vẫn là lỗi máy chủ
         toolfail = kind == "toolfail"
         if kind == "quota":
@@ -1419,7 +1464,11 @@ class MuseEngine(Engine):
                 e = RuntimeError(f"Muse lỗi máy chủ (công cụ video) sau {nudges} lần tạo lại: " + rl.strip().replace("\n", " ")[:160])
                 e.kind = "toolfail"  # type: ignore[attr-defined]
                 raise e
-            raise RuntimeError(f"Muse không ra {_what(job.want)} sau {nudges} lần nhắc: " + (rl.strip().replace("\n", " ")[:200] or "(không có chữ)"))
+            # D39 (L12): đã nhắc đủ số lần mà Muse vẫn chỉ trả lời bằng chữ → runner báo lỗi luôn, không chạy lại cả lượt (bench 26/12:
+            # một video bị bộ lọc an toàn chặn chạy 4 lượt × 3 lời nhắc, 28 phút vẫn chưa báo).
+            e = RuntimeError(f"Muse không ra {_what(job.want)} sau {nudges} lần nhắc: " + (rl.strip().replace("\n", " ")[:200] or "(không có chữ)"))
+            e.kind = "stalled"  # type: ignore[attr-defined]
+            raise e
         if not job.was_busy and now - base > 2 * NOT_STARTED_SEC + job.max_wait:
             raise RuntimeError("Muse không nhận việc sau " + str(int((now - base) // 60)) + " phút — bấm Tạo lại.")
         return "released"

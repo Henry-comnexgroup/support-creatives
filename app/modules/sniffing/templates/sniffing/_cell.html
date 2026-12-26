@@ -6,9 +6,9 @@
 {% if not can("sniffing.run") %}
 <div id="sniff-cell-{{ p.id }}" hx-get="/sniff/{{ p.id }}/cell" hx-trigger="none" hx-target="this"><span class="dash">—</span></div>
 {% elif info and info.recording %}
-<div id="sniff-cell-{{ p.id }}" data-sniff-state="recording" hx-get="/sniff/{{ p.id }}/cell" hx-trigger="every 2s, browserChanged from:body" hx-target="this" hx-swap="outerHTML">{{ pill("● Đang ghi", "red") }}<small class="sub">{{ info.entries }} request · {{ info.bytes | filesize }}</small></div>
+<div id="sniff-cell-{{ p.id }}" data-sniff-state="recording" hx-get="/sniff/{{ p.id }}/cell" hx-trigger="every 2s, browserChanged from:body" hx-target="this" hx-swap="outerHTML">{{ pill("● Đang ghi", "red") }}<small class="sub">{{ info.entries }} request{% if info.ws_frames %} · {{ info.ws_frames }} frame WS{% endif %} · {{ info.bytes | filesize }}</small></div>
 {% elif info %}
-<div id="sniff-cell-{{ p.id }}" data-sniff-state="saved" hx-get="/sniff/{{ p.id }}/cell" hx-trigger="browserChanged from:body" hx-target="this" hx-swap="outerHTML">{{ pill("Đã lưu", "green") }}<small class="sub" title="{{ info.name }}">{{ info.name }} · {{ info.entries }} request{% if info.dropped %} · bỏ {{ info.dropped }}{% endif %}</small></div>
+<div id="sniff-cell-{{ p.id }}" data-sniff-state="saved" hx-get="/sniff/{{ p.id }}/cell" hx-trigger="browserChanged from:body" hx-target="this" hx-swap="outerHTML">{{ pill("Đã lưu", "green") }}<small class="sub" title="{{ info.name }}">{{ info.name }} · {{ info.entries }} request{% if info.ws_frames %} · {{ info.ws_frames }} frame WS{% endif %}{% if info.dropped %} · bỏ {{ info.dropped }}{% endif %}</small></div>
 {% else %}
 <div id="sniff-cell-{{ p.id }}" data-sniff-state="idle" hx-get="/sniff/{{ p.id }}/cell" hx-trigger="browserChanged from:body" hx-target="this" hx-swap="outerHTML"><span class="dash">—</span></div>
 {% endif %}

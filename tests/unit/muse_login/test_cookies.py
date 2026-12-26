@@ -62,6 +62,17 @@ def test_no_token_decrypts_to_no_cookies() -> None:
     assert cookies.decrypt(Cipher(Fernet.generate_key().decode()), "") == []
 
 
+def test_a_url_cookie_is_kept_by_its_host() -> None:
+    kept = cookies.keep(
+        [
+            {"name": "__Host-a", "value": "1", "url": "https://muse.ai/"},
+            {"name": "b", "value": "2", "url": "https://accounts.google.com/"},
+        ]
+    )
+
+    assert [c["name"] for c in kept] == ["__Host-a"]
+
+
 # ----- antidetect-audit T1: the marks a login leaves in the cookies -----
 
 

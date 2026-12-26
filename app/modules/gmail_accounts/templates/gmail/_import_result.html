@@ -2,12 +2,18 @@
 {% call panel("Kết quả nhập tài khoản Gmail") %}
 <div class="panel-b">
   <dl class="kv-list import-summary">
-    <dt>Thêm mới</dt><dd data-import-added="{{ result.added }}"><b>{{ result.added }}</b></dd>
+    <dt>Thêm mới</dt><dd data-import-added="{{ result.added }}" data-import-with-cookie="{{ result.added_with_cookie }}"><b>{{ result.added }}</b>{% if result.added_with_cookie %} <span class="muted">({{ result.added_with_cookie }} có cookie)</span>{% endif %}</dd>
+    <dt>Cập nhật mã/cookie</dt><dd data-import-updated="{{ result.updated }}">{{ result.updated }}</dd>
     <dt>Trùng, bỏ qua</dt><dd data-import-duplicates="{{ result.duplicates }}">{{ result.duplicates }}</dd>
     <dt>Dòng lỗi</dt><dd>{{ result.errors | length }}</dd>
   </dl>
+  {% if result.notes %}
+  <ul class="import-notes">{% for note in result.notes %}<li>{{ note }}</li>{% endfor %}</ul>
+  {% endif %}
+  {#- D35: each extension's part, rendered with the `info` of its after_import ImportPart -#}
+  {% for template, info in result.sections %}{% include template %}{% endfor %}
   {% if result.errors %}
-  {# Only the email is shown for a bad line: never the password, and never the first column of a line whose columns are swapped. #}
+  {# Only the email is shown for a bad line: never the password, code or cookie, and never the first column of a line whose columns are swapped. #}
   <ul class="import-errors">
     {% for number, label, reason in result.errors[:200] %}
     <li><b>Dòng {{ number }}:</b>{% if label %} <code>{{ label | truncate(80) }}</code>{% endif %} <span class="muted">{{ reason }}</span></li>

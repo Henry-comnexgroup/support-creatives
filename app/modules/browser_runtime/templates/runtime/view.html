@@ -1,0 +1,25 @@
+{#- D37: "Xem và thao tác" — the profile's stream browser, full page in its own tab, drawn by noVNC. Needs `p`, `streaming`. -#}
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xem và thao tác · {{ p.name }} · Support Creatives</title>
+  <link rel="stylesheet" href="{{ static('css/app.css') }}">
+</head>
+<body class="stream-view">
+  <header class="sv-bar">
+    <strong class="sv-name">{{ p.name }}</strong>
+    <span class="sv-status" id="sv-status" role="status" data-state="{{ 'connecting' if streaming else 'off' }}">{{ "Đang kết nối…" if streaming else "Trình duyệt chưa mở" }}</span>
+    <button type="button" class="btn" id="sv-reconnect" hidden>Kết nối lại</button>
+    <form class="sv-paste" id="sv-paste" autocomplete="off">
+      <label class="sr-only" for="sv-text">Chữ gửi vào trình duyệt</label>
+      <input id="sv-text" type="text" spellcheck="false" placeholder="Mật khẩu, mã… rồi bấm Gửi chữ">
+      <button type="submit" class="btn">Gửi chữ</button>
+    </form>
+  </header>
+  <p class="sv-note">Việc tự động (ví dụ đăng nhập Muse) có thể đang chạy trên trình duyệt này; bấm cùng lúc có thể làm hỏng việc đó. Chữ gửi vào được gõ vào ô đang chọn trong trình duyệt (mật khẩu, mã; chữ có dấu có thể không qua được).</p>
+  <div class="sv-screen" id="sv-screen" data-stream-url="/browser/{{ p.id }}/stream"{% if not streaming %} data-off{% endif %}></div>
+  <script type="module" src="{{ static('js/browser-view.js') }}"></script>
+</body>
+</html>

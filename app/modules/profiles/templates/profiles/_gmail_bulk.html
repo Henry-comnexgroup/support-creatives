@@ -1,0 +1,2 @@
+{% from "_macros.html" import button %}
+{{ button("Tạo profile đã chọn", icon_name="user-plus", attrs={"hx-post": "/profiles/from-gmail", "hx-swap": "none", "hx-disabled-elt": "this", "id": "bulk-make-profiles"}) }}

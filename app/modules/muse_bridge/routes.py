@@ -35,10 +35,14 @@ def _picker(
         raise HTTPException(status_code=404, detail="Không tìm thấy hội thoại") from None
     app = request.app
     row = service.settings_of(db, conversation.id)
-    current, warning = service.picked(db, app.state.cipher, row)
     selected = row.gmail_account_id if row is not None else None
+    # D39 (L10): ask whether the login runs BEFORE reading the Gmail's state. Asked after, a login
+    # that saves its cookies in between shows the old state ("chưa có cookie") and stops polling.
+    running = selected is not None and muse_login.login_running(selected)
+    current, warning = service.picked(db, app.state.cipher, row, True if running else None)
     on = service.configured(app)
-    choices, unusable = service.options(db, app.state.cipher) if on else ([], [])
+    seen = frozenset({selected}) if running else frozenset()
+    choices, unusable = service.options(db, app.state.cipher, seen) if on else ([], [])
     return render(
         request,
         "muse_bridge/_picker.html",
@@ -54,7 +58,7 @@ def _picker(
         kinds=((MuseKind.VIDEO, "Video"), (MuseKind.IMAGE, "Ảnh")),
         current=current,
         warning=error or warning,
-        polling=selected is not None and muse_login.login_running(selected),
+        polling=running or (selected is not None and muse_login.login_running(selected)),
     )
 
 

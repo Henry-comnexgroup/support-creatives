@@ -3,15 +3,16 @@
 import time
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, WebSocket
 from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.orm import Session
 
 from app.db import DbSession
-from app.modules.browser_runtime import service
+from app.modules.browser_runtime import service, stream
 from app.modules.browser_runtime.permissions import BROWSER_RUN
 from app.modules.browser_runtime.runtime import RunState
 from app.modules.identity.deps import require
+from app.modules.identity.middleware import websocket_identity
 from app.modules.identity.models import User
 from app.modules.profiles import service as profiles
 from app.modules.profiles.models import Profile
@@ -126,3 +127,41 @@ def close_browser(request: Request, db: DbSession, profile_id: int, _user: CanRu
     if not stopping:
         hx_toast(response, "Trình duyệt không chạy", "info")
     return response
+
+
+# ----- D37: stream -----
+
+
+@router.get("/{profile_id}/view", response_class=HTMLResponse)
+def view(request: Request, db: DbSession, profile_id: int, _user: CanRun) -> HTMLResponse:
+    """The stream browser full page (noVNC). Says so when the profile has no stream to show."""
+    profile = _get(db, profile_id)
+    runtime = getattr(request.app.state, "browser_runtime", None)
+    streaming = runtime is not None and runtime.stream_port(profile_id) is not None
+    return render(request, "runtime/view.html", p=profile, streaming=streaming)
+
+
+@router.websocket("/{profile_id}/stream")
+async def stream_socket(websocket: WebSocket, profile_id: int) -> None:
+    """noVNC's bytes to and from the profile's x11vnc. Checks everything before it accepts."""
+    user, permissions = await websocket_identity(websocket)
+    if user is None:
+        await websocket.close(code=stream.NOT_LOGGED_IN)
+        return
+    if BROWSER_RUN not in permissions or not stream.same_origin(websocket):
+        await websocket.close(code=stream.FORBIDDEN)
+        return
+    runtime = getattr(websocket.app.state, "browser_runtime", None)
+    port = runtime.stream_port(profile_id) if runtime is not None else None
+    if port is None:
+        await websocket.close(code=stream.NOT_STREAMING)
+        return
+    await websocket.accept(subprotocol=stream.subprotocol(websocket))
+    stream.logger.info("Stream of profile %s opened by user %s", profile_id, user.id)
+    try:
+        await stream.pump(websocket, port)
+    except OSError:
+        stream.logger.warning("Stream of profile %s: x11vnc did not answer", profile_id)
+        await websocket.close(code=stream.NOT_STREAMING)
+    finally:
+        stream.logger.info("Stream of profile %s closed", profile_id)

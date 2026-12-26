@@ -28,7 +28,23 @@ PICK = "Chọn Gmail khác rồi bấm Gửi lại."
 NONE_LEFT = "Không còn Gmail nào còn lượt: thêm Gmail mới, hoặc đợi tới lúc đó rồi bấm Gửi lại."
 NONE_LEFT_UNDATED = "Không còn Gmail nào còn lượt: thêm Gmail mới rồi bấm Gửi lại."
 SAFETY_PREFIX = "Muse từ chối: bộ lọc an toàn"  # tool-muse's refusal for Muse's safety check (D36)
-SAFETY = "Muse từ chối: bộ lọc an toàn chặn yêu cầu này. Đổi mô tả hoặc ảnh kèm rồi gửi lại."
+# D39: say what Muse blocks (bench 2026-12-26: a person in underwear, in the reference or in the
+# words) and what to send instead
+SAFETY = (
+    "Muse từ chối: bộ lọc an toàn chặn yêu cầu này. "
+    "Muse hay chặn ảnh kèm hoặc mô tả có người mặc đồ lót; "
+    "đổi sang ảnh sản phẩm không có người, hoặc mô tả trang phục kín hơn, rồi gửi lại."
+)
+# D37: Meta holds the Gmail at a check a person must pass; the Gmail turns "Cần xác minh"
+CHECKPOINT_PICK = "trong lúc chờ, chọn Gmail khác rồi bấm Gửi lại."
+CHECKPOINT_NONE_LEFT = (
+    "không còn Gmail nào khác dùng được: thêm Gmail mới, "
+    "hoặc xác minh xong Gmail này rồi bấm Gửi lại."
+)
+CHECKPOINT = (
+    'Meta đang bắt xác minh {email}. Gmail này đã chuyển sang "Cần xác minh" để xử lý tay; '
+    + CHECKPOINT_PICK
+)
 # D36: a video sent without images is made from the words alone; said under the message
 NO_REFERENCES = "Không kèm ảnh tham chiếu: Muse tạo video chỉ từ chữ"
 
@@ -40,13 +56,22 @@ def with_no_references(note: str, kind: str, images: int) -> str:
 
 @dataclass(frozen=True, slots=True)
 class Failure:
-    """kind: "logout" | "quota_week" | "quota_time" | "other" (MuseJob.error_kind)."""
+    """kind: "logout" | "quota_week" | "quota_time" | "checkpoint" | "other".
+
+    MuseJob.error_kind keeps `stored_kind`: its CHECK has no "checkpoint" (D37, plan decision 13).
+    """
 
     kind: str
     text: str
     until: datetime | None = None  # UTC; quota only
     muse_message: str = ""  # Muse's own words (limitMsg), kept on the Gmail as block_message
     image: bool = False  # an image job's failure: its quota is not muse-login's (video) block
+    state_note: str = ""  # checkpoint only: the reason muse-login keeps on the Gmail (D37)
+
+    @property
+    def stored_kind(self) -> str:
+        """What MuseJob.error_kind keeps: "checkpoint" goes in as "other" (never read back)."""
+        return "other" if self.kind == "checkpoint" else self.kind
 
     @property
     def block_kind(self) -> str | None:
@@ -82,6 +107,8 @@ def classify(job: dict, email: str, kind: str = "video") -> Failure:
     error_kind = str(job.get("errorKind") or "")
     if error_kind == "logout":
         return Failure("logout", COOKIE_EXPIRED.format(email=email))
+    if error_kind == "checkpoint":
+        return Failure("checkpoint", CHECKPOINT.format(email=email))
     if error_kind == "quota":
         until = _until(job.get("limitUntil"))
         muse = str(job.get("limitMsg") or "")[:600]
@@ -103,7 +130,12 @@ def classify(job: dict, email: str, kind: str = "video") -> Failure:
 
 
 def none_left(failure: Failure) -> Failure:
-    """A quota failure when no other Gmail can take the send: do not send the user to pick one."""
+    """A quota or checkpoint failure when no other Gmail can take the send: do not send the user
+    to pick one."""
+    if failure.kind == "checkpoint" and failure.text.endswith(CHECKPOINT_PICK):
+        return replace(
+            failure, text=failure.text.removesuffix(CHECKPOINT_PICK) + CHECKPOINT_NONE_LEFT
+        )
     if failure.kind not in ("quota_week", "quota_time") or not failure.text.endswith(PICK):
         return failure
     tail = NONE_LEFT if failure.until is not None else NONE_LEFT_UNDATED

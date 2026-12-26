@@ -41,7 +41,7 @@ Mỗi profile là một "máy" riêng: **fingerprint cố định**, một thư 
 Trang `/profiles` (mục đầu của menu; người có quyền xem profile vào trang chủ thì được chuyển sang đây). Hai quyền
 `profiles.view` và `profiles.manage`; từ D27 nhóm Thành viên không có theo mặc định (admin cấp qua nhóm quyền).
 
-- **Thêm profile:** tên (duy nhất, không phân biệt hoa thường), hệ điều hành (Windows, macOS, Linux), proxy, Gmail, ghi chú.
+- **Thêm profile:** tên (duy nhất, không phân biệt hoa thường), hệ điều hành luôn là Linux (ứng dụng chạy trên Linux), proxy, Gmail, ghi chú.
   - Ô chọn proxy tìm theo tên, host, IP ra hoặc quốc gia (tối đa 20 kết quả); có "Không dùng proxy". Chọn proxy đang lỗi thì
     được, kèm cảnh báo. Một proxy dùng chung được cho nhiều profile; xóa proxy đang được profile dùng thì bị chặn.
   - Ô chọn Gmail chỉ hiện tài khoản chưa thuộc profile nào; mỗi Gmail chỉ ở một profile.
@@ -71,21 +71,29 @@ chứa nguyên văn cookie, token, `Authorization` và body của các request (
 
 - Cột **Sniff** trên `/profiles` (quyền `sniffing.run`; tải và xóa file cần `sniffing.download`; **chỉ `admin` có theo mặc
   định**, không cấp cho `member`). Mở trình duyệt của profile, bấm "Bắt đầu Sniff", thao tác trên web, rồi "Dừng Sniff".
+- **WebSocket:** chỉ ghi được WebSocket mở **sau** lúc bấm "Bắt đầu Sniff". Trang mở WebSocket ngay khi tải (chat, AI, ứng dụng
+  thời gian thực) thì bấm "Bắt đầu Sniff" rồi **tải lại trang (F5)**, sau đó mới thao tác. Nút có ghi gợi ý này khi rê chuột.
 - Tắt trình duyệt (hay trình duyệt tự đóng, hay app tắt) khi đang ghi thì file vẫn được chốt, giữ những gì đã ghi. Tắt từ
   nút của app thì có hộp xác nhận.
 - Nút "Các lần sniff" (icon file) mở panel: tải file, xóa từng file, hoặc "Xóa tất cả". File đang ghi không tải và không xóa
   được. Không có tự dọn: bạn xóa thì xóa hết.
-- File ở `<SC_DATA_DIR>/sniffs/<id profile>/<YYYYmmdd-HHMMSS>.jsonl`, mỗi dòng một JSON: dòng đầu `meta`, mỗi request một
-  `entry` (method, url, header, `post_data`, status, header response, body), dòng cuối `end` (lý do dừng, số entry, số bị bỏ).
-  Đọc bằng `jq`, hoặc Python: `[json.loads(l) for l in open(f, encoding="utf-8")]`.
-  - Body chữ (JSON, HTML, form, text) ghi nguyên văn, cắt ở `SC_SNIFF_MAX_BODY_KB` (mặc định 1024). Ảnh, font, video chỉ ghi
-    `mime` và `body_size`.
+- File ở `<SC_DATA_DIR>/sniffs/<id profile>/<YYYYmmdd-HHMMSS>.jsonl`, mỗi dòng một JSON: dòng đầu `meta` (`version: 2`), mỗi
+  request một `entry` (method, url, header, `post_data`, status, header response, body), dòng cuối `end` (lý do dừng, số
+  entry, `ws_frames`, số bị bỏ). Đọc bằng `jq`, hoặc Python: `[json.loads(l) for l in open(f, encoding="utf-8")]`.
+  - WebSocket: lúc mở là một `entry` có `resource_type: "websocket"` (chỉ có URL). Mỗi frame là một dòng `ws_frame` với `ws_id`
+    (trỏ `id` của dòng mở), `direction` (`sent`/`received`), `payload`, `payload_encoding` (`text`, hoặc `base64` cho frame
+    nhị phân), `payload_size`, `payload_truncated`; thêm `ws_error` khi lỗi và `ws_close` khi đóng. Frame của một kết nối:
+    `jq -c 'select(.type=="ws_frame" and .ws_id==9)' file.jsonl`.
+  - Body chữ (JSON, HTML, form, text) ghi nguyên văn, cắt ở `SC_SNIFF_MAX_BODY_KB` (mặc định 1024); một frame WebSocket cũng
+    cắt ở mức này. Ảnh, font, video chỉ ghi `mime` và `body_size`.
   - Redirect: mỗi chặng là một entry, `redirected_from` trỏ tới `id` của chặng trước. Request lỗi có `response: null` và
     `failure`.
-  - File vượt `SC_SNIFF_MAX_FILE_MB` (200) thì tự dừng; hàng chờ ghi đầy (`SC_SNIFF_QUEUE_MAX`, 2000) thì bỏ entry mới và đếm
-    vào `dropped`.
-- **Không thấy:** request của service worker và của `fetch` trong worker (Firefox không báo chúng), và nội dung từng frame
-  WebSocket (chỉ ghi lúc mở kết nối). Trang dùng service worker để cache sẽ thiếu request trong file.
+  - File vượt `SC_SNIFF_MAX_FILE_MB` (200) thì tự dừng; hàng chờ ghi đầy (`SC_SNIFF_QUEUE_MAX`, 2000) thì bỏ dòng mới (entry
+    hay frame) và đếm vào `dropped`.
+  - File cũ `version: 1` (trước D25) không có frame; panel hiện "—" ở cột "Frame WS".
+- **Không thấy:** request của service worker và của `fetch` trong worker (Firefox không báo chúng); trang dùng service worker
+  để cache sẽ thiếu request trong file. WebSocket mở trong worker thì vẫn thấy. Header bắt tay của WebSocket cũng không có
+  (Playwright không cho xem).
 - Chi tiết: [`SPEC-sniffing.md`](SPEC-sniffing.md).
 
 ## Proxy
@@ -93,7 +101,8 @@ chứa nguyên văn cookie, token, `Authorization` và body của các request (
 - Trang `/proxies` (quyền `proxies.view`; thêm, sửa, nhập, kiểm tra cần `proxies.manage`). Từ D27 nhóm Thành viên không
   có theo mặc định.
 - **Nhập danh sách:** dán mỗi dòng một proxy, tối đa 5.000 dòng. Nhận các dạng `host:port`, `host:port:user:pass`,
-  `user:pass@host:port` và `scheme://user:pass@host:port`.
+  `user:pass@host:port` và `scheme://user:pass@host:port`. Dòng để "Tự nhận" loại mà dò ra loại thì proxy vào kho với trạng
+  thái "Hoạt động" luôn (D35).
 - **Kiểm tra:** gửi một request qua proxy tới `SC_PROXY_CHECK_URL` (mặc định `https://api.ipify.org?format=json`) để lấy
   IP ra.
   - Quốc gia tra offline bằng database GeoIP có sẵn trong image Camoucat (`SC_GEOIP_DB` để chỉ file khác).
@@ -114,12 +123,33 @@ Kho tài khoản Gmail, chỉ để lưu trữ: app không tự đăng nhập ha
   - Mã tính ngay trên server theo chuẩn TOTP (RFC 6238), không gửi khóa đi đâu. **Giờ máy chủ phải đúng** (bật đồng bộ giờ
     NTP trên máy chạy Docker), lệch quá vài chục giây thì Google từ chối mã.
   - Nút sao chép chạy cả khi mở app qua `http://` bằng IP trong mạng nội bộ.
-- **Nhập danh sách:** dán mỗi dòng `email|mật khẩu`, tối đa 5.000 dòng. Dấu ngăn có thể là `|`, `:`, `;`, dấu phẩy hoặc tab;
-  mật khẩu có chứa các ký tự này vẫn đúng. Email đã có thì bỏ qua, không ghi đè. Email khôi phục và khóa 2FA thêm sau ở
-  phần Sửa. Danh sách dòng lỗi không in lại mật khẩu.
+- **Nhập danh sách:** dán mỗi dòng `email|mật khẩu`, tối đa 5.000 dòng. Dấu ngăn có thể là `|`, `:`, `;`, dấu phẩy, tab hoặc
+  dấu cách (D35, ví dụ `ten@example.org  mat-khau`); mật khẩu có chứa các ký tự này vẫn đúng. Email đã có thì bỏ qua, không ghi
+  đè. Email khôi phục và khóa 2FA thêm sau ở phần Sửa. Danh sách dòng lỗi không in lại mật khẩu.
+  - **Dòng 4 cột (D38):** `email|mật khẩu|mã|cookie`, ngăn bằng `|` (mật khẩu không được chứa `|`); cũng nhận dòng 3 cột
+    `email|mật khẩu|cookie` khi cột cuối là cookie (từ 2 cookie, hoặc JSON). Mã và cookie Muse được lưu
+    mã hóa; Gmail đã có thì chỉ mã và cookie được cập nhật. Lần đăng nhập Muse đầu tiên thử cookie này (sau cookie đã lưu,
+    trước mật khẩu), một lần; kết quả ghi ở panel Sửa ("Chưa thử", "Đã đăng nhập Muse được", "Không vào được Muse").
+  - Bảng Gmail có cột **Cookie** (D38): 16 ký tự đầu và nút sao chép cho người có quyền xem bí mật. Hai cột "Email khôi phục" và
+    "2FA" đã bỏ khỏi bảng (vẫn sửa và xem được ở panel).
+  - Tài khoản mới mang trạng thái chọn ở ô "Trạng thái của tài khoản mới", mặc định **Đang dùng** (D35).
+  - **Proxy cho Gmail mới (D35)**, cho người có thêm `profiles.manage`: mỗi Gmail mới có profile riêng gắn một proxy
+    "Hoạt động" trong kho: proxy chưa có Gmail nào trước, hết thì dùng chung proxy đang ít Gmail nhất. Bảng kết quả ghi proxy
+    của từng Gmail. Panel chỉ có ô Gmail: nhập proxy trước ở trang Proxy ("Nhập danh sách", để "Tự nhận" thì proxy sống vào kho
+    là "Hoạt động" luôn).
 - Bốn trạng thái đặt bằng tay: Chưa dùng, Đang dùng, Cần xác minh, Bị khóa. Chọn nhiều dòng để đổi trạng thái hoặc xóa.
 - Mật khẩu, khóa 2FA và mã dự phòng được mã hóa khi lưu bằng `SC_ENCRYPTION_KEY`. Mất khóa này thì không giải mã lại được,
   nên sao lưu cùng `.env`.
+- **Thêm Gmail là xong (D34)**, cho người có thêm `profiles.manage`: chỉ gõ email + mật khẩu rồi "Thêm tài khoản" là có một
+  profile riêng (tên = email, Linux, chỉ giữ Gmail đó) gắn proxy "Sống" đang ít Gmail dùng nhất (D35), dùng được ngay trong
+  chat. Phần "Profile và proxy" của form cho chọn: tự chọn (mặc định, kiểm sống 3 proxy đầu, bỏ proxy Việt Nam), chọn trong
+  kho, dán proxy mới (cần `proxies.manage`, proxy mới vào kho), hoặc không gắn. Các ô khác nằm trong "Thông tin khác".
+  - Không có proxy sống thì profile chưa có proxy, thông báo nói cách sửa; bấm "Gắn proxy" ở cột Profile khi đã có proxy sống.
+  - Gmail đã có mà chưa có profile: nút "Tạo profile" ở cột Profile, hoặc lọc "Profile: Chưa có", chọn nhiều rồi "Tạo
+    profile đã chọn".
+  - Nhập danh sách cũng tự tạo profile, chia đều proxy sống, tối đa 100 profile mỗi lần nhập (khoảng 20 giây vì mỗi
+    fingerprint Camoucat mất khoảng 180 ms).
+  - Xóa Gmail xóa luôn profile chỉ giữ Gmail đó (cả thư mục dữ liệu và cookie); profile dùng chung hoặc đang mở thì từ chối.
 
 ## XPath
 
@@ -201,6 +231,16 @@ xem màn hình; không có quyền này vẫn thấy cột trạng thái nhưng 
     "Xem màn hình".
 - **H.264:** image có `libavcodec59` nên trình duyệt phát được video H.264.
 
+### Xem và thao tác qua web (D37, `SC_BROWSER_DISPLAY=stream`)
+
+Trên máy chủ không có màn hình, đặt `SC_BROWSER_DISPLAY=stream` trong `.env` rồi `docker compose up -d`.
+
+- **Cách chạy:** mỗi trình duyệt mở trên một màn hình ảo 1920×1080 trong container.
+- **Cách xem:** dòng của profile đang chạy có nút "Xem và thao tác", mở một tab hiện màn hình trực tiếp. Bấm, kéo, cuộn, gõ như
+  trên máy mình. Ô "Gửi chữ" dán chữ (mật khẩu, mã) vào ô đang chọn.
+- **Quyền:** cần `browser.run`. Kênh xem đi qua app (WebSocket `/browser/{id}/stream`), không mở thêm cổng nào.
+- **Chi phí:** mỗi trình duyệt `stream` tốn thêm khoảng 110 MB RAM cho màn hình ảo.
+
 ## Chat và kho media
 
 Màn hình chat kiểu trợ lý: tin gửi bên phải, tin nhận bên trái, chữ kèm ảnh và video. **v1 chưa nối với bên nào**: bấm Gửi
@@ -258,7 +298,23 @@ Module `muse-login` (D32, `SPEC-muse-login.md`) giữ phiên muse.ai của từn
   docker compose exec app python -m app.tools.muse login  --email <gmail>
   docker compose exec app python -m app.tools.muse logout --email <gmail>
   docker compose exec app python -m app.tools.muse reset  --email <gmail>   # Muse xóa dữ liệu agent, không hoàn tác
+  docker compose exec app python -m app.tools.muse recover --kind muse_session_broken --email <gmail>   # reset, đăng xuất, xóa cookie, đăng nhập lại
   ```
+
+### Gmail bị Meta chặn ở bước xác minh (D37)
+
+Khi Meta giữ một Gmail ở trang `auth.meta.com` ("Confirm you're human", hay mã gửi về email), app tự đổi Gmail đó sang "Cần
+xác minh". Gmail rời ô chọn trong chat, và tin đang gửi báo "Meta đang bắt xác minh …" thay vì thử lại.
+
+Cách xử lý:
+
+1. Mở trình duyệt của profile chứa Gmail đó ở trang Profiles. App chỉ mở sẵn muse.ai, không điền gì.
+2. Làm bước xác minh bằng tay:
+   - máy local: trên cửa sổ hiện ra;
+   - máy chủ Linux: bấm "Xem và thao tác" (chế độ `stream`).
+
+   Mật khẩu xem ở trang Gmail.
+3. Đổi Gmail về "Đang dùng" ở trang Gmail, rồi chọn lại trong chat: app đăng nhập lại và lấy cookie mới.
 
 ## Muse: tạo video từ chat
 
@@ -343,7 +399,7 @@ app/                 mã nguồn: main.py (create_app), config.py, db.py, crypto
                      pagination.py, text.py (search_key: tìm không dấu)
 app/web/             template, static (font, htmx, icon, css, js), render(), toast, trang lỗi, /_ui
 app/modules/         các module nghiệp vụ; identity: đăng nhập, phiên, tài khoản, nhóm quyền, quyền
-app/tools/           lệnh dòng lệnh: genkeys, reset_password, chat_demo, muse (thử đăng nhập/đăng xuất/reset Muse)
+app/tools/           lệnh dòng lệnh: genkeys, reset_password, chat_demo, muse (thử đăng nhập/đăng xuất/reset/chữa lỗi Muse)
 migrations/          Alembic
 tests/               unit, integration, linux (chạy trong container)
 e2e/                 Playwright, chạy với bench

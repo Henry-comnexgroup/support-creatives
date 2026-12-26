@@ -287,3 +287,35 @@ def test_0015_reads_old_conversations_and_jobs_as_video_and_downgrades(tmp_path:
     assert refused
     assert old == 1 and violations == []
     assert "kind" not in columns
+
+
+def test_0016_adds_the_code_and_cookie_columns_empty_and_downgrades(tmp_path: Path) -> None:
+    url = sqlite_url(tmp_path / "m.db")
+    engine = make_engine(url)
+    upgrade(url, "0015")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO gmail_accounts (email, password_encrypted, recovery_email, "
+                "recovery_phone, totp_secret_encrypted, backup_codes_encrypted, status, notes, "
+                "created_at, updated_at) VALUES ('a@x.org', 'pw', '', '', '', '', 'new', '', "
+                "'2026-12-01', '2026-12-01')"
+            )
+        )
+
+    upgrade(url)
+    with engine.connect() as conn:
+        row = conn.execute(
+            text(
+                "SELECT extra_code_encrypted, cookies_encrypted, cookie_state, cookie_tried_at "
+                "FROM gmail_accounts"
+            )
+        ).one()
+    downgrade(url, "0015")
+    columns = {c["name"] for c in sa.inspect(engine).get_columns("gmail_accounts")}
+    upgrade(url)
+    engine.dispose()
+
+    assert tuple(row) == ("", "", "", None)
+    assert not {"extra_code_encrypted", "cookies_encrypted", "cookie_state"} & columns
+    assert "email" in columns

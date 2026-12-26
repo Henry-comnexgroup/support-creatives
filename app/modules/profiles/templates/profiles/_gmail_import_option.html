@@ -1,0 +1,4 @@
+{#- D34: give each new account its profile and a live proxy (profiles.manage). On at first; after a 422 it shows what was sent. -#}
+{% set on = ext_values.get("auto_profile_import") if ext_values.get("import_shown") else True %}
+<input type="hidden" name="import_shown" value="1">
+<label class="check-inline" data-gmail-import-setup><input type="checkbox" name="auto_profile_import" value="1"{% if on %} checked{% endif %}> Tạo profile và tự gắn proxy cho mỗi tài khoản mới</label>

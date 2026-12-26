@@ -13,12 +13,9 @@
       <p class="help">Muốn đổi thì dùng "Tạo lại fingerprint".</p>
     </div>
     {% else %}
-    <div class="field{% if errors.os %} invalid{% endif %}">
-      <label for="f-os">Hệ điều hành</label>
-      <select id="f-os" name="os">
-        {% for value, label in os_options %}<option value="{{ value }}"{% if value == form.os %} selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select>
-      {% if errors.os %}<p class="err">{{ errors.os }}</p>{% else %}<p class="help">Không đổi được sau khi tạo; muốn đổi thì tạo lại fingerprint ở panel sửa.</p>{% endif %}
+    <div class="field">
+      <span class="label">Hệ điều hành</span>
+      <p class="plain">Linux</p>
     </div>
     {% endif %}
 

@@ -100,7 +100,6 @@ def add_profile(page: Page, base_url: str, name: str, proxy_query: str = "") -> 
     open_profiles(page, base_url)
     page.click("#add-profile")
     page.fill("#panel #f-name", name)
-    page.select_option("#panel #f-os", "linux")
     if proxy_query:
         pick_proxy(page, proxy_query)
     page.locator("#panel").get_by_role("button", name="Thêm profile").click()

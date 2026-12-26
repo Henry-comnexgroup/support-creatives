@@ -15,7 +15,6 @@ from app.modules.profiles.service import (
     LaunchSpec,
     ProfileActionError,
     ProfileForm,
-    ProfileFormError,
     RowExtension,
 )
 from tests.integration.profiles.conftest import (
@@ -40,19 +39,17 @@ def folder(app: FastAPI, profile: Profile) -> Path:
 # ---------- clone ----------
 
 
-def test_a_clone_copies_system_proxy_and_notes_but_nothing_that_identifies_the_machine(
+def test_a_clone_copies_proxy_and_notes_but_nothing_that_identifies_the_machine(
     app: FastAPI, db: Session, admin: User, generator: FakeGenerator
 ) -> None:
     proxy, account = add_proxy(db), add_gmail(db)
-    original = make(
-        app, db, admin, generator, os="macos", proxy_id=proxy.id, gmail_ids=[account.id], notes="n"
-    )
+    original = make(app, db, admin, generator, proxy_id=proxy.id, gmail_ids=[account.id], notes="n")
     (folder(app, original) / "cookies.sqlite").write_text("login")
 
     clone = service.clone_profile(db, app.state.settings, admin, original, generator)
 
     assert clone.name == "Máy 1 (bản sao)"
-    assert (clone.os, clone.proxy_id, clone.notes) == ("macos", proxy.id, "n")
+    assert (clone.os, clone.proxy_id, clone.notes) == ("linux", proxy.id, "n")
     assert clone.gmail_links == []
     assert clone.fingerprint != original.fingerprint and clone.user_agent != original.user_agent
     assert clone.data_key != original.data_key
@@ -111,9 +108,9 @@ def test_regenerating_replaces_the_fingerprint_and_keeps_the_folder(
     later = datetime(2030, 1, 1, tzinfo=UTC)
     monkeypatch.setattr(clock, "now", lambda: later)
 
-    service.regenerate_fingerprint(db, profile, "linux", generator)
+    service.regenerate_fingerprint(db, profile, generator)
 
-    assert profile.os == "linux" and generator.calls == ["windows", "linux"]
+    assert profile.os == "linux" and generator.calls == ["linux", "linux"]
     assert profile.fingerprint != before[0] and profile.user_agent != before[1]
     assert "linux" in profile.user_agent
     assert profile.fingerprint_created_at == later != created
@@ -121,16 +118,26 @@ def test_regenerating_replaces_the_fingerprint_and_keeps_the_folder(
     assert (folder(app, profile) / "cookies.sqlite").read_text() == "login"
 
 
-def test_regenerating_checks_the_system_first(
+def test_regenerating_an_old_windows_profile_makes_it_linux(
     app: FastAPI, db: Session, admin: User, generator: FakeGenerator
 ) -> None:
     profile = make(app, db, admin, generator)
+    profile.os = "windows"
 
-    with pytest.raises(ProfileFormError) as caught:
-        service.regenerate_fingerprint(db, profile, "amiga", generator)
+    service.regenerate_fingerprint(db, profile, generator)
 
-    assert caught.value.errors == {"os": "Chọn hệ điều hành."}
-    assert generator.calls == ["windows"]
+    assert profile.os == "linux" and generator.calls == ["linux", "linux"]
+
+
+def test_a_clone_of_an_old_windows_profile_is_linux(
+    app: FastAPI, db: Session, admin: User, generator: FakeGenerator
+) -> None:
+    original = make(app, db, admin, generator)
+    original.os = "windows"
+
+    clone = service.clone_profile(db, app.state.settings, admin, original, generator)
+
+    assert clone.os == "linux"
 
 
 def test_an_open_profile_cannot_be_regenerated(
@@ -141,11 +148,11 @@ def test_an_open_profile_cannot_be_regenerated(
     unregister = service.register_delete_guard(lambda _id: "Đang mở trình duyệt")
     try:
         with pytest.raises(ProfileActionError, match="Đang mở trình duyệt"):
-            service.regenerate_fingerprint(db, profile, "windows", generator)
+            service.regenerate_fingerprint(db, profile, generator)
     finally:
         unregister()
 
-    assert profile.fingerprint == before and generator.calls == ["windows"]
+    assert profile.fingerprint == before and generator.calls == ["linux"]
 
 
 # ---------- what the browser needs ----------
@@ -164,7 +171,7 @@ def test_launch_spec_hands_back_the_stored_fingerprint_folder_and_proxy(
     spec = service.launch_spec(db, cipher, app.state.settings, profile)
 
     assert isinstance(spec, LaunchSpec)
-    assert spec.profile_id == profile.id and spec.os == "windows"
+    assert spec.profile_id == profile.id and spec.os == "linux"
     assert spec.fingerprint == stored
     assert spec.data_dir == folder(app, profile) and spec.data_dir.is_dir()
     assert spec.proxy_id == proxy.id

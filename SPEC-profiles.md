@@ -166,6 +166,21 @@ Menu "Profile" đầu nhóm chính (`order=10`, icon `app-window` có sẵn), c�
   - profile đang mở trình duyệt: hiện dòng nhắc "Đổi proxy có hiệu lực ở lần mở sau"
 - **Nhân bản:** qua hộp xác nhận nêu rõ những gì được chép và không được chép; xong thì mở panel sửa của bản sao.
 
+### Profile tự tạo khi thêm Gmail (D34)
+
+Chi tiết ở `SPEC-amend-d34.md`. `profiles` gắn vào trang `/gmail` qua `AccountExtension` của `gmail-accounts`
+(`app/modules/profiles/gmail_extension.py`), logic ở `app/modules/profiles/autosetup.py` (không sửa `service.py`):
+
+- **Profile tự tạo** đi qua `create_profile` như profile tạo tay: tên = email (trùng thì ` (2)`, ` (3)`…, tối đa 100 ký tự),
+  Windows, fingerprint mới, thư mục mới, đúng một Gmail, ghi chú "Tạo tự động khi thêm Gmail".
+- **Tự chọn proxy** (`pick_proxies`): chỉ proxy "Sống" (`ok`), bỏ proxy ở Việt Nam; proxy chưa profile nào dùng trước, rồi ít
+  profile dùng nhất, rồi độ trễ thấp, rồi `id` nhỏ; nhiều Gmail một lượt thì chia đều. Việc trên một Gmail (form thêm, "Tạo
+  profile" một dòng, "Gắn proxy") kiểm sống 3 proxy đầu cùng lúc (`pick_live`, chờ tối đa một `SC_PROXY_CHECK_TIMEOUT`) và ghi
+  kết quả như nút "Kiểm tra". Không có proxy sống thì profile không proxy, kèm cảnh báo.
+- **Route mới** (`profiles.manage`): `POST /profiles/from-gmail` (`ids`: tạo profile cho các Gmail chưa có), `POST
+  /profiles/{id}/auto-proxy` (gắn proxy cho profile chưa có proxy).
+- **Xóa Gmail** xóa luôn profile chỉ giữ Gmail đó (và thư mục dữ liệu); profile dùng chung hoặc đang mở thì từ chối.
+
 ## Hợp đồng cho module khác
 
 ```python

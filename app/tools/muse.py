@@ -3,6 +3,8 @@
     docker compose exec app python -m app.tools.muse login  --email a@gmail.com
     docker compose exec app python -m app.tools.muse logout --email a@gmail.com
     docker compose exec app python -m app.tools.muse reset  --email a@gmail.com
+    docker compose exec app python -m app.tools.muse recover --kind muse_session_broken \
+        --email a@gmail.com
     docker compose exec app python -m app.tools.muse audit
 
 `audit` (antidetect-audit F0) lists every Gmail with a Muse row and the marks its stored cookies
@@ -26,7 +28,7 @@ from app.modules.muse_login import service
 from app.modules.muse_login.errors import MuseError
 from app.modules.xpaths.service import XPathNotFound
 
-ACTIONS = ("login", "logout", "reset", "audit")
+ACTIONS = ("login", "logout", "reset", "recover", "audit")
 EXPECTED = (MuseError, XPathNotFound, LaunchError, ProfileClosed, ProfileNotRunning, TimeoutError)
 
 
@@ -36,7 +38,7 @@ def _gmail_id(app: FastAPI, email: str) -> int | None:
         return db.scalar(stmt)
 
 
-def run(app: FastAPI, action: str, gmail_id: int, email: str) -> str:
+def run(app: FastAPI, action: str, gmail_id: int, email: str, kind: str = "") -> str:
     """Do `action` and say how it ended."""
     if action == "login":
         cookies = service.ensure_cookies(app, gmail_id, on_stage=print)
@@ -46,6 +48,9 @@ def run(app: FastAPI, action: str, gmail_id: int, email: str) -> str:
     if action == "logout":
         service.logout(app, gmail_id, on_stage=print)
         return f"Đã đăng xuất Muse của {email}"
+    if action == "recover":
+        service.recover(app, gmail_id, kind, on_stage=print)
+        return f"Đã chữa lỗi {kind} của {email}"
     name = service.reset_agent(app, gmail_id, on_stage=print)
     return f'Đã reset agent "{name}" của {email}'
 
@@ -71,10 +76,15 @@ def main(argv: list[str] | None = None, *, app: FastAPI | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("action", choices=ACTIONS)
     parser.add_argument("--email", help="the Gmail, as stored on the Gmail page (not for audit)")
+    parser.add_argument(
+        "--kind", default="", help="recover: the error kind, e.g. muse_session_broken"
+    )
     args = parser.parse_args(argv)
     if args.action != "audit" and not (args.email or "").strip():
         parser.error(f"--email là bắt buộc với {args.action}")
     email = (args.email or "").strip()
+    if args.action == "recover" and not args.kind:
+        parser.error("recover needs --kind")
 
     own_app = app is None
     if app is None:
@@ -90,7 +100,7 @@ def main(argv: list[str] | None = None, *, app: FastAPI | None = None) -> int:
             print(f"Không tìm thấy Gmail: {email}", file=sys.stderr)
             return 1
         try:
-            print(run(app, args.action, gmail_id, email))
+            print(run(app, args.action, gmail_id, email, args.kind))
         except EXPECTED as error:
             print(f"Lỗi: {error}", file=sys.stderr)
             return 1

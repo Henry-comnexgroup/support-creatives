@@ -38,6 +38,7 @@ class SniffInfo:
     recording: bool
     name: str
     entries: int
+    ws_frames: int
     bytes: int
     dropped: int
     reason: str | None  # why it ended; None while recording
@@ -68,6 +69,7 @@ class SniffManager:
             stats.recording,
             session.path.name,
             stats.entries,
+            stats.ws_frames,
             stats.bytes,
             stats.dropped,
             stats.reason if not stats.recording else None,

@@ -26,13 +26,16 @@ from app.modules.browser_runtime.runtime import BrowserRuntime
 from app.modules.gmail_accounts import service as gmail_service
 from app.modules.gmail_accounts.models import GmailAccount
 from app.modules.identity import clock
-from app.modules.muse_login import actions, states
+from app.modules.muse_login import actions, recovery, states
 from app.modules.muse_login import cookies as cookie_rules
 from app.modules.muse_login.eligibility import Candidate, problem
 from app.modules.muse_login.errors import ActionFailed as ActionFailed
+from app.modules.muse_login.errors import Checkpoint as Checkpoint
 from app.modules.muse_login.errors import LoginFailed as LoginFailed
 from app.modules.muse_login.errors import NotEligible as NotEligible
 from app.modules.muse_login.errors import NotLoggedIn as NotLoggedIn
+from app.modules.muse_login.errors import RecoveryFailed as RecoveryFailed
+from app.modules.muse_login.errors import UnknownErrorKind as UnknownErrorKind
 from app.modules.muse_login.models import (
     BLOCK_KINDS,
     MAX_BLOCK_MESSAGE,
@@ -224,6 +227,24 @@ def _save_failed(app: FastAPI, gmail_id: int, reason: str) -> None:
         _save(db, gmail_id, state="login_failed", state_message=reason[:MAX_STATE_MESSAGE])
 
 
+def mark_checkpoint(db: Session, gmail_id: int, reason: str) -> None:
+    """D37: Meta holds this Gmail at a check a person must pass.
+
+    The Gmail turns "Cần xác minh" (unless a person set it otherwise), so it leaves the picker, and
+    its Muse state is `login_failed` with `reason`. Logs the Gmail's id only.
+    """
+    flagged = gmail_service.flag_verify(db, gmail_id)
+    _save(db, gmail_id, state="login_failed", state_message=reason[:MAX_STATE_MESSAGE])
+    logger.warning(
+        "Meta holds the Muse account of Gmail %s; status set to verify: %s", gmail_id, flagged
+    )
+
+
+def _save_checkpoint(app: FastAPI, gmail_id: int, reason: str) -> None:
+    with app.state.sessionmaker() as db:
+        mark_checkpoint(db, gmail_id, reason)
+
+
 def mark_expired(db: Session, gmail_id: int, reason: str) -> None:
     """Muse logged this Gmail out: the next `ensure_cookies` logs in again."""
     _save(db, gmail_id, state="expired", state_message=reason[:MAX_STATE_MESSAGE])
@@ -293,7 +314,20 @@ def _login_plan(db: Session, cipher: Cipher, account: MuseAccount) -> actions.Lo
         password=gmail_service.reveal(cipher, gmail).password,
         xpaths=get_xpaths(db, actions.LOGIN_CODES),
         timing=TIMING,
+        stored_cookies=_stored_cookies(db, cipher, account.gmail_id),
+        seed=tuple(gmail_service.untried_cookies(cipher, gmail)),  # D38: the pasted cookie
     )
+
+
+def _stored_cookies(db: Session, cipher: Cipher, gmail_id: int) -> list[cookie_rules.Cookie]:
+    """The Gmail's saved cookies to try before the password; unreadable ones count as none."""
+    try:
+        return read_cookies(db, cipher, gmail_id)
+    except Exception:  # a changed key or damaged data: the password steps still work
+        logger.info(
+            "Saved Muse cookies of Gmail %s are unreadable; logging in by password", gmail_id
+        )
+        return []
 
 
 def _failure_text(error: Exception) -> str:
@@ -302,12 +336,50 @@ def _failure_text(error: Exception) -> str:
     return str(error) or type(error).__name__
 
 
+def _record_seed(app: FastAPI, account: MuseAccount, plan: actions.LoginPlan) -> None:
+    """D38: how the pasted cookie's one try went, on the Gmail. Never raises (it runs while a
+    failed login's own error is on its way out)."""
+    outcome = plan.seed_report.outcome
+    if outcome is None:
+        return
+    try:
+        with app.state.sessionmaker() as db:
+            gmail_service.record_cookie_try(db, account.gmail_id, outcome == "used")
+    except Exception as error:
+        logger.warning(
+            "Could not record the imported cookie of Gmail %s: %s",
+            account.gmail_id,
+            type(error).__name__,
+        )
+        return
+    logger.info(
+        "Muse login of Gmail %s on profile %s: imported cookie %s",
+        account.gmail_id,
+        account.profile_id,
+        outcome,
+    )
+
+
+def _login_on(
+    app: FastAPI, runtime: BrowserRuntime, account: MuseAccount, plan: actions.LoginPlan
+) -> list[Any]:
+    """The login action on a browser that is already running (the caller holds the Gmail lock);
+    the pasted cookie's try is recorded whatever the outcome."""
+    action = partial(actions.login, plan)
+    try:
+        return runtime.submit_on(account.profile_id, action, timeout=LOGIN_TIMEOUT).result()
+    finally:
+        _record_seed(app, account, plan)
+
+
 def _log_in(app: FastAPI, account: MuseAccount, plan: actions.LoginPlan) -> list[Any]:
     """Run the login on the profile's browser and record the outcome on the Gmail."""
     try:
         with _profile_open(app, account.profile_id) as runtime:
-            action = partial(actions.login, plan)
-            cookies = runtime.submit_on(account.profile_id, action, timeout=LOGIN_TIMEOUT).result()
+            cookies = _login_on(app, runtime, account, plan)
+    except Checkpoint as error:
+        _save_checkpoint(app, account.gmail_id, str(error))
+        raise
     except Exception as error:
         _save_failed(app, account.gmail_id, _failure_text(error))
         logger.warning(
@@ -339,7 +411,8 @@ def ensure_cookies(
             except Exception as error:  # e.g. an XPath code missing from the store
                 _save_failed(app, gmail_id, _failure_text(error))
                 raise
-        _stage(on_stage, f"Đang đăng nhập Muse bằng {account.email}")
+        tries = " (thử cookie đi kèm)" if plan.seed else ""  # D38
+        _stage(on_stage, f"Đang đăng nhập Muse bằng {account.email}{tries}")
         return _log_in(app, account, plan)
 
 
@@ -362,13 +435,25 @@ def _expire_if_live(app: FastAPI, gmail_id: int) -> None:
             mark_expired(db, gmail_id, "Trình duyệt của profile không còn đăng nhập Muse")
 
 
-def _run_action(app: FastAPI, account: MuseAccount, action: Callable[[Any], Any]) -> Any:
+def _action_on(
+    runtime: BrowserRuntime, app: FastAPI, account: MuseAccount, action: Callable[[Any], Any]
+) -> Any:
+    """An action on a browser that is already running (the caller holds the Gmail lock)."""
     try:
-        with _profile_open(app, account.profile_id) as runtime:
-            return runtime.submit_on(account.profile_id, action, timeout=ACTION_TIMEOUT).result()
+        return runtime.submit_on(account.profile_id, action, timeout=ACTION_TIMEOUT).result()
     except NotLoggedIn:
         _expire_if_live(app, account.gmail_id)
         raise
+
+
+def _run_action(app: FastAPI, account: MuseAccount, action: Callable[[Any], Any]) -> Any:
+    with _profile_open(app, account.profile_id) as runtime:
+        return _action_on(runtime, app, account, action)
+
+
+def _forget_cookies(app: FastAPI, gmail_id: int) -> None:
+    with app.state.sessionmaker() as db:
+        _save(db, gmail_id, cookies="", cookies_at=None, state="none", state_message="")
 
 
 def logout(app: FastAPI, gmail_id: int, on_stage: StageFn | None = None) -> None:
@@ -383,8 +468,7 @@ def logout(app: FastAPI, gmail_id: int, on_stage: StageFn | None = None) -> None
             plan = _action_plan(db, account, actions.LOGOUT_CODES)
         _stage(on_stage, f"Đang đăng xuất Muse của {account.email}")
         _run_action(app, account, partial(actions.logout, plan))
-        with app.state.sessionmaker() as db:
-            _save(db, gmail_id, cookies="", cookies_at=None, state="none", state_message="")
+        _forget_cookies(app, gmail_id)
     logger.info("Muse logout of Gmail %s on profile %s: done", gmail_id, account.profile_id)
 
 
@@ -402,6 +486,85 @@ def reset_agent(app: FastAPI, gmail_id: int, on_stage: StageFn | None = None) ->
         name = _run_action(app, account, partial(actions.reset, plan))
     logger.info("Muse agent reset of Gmail %s on profile %s: done", gmail_id, account.profile_id)
     return name
+
+
+# ----- recovery: the steps of one kind of error, in one browser (SPEC-muse-recovery.md) -----
+
+
+def _step_reset_agent(app: FastAPI, runtime: BrowserRuntime, account: MuseAccount) -> None:
+    with app.state.sessionmaker() as db:
+        plan = _action_plan(db, account, actions.RESET_CODES)
+    _action_on(runtime, app, account, partial(actions.reset, plan))
+
+
+def _step_logout(app: FastAPI, runtime: BrowserRuntime, account: MuseAccount) -> None:
+    with app.state.sessionmaker() as db:
+        plan = _action_plan(db, account, actions.LOGOUT_CODES)
+    _action_on(runtime, app, account, partial(actions.logout, plan))
+    _forget_cookies(app, account.gmail_id)
+
+
+def _step_clear_browser_cookies(
+    app: FastAPI, runtime: BrowserRuntime, account: MuseAccount
+) -> None:
+    _action_on(runtime, app, account, actions.clear_browser_cookies)
+    _forget_cookies(app, account.gmail_id)
+
+
+def _step_login(app: FastAPI, runtime: BrowserRuntime, account: MuseAccount) -> None:
+    with app.state.sessionmaker() as db:
+        plan = _login_plan(db, app.state.cipher, account)
+    try:
+        cookies = _login_on(app, runtime, account, plan)
+    except Checkpoint as error:  # D37: a held Gmail turns "Cần xác minh" in the recovery too
+        _save_checkpoint(app, account.gmail_id, str(error))
+        raise
+    _save_live(app, account.gmail_id, cookies)
+
+
+STEP_RUNNERS: dict[str, Callable[[FastAPI, BrowserRuntime, MuseAccount], None]] = {
+    "reset_agent": _step_reset_agent,
+    "logout": _step_logout,
+    "clear_browser_cookies": _step_clear_browser_cookies,
+    "login": _step_login,
+}
+
+
+def recover(app: FastAPI, gmail_id: int, kind: str, on_stage: StageFn | None = None) -> None:
+    """Mend the error `kind` of the Gmail: the steps of `recovery.RECOVERIES[kind]`, in order, on
+    one open of the profile's browser and under one hold of the Gmail lock.
+
+    Stops at the first step that fails: the Gmail is recorded as login_failed with the step's name
+    and `RecoveryFailed(step, reason)` is raised. Errors before the browser: UnknownErrorKind,
+    NotEligible, LaunchError. Calling it is the consent to the reset (Muse deletes the agent's
+    data).
+    """
+    steps = recovery.steps_for(kind)  # an unknown kind fails before anything else
+    with _gmail_lock(gmail_id):
+        with app.state.sessionmaker() as db:
+            account = muse_account(db, app.state.cipher, gmail_id)
+        with _profile_open(app, account.profile_id) as runtime:
+            for step in steps:
+                label = recovery.STEPS[step]
+                _stage(on_stage, f"Đang {label} Muse của {account.email}")
+                try:
+                    STEP_RUNNERS[step](app, runtime, account)
+                except Exception as error:
+                    reason = _failure_text(error)
+                    failure = RecoveryFailed(step, reason, label)
+                    _save_failed(app, gmail_id, str(failure))
+                    logger.warning(
+                        "Muse recovery %s of Gmail %s on profile %s failed at %s: %s",
+                        kind,
+                        gmail_id,
+                        account.profile_id,
+                        step,
+                        type(error).__name__,
+                    )
+                    raise failure from error
+    logger.info(
+        "Muse recovery %s of Gmail %s on profile %s: done", kind, gmail_id, account.profile_id
+    )
 
 
 # ----- in the background -----
@@ -460,13 +623,33 @@ def _refresh(app: FastAPI, account: MuseAccount) -> None:
             plan = _login_plan(db, app.state.cipher, account)
         runtime = browser.runtime_of(app)
         runtime.wait_running(account.profile_id, timeout=OPEN_TIMEOUT)
-        action = partial(actions.login, plan)
         try:
-            cookies = runtime.submit_on(account.profile_id, action, timeout=LOGIN_TIMEOUT).result()
+            cookies = _login_on(app, runtime, account, plan)
+        except Checkpoint as error:
+            _save_checkpoint(app, account.gmail_id, str(error))
+            raise
         except LoginFailed as error:
             _save_failed(app, account.gmail_id, str(error))
             raise
         _save_live(app, account.gmail_id, cookies)
+
+
+def _held_gmail_of_profile(db: Session, profile_id: int) -> int | None:
+    """D37: the profile's Gmail when it waits for a person ("Cần xác minh"), else None."""
+    profile = profiles.get_profile(db, profile_id)
+    ids = profiles.profile_gmail_ids(profile) if profile is not None else []
+    if len(ids) != 1:
+        return None
+    account = gmail_service.get_account(db, ids[0])
+    return account.id if account is not None and account.status == "verify" else None
+
+
+def _show_muse(app: FastAPI, profile_id: int) -> None:
+    """D37: muse.ai in the person's tab, so they see Meta's check at once; nothing is filled."""
+    runtime = browser.runtime_of(app)
+    runtime.wait_running(profile_id, timeout=OPEN_TIMEOUT)
+    action = partial(actions.open_home, actions.MUSE_URL)
+    runtime.submit_on(profile_id, action, timeout=ACTION_TIMEOUT).result()
 
 
 def run_after_open(app: FastAPI, profile_id: int) -> None:
@@ -474,7 +657,12 @@ def run_after_open(app: FastAPI, profile_id: int) -> None:
     profile id and what happened only (no email, password or cookie)."""
     try:
         with app.state.sessionmaker() as db:
-            account = _gmail_of_profile(db, app.state.cipher, profile_id)
+            held = _held_gmail_of_profile(db, profile_id)
+            account = None if held else _gmail_of_profile(db, app.state.cipher, profile_id)
+        if held:
+            _show_muse(app, profile_id)
+            logger.info("Profile %s: its Gmail waits for a person; muse.ai shown", profile_id)
+            return
         if account is None:
             return
         _refresh(app, account)

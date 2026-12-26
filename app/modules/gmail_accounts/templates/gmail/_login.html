@@ -13,6 +13,7 @@
   <dl class="login-list">
     {{ row("Email", "gmail-email", account.email) }}
     {{ row("Mật khẩu", "gmail-password", secrets.password) }}
+    {% if secrets.extra_code %}{{ row("Mã kèm theo", "gmail-extra-code", secrets.extra_code) }}{% endif %}
     {% if account.has_totp %}
     <div class="login-row">
       <dt>Mã 2FA</dt>

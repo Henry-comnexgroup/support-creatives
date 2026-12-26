@@ -5,6 +5,8 @@
   <div class="panel-b">
     {{ field("email", "Email", value=form.email, required=True, error=errors.email, placeholder="ten@gmail.com", autocomplete="off", attrs={"autofocus": True}) }}
     {{ field("password", "Mật khẩu", type="password", required=not account, error=errors.password, help=(saved_secret(True) if account else None), autocomplete="new-password") }}
+    {% for ext in ext_forms %}{% include ext.form_template %}{% endfor %}
+    {% set others %}
     <div class="form-row even">
       {{ field("recovery_email", "Email khôi phục", value=form.recovery_email, error=errors.recovery_email, autocomplete="off") }}
       {{ field("recovery_phone", "Số điện thoại khôi phục", value=form.recovery_phone, error=errors.recovery_phone, autocomplete="off") }}
@@ -17,6 +19,20 @@
     {% if account and account.has_backup_codes %}
     <label class="check-inline"><input type="checkbox" name="clear_backup_codes" value="1"{% if form.clear_backup_codes %} checked{% endif %}> Bỏ mã dự phòng đang lưu</label>
     {% endif %}
+    {#- D38: column 3 and the Muse cookie of an `email|password|code|cookie` line -#}
+    {{ field("extra_code", "Mã kèm theo", type="password", error=errors.extra_code, help=(saved_secret(True) if account and account.has_extra_code else "Cột 3 khi nhập danh sách dạng email|mật khẩu|mã|cookie. Chưa rõ loại mã; app chỉ lưu, chưa dùng."), autocomplete="off") }}
+    {% if account and account.has_extra_code %}
+    <label class="check-inline"><input type="checkbox" name="clear_extra_code" value="1"{% if form.clear_extra_code %} checked{% endif %}> Bỏ mã đang lưu</label>
+    {% endif %}
+    {% if account and account.has_cookie %}
+    {% set cookie_help %}Đã lưu {{ cookie_count }} cookie · {{ account.cookie_state_label }}{% if account.cookie_tried_at %} lúc {{ account.cookie_tried_at | dt }}{% endif %}. Để trống nếu không đổi.{% endset %}
+    {% else %}
+    {% set cookie_help = "Cookie phiên Muse/Meta bên bán đưa kèm, dạng tên=giá trị; … hoặc JSON. Lần đăng nhập Muse đầu tiên thử cookie này trước mật khẩu." %}
+    {% endif %}
+    {{ field("cookie", "Cookie Muse", type="textarea", error=errors.cookie, help=cookie_help, attrs={"class": "mono", "rows": 3, "autocomplete": "off", "spellcheck": "false"}) }}
+    {% if account and account.has_cookie %}
+    <label class="check-inline"><input type="checkbox" name="clear_cookie" value="1"{% if form.clear_cookie %} checked{% endif %}> Bỏ cookie đang lưu</label>
+    {% endif %}
     <div class="field{% if errors.status %} invalid{% endif %}">
       <label for="f-status">Trạng thái</label>
       <select id="f-status" name="status">
@@ -25,6 +41,19 @@
       {% if errors.status %}<p class="err">{{ errors.status }}</p>{% endif %}
     </div>
     {{ field("notes", "Ghi chú", value=form.notes, type="textarea", error=errors.notes) }}
+    {% endset %}
+    {#- D34: adding needs only email and password; the rest folds away and opens on its own error. -#}
+    {% if account %}
+{{ others }}
+    {% else %}
+    {% set open_others = errors.recovery_email or errors.recovery_phone or errors.totp_secret or errors.backup_codes or errors.extra_code or errors.cookie or errors.status or errors.notes %}
+    <details class="more"{% if open_others %} open{% endif %}>
+      <summary>Thông tin khác</summary>
+      <div class="more-b">
+{{ others }}
+      </div>
+    </details>
+    {% endif %}
   </div>
   <div class="panel-f">
     {{ button("Hủy", attrs={"data-panel-close": ""}) }}

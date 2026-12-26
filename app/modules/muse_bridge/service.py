@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from fastapi import FastAPI
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.orm import Session, aliased
 
 from app.crypto import Cipher
 from app.modules.browser_runtime.launcher import LaunchError
@@ -17,7 +17,7 @@ from app.modules.chat.models import Message
 from app.modules.gmail_accounts import service as gmail_service
 from app.modules.identity import clock
 from app.modules.media import service as media_service
-from app.modules.muse_bridge import errors, payload
+from app.modules.muse_bridge import errors, history, payload
 from app.modules.muse_bridge.client import AccountRestingError, ToolMuseClient, ToolMuseError
 from app.modules.muse_bridge.models import (
     KINDS,
@@ -28,7 +28,7 @@ from app.modules.muse_bridge.models import (
     MuseKind,
 )
 from app.modules.muse_login import service as muse_login
-from app.modules.muse_login.errors import LoginFailed, NotEligible
+from app.modules.muse_login.errors import HELD_TEXT, Checkpoint, LoginFailed, NotEligible
 from app.web.render import LOCAL_TZ
 
 logger = logging.getLogger(__name__)
@@ -90,10 +90,12 @@ def resting_short(account: muse_login.MuseAccount) -> str:
     return f"hết lượt tới {local.strftime('%d/%m' if account.block_kind == 'week' else '%H:%M')}"
 
 
-def choice(account: muse_login.MuseAccount, now: datetime) -> Choice:
+def choice(account: muse_login.MuseAccount, now: datetime, running: bool | None = None) -> Choice:
+    """running: whether the login was running when the caller asked, before reading the state (D39,
+    L10); None asks now."""
     resting = resting_label(account, now)
     short = ""
-    if muse_login.login_running(account.gmail_id):
+    if muse_login.login_running(account.gmail_id) if running is None else running:
         label = "đang đăng nhập…"
     elif resting:
         label, short = resting, resting_short(account)
@@ -121,13 +123,16 @@ def unusable_label(item: muse_login.Unusable) -> str:
     return f"{item.email} — {reason}"
 
 
-def options(db: Session, cipher: Cipher) -> tuple[list[Choice], list[Unusable]]:
+def options(
+    db: Session, cipher: Cipher, running: frozenset[int] = frozenset()
+) -> tuple[list[Choice], list[Unusable]]:
     """The picker's Gmails: those usable for Muse with their state, then those held by a profile
-    that miss a condition, with the reason (SPEC-muse-login 1: say which condition is missing)."""
+    that miss a condition, with the reason (SPEC-muse-login 1: say which condition is missing).
+    running: Gmails whose login the caller saw running before this read (D39, L10)."""
     now = clock.now()
     usable, unusable = muse_login.accounts_by_use(db, cipher)
     return (
-        [choice(account, now) for account in usable],
+        [choice(account, now, True if account.gmail_id in running else None) for account in usable],
         [Unusable(item.gmail_id, unusable_label(item)) for item in unusable],
     )
 
@@ -168,15 +173,18 @@ def save_settings(
     return row
 
 
-def picked(db: Session, cipher: Cipher, row: MuseConversation | None) -> tuple[Choice | None, str]:
-    """The conversation's Gmail as a Choice, or a warning when it can no longer be used."""
+def picked(
+    db: Session, cipher: Cipher, row: MuseConversation | None, running: bool | None = None
+) -> tuple[Choice | None, str]:
+    """The conversation's Gmail as a Choice, or a warning when it can no longer be used. running:
+    as in `choice`."""
     if row is None or row.gmail_account_id is None:
         return None, ""
     try:
         account = muse_login.muse_account(db, cipher, row.gmail_account_id)
     except NotEligible as error:
         return None, f"Gmail đã chọn không còn dùng được cho Muse: {error}"
-    return choice(account, clock.now()), ""
+    return choice(account, clock.now(), running), ""
 
 
 # ---------- sending (B7) ----------
@@ -224,14 +232,17 @@ def fail(app: FastAPI, job_id: int, failure: errors.Failure) -> None:
         job = db.get(MuseJob, job_id)
         if job is None:
             return
-        if failure.kind in ("quota_week", "quota_time") and not _others_left(
+        if failure.kind in ("quota_week", "quota_time", "checkpoint") and not _others_left(
             db, app.state.cipher, job.gmail_account_id, job.kind or MuseKind.VIDEO
         ):
             failure = errors.none_left(failure)
-        job.status, job.error_kind, job.error = "failed", failure.kind, failure.text[:MAX_ERROR]
+        job.status, job.error = "failed", failure.text[:MAX_ERROR]
+        job.error_kind = failure.stored_kind
         db.commit()
         if failure.kind == "logout" and job.gmail_account_id is not None:
             muse_login.mark_expired(db, job.gmail_account_id, failure.text)
+        if failure.kind == "checkpoint" and job.gmail_account_id is not None:  # D37
+            muse_login.mark_checkpoint(db, job.gmail_account_id, failure.state_note or HELD_TEXT)
         if failure.block_kind and failure.until and job.gmail_account_id is not None:
             muse_login.set_blocked(
                 db, job.gmail_account_id, failure.until, failure.block_kind, failure.muse_message
@@ -245,9 +256,12 @@ def _other(text: str) -> errors.Failure:
     return errors.Failure("other", text[:MAX_ERROR])
 
 
-def _login(app: FastAPI, gmail_id: int, stage: Stage) -> list[dict]:
+def _login(app: FastAPI, account: muse_login.MuseAccount, stage: Stage) -> list[dict]:
     try:
-        return muse_login.ensure_cookies(app, gmail_id, on_stage=stage)
+        return muse_login.ensure_cookies(app, account.gmail_id, on_stage=stage)
+    except Checkpoint as error:  # D37: muse-login turned the Gmail "Cần xác minh" already
+        text = errors.CHECKPOINT.format(email=account.email)
+        raise _StopError(errors.Failure("checkpoint", text, state_note=str(error))) from None
     except (
         LoginFailed,
         NotEligible,
@@ -295,9 +309,13 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
                 account = muse_login.muse_account(db, app.state.cipher, gmail_id)
             except NotEligible as error:
                 raise _StopError(_other(f"Gmail này không dùng được cho Muse: {error}")) from None
+            built = history.build(
+                history_of(db, db.get(Message, message_id)), content.prompt, content.images
+            )
             paths = [
-                media_service.open_original(app.state.settings, item)[0] for item in content.images
+                media_service.open_original(app.state.settings, item)[0] for item in built.images
             ]
+        carried = history_note(built, len(content.images))
         # muse-login's block is a video quota: an image still goes (D36, spike S5)
         resting = account.blocked_until is not None and account.blocked_until > clock.now()
         if resting and kind == MuseKind.VIDEO:
@@ -311,8 +329,10 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
         if not health.get("museOk"):
             raise _StopError(_other("tool-muse chưa nạp được engine Muse."))
         stage = Stage(app, message_id)
+        if carried:
+            stage(carried)
         account_id = f"{ACCOUNT_PREFIX}{gmail_id}"
-        cookies = _login(app, gmail_id, stage)
+        cookies = _login(app, account, stage)
         try:
             client.put_account(account_id, account.email, cookies, account.proxy_url)
             if client.account(account_id).get("status") == "die":  # step 4.5: log in again, once
@@ -320,15 +340,14 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
                     muse_login.mark_expired(
                         db, gmail_id, "tool-muse báo Muse đã đăng xuất nick này"
                     )
-                cookies = _login(app, gmail_id, stage)
+                cookies = _login(app, account, stage)
                 client.put_account(account_id, account.email, cookies, account.proxy_url)
             images = [
-                payload.data_url(path, item)
-                for path, item in zip(paths, content.images, strict=True)
+                payload.data_url(path, item) for path, item in zip(paths, built.images, strict=True)
             ]
             runner_id = client.submit(
                 account_id,
-                content.prompt,
+                built.prompt,
                 images,
                 kind=kind,
                 duration=payload.DURATION if kind == MuseKind.VIDEO else None,
@@ -352,7 +371,63 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
             job.runner_job_id, job.status = runner_id, "queued"
             db.commit()
         note = errors.with_no_references("Đã gửi tool-muse", kind, len(content.images))
+        if carried:
+            note += f" · {carried[0].lower()}{carried[1:]}"
         chat_service.set_delivery(db, message_id, "sending", note=note)
+
+
+# ---------- history (SPEC-muse-history.md) ----------
+
+
+def history_of(db: Session, message: Message) -> list[history.Turn]:
+    """The earlier outgoing messages of the conversation that Muse answered (a video, or a refusal
+    after the job reached tool-muse), oldest first. Failures that are the Gmail's fault (logout,
+    quota) or never reached Muse are left out: the user sends those again."""
+    again = aliased(MuseJob)
+    last_job = select(func.max(again.id)).where(again.message_id == Message.id).scalar_subquery()
+    rows = db.execute(
+        select(Message, MuseJob)
+        .outerjoin(MuseJob, MuseJob.id == last_job)
+        .where(
+            Message.conversation_id == message.conversation_id,
+            Message.direction == "out",
+            Message.id < message.id,
+            or_(
+                Message.status == "sent",
+                and_(
+                    Message.status == "failed",
+                    MuseJob.error_kind == "other",
+                    MuseJob.runner_job_id.is_not(None),
+                ),
+            ),
+        )
+        .order_by(Message.id.desc())
+        .limit(history.MAX_TURNS)
+    ).all()
+    turns = []
+    for earlier, job in reversed(rows):
+        ids = [link.media_id for link in earlier.media_links]
+        items = media_service.get_items(db, ids)
+        images = [
+            items[media_id]
+            for media_id in ids
+            if media_id in items
+            and items[media_id].kind == "image"
+            and items[media_id].format in payload.IMAGE_FORMATS
+        ]
+        made = job.kind if job is not None else MuseKind.VIDEO  # what that send asked Muse for
+        outcome = history.outcome(made == MuseKind.IMAGE, earlier.status == "sent")
+        if earlier.body.strip():
+            turns.append(history.Turn(earlier.body.strip(), images, outcome))
+    return turns
+
+
+def history_note(built: history.Built, own_images: int) -> str:
+    """The note under a message that carries earlier messages ("" when it carries none)."""
+    if not built.messages:
+        return ""
+    note = f"Đã kèm lịch sử {built.messages} tin, {len(built.images) - own_images} ảnh"
+    return note + (f" (bớt {built.dropped_images} ảnh cũ)" if built.dropped_images else "")
 
 
 # ---------- tracking (B8) ----------

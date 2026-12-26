@@ -170,6 +170,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ac); }
 .tbl .act { width: 1%; text-align: right; padding-top: 4px; padding-bottom: 4px; }
 .tbl tbody tr:hover td { background: var(--bg); }
 .tbl .dash { color: #94A3B8; }
+.cookie-cell { display: inline-flex; align-items: center; gap: 4px; }
+.cookie-preview { font-size: 12px; color: var(--t2); white-space: nowrap; }
 .tbl tr.empty:hover td { background: none; }
 .empty-state { display: flex; gap: 12px; align-items: flex-start; padding: 28px 0; color: var(--mu); white-space: normal; }
 .empty-state > .ico { width: 20px; height: 20px; color: var(--fa); margin-top: 1px; }
@@ -246,6 +248,15 @@ fieldset.field legend { font-size: 13px; font-weight: 500; color: var(--t2); pad
 .check b { display: block; font-weight: 500; font-size: 13px; }
 .check small { display: block; color: var(--fa); font-size: 12px; }
 fieldset.field.invalid .check { border-color: #FECACA; }
+/* D34: "Profile và proxy" in the Thêm tài khoản form */
+.gmail-setup { padding: 12px; border: 1px solid var(--ln); border-radius: 10px; }
+.gmail-setup .setup-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.gmail-setup .setup-modes { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.gmail-setup .setup-modes .err { flex-basis: 100%; margin: 0; }
+.gmail-profile .btn.ghost { padding: 0 6px; height: 28px; }
+details.more { border-top: 1px solid var(--ln); padding-top: 12px; }
+details.more > summary { cursor: pointer; font-size: 13px; font-weight: 500; color: var(--t2); }
+details.more > .more-b { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; }
 .secret-box { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px dashed #CBD5E1; border-radius: var(--r); background: var(--bg); }
 .secret-box code { flex: 1; font-size: 16px; letter-spacing: .04em; background: none; padding: 0; color: var(--fg); }
 .secret-box code.wrap { font-size: 13px; letter-spacing: 0; word-break: break-all; }
@@ -278,6 +289,9 @@ fieldset.field.invalid .check { border-color: #FECACA; }
 .panel-f { flex-shrink: 0; display: flex; gap: 8px; justify-content: flex-end; padding: 12px 20px; border-top: 1px solid var(--ln); }
 .panel-section { border-top: 1px solid var(--ln); padding-top: 14px; }
 .panel-section h3 { font-size: 13px; font-weight: 600; margin-bottom: 10px; color: var(--t2); }
+/* D35: "Đang nhập…" on the Gmail import panel while the profiles are made */
+.import-busy { display: none; margin-right: auto; align-self: center; font-size: 13px; }
+.panel-form.htmx-request .import-busy { display: inline; }
 body.panel-open { overflow: hidden; }
 @keyframes slide-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 
@@ -370,8 +384,12 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 
 /* ---------------- media: thumbnail tiles (kho media, chat) ---------------- */
 .mt { position: relative; margin: 0; border-radius: 14px; overflow: hidden; background: var(--ln2); }
-.mt-open { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: zoom-in; }
-.mt-open:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--ac); }
+.mt-open { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: zoom-in; }
+.mt-open:focus-visible { outline: none; }
+/* rings (keyboard focus, chosen, upload failed) are drawn over the picture: an inset shadow of the
+   button itself would sit under its <img> */
+.mt-open:focus-visible::after, .mt.mt-picked .mt-open::after, .mt.upload-error .mt-open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--ac); pointer-events: none; }
+.mt.upload-error .mt-open::after { box-shadow: inset 0 0 0 3px var(--rd); }
 .mt img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .mt-ph { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; min-height: 96px; color: var(--fa); }
 .mt-ph .ico { width: 28px; height: 28px; }
@@ -391,7 +409,7 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 /* a tile with a caption (the store grid, the add-media modal): the name always shows under the
    picture (D31), the type's chip sits on its top left corner (D30) */
 .mt:has(.mt-cap) { overflow: visible; border-radius: 0; background: none; }
-.mt:has(.mt-cap) .mt-open { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 14px; background: var(--ln2); }
+.mt:has(.mt-cap) .mt-open { position: relative; height: auto; aspect-ratio: 1; overflow: hidden; border-radius: 14px; background: var(--ln2); }
 .mt-cap { display: block; padding: 6px 2px 0; overflow: hidden; color: var(--fg); font-size: 12.5px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .mt-type { position: absolute; top: 6px; left: 6px; max-width: calc(100% - 48px); padding: 1px 8px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, .94); box-shadow: 0 1px 3px rgba(15, 23, 42, .25); color: var(--fg); font-size: 11.5px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 
@@ -528,6 +546,14 @@ body.mv-open { overflow: hidden; }
 .bubble { padding: 10px 15px; border-radius: 18px; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg.out .bubble { background: #D6E4FF; color: var(--fg); }
 .msg.in .bubble { background: #EEF0F3; color: var(--fg); }
+/* "đang trả lời": three dots on the answering side while a message is still "sending" (chat.js) */
+.chat-typing { display: flex; margin-top: 16px; }
+.msg.in + .chat-typing { margin-top: 6px; }
+.chat-typing .bubble { display: inline-flex; align-items: center; gap: 5px; padding: 14px 16px; background: #EEF0F3; }
+.chat-typing .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--fa); animation: typing 1.2s ease-in-out infinite; }
+.chat-typing .dot:nth-child(2) { animation-delay: .2s; }
+.chat-typing .dot:nth-child(3) { animation-delay: .4s; }
+@keyframes typing { 0%, 60%, 100% { opacity: .35; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
 .composer { padding: 8px 20px 18px; }
 .composer-box { max-width: 760px; margin: 0 auto; padding: 6px; border: 1px solid var(--ln); border-radius: 28px; background: #fff; box-shadow: 0 2px 12px rgba(15, 23, 42, .08); }
 .composer-box:focus-within { border-color: #C7D2FE; }
@@ -541,6 +567,10 @@ body.mv-open { overflow: hidden; }
 .composer-send:hover { background: var(--ac2); }
 .composer-send .ico { width: 18px; height: 18px; }
 .composer-send:disabled { background: var(--ln2); color: var(--fa); cursor: default; }
+/* while the server takes the message the arrow turns into a spinner (chat.js) */
+.composer-send.busy .ico { display: none; }
+.composer-send.busy::after { content: ""; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .composer-note { max-width: 760px; margin: 6px auto 0; padding: 0 16px; color: var(--rd); font-size: 12.5px; }
 .composer-note:empty { display: none; }
 .chat-new { position: sticky; bottom: 12px; display: flex; align-items: center; gap: 6px; margin: 0 auto; padding: 6px 14px; border: 1px solid var(--ln); border-radius: 999px; background: #fff; color: var(--ac2); font-size: 13px; font-weight: 500; box-shadow: var(--pop); cursor: pointer; }
@@ -602,14 +632,12 @@ body.mv-open { overflow: hidden; }
 .mp-empty { padding: 24px 0; color: var(--mu); text-align: center; }
 .mp-more { height: 1px; }
 .mt-pick { cursor: pointer; }
-.mt.picked .mt-open { box-shadow: inset 0 0 0 3px var(--ac); }
-.mt.picked::after { content: attr(data-order); position: absolute; top: 6px; right: 6px; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: var(--ac); color: #fff; font-size: 12px; font-weight: 600; }
+.mt.mt-picked::after { content: attr(data-order); position: absolute; top: 6px; right: 6px; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: var(--ac); color: #fff; font-size: 12px; font-weight: 600; }
 .mt.in-message .mt-open { opacity: .45; cursor: not-allowed; }
 .mt-inmsg { position: absolute; left: 6px; right: 6px; top: 50%; padding: 2px 6px; border-radius: 999px; background: rgba(15, 23, 42, .72); color: #fff; font-size: 11.5px; text-align: center; transform: translateY(-50%); pointer-events: none; }
 .mt.uploading .mt-open, .mt.upload-error .mt-open { cursor: default; }
 .mt-bar { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 4px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, .7); }
 .mt-bar > span { display: block; width: 0; height: 100%; background: var(--ac); transition: width .2s ease; }
-.mt.upload-error .mt-open { box-shadow: inset 0 0 0 3px var(--rd); }
 .mp-foot { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--ln2); }
 .mp-count { font-weight: 500; white-space: nowrap; }
 .mp-note { flex: 1; color: var(--rd); font-size: 13px; }
@@ -619,3 +647,15 @@ body.mv-open { overflow: hidden; }
 .muse-field select { height: 30px; max-width: 360px; padding: 0 8px; border: 1px solid var(--ln); border-radius: var(--r-sm); background: #fff; color: var(--fg); font-size: 13px; }
 .muse-warn { margin: 0; color: var(--rd); font-size: 12px; }
 .muse-off { color: var(--fa); font-size: 12px; }
+
+/* ---------- D37: "Xem và thao tác" (stream view, its own full page) ---------- */
+.stream-view { display: flex; flex-direction: column; height: 100vh; margin: 0; background: #111; }
+.sv-bar { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: #fff; border-bottom: 1px solid var(--ln); }
+.sv-name { font-size: 14px; }
+.sv-status { font-size: 12px; color: var(--mu); }
+.sv-status[data-state="connected"] { color: var(--gn, #15803d); }
+.sv-status[data-state="disconnected"], .sv-status[data-state="off"] { color: var(--rd); }
+.sv-paste { display: flex; gap: 6px; margin-left: auto; }
+.sv-paste input { width: 320px; height: 30px; padding: 0 8px; border: 1px solid var(--ln); border-radius: var(--r-sm); font-size: 13px; }
+.sv-note { margin: 0; padding: 4px 14px; background: #fffbeb; color: var(--mu); font-size: 12px; border-bottom: 1px solid var(--ln); }
+.sv-screen { flex: 1; min-height: 0; overflow: hidden; }

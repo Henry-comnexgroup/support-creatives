@@ -1,9 +1,10 @@
-"""One recorded request as a plain dict, and the rules for what of its body is kept.
+"""One recorded request (or WebSocket frame) as a plain dict, and the rules for what of it is kept.
 
 Pure functions: the session reads the Playwright objects and passes plain values here, so every
 rule can be tested without a browser.
 """
 
+import base64
 import re
 from collections.abc import Mapping
 from datetime import UTC, datetime
@@ -176,3 +177,36 @@ def build_entry(
         "redirected_from": redirected_from,
         "failure": failure,
     }
+
+
+def frame_line(ws_id: int, direction: str, payload: str | bytes, at: datetime, limit: int) -> dict:
+    """One `ws_frame` line: text frames kept as text, binary ones as base64, cut at `limit` bytes.
+
+    `ws_id` is the `id` of the WebSocket's `entry` line; `direction` is "sent" or "received".
+    """
+    if isinstance(payload, str):
+        raw = payload.encode("utf-8")
+        body = payload if len(raw) <= limit else raw[:limit].decode("utf-8", errors="ignore")
+        encoding = "text"
+    else:
+        raw = bytes(payload)
+        body = base64.b64encode(raw[:limit]).decode("ascii")
+        encoding = "base64"
+    return {
+        "type": "ws_frame",
+        "ws_id": ws_id,
+        "at": iso(at),
+        "direction": direction,
+        "payload": body,
+        "payload_encoding": encoding,
+        "payload_size": len(raw),
+        "payload_truncated": len(raw) > limit,
+    }
+
+
+def ws_close_line(ws_id: int, at: datetime) -> dict:
+    return {"type": "ws_close", "ws_id": ws_id, "at": iso(at)}
+
+
+def ws_error_line(ws_id: int, at: datetime, error: str) -> dict:
+    return {"type": "ws_error", "ws_id": ws_id, "at": iso(at), "error": error}

@@ -187,3 +187,28 @@ def test_data_dir_comes_from_the_environment(_data_dir):
 
     assert files.data_dir() == str(_data_dir)
     assert files.profiles_dir().startswith(str(_data_dir))
+
+
+@pytest.mark.parametrize(
+    ("url", "held"),
+    [
+        ("https://auth.meta.com/", True),
+        ("https://auth.meta.com/checkpoints/675270400317265/", True),
+        ("https://AUTH.META.COM/x", True),
+        ("https://muse.ai/", False),
+        ("https://muse.ai/thread/new?next=https://auth.meta.com/", False),
+        ("https://notauth.meta.com/", False),
+        ("about:blank", False),
+        ("", False),
+    ],
+)
+def test_on_auth_reads_the_host_only(url, held):
+    from tool_muse.engine.muse import on_auth
+
+    assert on_auth(url) is held
+
+
+def test_a_checkpoint_carries_its_own_kind():
+    from tool_muse.engine.muse import Checkpoint
+
+    assert Checkpoint("x").kind == "checkpoint"

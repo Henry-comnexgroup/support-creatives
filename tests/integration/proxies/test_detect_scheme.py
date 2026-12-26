@@ -159,3 +159,67 @@ def test_no_hint_when_no_other_type_works(checking: FastAPI, client: TestClient)
         "chạy được với loại"
         not in json.loads(response.headers["HX-Trigger"])["sc:toast"]["message"]
     )
+
+
+def test_import_keeps_the_check_of_each_detected_line(
+    checking: FastAPI, client: TestClient, socks_port: int
+) -> None:
+    # D35: a detected type means the proxy just worked, so it is stored as alive, not "unchecked"
+    with servers.http_proxy(("user1", "pass1")) as auth_port:
+        text = f"127.0.0.1:{auth_port}:user1:pass1\n127.0.0.1:{socks_port}"
+        response = client.post(
+            "/proxies/import", data={"text": text, "default_scheme": "auto"}, headers=HX
+        )
+
+    assert response.status_code == 200
+    stored = proxies(checking)
+    assert [(p.scheme, p.port, p.status) for p in stored] == [
+        ("http", auth_port, "ok"),
+        ("socks5", socks_port, "ok"),
+    ]
+    for proxy in stored:
+        assert proxy.exit_ip == servers.FAKE_EXIT_IP
+        assert proxy.latency_ms is not None and proxy.last_checked_at is not None
+        assert proxy.last_error is None
+
+
+def test_import_does_not_check_lines_that_name_their_type(
+    checking: FastAPI, client: TestClient, http_proxy_port: int
+) -> None:
+    client.post(
+        "/proxies/import",
+        data={"text": f"http://127.0.0.1:{http_proxy_port}", "default_scheme": "auto"},
+        headers=HX,
+    )
+
+    assert [(p.scheme, p.status, p.last_checked_at) for p in proxies(checking)] == [
+        ("http", "unchecked", None)
+    ]
+
+
+def test_import_and_check_stores_each_proxy_of_the_paste_once(
+    checking: FastAPI, http_proxy_port: int
+) -> None:
+    from app.modules.proxies.parsing import parse_many
+    from app.modules.proxies.service import import_and_check
+
+    known = add_proxy(checking, "9.9.9.9", 8080)
+    text = "\n".join(
+        [
+            f"127.0.0.1:{http_proxy_port}",
+            "http://9.9.9.9:8080",  # already stored: counted, not added, still listed
+            f"127.0.0.1:{servers.closed_port()}",  # no type works: an error line
+            "http://8.8.8.8:3128",
+            f"http://127.0.0.1:{http_proxy_port}",  # the first line again, now with its type
+        ]
+    )
+    parsed = parse_many(text, "auto")
+
+    result = asyncio.run(import_and_check(checking.state, parsed))
+
+    detected = next(p for p in proxies(checking) if p.port == http_proxy_port)
+    fresh = next(p for p in proxies(checking) if p.host == "8.8.8.8")
+    assert {p.id for p in proxies(checking)} == {detected.id, known, fresh.id}
+    assert (result.added, result.duplicates) == (2, 2)
+    assert detected.status == "ok" and fresh.status == "unchecked"
+    assert [number for number, _label, _reason in result.errors] == [3]

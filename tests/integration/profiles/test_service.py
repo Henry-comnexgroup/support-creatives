@@ -44,27 +44,27 @@ def test_create_stores_a_fingerprint_its_summary_and_a_folder(
 ) -> None:
     profile = create(app, db, admin, generator, notes="  máy bán hàng  ")
 
-    assert generator.calls == ["windows"]
+    assert generator.calls == ["linux"]
     assert fingerprint.unpack(profile.fingerprint)["navigator"]["userAgent"].startswith(
-        "Mozilla/5.0 (fake windows #1)"
+        "Mozilla/5.0 (fake linux #1)"
     )
-    assert profile.user_agent.startswith("Mozilla/5.0 (fake windows #1)")
+    assert profile.user_agent.startswith("Mozilla/5.0 (fake linux #1)")
     assert (profile.screen_width, profile.screen_height) == (1920, 1080)
     assert profile.cpu_cores == SAMPLE["navigator"]["hardwareConcurrency"]
     assert profile.gpu_renderer == SAMPLE["gpu"]["renderer"]
     assert (profile.name, profile.name_key, profile.notes) == ("Máy 1", "máy 1", "máy bán hàng")
-    assert profile.os == "windows" and profile.created_by_id == admin.id
+    assert profile.os == "linux" and profile.created_by_id == admin.id
     assert profile.fingerprint_created_at is not None and profile.last_opened_at is None
     assert len(profile.data_key) == 32
     assert folder(app, profile).is_dir()
 
 
-def test_the_system_is_chosen_at_creation(
+def test_the_system_is_always_linux_at_creation(
     app: FastAPI, db: Session, admin: User, generator: FakeGenerator
 ) -> None:
-    profile = create(app, db, admin, generator, os="macos")
+    profile = create(app, db, admin, generator)
 
-    assert profile.os == "macos" and generator.calls == ["macos"]
+    assert profile.os == "linux" and generator.calls == ["linux"]
 
 
 def test_a_new_profile_may_take_a_proxy_and_several_accounts(
@@ -89,7 +89,6 @@ def test_a_new_profile_may_take_a_proxy_and_several_accounts(
         ({"name": "   "}, "name", "Nhập tên profile."),
         ({"name": "x" * 101}, "name", "Tên profile tối đa 100 ký tự."),
         ({"notes": "x" * 501}, "notes", "Ghi chú tối đa 500 ký tự."),
-        ({"os": "amiga"}, "os", "Chọn hệ điều hành."),
         ({"proxy_id": 999}, "proxy_id", "Proxy này không còn trong kho."),
         ({"gmail_ids": [999]}, "gmail_ids", "Có tài khoản Gmail không còn trong kho."),
     ],
@@ -116,9 +115,9 @@ def test_all_the_errors_come_back_together(
     app: FastAPI, db: Session, admin: User, generator: FakeGenerator
 ) -> None:
     with pytest.raises(ProfileFormError) as caught:
-        create(app, db, admin, generator, name="", os="amiga")
+        create(app, db, admin, generator, name="", notes="x" * 501)
 
-    assert set(caught.value.errors) == {"name", "os"}
+    assert set(caught.value.errors) == {"name", "notes"}
 
 
 def test_a_name_in_use_is_refused_whatever_the_case_or_spaces(
@@ -160,9 +159,7 @@ def test_update_changes_name_notes_proxy_and_accounts_but_not_the_fingerprint(
     changed = service.update_profile(
         db,
         profile,
-        ProfileForm(
-            name="Tên mới", os="linux", proxy_id=proxy.id, gmail_ids=[new.id], notes="ghi chú"
-        ),
+        ProfileForm(name="Tên mới", proxy_id=proxy.id, gmail_ids=[new.id], notes="ghi chú"),
     )
 
     assert changed is True
@@ -170,7 +167,7 @@ def test_update_changes_name_notes_proxy_and_accounts_but_not_the_fingerprint(
     assert profile.proxy_id == proxy.id
     assert [link.gmail_account_id for link in profile.gmail_links] == [new.id]
     assert (profile.fingerprint, profile.os, profile.data_key, profile.user_agent) == before
-    assert generator.calls == ["windows"]
+    assert generator.calls == ["linux"]
     assert gmail_service.usage_count(db, old.id) == 0  # the old account is free again
 
 

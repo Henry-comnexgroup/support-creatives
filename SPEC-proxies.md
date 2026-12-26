@@ -90,6 +90,10 @@ Menu "Proxy" ở nhóm chính, cần quyền `proxies.view`.
     - `user:pass@host:port`
     - `scheme://[user:pass@]host:port`
   - kết quả trả về: số dòng thêm mới, số dòng trùng (bỏ qua), các dòng lỗi kèm số dòng và lý do
+  - (D35, `SPEC-amend-d35.md`) dòng "Tự nhận" dò ra loại thì proxy được lưu luôn với kết quả của lần dò đó: "Hoạt động", IP ra,
+    nước, độ trễ (trước đây lưu "Chưa kiểm tra"); dòng có ghi loại vẫn không kiểm. Luật nhập nằm ở
+    `proxies.service.import_and_check`. Đây là chỗ nhập proxy cho lượt nhập Gmail: panel nhập Gmail lấy proxy sống từ kho, không
+    có ô dán proxy riêng (Sửa đổi 1 của D35, 2026-12-26)
   - tối đa 5.000 dòng mỗi lần
 - **Xóa:** qua hộp xác nhận. Proxy đang được profile dùng thì bị chặn (khi module `profiles` đã có), kèm thông báo số profile đang dùng.
 

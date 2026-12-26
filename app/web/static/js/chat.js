@@ -113,6 +113,54 @@
     if (window.htmx) window.htmx.trigger(document.body, "chatConversationsChanged");
   }
 
+  // ---------- "đang trả lời" ----------
+  // C2: a message still "sending" means the other side (Muse) is working on it. One row of three
+  // dots stays last in the list while any is. It is no message (no data-message-id), so polls and
+  // older pages pass it by; its class is its own, so ".msg.in" still means a message received.
+  function typingRow() {
+    const row = document.createElement("div");
+    row.className = "chat-typing";
+    row.dataset.chatTyping = "";
+    row.setAttribute("role", "status");
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    for (let n = 0; n < 3; n += 1) {
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      bubble.append(dot);
+    }
+    const label = document.createElement("span");
+    label.className = "sr-only";
+    label.textContent = "Đang trả lời";
+    bubble.append(label);
+    row.append(bubble);
+    return row;
+  }
+
+  function updateTyping() {
+    const list = $("#chat-messages");
+    if (!list) return;
+    let row = $("[data-chat-typing]", list);
+    if (!list.querySelector('.msg.out[data-status="sending"]')) {
+      if (row) row.remove();
+      return;
+    }
+    if (row && row === list.lastElementChild) return;
+    const follow = !row && nearBottom(); // a new row at the bottom is kept in view
+    if (!row) row = typingRow();
+    list.append(row);
+    if (follow) scrollToEnd();
+  }
+
+  // Every way the list changes (send, poll, a status that changed, "Gửi lại" swapped in by htmx,
+  // older messages) is a change of its children: one observer keeps the row right for all of them.
+  function watchTyping() {
+    const list = $("#chat-messages");
+    if (!list) return;
+    updateTyping();
+    new MutationObserver(updateTyping).observe(list, { childList: true });
+  }
+
   // ---------- composer ----------
   const MAX_ROWS = 8;
   const MAX_FILES = 10;
@@ -147,6 +195,10 @@
 
   function updateSendButton() {
     composer.sendButton.disabled = !canSend();
+    // while the server takes the message the arrow turns into a spinner
+    composer.sendButton.classList.toggle("busy", composer.sending);
+    if (composer.sending) composer.sendButton.setAttribute("aria-busy", "true");
+    else composer.sendButton.removeAttribute("aria-busy");
     const uploading = count("uploading");
     if (composer.wait) {
       composer.wait.hidden = uploading === 0;
@@ -560,6 +612,7 @@
   function setUpMessages() {
     const scroller = $("#chat-scroll");
     if (!scroller || !messagesUrl()) return;
+    watchTyping();
     scroller.addEventListener("scroll", () => {
       if (scroller.scrollTop < 120) loadOlder();
       if (nearBottom()) showNewButton(false);

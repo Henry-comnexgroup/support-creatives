@@ -1,7 +1,7 @@
 import copy
 import itertools
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -93,8 +93,42 @@ def make_profile(
     actor: User,
     generator: FakeGenerator,
     name: str = "Máy 1",
+    os: str = "linux",
     **fields: Any,
 ) -> int:
+    """New profiles are always Linux; os says what an older profile would have been."""
     with app.state.sessionmaker() as db:
         form = ProfileForm(name=name, **fields)
-        return service.create_profile(db, app.state.settings, actor, form, generator).id
+        profile = service.create_profile(db, app.state.settings, actor, form, generator)
+        if os != profile.os:
+            profile.os = os
+            db.commit()
+        return profile.id
+
+
+# ---------- real proxy checks against local servers (no internet) ----------
+
+
+@pytest.fixture(scope="session")
+def ip_url() -> Iterator[str]:
+    from tests.support import proxies as servers
+
+    with servers.ip_echo_server() as port:
+        yield f"http://127.0.0.1:{port}"
+
+
+@pytest.fixture(scope="session")
+def http_proxy_port() -> Iterator[int]:
+    from tests.support import proxies as servers
+
+    with servers.http_proxy() as port:
+        yield port
+
+
+@pytest.fixture
+def checking(app: FastAPI, ip_url: str) -> FastAPI:
+    """Point the app's proxy checks at the local IP echo server instead of the internet."""
+    app.state.settings = app.state.settings.model_copy(
+        update={"proxy_check_url": f"{ip_url}/ip", "proxy_check_timeout": 5}
+    )
+    return app
