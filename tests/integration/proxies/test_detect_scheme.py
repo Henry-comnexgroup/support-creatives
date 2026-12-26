@@ -197,7 +197,7 @@ def test_import_does_not_check_lines_that_name_their_type(
     ]
 
 
-def test_import_and_check_lists_the_proxies_of_the_paste_in_line_order(
+def test_import_and_check_stores_each_proxy_of_the_paste_once(
     checking: FastAPI, http_proxy_port: int
 ) -> None:
     from app.modules.proxies.parsing import parse_many
@@ -219,8 +219,7 @@ def test_import_and_check_lists_the_proxies_of_the_paste_in_line_order(
 
     detected = next(p for p in proxies(checking) if p.port == http_proxy_port)
     fresh = next(p for p in proxies(checking) if p.host == "8.8.8.8")
-    assert result.ids == [detected.id, known, fresh.id]
-    assert result.new_ids == [detected.id, fresh.id]
+    assert {p.id for p in proxies(checking)} == {detected.id, known, fresh.id}
     assert (result.added, result.duplicates) == (2, 2)
-    assert (result.alive, result.dead) == (1, 0)
+    assert detected.status == "ok" and fresh.status == "unchecked"
     assert [number for number, _label, _reason in result.errors] == [3]

@@ -118,10 +118,11 @@ Menu "Gmail" ở nhóm chính, cần quyền `gmail.view`.
   - (D34) ô "Tạo profile và tự gắn proxy cho mỗi tài khoản mới" của `profiles`; mỗi lần nhập tự tạo tối đa 100 profile
   - (D35) ô "Trạng thái của tài khoản mới", mặc định **Đang dùng** (form thêm một Gmail vẫn mặc định "Chưa dùng"); trạng thái lạ
     thì không thêm gì
-  - (D35) ô "Danh sách proxy" của `profiles` (cần thêm `profiles.manage` và `proxies.manage`) cạnh ô Gmail: proxy được lưu và
-    kiểm tra **trước** khi Gmail được lưu, proxy sống được chia cho các Gmail mới; một trong hai ô được để trống; bảng kết quả có
-    phần Proxy và "Proxy của từng Gmail". Chỗ gắn: `import_input_template`, `import_input_fields`, `prepare_import`,
-    `import_result_template`, `ExtContext.prepared` (chi tiết `SPEC-amend-d35.md`)
+  - (D35) bảng "Proxy của từng Gmail" của `profiles`: Gmail mới nào nhận proxy nào trong kho (proxy chưa có Gmail nào trước, rồi
+    proxy ít Gmail nhất). Chỗ gắn: `after_import` trả `ImportPart(notes, info)`, `info` khác None thì bảng kết quả render
+    `import_result_template` của extension với `info`
+  - (D35, **bỏ bởi Sửa đổi 1** ngày 2026-12-26) panel chỉ có ô Gmail: không có ô "Danh sách proxy"; proxy nhập ở `/proxies`
+    (chi tiết `SPEC-amend-d35.md`)
 
 ## Hợp đồng cho module khác
 
