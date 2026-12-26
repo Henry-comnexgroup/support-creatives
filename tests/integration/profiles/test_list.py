@@ -216,3 +216,28 @@ def test_without_an_extension_the_table_has_no_extra_column(
     html = client.get("/profiles").text
 
     assert "Trình duyệt thử" not in html and "data-ext-cell" not in html
+
+
+# ----- antidetect-audit T7: a profile that is not Linux gets canvas noise -----
+
+NOISE_HINT = "canvas bị nhiễu ngẫu nhiên. Tạo lại fingerprint Linux để hết."
+
+
+def test_a_profile_faking_another_system_warns_about_canvas_noise(
+    app: FastAPI, client: TestClient
+) -> None:
+    with app.state.sessionmaker() as db:
+        add_profile(db, "Máy Windows", os="windows")
+        add_profile(db, "Máy Mac", os="macos")
+        add_profile(db, "Máy Linux", os="linux")
+
+    html = unescape(client.get("/profiles").text)
+    rows = {
+        name: row
+        for name, row in re.findall(r'data-profile-row="([^"]*)"(.*?)</tr>', html, flags=re.S)
+    }
+
+    assert f"Profile giả Windows trên máy Linux: {NOISE_HINT}" in rows["Máy Windows"]
+    assert f"Profile giả macOS trên máy Linux: {NOISE_HINT}" in rows["Máy Mac"]
+    assert "Canvas nhiễu" in rows["Máy Windows"] and "Canvas nhiễu" in rows["Máy Mac"]
+    assert "Canvas nhiễu" not in rows["Máy Linux"] and NOISE_HINT not in rows["Máy Linux"]

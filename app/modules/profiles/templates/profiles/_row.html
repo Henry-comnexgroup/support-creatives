@@ -4,7 +4,9 @@
 <tr data-profile-row="{{ p.name }}" id="profile-{{ p.id }}">
   {% if can("profiles.manage") %}<td class="pick"><input type="checkbox" name="ids" value="{{ p.id }}" form="profile-bulk" aria-label="Chọn {{ p.name }}"></td>{% endif %}
   <td><b>{{ p.name }}</b>{% if p.notes %}<small class="sub">{{ p.notes | truncate(60) }}</small>{% endif %}</td>
-  <td><span title="{{ p.user_agent }}{% if p.gpu_renderer %} · GPU: {{ p.gpu_renderer }}{% endif %}">{{ p.os_label }}{% if p.screen_width and p.screen_height %} · {{ p.screen_width }}×{{ p.screen_height }}{% endif %}{% if p.cpu_cores %} · {{ p.cpu_cores }} nhân{% endif %}</span></td>
+  <td><span title="{{ p.user_agent }}{% if p.gpu_renderer %} · GPU: {{ p.gpu_renderer }}{% endif %}">{{ p.os_label }}{% if p.screen_width and p.screen_height %} · {{ p.screen_width }}×{{ p.screen_height }}{% endif %}{% if p.cpu_cores %} · {{ p.cpu_cores }} nhân{% endif %}</span>
+    {#- antidetect-audit T7: only a Linux identity gets stock canvas on this Linux machine -#}
+    {% if p.os != "linux" %}<small class="sub"><span title="Profile giả {{ p.os_label }} trên máy Linux: canvas bị nhiễu ngẫu nhiên. Tạo lại fingerprint Linux để hết.">{{ pill("Canvas nhiễu", "amber") }}</span></small>{% endif %}</td>
   <td>
     {% if row.proxy %}
     <b>{{ row.proxy.label }}</b>
