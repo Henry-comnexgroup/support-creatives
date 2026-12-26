@@ -80,6 +80,16 @@ uv run --directory tools/tool-muse pytest -q && uv run --directory tools/tool-mu
     `CAPABILITY-MAP.md` (dòng D40) đã cập nhật.
   - File: 3 tệp trên và `SPEC-amend-d40.md`.
 
+- [x] **T7b: N10, hai test chập chờn trên Windows** (S). Người dùng yêu cầu thêm 2026-12-26 ("Sửa lỗi chập chờn").
+  - `test_my_conversations_newest_activity_first`: lỗi cả trên origin/main (4 lần chạy, lỗi 2). Đồng hồ Windows nhích khoảng
+    15,6 ms một lần nên tin nhắn và hội thoại thứ hai trùng mốc thời gian. Test cho tin nhắn mốc chắc chắn muộn hơn; chạy lặp
+    10/10 qua.
+  - `test_running_count_follows_the_runtime`: một lần trong gate đầy đủ, `storage.data_dir` từ chối thư mục nằm trong vùng dữ
+    liệu. Không tái hiện được khi chạy riêng (6/6) hay chạy song song (800 lần). Nghi là `resolve()` của Windows viết cùng thư
+    mục theo cách khác (tiền tố `\\?\`). Khi cách viết lệch thì so danh tính thư mục (`samefile`); liên kết trỏ ra ngoài vẫn
+    bị chặn.
+  - File: `tests/integration/chat/test_conversations.py`, `app/modules/profiles/storage.py`, `tests/unit/profiles/test_storage.py`.
+
 ### Checkpoint B (sau T5–T7)
 
 - [ ] Gate app và gate tool-muse đầy đủ xanh trên nhánh `vu-diep/d40-survey-fixes`.
