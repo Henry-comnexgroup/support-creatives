@@ -112,7 +112,9 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
     `tools/tool-muse/tests/test_runner.py`, `tools/tool-muse/tests/test_engine_pure.py`
   - Dependencies: không
 
-- [ ] **T5: bridge: lỗi `checkpoint` lúc gửi và lúc đăng nhập** (M)
+- [x] **T5: bridge: lỗi `checkpoint` lúc gửi và lúc đăng nhập** (M): không còn Gmail nào thì câu đuôi là "không còn
+  Gmail nào khác dùng được: thêm Gmail mới, hoặc xác minh xong Gmail này rồi bấm Gửi lại." (câu L4 của D36 nói "còn lượt",
+  không hợp với checkpoint)
   - Acceptance:
     - `errors.py` có `CHECKPOINT` (câu của spec, giả định 4); `classify` đọc `errorKind == "checkpoint"` → `Failure("checkpoint",
       …)`;

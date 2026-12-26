@@ -28,7 +28,7 @@ from app.modules.muse_bridge.models import (
     MuseKind,
 )
 from app.modules.muse_login import service as muse_login
-from app.modules.muse_login.errors import LoginFailed, NotEligible
+from app.modules.muse_login.errors import HELD_TEXT, Checkpoint, LoginFailed, NotEligible
 from app.web.render import LOCAL_TZ
 
 logger = logging.getLogger(__name__)
@@ -224,14 +224,17 @@ def fail(app: FastAPI, job_id: int, failure: errors.Failure) -> None:
         job = db.get(MuseJob, job_id)
         if job is None:
             return
-        if failure.kind in ("quota_week", "quota_time") and not _others_left(
+        if failure.kind in ("quota_week", "quota_time", "checkpoint") and not _others_left(
             db, app.state.cipher, job.gmail_account_id, job.kind or MuseKind.VIDEO
         ):
             failure = errors.none_left(failure)
-        job.status, job.error_kind, job.error = "failed", failure.kind, failure.text[:MAX_ERROR]
+        job.status, job.error = "failed", failure.text[:MAX_ERROR]
+        job.error_kind = failure.stored_kind
         db.commit()
         if failure.kind == "logout" and job.gmail_account_id is not None:
             muse_login.mark_expired(db, job.gmail_account_id, failure.text)
+        if failure.kind == "checkpoint" and job.gmail_account_id is not None:  # D37
+            muse_login.mark_checkpoint(db, job.gmail_account_id, failure.state_note or HELD_TEXT)
         if failure.block_kind and failure.until and job.gmail_account_id is not None:
             muse_login.set_blocked(
                 db, job.gmail_account_id, failure.until, failure.block_kind, failure.muse_message
@@ -245,9 +248,12 @@ def _other(text: str) -> errors.Failure:
     return errors.Failure("other", text[:MAX_ERROR])
 
 
-def _login(app: FastAPI, gmail_id: int, stage: Stage) -> list[dict]:
+def _login(app: FastAPI, account: muse_login.MuseAccount, stage: Stage) -> list[dict]:
     try:
-        return muse_login.ensure_cookies(app, gmail_id, on_stage=stage)
+        return muse_login.ensure_cookies(app, account.gmail_id, on_stage=stage)
+    except Checkpoint as error:  # D37: muse-login turned the Gmail "Cần xác minh" already
+        text = errors.CHECKPOINT.format(email=account.email)
+        raise _StopError(errors.Failure("checkpoint", text, state_note=str(error))) from None
     except (
         LoginFailed,
         NotEligible,
@@ -312,7 +318,7 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
             raise _StopError(_other("tool-muse chưa nạp được engine Muse."))
         stage = Stage(app, message_id)
         account_id = f"{ACCOUNT_PREFIX}{gmail_id}"
-        cookies = _login(app, gmail_id, stage)
+        cookies = _login(app, account, stage)
         try:
             client.put_account(account_id, account.email, cookies, account.proxy_url)
             if client.account(account_id).get("status") == "die":  # step 4.5: log in again, once
@@ -320,7 +326,7 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
                     muse_login.mark_expired(
                         db, gmail_id, "tool-muse báo Muse đã đăng xuất nick này"
                     )
-                cookies = _login(app, gmail_id, stage)
+                cookies = _login(app, account, stage)
                 client.put_account(account_id, account.email, cookies, account.proxy_url)
             images = [
                 payload.data_url(path, item)
