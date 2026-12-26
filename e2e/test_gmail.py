@@ -211,12 +211,16 @@ def test_a_four_column_line_keeps_the_code_and_the_muse_cookie(page: Page, base_
     assert page.evaluate("() => navigator.clipboard.readText()") == cookie
 
     row(page, email).get_by_role("button", name=f"Sửa {email}").click()
+    # the content lands in the hidden panel first; it opens once htmx settles, and only an open
+    # panel closes on Escape
+    expect(page.locator("#panel")).to_be_visible()
     expect(page.locator("#panel")).to_contain_text("Đã lưu 2 cookie · Chưa thử.")
     assert cookie not in page.locator("#panel").inner_html()
     page.keyboard.press("Escape")
     expect(page.locator("#panel")).to_be_hidden()  # it slides out before the row is clickable
 
     row(page, email).get_by_role("button", name=f"Đăng nhập {email}").click()
+    expect(page.locator("#panel")).to_be_visible()
     expect(page.locator("#panel #gmail-extra-code")).to_have_text(code)
     page.keyboard.press("Escape")
     expect(page.locator("#panel")).to_be_hidden()
