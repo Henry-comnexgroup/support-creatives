@@ -77,7 +77,7 @@ S1 → T1 → T2 → T3 → T5a (tool-muse) → CP-A → T4 (muse-login) → T5b
 
 Spec: mục "Sửa N15, N14" của `SPEC-amend-d41.md`.
 
-- [ ] **T9: N15, thẻ không mở được trong tab đang theo dõi** (S)
+- [x] **T9: N15, thẻ không mở được trong tab đang theo dõi** (S)
   - Chấp nhận:
     - bấm thường hết giờ thì log có lý do (không có dòng cookie) rồi bấm `force=True`;
     - thẻ chờ mở quá `CARD_OPEN_SEC` không bị xếp từ chối: lần nạp đầu "released", lần nạp thứ `CARD_LOADS` thì `WaitedTooLong`;

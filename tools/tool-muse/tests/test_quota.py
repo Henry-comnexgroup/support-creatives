@@ -403,16 +403,109 @@ def test_a_card_still_closed_after_a_click_is_clicked_again():
     assert opened == [0, 0]
 
 
-def test_a_card_that_never_loads_after_opening_is_classified_as_before():
+# D41 N15 (bench 2026-12-26, job 57 on #23): in the tab watching the job, three clicks on the card timed out, so the reply's
+# words made the job a refusal although the video was there; recover-video took it from a freshly loaded page 5 minutes later.
+def test_a_card_that_does_not_open_on_a_page_load_is_visited_again_not_refused():
     from tool_muse.engine.muse import CARD_OPEN_SEC
 
     opened, finished = [], []
     engine, job = _card_engine([_state(FALLBACK_23, videos=[UNOPENED])], opened, finished)
     tab = {"page": None, "nav": time.time() - 100}
     job.card_seen_nav, job.card_wait_from = tab["nav"], time.time() - CARD_OPEN_SEC - 1
-    with pytest.raises(Refused):
-        engine._visit(tab, job, {})
+    assert engine._visit(tab, job, {}) == "released"  # the batch loop comes back on a fresh page
     assert finished == []
+
+
+def test_a_card_that_does_not_open_on_two_page_loads_goes_to_a_check_only_recheck():
+    from tool_muse.engine.muse import CARD_LOADS, CARD_OPEN_SEC, WaitedTooLong
+
+    opened, finished = [], []
+    engine, job = _card_engine([_state(FALLBACK_23, videos=[UNOPENED])], opened, finished)
+    for load in range(CARD_LOADS):
+        tab = {"page": None, "nav": time.time() - 100 + load}  # every visit is a new page load
+        assert engine._visit(tab, job, {}) == "wait"  # a new load counts from zero
+        job.card_wait_from = time.time() - CARD_OPEN_SEC - 1
+        if load < CARD_LOADS - 1:
+            assert engine._visit(tab, job, {}) == "released"
+    with pytest.raises(WaitedTooLong, match="không mở được") as caught:
+        engine._visit(tab, job, {})
+    assert caught.value.kind == "waited" and finished == []
+
+
+class _Card:
+    """Locator of a Muse video card: a plain click raises `fail` (Playwright's message with its call log), a forced one works."""
+
+    def __init__(self, fail=None):
+        self.calls, self.fail = [], fail
+
+    def nth(self, k):
+        return self
+
+    def scroll_into_view_if_needed(self, timeout=None):
+        self.calls.append("scroll")
+
+    def click(self, timeout=None, force=False):
+        self.calls.append("force" if force else "click")
+        if self.fail and not force:
+            raise self.fail
+
+
+class _CardPage:
+    def __init__(self, card):
+        self.card = card
+
+    def locator(self, selector):
+        return self.card
+
+
+CLICK_TIMEOUT = TimeoutError(
+    "Locator.click: Timeout 8000ms exceeded.\nCall log:\n"
+    '  - waiting for locator("[data-testid=\\"hatch-chat-attachment-presentation-video\\"]").nth(0)\n'
+    '    - locator resolved to <div data-testid="hatch-chat-attachment-presentation-video">…</div>\n'
+    "  - attempting click action\n"
+    "    2 \u00d7 waiting for element to be visible, enabled and stable\n"
+    "      - element is visible, enabled and stable\n"
+    "      - scrolling into view if needed\n"
+    "      - done scrolling\n"
+    '      - <div data-testid="hatch-status-panel-sliding-surface">…</div> intercepts pointer events\n'
+    "    - retrying click action\n"
+    '      - <div data-testid="hatch-status-panel-sliding-surface">…</div> intercepts pointer events\n'
+    "  - cookie: hatch_session=SECRET-VALUE\n"
+)
+
+
+def test_a_card_click_that_times_out_is_forced_and_its_reason_logged(monkeypatch):
+    """Spike S5: a forced click (a real mouse click without Playwright's checks) opens the card; dispatch_event does not."""
+    import tool_muse.engine.muse as muse
+
+    logged = []
+    monkeypatch.setattr(muse, "_dbg", lambda *a: logged.append(" ".join(str(x) for x in a)))
+    card = _Card(CLICK_TIMEOUT)
+    MuseEngine({}, None)._open_card(_CardPage(card), 0)
+    assert card.calls == ["scroll", "click", "force"]
+    line = muse.redact(logged[-1])
+    assert "intercepts pointer events" in line and "Timeout 8000ms" in line
+    assert line.count("intercepts pointer events") == 1
+    assert "SECRET" not in line and "cookie" not in line.lower()
+
+
+def test_a_card_click_that_works_is_not_forced():
+    card = _Card()
+    MuseEngine({}, None)._open_card(_CardPage(card), 0)
+    assert card.calls == ["scroll", "click"]
+
+
+@pytest.mark.parametrize("check_only", [True, False])
+def test_a_recheck_with_a_card_that_does_not_open_never_asks_muse_again(check_only):
+    """A video that is there but closed is not "Muse has not answered", and a retry message would spend a video on it."""
+    from tool_muse.engine.muse import WaitedTooLong
+
+    sent = []
+    engine = _retry_engine(_state(FALLBACK_23, videos=[UNOPENED]), sent)
+    task = {"id": "j-1", "kind": "video", "prompt": "p", "duration": 10, "checkOnly": check_only}
+    with pytest.raises(WaitedTooLong, match="không mở được"):
+        engine._begin_retry(_Page(), task, "https://muse.ai/thread/x", lambda *a, **k: None, None, 1200)
+    assert sent == []
 
 
 def test_video_duration_words_without_a_card_wait_then_classify():
