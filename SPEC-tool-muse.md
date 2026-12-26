@@ -77,6 +77,11 @@ Bài học từ lần thử, đã đưa vào phần "Thay đổi hành vi":
      bản gốc).
 
    Mỗi lần đọc trạng thái trang, kể cả trước khi nhắc tạo lại, đều tìm câu mẫu mạnh. Thấy là báo `quota` ngay, không nhắc lại.
+   - (D37) **Meta giữ tài khoản ở bước xác minh**:
+     - engine thấy tab ở `auth.meta.com` (sau khi chờ trang, hoặc khi mở thread mới) thì ném `Checkpoint`;
+     - `_wait_page` thôi chờ ô soạn tin khi tab đã nằm ở đó 5 giây;
+     - runner cho việc `failed` với `errorKind = checkpoint`, không thử lại;
+     - nick nghỉ như `logout` cho tới khi cookie đổi, và `limitKind` của nick là `checkpoint`.
 5. **Từ chối nội dung:** `failed` với `errorKind = refusal`, không nhắc lại (như bản gốc).
 6. **Lỗi máy chủ Muse và lỗi khác:** giữ cách của bản gốc.
    - Lỗi máy chủ: nhắn tạo lại trong thread sau 2, 6, 15 phút; rồi tạo lại sau 20 phút, tối đa 4 vòng.

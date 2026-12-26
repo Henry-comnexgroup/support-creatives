@@ -347,3 +347,19 @@ def test_an_image_conversation_says_a_video_quota_does_not_stop_images(
     assert "e@gmail.com hết lượt video tuần tới" in html
     assert "tạo ảnh vẫn được" in html
     assert "gửi sẽ báo lỗi ngay" not in html
+
+
+def test_a_gmail_meta_holds_is_greyed_out_as_verify(
+    muse_on: FastAPI, client_as, db: Session
+) -> None:
+    owner = member(muse_on)
+    conversation = create_conversation(db, owner.id)
+    held = add_muse_gmail(muse_on, "held@gmail.com")
+    with muse_on.state.sessionmaker() as s:
+        s.get(GmailAccount, held).status = "verify"
+        s.commit()
+
+    html = unescape(_picker(client_as(owner), conversation.id))
+
+    expected = f'<option value="{held}" disabled>held@gmail.com — đang ở trạng thái "Cần xác minh";'
+    assert expected in html

@@ -6,6 +6,9 @@
 {% if can("browser.run") %}
 {% if st and st.state == "running" %}
 {{ icon_button("eye", "Xem màn hình " ~ p.name, attrs={"hx-get": "/browser/%d/screen" % p.id, "hx-target": "#panel-body"}) }}
+{% if request.app.state.settings.display_mode == "stream" %}{#- D37: the live screen, in a tab of its own -#}
+<a class="ibtn" href="/browser/{{ p.id }}/view" target="_blank" rel="noopener" aria-label="Xem và thao tác {{ p.name }}" title="Xem và thao tác {{ p.name }}">{{ icon("monitor") }}</a>
+{% endif %}
 {{ icon_button("square", "Tắt trình duyệt " ~ p.name, attrs={"hx-post": "/browser/%d/close" % p.id, "hx-target": "#browser-cell-%d" % p.id, "hx-swap": "outerHTML", "hx-confirm": note, "data-confirm-ok": "Tắt"} if note else {"hx-post": "/browser/%d/close" % p.id, "hx-target": "#browser-cell-%d" % p.id, "hx-swap": "outerHTML"}) }}
 {% elif not st or st.state == "failed" %}
 {{ icon_button("play", "Mở trình duyệt " ~ p.name, attrs={"hx-post": "/browser/%d/open" % p.id, "hx-target": "#browser-cell-%d" % p.id, "hx-swap": "outerHTML"}) }}

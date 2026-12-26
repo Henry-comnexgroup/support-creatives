@@ -41,8 +41,19 @@ RUN uv sync --frozen --no-dev --no-install-project
 # Downloads the paired browser build and fpgen's model into ~/.cache/camoucat as user app.
 RUN camoucat fetch
 
+# ---------- stream: a virtual screen per browser for SC_BROWSER_DISPLAY=stream (D37) ----------
+# Xvfb draws the browser, x11vnc serves it on 127.0.0.1 to the app's own WebSocket. A small layer of
+# its own on top of deps (about 20 MB), so adding it does not rebuild the browser and packages below.
+FROM deps AS stream
+
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends xvfb x11vnc \
+    && rm -rf /var/lib/apt/lists/*
+USER app
+
 # ---------- test: dev tools + tests, runs the whole suite ----------
-FROM deps AS test
+FROM stream AS test
 
 RUN uv sync --frozen --no-install-project
 COPY --chown=app:app alembic.ini ./
@@ -52,7 +63,7 @@ COPY --chown=app:app tests ./tests
 CMD ["pytest"]
 
 # ---------- runtime: the app served by uvicorn ----------
-FROM deps AS runtime
+FROM stream AS runtime
 
 ENV SC_ENV=prod \
     SC_DATABASE_URL=sqlite:////data/app.db \

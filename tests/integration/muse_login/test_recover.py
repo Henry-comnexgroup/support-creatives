@@ -170,3 +170,26 @@ def test_the_login_step_after_clearing_cookies_does_not_load_the_forgotten_ones(
 
     assert broken.added == []  # forgotten by the clear step, so the password steps ran
     assert "login.password_confirm" in broken.clicks()
+
+
+def test_a_checkpoint_at_the_login_step_turns_the_gmail_to_verify(
+    muse_app: FastAPI, make_muse: Callable[..., Muse], broken: MuseSite
+) -> None:
+    """D37 on the bench: the recovery's login meets Meta's check like any other login."""
+    from app.modules.gmail_accounts.models import GmailAccount
+
+    def held() -> None:
+        broken.status, broken.session_body = 200, "unavailable"
+        broken.location = "https://auth.meta.com/checkpoints/1/"
+
+    broken.when_clicked("login.password_confirm", held)
+    muse = make_muse("a@gmail.com")
+
+    with pytest.raises(RecoveryFailed) as caught:
+        service.recover(muse_app, muse.gmail_id, KIND)
+
+    assert caught.value.step == "login"
+    with muse_app.state.sessionmaker() as db:
+        assert db.get(GmailAccount, muse.gmail_id).status == "verify"  # type: ignore[union-attr]
+    saved = row(muse_app, muse.gmail_id)
+    assert saved is not None and saved.state == "login_failed"

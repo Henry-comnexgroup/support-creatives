@@ -5,7 +5,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from urllib.parse import parse_qs, quote
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, WebSocket
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
@@ -113,6 +113,19 @@ def _load(app: FastAPI, token: str) -> tuple[User | None, UserSession | None, fr
         user = session.user
         permissions = effective_permissions(user)  # loads roles while the DB session is open
         return user, session, permissions
+
+
+async def websocket_identity(websocket: WebSocket) -> tuple[User | None, frozenset[str]]:
+    """Who opens a WebSocket, from the session cookie (D37): AuthMiddleware lets WebSocket scopes
+    through untouched, so a WebSocket route asks here before it accepts. A user who must change
+    their password counts as not logged in."""
+    token = websocket.cookies.get(sessions.COOKIE)
+    if not token:
+        return None, frozenset()
+    user, _session, permissions = await run_in_threadpool(_load, websocket.app, token)
+    if user is None or user.must_change_password:
+        return None, frozenset()
+    return user, permissions
 
 
 def unauthenticated(request: Request) -> Response:

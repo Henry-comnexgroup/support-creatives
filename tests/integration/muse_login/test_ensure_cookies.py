@@ -13,6 +13,7 @@ from app.modules.browser_runtime import service as browser
 from app.modules.gmail_accounts.models import GmailAccount
 from app.modules.identity import clock
 from app.modules.muse_login import service
+from app.modules.muse_login.errors import CHECKPOINT_TEXT
 from app.modules.muse_login.models import MuseAccountRow
 from app.modules.profiles.models import Profile, ProfileGmailAccount
 from app.modules.xpaths.models import XPath
@@ -375,3 +376,62 @@ def test_saved_cookies_never_reach_the_log(
     service.ensure_cookies(muse_app, muse.gmail_id)
 
     assert "value-of-" not in caplog.text and PASSWORD not in caplog.text
+
+
+# ----- D37: Meta holds the account -----
+
+CHECKPOINT_URL = "https://auth.meta.com/checkpoints/675270400317265/"
+
+
+def gmail_status(app: FastAPI, gmail_id: int) -> str:
+    with app.state.sessionmaker() as db:
+        return db.get(GmailAccount, gmail_id).status  # type: ignore[union-attr]
+
+
+def test_a_login_meta_holds_turns_the_gmail_to_verify(
+    muse_app: FastAPI,
+    make_muse: Callable[..., Muse],
+    site: MuseSite,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    site.held_after_confirm(CHECKPOINT_URL)
+    muse = make_muse("a@gmail.com")
+
+    with caplog.at_level(logging.INFO), pytest.raises(service.Checkpoint) as caught:
+        service.ensure_cookies(muse_app, muse.gmail_id)
+
+    assert str(caught.value) == CHECKPOINT_TEXT
+    assert gmail_status(muse_app, muse.gmail_id) == "verify"
+    saved = row(muse_app, muse.gmail_id)
+    assert saved is not None and saved.state == "login_failed"
+    assert saved.state_message == CHECKPOINT_TEXT
+    assert saved.cookies == ""  # the held session's cookies are never kept
+    assert "a@gmail.com" not in caplog.text and PASSWORD not in caplog.text
+
+
+def test_a_held_gmail_leaves_the_usable_list_with_its_reason(
+    muse_app: FastAPI, make_muse: Callable[..., Muse], site: MuseSite
+) -> None:
+    site.held_after_confirm(CHECKPOINT_URL)
+    muse = make_muse("a@gmail.com")
+    with pytest.raises(service.Checkpoint):
+        service.ensure_cookies(muse_app, muse.gmail_id)
+
+    with muse_app.state.sessionmaker() as db:
+        usable, unusable = service.accounts_by_use(db, muse_app.state.cipher)
+
+    assert usable == []
+    assert [u.gmail_id for u in unusable] == [muse.gmail_id]
+    assert '"Cần xác minh"' in unusable[0].reason
+
+
+def test_mark_checkpoint_keeps_a_status_a_person_chose(
+    muse_app: FastAPI, make_muse: Callable[..., Muse]
+) -> None:
+    muse = make_muse(status="disabled")
+
+    with muse_app.state.sessionmaker() as db:
+        service.mark_checkpoint(db, muse.gmail_id, CHECKPOINT_TEXT)
+
+    assert gmail_status(muse_app, muse.gmail_id) == "disabled"
+    assert row(muse_app, muse.gmail_id).state == "login_failed"  # type: ignore[union-attr]

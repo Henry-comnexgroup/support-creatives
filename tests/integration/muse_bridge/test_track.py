@@ -106,6 +106,47 @@ def test_logout_says_the_cookie_expired_and_marks_the_gmail(
     assert bridge.fake.acked == [job.runner_job_id]
 
 
+def test_a_checkpoint_says_meta_holds_the_gmail_and_turns_it_to_verify(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    from app.modules.gmail_accounts.models import GmailAccount
+    from app.modules.muse_login.errors import HELD_TEXT
+
+    _owner, cid, gid, job = _sent(bridge, client_as, db, "a@gmail.com")
+    add_muse_gmail(bridge.app, "b@gmail.com")  # another Gmail can take the send
+    bridge.fake.fail(job.runner_job_id, "checkpoint", error="Meta đang bắt xác minh tài khoản")
+
+    worker_of(bridge.app).track_now()
+
+    [message] = _messages(db, cid)
+    assert message.status == "failed"
+    assert message.error == (
+        'Meta đang bắt xác minh a@gmail.com. Gmail này đã chuyển sang "Cần xác minh" để xử lý '
+        "tay; trong lúc chờ, chọn Gmail khác rồi bấm Gửi lại."
+    )
+    db.expire_all()
+    assert db.get(GmailAccount, gid).status == "verify"
+    account = db.get(MuseAccountRow, gid)
+    assert (account.state, account.state_message) == ("login_failed", HELD_TEXT)
+    assert db.get(MuseJob, job.id).error_kind == "other"  # the column's CHECK has no checkpoint
+    assert bridge.fake.acked == [job.runner_job_id]
+
+
+def test_a_checkpoint_with_no_other_gmail_says_to_add_one(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    _owner, cid, _gid, job = _sent(bridge, client_as, db, "a@gmail.com")
+    bridge.fake.fail(job.runner_job_id, "checkpoint", error="Meta đang bắt xác minh tài khoản")
+
+    worker_of(bridge.app).track_now()
+
+    [message] = _messages(db, cid)
+    assert message.error.endswith(
+        "không còn Gmail nào khác dùng được: thêm Gmail mới, hoặc xác minh xong Gmail này "
+        "rồi bấm Gửi lại."
+    )
+
+
 def test_weekly_and_time_quotas_block_the_gmail(bridge: Bridge, client_as, db: Session) -> None:
     until = (clock.now() + timedelta(days=6)).timestamp()
     _owner, cid, gid, job = _sent(bridge, client_as, db, "a@gmail.com")

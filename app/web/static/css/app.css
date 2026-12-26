@@ -649,3 +649,15 @@ body.mv-open { overflow: hidden; }
 .muse-field select { height: 30px; max-width: 360px; padding: 0 8px; border: 1px solid var(--ln); border-radius: var(--r-sm); background: #fff; color: var(--fg); font-size: 13px; }
 .muse-warn { margin: 0; color: var(--rd); font-size: 12px; }
 .muse-off { color: var(--fa); font-size: 12px; }
+
+/* ---------- D37: "Xem và thao tác" (stream view, its own full page) ---------- */
+.stream-view { display: flex; flex-direction: column; height: 100vh; margin: 0; background: #111; }
+.sv-bar { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: #fff; border-bottom: 1px solid var(--ln); }
+.sv-name { font-size: 14px; }
+.sv-status { font-size: 12px; color: var(--mu); }
+.sv-status[data-state="connected"] { color: var(--gn, #15803d); }
+.sv-status[data-state="disconnected"], .sv-status[data-state="off"] { color: var(--rd); }
+.sv-paste { display: flex; gap: 6px; margin-left: auto; }
+.sv-paste input { width: 320px; height: 30px; padding: 0 8px; border: 1px solid var(--ln); border-radius: var(--r-sm); font-size: 13px; }
+.sv-note { margin: 0; padding: 4px 14px; background: #fffbeb; color: var(--mu); font-size: 12px; border-bottom: 1px solid var(--ln); }
+.sv-screen { flex: 1; min-height: 0; overflow: hidden; }

@@ -3,6 +3,8 @@
 import base64
 import os
 
+from tool_muse.engine.muse import CHECKPOINT_TEXT, Checkpoint
+
 COOKIES = [{"name": "hatch_sess", "value": "s1", "domain": ".muse.ai", "path": "/"}, {"name": "datr", "value": "d", "domain": ".facebook.com"}]
 COOKIES_NEW = [{"name": "hatch_sess", "value": "s2", "domain": ".muse.ai", "path": "/"}]
 PROXY = "socks5://user:pass@1.2.3.4:1080"
@@ -11,7 +13,7 @@ THREAD = "https://muse.ai/thread/abc"
 
 
 class FakeEngine:
-    """submit_batch theo từ khóa trong prompt: QUOTA, LOGOUT, REFUSE, TOOLFAIL, CRASH; còn lại ra video."""
+    """submit_batch theo từ khóa trong prompt: QUOTA, LOGOUT, CHECKPOINT, REFUSE, TOOLFAIL, CRASH; còn lại ra video."""
 
     label = "engine giả"
 
@@ -32,6 +34,8 @@ class FakeEngine:
                 error(t["id"], "Muse báo hết lượt tạo: You've reached your weekly video generation limit.", "quota")
             elif "LOGOUT" in p:
                 error(t["id"], "Muse đã đăng xuất tài khoản này giữa chừng (DIE)", "logout")
+            elif "CHECKPOINT" in p:
+                raise Checkpoint(CHECKPOINT_TEXT)  # như _open: cả lô dừng
             elif "REFUSE" in p:
                 error(t["id"], "Muse từ chối nội dung: I can't help with that", "refusal")
             elif "TOOLFAIL" in p:

@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     proxy_check_concurrency: int = Field(default=20, ge=1, le=100)
     geoip_db: str = ""
     browser_headed: bool = True  # D20: a window by default; 0 on machines with no display
+    # D37: "window" | "stream" | "headless"; empty = from SC_BROWSER_HEADED (1 window, 0 headless)
+    browser_display: str = ""
     browser_min_free_disk_mb: int = 1024
     browser_min_free_shm_mb: int = 256
     browser_launch_concurrency: int = 3
@@ -60,6 +62,14 @@ class Settings(BaseSettings):
     tool_muse_poll_seconds: float = Field(default=5, ge=1, le=60)
     # mcp (SPEC-mcp.md): how long a new MCP token lasts
     mcp_token_days: int = 90
+
+    @property
+    def display_mode(self) -> str:
+        """How a profile's browser shows (D37): "window" on this machine's screen, "stream" on a
+        virtual screen seen through the app, "headless" with screenshots only."""
+        if mode := self.browser_display.strip().lower():
+            return mode
+        return "window" if self.browser_headed else "headless"
 
     @model_validator(mode="after")
     def _require_valid_keys(self) -> "Settings":
@@ -104,12 +114,18 @@ BROWSER_POSITIVE_NUMBERS = (
 )
 
 
+BROWSER_DISPLAYS = ("window", "stream", "headless")  # D37
+
+
 def _browser_problems(settings: "Settings") -> list[str]:
-    return [
+    problems = [
         f"SC_{name.upper()} phải là số dương"
         for name in BROWSER_POSITIVE_NUMBERS
         if getattr(settings, name) <= 0
     ]
+    if settings.display_mode not in BROWSER_DISPLAYS:
+        problems.append("SC_BROWSER_DISPLAY chỉ nhận window, stream hoặc headless")
+    return problems
 
 
 SNIFF_POSITIVE_NUMBERS = ("sniff_max_body_kb", "sniff_max_file_mb", "sniff_queue_max")

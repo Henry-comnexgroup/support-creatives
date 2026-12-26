@@ -149,6 +149,28 @@ def test_a_failed_login_is_shown(bridge: Bridge, client_as, db: Session, monkeyp
     assert _message(db).error == "Đăng nhập Muse lỗi: Sai mật khẩu"
 
 
+def test_a_login_meta_holds_says_so_and_not_login_failed(
+    bridge: Bridge, client_as, db: Session, monkeypatch
+) -> None:
+    from app.modules.muse_login.errors import CHECKPOINT_TEXT, Checkpoint
+
+    def held(app, gmail_id, on_stage=None):  # type: ignore[no-untyped-def]
+        raise Checkpoint("checkpoint")
+
+    monkeypatch.setattr("app.modules.muse_login.service.ensure_cookies", held)
+    gid = add_muse_gmail(bridge.app, "a@gmail.com")
+    owner, cid = _conversation(bridge, db, gid)
+    _send(client_as(owner), cid, "cảnh A")
+    bridge.drain()
+
+    error = _message(db).error
+    assert error.startswith('Meta đang bắt xác minh a@gmail.com. Gmail này đã chuyển sang "Cần')
+    assert "Đăng nhập Muse lỗi" not in error
+    db.expire_all()
+    assert db.get(MuseAccountRow, gid).state_message == CHECKPOINT_TEXT  # muse-login's own words
+    assert bridge.fake.submitted() == []
+
+
 def test_a_dead_session_in_tool_muse_logs_in_again_once(
     bridge: Bridge, client_as, db: Session
 ) -> None:

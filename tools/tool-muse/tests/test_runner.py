@@ -260,6 +260,25 @@ def test_logout_rests_the_account_until_a_new_cookie(make_runner):
     assert _job(runner)
 
 
+def test_a_checkpoint_fails_at_once_and_rests_the_account_until_a_new_cookie(make_runner):
+    engine = FakeEngine()
+    runner = make_runner(engine)
+    _ready(runner)
+    jid = _job(runner, "CHECKPOINT")
+    runner.schedule()
+    view = runner.list_jobs([jid])[0]
+    assert (view["status"], view["errorKind"]) == ("failed", "checkpoint")  # không thử lại
+    assert "auth.meta.com" in view["error"]
+    assert len(engine.calls) == 1
+    account = runner.account_view("gmail-1")
+    assert (account["status"], account["limitKind"]) == ("die", "checkpoint")
+    with pytest.raises(AccountRestingError) as resting:
+        _job(runner, kind="image")  # chặn cả việc ảnh
+    assert (resting.value.info["errorKind"], "xác minh" in resting.value.info["error"]) == ("checkpoint", True)
+    _ready(runner, cookies=COOKIES_NEW)  # người làm tay xong, cookie mới gỡ nghỉ
+    assert _job(runner)
+
+
 def test_refusal_fails_without_resting_the_account(make_runner):
     runner = make_runner()
     _ready(runner)

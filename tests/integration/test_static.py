@@ -30,8 +30,15 @@ def test_fonts_are_served_as_woff2(client: TestClient, font: str) -> None:
 def test_every_bundled_asset_has_a_licence() -> None:
     licences = (STATIC / "LICENSES.md").read_text(encoding="utf-8")
 
-    for name in ("Be Vietnam Pro", "htmx", "Lucide"):
+    for name in ("Be Vietnam Pro", "htmx", "Lucide", "noVNC", "pako"):
         assert name in licences
-    for name in ("be-vietnam-pro-OFL.txt", "htmx-0BSD.txt", "lucide-ISC.txt"):
+    for name in (
+        "be-vietnam-pro-OFL.txt",
+        "htmx-0BSD.txt",
+        "lucide-ISC.txt",
+        "novnc-MPL-2.0.txt",
+        "novnc-LICENSE.txt",
+        "pako-MIT.txt",
+    ):
         path = f"licenses/{name}"
         assert (STATIC / path).is_file(), path

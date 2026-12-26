@@ -16,7 +16,13 @@ from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeout
 
 from app.modules.muse_login import cookies as cookie_rules
-from app.modules.muse_login.errors import ActionFailed, LoginFailed, MuseError, NotLoggedIn
+from app.modules.muse_login.errors import (
+    ActionFailed,
+    Checkpoint,
+    LoginFailed,
+    MuseError,
+    NotLoggedIn,
+)
 
 MUSE_URL = "https://muse.ai"
 SESSION_PATH = "/api/session?vm_state=live"
@@ -40,11 +46,24 @@ RESET_CODES = (
 )
 RESET_WORD = "Reset"
 
+# Meta holds an account here (D37): auth.meta.com/checkpoints/… is "Confirm you're human"; any other
+# auth.meta.com page is the emailed code or the account chooser. A held session still answers 200,
+# with {"status": "unavailable"} where a usable one says "assigned".
+AUTH_HOST = "auth.meta.com"
+CHECKPOINT_PATH = "/checkpoints/"
+UNAVAILABLE = "unavailable"
+
 # Asked from inside the tab, so the request goes through the browser's proxy with its cookies.
 # Playwright's own `context.request` would not: it cannot use a SOCKS5 proxy with a password.
-_FETCH_STATUS = """async (path) => {
+# Also reads the JSON's "status" (D37); a body that is not JSON gives null, the old behaviour.
+_FETCH_SESSION = """async (path) => {
     const response = await fetch(path, {credentials: "include", cache: "no-store"});
-    return response.status;
+    let body = null;
+    try {
+        const data = await response.clone().json();
+        if (data && typeof data.status === "string") body = data.status;
+    } catch (error) {}
+    return {status: response.status, body: body};
 }"""
 
 
@@ -55,6 +74,7 @@ class Timing:
     step: float = 10  # one element to show up, or a button to become enabled
     check: float = 15  # the check after the last click
     login: float = 60  # the session to turn 200 after the password
+    held: float = 20  # D37: this long on auth.meta.com (not /checkpoints/) after it = held
     poll: float = 0.5
 
 
@@ -119,12 +139,32 @@ async def visible(
     return locator
 
 
+def held_reason(url: str) -> str | None:
+    """ "checkpoint" or "code" when the tab is on Meta's auth pages (D37), else None."""
+    parts = urlsplit(url or "")
+    if (parts.hostname or "").lower() != AUTH_HOST:
+        return None
+    return "checkpoint" if parts.path.startswith(CHECKPOINT_PATH) else "code"
+
+
+async def _session(page: Any) -> tuple[int | None, str | None]:
+    """(HTTP status, the JSON's "status") of /api/session; (None, None) while between two pages."""
+    try:
+        result = await page.evaluate(_FETCH_SESSION, SESSION_PATH)
+    except PlaywrightError:
+        return None, None
+    body = result.get("body")
+    return int(result["status"]), body if isinstance(body, str) else None
+
+
 async def _status(page: Any) -> int | None:
     """The status of /api/session, or None while the tab is between two pages."""
-    try:
-        return int(await page.evaluate(_FETCH_STATUS, SESSION_PATH))
-    except PlaywrightError:
-        return None
+    return (await _session(page))[0]
+
+
+def _usable(status: int | None, body: str | None) -> bool:
+    """A Muse session that can work: 200, and not the "unavailable" of an account Meta holds."""
+    return status == 200 and body != UNAVAILABLE
 
 
 async def session_status(page: Any, timing: Timing, fail: Callable[[str], MuseError]) -> int:
@@ -167,18 +207,61 @@ async def _error_text(error: Any) -> str | None:
 
 
 async def _wait_logged_in(page: Any, plan: LoginPlan) -> None:
-    """Until the session turns 200; the page's error message ends the wait at once."""
+    """Until the session can work; the page's error message ends the wait at once.
+
+    D37: a held account ends it too, with `Checkpoint`. /checkpoints/ counts at once; another
+    auth.meta.com page only after `timing.held`, as the login itself may pass through one.
+    """
     timing = plan.timing
     error = _locator(page, plan.xpaths, "login.error_login").first
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timing.login
+    on_auth_since: float | None = None
     while True:
         if (text := await _error_text(error)) is not None:
             raise LoginFailed(text)
-        if await _status(page) == 200:
-            return
+        reason = held_reason(page.url)
+        if reason == "checkpoint":
+            raise Checkpoint(reason)
+        if reason is None:
+            on_auth_since = None
+            if _usable(*await _session(page)):  # the fetch would go to auth.meta.com otherwise
+                return
+        else:
+            on_auth_since = loop.time() if on_auth_since is None else on_auth_since
+            if loop.time() - on_auth_since >= timing.held:
+                raise Checkpoint(reason)
         if loop.time() >= deadline:
             raise LoginFailed(f"Đăng nhập Muse chưa xong sau {timing.login:g} giây")
+        await asyncio.sleep(timing.poll)
+
+
+async def _already_in(page: Any, timing: Timing) -> bool:
+    """Whether the browser is logged in already (False: the form is needed).
+
+    D37: a session Meta holds answers 200 with "unavailable", and muse.ai sends the tab to
+    auth.meta.com: that is a `Checkpoint`, and the form is not filled again (it would only have Meta
+    send another code).
+    """
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timing.step
+    while True:
+        if reason := held_reason(page.url):
+            raise Checkpoint(reason)
+        status, body = await _session(page)
+        if status is not None and status != 200:
+            return False
+        if _usable(status, body):
+            return True
+        if loop.time() >= deadline:
+            if status is None:
+                raise LoginFailed(
+                    f"Không hỏi được trạng thái đăng nhập Muse sau {timing.step:g} giây"
+                )
+            raise LoginFailed(
+                f"Muse báo phiên của Gmail này chưa dùng được ({UNAVAILABLE}) sau "
+                f"{timing.step:g} giây; thử lại sau."
+            )
         await asyncio.sleep(timing.poll)
 
 
@@ -193,7 +276,7 @@ async def _try_stored(page: Any, plan: LoginPlan, context: Any) -> bool:
         await page.goto(plan.base_url)
     except PlaywrightError:
         return False
-    return await session_status(page, plan.timing, LoginFailed) == 200
+    return await _session_works(page, plan.timing)  # D37: 200 alone is not a login
 
 
 def _where(cookie: cookie_rules.Cookie) -> tuple[str, str]:
@@ -220,15 +303,19 @@ async def _try_seed(page: Any, plan: LoginPlan, context: Any) -> bool:
     if not usable:
         plan.seed_report.outcome = "dead"
         return False
-    status = None
+    works = False
     try:
         await context.add_cookies(usable)
         await page.goto(plan.base_url)
     except PlaywrightError:
         pass  # a cookie the browser refuses never works
     else:
-        status = await session_status(page, plan.timing, LoginFailed)  # no answer: still untried
-    if status == 200:
+        try:  # D37's rule; no answer still raises LoginFailed: still untried
+            works = await _session_works(page, plan.timing)
+        except Checkpoint:  # Meta took the cookie: it is the account Meta holds, not the cookie
+            plan.seed_report.outcome = "used"
+            raise
+    if works:
         plan.seed_report.outcome = "used"
         return True
     plan.seed_report.outcome = "dead"
@@ -237,12 +324,35 @@ async def _try_seed(page: Any, plan: LoginPlan, context: Any) -> bool:
     return False
 
 
+async def _session_works(page: Any, timing: Timing) -> bool:
+    """D37's rule for D38's cookie tries, after the goto: True only for a session that can work.
+    Meta's auth pages are a `Checkpoint`; a refused or "unavailable" session is False, so the next
+    try or the password steps go on; no answer at all is a `LoginFailed`, as before."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timing.step
+    while True:
+        if reason := held_reason(page.url):
+            raise Checkpoint(reason)
+        status, body = await _session(page)
+        if status is not None and status != 200:
+            return False
+        if _usable(status, body):
+            return True
+        if loop.time() >= deadline:
+            if status is None:
+                raise LoginFailed(
+                    f"Không hỏi được trạng thái đăng nhập Muse sau {timing.step:g} giây"
+                )
+            return False
+        await asyncio.sleep(timing.poll)
+
+
 async def login(plan: LoginPlan, context: Any) -> list[cookie_rules.Cookie]:
     """Log in and return the cookies to keep: the browser's own session first, then the Gmail's
     saved cookies, then the cookie pasted with it (D38, once), then the password steps."""
     page = context.pages[-1] if context.pages else await context.new_page()
     await page.goto(plan.base_url)
-    logged_in = await session_status(page, plan.timing, LoginFailed) == 200
+    logged_in = await _already_in(page, plan.timing)  # D37: a held session is a Checkpoint here
     if not logged_in:
         logged_in = await _try_stored(page, plan, context) or await _try_seed(page, plan, context)
     if not logged_in:
@@ -252,6 +362,12 @@ async def login(plan: LoginPlan, context: Any) -> list[cookie_rules.Cookie]:
         return cookie_rules.export(await context.cookies())
     except cookie_rules.CookieError as error:
         raise LoginFailed(str(error)) from None
+
+
+async def open_home(base_url: str, context: Any) -> None:
+    """D37: show muse.ai in the person's tab, filling nothing (a Gmail Meta holds)."""
+    page = context.pages[-1] if context.pages else await context.new_page()
+    await page.goto(base_url)
 
 
 # ----- the Settings dialog (logout and reset) -----

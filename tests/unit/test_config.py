@@ -167,3 +167,35 @@ def test_mcp_token_days_out_of_range_name_the_variable(value: int) -> None:
         make(env="test", mcp_token_days=value)
 
     assert "SC_MCP_TOKEN_DAYS phải từ 1 đến 365" in str(error.value)
+
+
+# ----- D37: SC_BROWSER_DISPLAY -----
+
+
+@pytest.mark.parametrize(
+    ("values", "mode"),
+    [
+        ({}, "window"),  # SC_BROWSER_HEADED defaults to 1
+        ({"browser_headed": False}, "headless"),
+        ({"browser_display": "stream"}, "stream"),
+        ({"browser_display": " Stream ", "browser_headed": False}, "stream"),
+        ({"browser_display": "headless"}, "headless"),
+        ({"browser_display": "window", "browser_headed": False}, "window"),
+    ],
+)
+def test_display_mode_comes_from_sc_browser_display_or_headed(
+    monkeypatch: pytest.MonkeyPatch, values: dict, mode: str
+) -> None:
+    monkeypatch.delenv("SC_BROWSER_HEADED", raising=False)
+    monkeypatch.delenv("SC_BROWSER_DISPLAY", raising=False)
+
+    assert make(env="test", **values).display_mode == mode
+
+
+def test_an_unknown_display_mode_is_refused_by_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SC_BROWSER_DISPLAY", "vnc")
+
+    with pytest.raises(ValidationError) as error:
+        make(env="test")
+
+    assert "SC_BROWSER_DISPLAY chỉ nhận window, stream hoặc headless" in str(error.value)

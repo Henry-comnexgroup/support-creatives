@@ -13,6 +13,33 @@ class LoginFailed(MuseError):  # noqa: N818 - reads like the other two
     """The login did not end with a live Muse session."""
 
 
+CHECKPOINT_TEXT = (
+    'Meta bắt xác minh tài khoản ("Confirm you\'re human"); '
+    "cần người làm tay trên trình duyệt của profile."
+)
+CODE_TEXT = "Meta đòi mã đăng nhập gửi về email; cần người làm tay trên trình duyệt của profile."
+CHECKPOINT_TEXTS = {"checkpoint": CHECKPOINT_TEXT, "code": CODE_TEXT}
+# Said when tool-muse finds the tab on auth.meta.com while sending: which page it is is not known
+HELD_TEXT = (
+    "Meta đang giữ tài khoản ở bước xác minh (auth.meta.com); "
+    "cần người làm tay trên trình duyệt của profile."
+)
+
+
+class Checkpoint(LoginFailed):
+    """Meta holds the account at a check only a person can pass (SPEC-amend-d37).
+
+    `reason` is "checkpoint" (auth.meta.com/checkpoints/…, "Confirm you're human") or "code" (any
+    other auth.meta.com page: the emailed code, the "Welcome to Muse" account chooser).
+    """
+
+    def __init__(self, reason: str) -> None:
+        if reason not in CHECKPOINT_TEXTS:
+            raise ValueError(f"checkpoint reason must be one of {tuple(CHECKPOINT_TEXTS)}")
+        super().__init__(CHECKPOINT_TEXTS[reason])
+        self.reason = reason
+
+
 class NotLoggedIn(MuseError):  # noqa: N818 - the name the spec gives the contract
     """Logout or reset asked for a Gmail whose browser is not logged in to Muse."""
 

@@ -71,12 +71,15 @@ class MuseSite:
         broken_fetches: int = 0,
         accepts: str | None = None,
         add_cookies_error: bool = False,
+        session_body: str | None = None,
     ) -> None:
         self.status = status
         self.accepts = accepts  # add_cookies() with a cookie of this name turns the session 200
         self.add_cookies_error = add_cookies_error  # add_cookies() raises, as Playwright can
         self.added: list[list[dict[str, Any]]] = []  # what each add_cookies() call was given
         self.cleared: list[tuple[str, str, str]] = []  # (name, domain, path) of filtered clears
+        self.session_body = session_body  # the JSON "status" of /api/session (D37); None: not JSON
+        self.location: str | None = None  # every tab's address once set: a redirect (D37)
         self.cookies = cookies if cookies is not None else [cookie("hatch_sess"), cookie("c_user")]
         self.broken_fetches = broken_fetches  # evaluate() raises "context destroyed" this often
         self.elements: dict[str, Element] = {}
@@ -109,6 +112,17 @@ class MuseSite:
         self.on_click[value_of("login.password_confirm")] = confirm
         return self
 
+    def held_after_confirm(self, location: str) -> "MuseSite":
+        """D37: the password goes through, but Meta holds the account and sends the tab to
+        `location` (an auth.meta.com page); the session answers 200 with "unavailable"."""
+        self.login_page(works=False)
+
+        def confirm() -> None:
+            self.status, self.session_body, self.location = 200, "unavailable", location
+
+        self.on_click[value_of("login.password_confirm")] = confirm
+        return self
+
     def when_clicked(self, code: str, effect: Callable[[], None]) -> "MuseSite":
         self.on_click[value_of(code)] = effect
         return self
@@ -134,14 +148,14 @@ class MuseSite:
         self.contexts.append(context)
         return context
 
-    def fetch(self) -> int:
+    def fetch(self) -> dict[str, Any]:
         self.fetches += 1
         if self.broken_fetches:
             self.broken_fetches -= 1
             raise PlaywrightError(
                 "Execution context was destroyed, most likely because of a navigation"
             )
-        return self.status
+        return {"status": self.status, "body": self.session_body}
 
 
 def _code(selector: str) -> str:
@@ -210,12 +224,16 @@ class MusePage:
     def __init__(self, context: "MuseContext") -> None:
         self.context = context
         self.site = context.site
-        self.url = "about:blank"
+        self._url = "about:blank"
         self.visited: list[str] = []
         self.closed = False
 
+    @property
+    def url(self) -> str:
+        return self.site.location or self._url
+
     async def goto(self, url: str, **_: object) -> None:
-        self.url = url
+        self._url = url
         self.visited.append(url)
 
     async def title(self) -> str:

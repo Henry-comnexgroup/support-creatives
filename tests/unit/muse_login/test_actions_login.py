@@ -6,10 +6,10 @@ import pytest
 from playwright.async_api import Error as PlaywrightError
 
 from app.modules.muse_login import actions
-from app.modules.muse_login.errors import LoginFailed
+from app.modules.muse_login.errors import CHECKPOINT_TEXT, CODE_TEXT, Checkpoint, LoginFailed
 from tests.support.muse_browser import LOGIN_CODES, MuseSite, cookie, xpaths
 
-FAST = actions.Timing(step=0.05, check=0.05, login=0.1, poll=0.001)
+FAST = actions.Timing(step=0.05, check=0.05, login=0.1, held=0.02, poll=0.001)
 TARGET = actions.Target(email="a@gmail.com", profile_name="P1")
 
 
@@ -322,3 +322,198 @@ def test_no_answer_after_loading_the_pasted_cookie_leaves_it_untried() -> None:
 
 def test_the_plan_never_shows_the_pasted_cookie() -> None:
     assert "value-of-c_user" not in repr(plan_seed([fb("c_user")]))
+
+
+# ----- D37: Meta holds the account -----
+
+CHECKPOINT_URL = "https://auth.meta.com/checkpoints/675270400317265/"
+
+
+@pytest.mark.parametrize(
+    ("url", "reason"),
+    [
+        (CHECKPOINT_URL, "checkpoint"),
+        ("https://auth.meta.com/", "code"),
+        ("https://AUTH.meta.com/login/?next=x", "code"),
+        ("https://muse.ai/", None),
+        ("https://muse.ai/?r=auth.meta.com/checkpoints/1/", None),
+        ("https://notauth.meta.com/checkpoints/1/", None),
+        ("about:blank", None),
+        ("", None),
+    ],
+)
+def test_held_reason_reads_the_address_only(url: str, reason: str | None) -> None:
+    assert actions.held_reason(url) == reason
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        ({"status": 200, "body": "assigned"}, (200, "assigned")),
+        ({"status": 200, "body": "unavailable"}, (200, "unavailable")),
+        ({"status": 401, "body": None}, (401, None)),
+        ({"status": 200, "body": 7}, (200, None)),
+    ],
+)
+def test_the_session_check_reads_the_json_status(answer: dict, expected: tuple) -> None:
+    class Page:
+        async def evaluate(self, script: str, arg: str) -> dict:
+            assert arg == actions.SESSION_PATH
+            return answer
+
+    assert asyncio.run(actions._session(Page())) == expected
+
+
+def test_a_checkpoint_after_the_password_is_a_checkpoint_at_once() -> None:
+    site = MuseSite(status=401).held_after_confirm(CHECKPOINT_URL)
+
+    with pytest.raises(Checkpoint) as caught:
+        run(site)
+
+    assert caught.value.reason == "checkpoint"
+    assert str(caught.value) == CHECKPOINT_TEXT
+    assert isinstance(caught.value, LoginFailed)  # callers that catch LoginFailed still do
+
+
+def test_another_meta_page_after_the_password_is_a_checkpoint_once_it_stays() -> None:
+    site = MuseSite(status=401).held_after_confirm("https://auth.meta.com/")
+
+    with pytest.raises(Checkpoint) as caught:
+        run(site)
+
+    assert caught.value.reason == "code"
+    assert str(caught.value) == CODE_TEXT
+
+
+def test_a_meta_page_the_login_only_passes_through_is_not_a_checkpoint() -> None:
+    class BrieflyOnMeta(MuseSite):
+        def __init__(self) -> None:
+            self._location: str | None = None
+            self.looks = 0
+            super().__init__(status=401)
+
+        @property
+        def location(self) -> str | None:
+            if self._location is not None:
+                self.looks += 1
+                if self.looks > 3:
+                    self._location = None
+            return self._location
+
+        @location.setter
+        def location(self, value: str | None) -> None:
+            self._location = value
+
+    site = BrieflyOnMeta()
+    site.login_page(works=False)
+
+    def confirm() -> None:
+        site.status, site.location = 200, "https://auth.meta.com/login/"
+
+    site.when_clicked("login.password_confirm", confirm)
+    patient = actions.Timing(step=0.05, check=0.05, login=10, held=10, poll=0.001)  # no clock race
+    login_plan = actions.LoginPlan(
+        target=TARGET, password="mat-khau-1", xpaths=xpaths(LOGIN_CODES), timing=patient
+    )
+
+    result = asyncio.run(actions.login(login_plan, site.context()))
+
+    assert [c["name"] for c in result] == ["hatch_sess", "c_user"]
+
+
+def test_an_unavailable_session_is_not_logged_in_after_the_password() -> None:
+    site = MuseSite(status=401).login_page(works=False)
+
+    def confirm() -> None:
+        site.status, site.session_body = 200, "unavailable"
+
+    site.when_clicked("login.password_confirm", confirm)
+
+    with pytest.raises(LoginFailed, match=r"Đăng nhập Muse chưa xong sau 0\.1 giây"):
+        run(site)
+
+
+def test_a_browser_meta_already_holds_fills_nothing_and_is_a_checkpoint() -> None:
+    site = MuseSite(status=200, session_body="unavailable").login_page()
+    site.location = "https://auth.meta.com/"
+
+    with pytest.raises(Checkpoint) as caught:
+        run(site)
+
+    assert caught.value.reason == "code"
+    assert site.actions == []  # filling again would only have Meta send another code
+
+
+def test_an_unavailable_session_that_stays_on_muse_is_a_plain_login_failure() -> None:
+    site = MuseSite(status=200, session_body="unavailable").login_page()
+
+    with pytest.raises(LoginFailed, match="chưa dùng được") as caught:
+        run(site)
+
+    assert not isinstance(caught.value, Checkpoint)
+    assert site.actions == []
+
+
+def test_an_assigned_session_is_logged_in_already() -> None:
+    site = MuseSite(status=200, session_body="assigned").login_page()
+
+    run(site)
+
+    assert site.actions == []
+
+
+def test_a_checkpoint_reason_must_be_known() -> None:
+    with pytest.raises(ValueError, match="checkpoint reason"):
+        Checkpoint("captcha")
+
+
+# ----- D37 + D38 on the bench: the cookie tries go by D37's rule -----
+
+
+class HeldOnCookies(MuseSite):
+    """The cookie named `accepts` brings the session of an account Meta holds: 200, "unavailable",
+    and the tab on auth.meta.com (or not, with `redirect=False`)."""
+
+    def __init__(self, accepts: str, redirect: bool = True) -> None:
+        super().__init__(status=401, accepts=accepts)
+        self.redirect = redirect
+
+    def __getattribute__(self, name: str):  # type: ignore[no-untyped-def]
+        value = super().__getattribute__(name)
+        if name == "status" and value == 200:
+            self.session_body = "unavailable"
+            if self.redirect:
+                self.location = "https://auth.meta.com/"
+        return value
+
+
+def test_saved_cookies_of_a_held_account_are_a_checkpoint_not_a_login() -> None:
+    site = HeldOnCookies("stored_sess").login_page()
+    given = plan_with([cookie("stored_sess"), cookie("hatch_sess")])
+
+    with pytest.raises(Checkpoint):
+        asyncio.run(actions.login(given, site.context()))
+
+    assert site.fills() == []  # not filled again
+
+
+def test_a_pasted_cookie_of_a_held_account_is_a_checkpoint_and_counts_as_used() -> None:
+    site = HeldOnCookies("c_user").login_page()
+    given = plan_seed([fb("c_user"), fb("xs")])
+
+    with pytest.raises(Checkpoint):
+        asyncio.run(actions.login(given, site.context()))
+
+    assert given.seed_report.outcome == "used"  # Meta took it: the account is held, not the cookie
+    assert site.fills() == []
+
+
+def test_saved_cookies_that_only_give_unavailable_go_on_to_the_password() -> None:
+    site = HeldOnCookies("stored_sess", redirect=False).login_page()
+    given = plan_with([cookie("stored_sess"), cookie("hatch_sess")])
+
+    with pytest.raises(LoginFailed) as caught:
+        asyncio.run(actions.login(given, site.context()))
+
+    assert ("input.password", "mat-khau-1") in site.fills()  # the password steps did run
+    assert not isinstance(caught.value, Checkpoint)

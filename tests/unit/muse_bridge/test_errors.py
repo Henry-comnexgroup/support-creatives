@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from app.modules.muse_bridge.errors import blocked, classify, none_left
+from app.modules.muse_bridge.errors import Failure, blocked, classify, none_left
 
 EMAIL = "a@gmail.com"
 PICK = "Chọn Gmail khác rồi bấm Gửi lại."
@@ -105,3 +105,33 @@ def test_none_left_replaces_the_ask_to_pick_another_gmail():
     assert undated.text.endswith("Không còn Gmail nào còn lượt: thêm Gmail mới rồi bấm Gửi lại.")
     logout = classify({"errorKind": "logout"}, EMAIL)
     assert none_left(logout) == logout
+
+
+# ----- D37: Meta holds the Gmail -----
+
+
+def test_a_checkpoint_says_meta_holds_the_gmail_and_to_pick_another():
+    failure = classify({"errorKind": "checkpoint", "error": "x"}, "a@gmail.com")
+
+    assert failure.kind == "checkpoint"
+    assert failure.text == (
+        'Meta đang bắt xác minh a@gmail.com. Gmail này đã chuyển sang "Cần xác minh" để xử lý '
+        "tay; trong lúc chờ, chọn Gmail khác rồi bấm Gửi lại."
+    )
+    assert failure.block_kind is None
+    assert failure.stored_kind == "other"  # MuseJob.error_kind's CHECK has no checkpoint
+
+
+def test_a_checkpoint_with_no_other_gmail_says_to_add_one_or_verify():
+    failure = none_left(classify({"errorKind": "checkpoint"}, "a@gmail.com"))
+
+    assert failure.text == (
+        'Meta đang bắt xác minh a@gmail.com. Gmail này đã chuyển sang "Cần xác minh" để xử lý '
+        "tay; không còn Gmail nào khác dùng được: thêm Gmail mới, hoặc xác minh xong Gmail này "
+        "rồi bấm Gửi lại."
+    )
+
+
+def test_other_kinds_are_stored_as_they_are():
+    assert Failure("logout", "x").stored_kind == "logout"
+    assert Failure("quota_week", "x").stored_kind == "quota_week"

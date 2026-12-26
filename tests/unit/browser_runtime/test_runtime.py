@@ -34,7 +34,7 @@ def make_runtime():
     def make(
         launcher: FakeLauncher, concurrency: int = 3, timeout: float = 5, headed: bool = False
     ) -> BrowserRuntime:
-        runtime = BrowserRuntime(launcher, concurrency, timeout, headed)
+        runtime = BrowserRuntime(launcher, concurrency, timeout, "window" if headed else "headless")
         runtime.start()
         runtimes.append(runtime)
         return runtime
@@ -363,3 +363,127 @@ def test_run_state_is_immutable() -> None:
     )
     with pytest.raises(dataclasses.FrozenInstanceError):
         state.state = "running"  # type: ignore[misc]
+
+
+# ----- D37: stream -----
+
+
+class FakeDisplays:
+    def __init__(self) -> None:
+        self.started: list[int] = []
+        self.stopped: list[int] = []
+        self.all_stopped = False
+        self.fail = False
+
+    def start(self, profile_id: int) -> str:
+        if self.fail:
+            raise LaunchError("Không mở được màn hình ảo (Xvfb) cho chế độ stream")
+        self.started.append(profile_id)
+        return f":{100 + profile_id}"
+
+    def port(self, profile_id: int) -> int | None:
+        return 5900 + profile_id if profile_id in self.started else None
+
+    def stop(self, profile_id: int) -> None:
+        self.stopped.append(profile_id)
+        if profile_id in self.started:
+            self.started.remove(profile_id)
+
+    def stop_all(self) -> None:
+        self.all_stopped = True
+
+
+@pytest.fixture
+def stream_runtime():
+    runtimes: list[BrowserRuntime] = []
+
+    def make(launcher: FakeLauncher, displays: FakeDisplays) -> BrowserRuntime:
+        runtime = BrowserRuntime(launcher, 3, 5, "stream", displays)  # type: ignore[arg-type]
+        runtime.start()
+        runtimes.append(runtime)
+        return runtime
+
+    yield make
+    for runtime in runtimes:
+        runtime.shutdown(timeout_each=0.5)
+
+
+def test_a_stream_browser_draws_on_its_own_screen(stream_runtime) -> None:
+    launcher, displays = FakeLauncher(), FakeDisplays()
+    runtime = stream_runtime(launcher, displays)
+
+    runtime.submit_open(3, "a", ok_prepare())
+    wait_until(lambda: runtime.status(3).state == "running")
+
+    assert launcher.calls[0]["virtual_display"] == ":103"
+    assert runtime.stream_port(3) == 5903
+    assert runtime.stream_port(4) is None
+
+
+def test_closing_a_stream_browser_stops_its_screen(stream_runtime) -> None:
+    launcher, displays = FakeLauncher(), FakeDisplays()
+    runtime = stream_runtime(launcher, displays)
+    runtime.submit_open(3, "a", ok_prepare())
+    wait_until(lambda: runtime.status(3).state == "running")
+
+    runtime.submit_close(3)
+    wait_until(lambda: runtime.status(3) is None)
+
+    wait_until(lambda: displays.stopped == [3])
+    assert runtime.stream_port(3) is None
+
+
+def test_a_stream_browser_closed_from_inside_stops_its_screen(stream_runtime) -> None:
+    launcher, displays = FakeLauncher(), FakeDisplays()
+    runtime = stream_runtime(launcher, displays)
+    runtime.submit_open(3, "a", ok_prepare())
+    wait_until(lambda: runtime.status(3).state == "running")
+
+    launcher.handles[0].simulate_closed()
+
+    assert runtime.status(3) is None  # a person can close it, as with a window
+    wait_until(lambda: displays.stopped == [3])
+
+
+def test_a_failed_stream_open_stops_its_screen(stream_runtime) -> None:
+    launcher = FakeLauncher(failures={0: LaunchError("boom")})
+    displays = FakeDisplays()
+    runtime = stream_runtime(launcher, displays)
+
+    runtime.submit_open(3, "a", ok_prepare())
+    wait_until(lambda: runtime.status(3).state == "failed")
+
+    assert displays.stopped == [3]
+
+
+def test_a_screen_that_cannot_start_fails_the_open_with_its_reason(stream_runtime) -> None:
+    launcher, displays = FakeLauncher(), FakeDisplays()
+    displays.fail = True
+    runtime = stream_runtime(launcher, displays)
+
+    runtime.submit_open(3, "a", ok_prepare())
+    wait_until(lambda: runtime.status(3).state == "failed")
+
+    assert "màn hình ảo" in runtime.status(3).reason
+    assert launcher.calls == []
+
+
+def test_shutdown_stops_every_screen(stream_runtime) -> None:
+    launcher, displays = FakeLauncher(), FakeDisplays()
+    runtime = stream_runtime(launcher, displays)
+    runtime.submit_open(3, "a", ok_prepare())
+    wait_until(lambda: runtime.status(3).state == "running")
+
+    runtime.shutdown(timeout_each=0.5)
+
+    assert displays.all_stopped
+
+
+def test_without_stream_there_is_no_screen_and_no_port(make_runtime) -> None:
+    launcher = FakeLauncher()
+    runtime = make_runtime(launcher, headed=True)
+    runtime.submit_open(3, "a", ok_prepare())
+    wait_until(lambda: runtime.status(3).state == "running")
+
+    assert "virtual_display" not in launcher.calls[0]
+    assert runtime.stream_port(3) is None

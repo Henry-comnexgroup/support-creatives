@@ -17,6 +17,12 @@ Một kho tài khoản Gmail dùng chung, để biết mỗi tài khoản đang 
 - mở thông tin đăng nhập của một tài khoản: mật khẩu, **mã 2FA đang có hiệu lực** (6 số, đếm ngược 30 giây), mã dự phòng,
   mỗi thứ có nút sao chép.
 
+(D37) **App tự đổi trạng thái sang "Cần xác minh"** khi Meta giữ Gmail ở bước xác minh lúc đăng nhập Muse
+(`flag_verify`, gọi từ `muse-login`):
+
+- chỉ đổi Gmail đang "Chưa dùng" hoặc "Đang dùng";
+- người dùng xử lý tay, rồi tự đổi lại "Đang dùng".
+
 **Các module sau dùng gmail-accounts:**
 
 - `profiles` gán nhiều Gmail cho 1 profile (D5); mỗi Gmail thuộc tối đa 1 profile. Liên kết nằm ở `profiles`.

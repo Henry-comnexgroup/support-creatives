@@ -455,6 +455,23 @@ def delete_many(db: Session, ids: list[int]) -> tuple[int, int]:
     return deleted, skipped
 
 
+FLAGGABLE = ("new", "active")  # D37: only these turn "Cần xác minh" by themselves
+
+
+def flag_verify(db: Session, account_id: int) -> bool:
+    """D37: Meta holds this Gmail, so it turns "Cần xác minh" (`verify`) for a person to see to.
+
+    Only from "Chưa dùng" or "Đang dùng": a Gmail a person set to "Bị khóa" stays so. True when the
+    status changed.
+    """
+    account = db.get(GmailAccount, account_id)
+    if account is None or account.status not in FLAGGABLE:
+        return False
+    account.status = "verify"
+    db.commit()
+    return True
+
+
 def set_status_many(db: Session, ids: list[int], status: str) -> int:
     if status not in STATUSES:
         raise GmailActionError("Trạng thái không hợp lệ.")
