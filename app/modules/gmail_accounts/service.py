@@ -149,7 +149,6 @@ class ExtContext:
     state: Any
     actor: User
     permissions: frozenset[str]
-    prepared: Any = None  # D35: what this extension's prepare_import returned, for after_import
 
 
 class ExtFormError(Exception):
@@ -174,11 +173,19 @@ class CreatedAccount:
     email: str
 
 
+@dataclass(slots=True)
+class ImportPart:
+    """What an extension did with the new accounts of a paste: lines for the result panel, and
+    `info` for its `import_result_template` (None shows no part)."""
+
+    notes: list[str] = field(default_factory=list)
+    info: Any = None
+
+
 FormValues = Mapping[str, Any]
 Prepare = Callable[[ExtContext, FormValues], Awaitable[Any]]
 AfterCreate = Callable[[ExtContext, CreatedAccount, Any], Awaitable[list[ExtNote]]]
-AfterImport = Callable[[ExtContext, list[int], FormValues], list[str]]
-PrepareImport = Callable[[ExtContext, FormValues], Awaitable[Any]]
+AfterImport = Callable[[ExtContext, list[int], FormValues], ImportPart]
 BeforeDelete = Callable[[ExtContext, Session, GmailAccount], DeletePlan]
 
 
@@ -206,17 +213,10 @@ class AccountExtension:
     prepare: Prepare | None = None
     after_create: AfterCreate | None = None
     # the import panel: one option (template gets `ext_values`), then `after_import` with the
-    # new accounts' ids; it returns lines for the result panel (runs in the threadpool)
+    # new accounts' ids (runs in the threadpool). Its ImportPart gives lines for the result
+    # panel and, D35, the `info` its `import_result_template` is rendered with.
     import_template: str = ""
     after_import: AfterImport | None = None
-    # D35, a box of its own beside the Gmail box (template gets `ext_values`, `ext_errors`), named
-    # by `import_input_fields` so a paste with every box empty is refused before anything runs.
-    # `prepare_import` reads it before any account is saved (ExtFormError refuses the paste with
-    # nothing saved). A value it returns, even for an empty box, reaches `after_import` as
-    # `ctx.prepared` and `import_result_template` as `info`; None shows no part.
-    import_input_template: str = ""
-    import_input_fields: tuple[str, ...] = ()
-    prepare_import: PrepareImport | None = None
     import_result_template: str = ""
     # deleting (holders of its manage permission): its plan for each account, and a sentence
     # added to the bulk delete confirmation

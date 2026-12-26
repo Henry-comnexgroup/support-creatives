@@ -326,7 +326,8 @@ rồi bỏ khóa.
 - [x] e2e xanh trên bench; không có mật khẩu Gmail hay proxy trong log app của lượt nhập. (2026-12-26: merge `d4a6afb` không xung
       đột; test các module liên quan trên code bench 1342 passed; app dựng lại, healthy; e2e 44 passed, 1 skipped, với
       `SC_E2E_ADMIN_PASSWORD` ghi đè như ghi chú bench; log app không có mật khẩu)
-- [ ] Người dùng dán danh sách thật trên bench và thấy proxy được chia đúng luật; Gmail mới hiện trong bộ chọn Gmail Muse.
+- [ ] Người dùng dán danh sách thật trên bench và thấy proxy được chia đúng luật; Gmail mới hiện trong bộ chọn Gmail Muse. (dời sang
+      Task 16: người dùng xem D35 trên bench rồi yêu cầu bỏ ô Proxy, xem Sửa đổi 1)
 - [x] Khóa bench đã bỏ; chưa push, chưa PR khi người dùng chưa đồng ý.
 
 **Verification:** e2e xanh; người dùng xác nhận trên bench.
@@ -342,4 +343,217 @@ rồi bỏ khóa.
 ### Checkpoint cuối
 
 - [ ] Success Criteria 1–7 của spec đạt
+- [ ] Người dùng đồng ý rồi mới push và mở PR (sau PR của D34)
+
+---
+
+## Sửa đổi 1 (2026-12-26): bỏ ô Proxy khỏi panel nhập
+
+Spec: mục "Sửa đổi 1" đầu `SPEC-amend-d35.md` (đã duyệt 2026-12-26). Plan: mục "Sửa đổi 1" cuối `tasks/d35-plan.md`. Làm tiếp trên
+nhánh `vu-diep/import-munty-email`, chỉ thêm commit (nhánh đã vào `main` của bench). Lệnh như đầu file. Test của phần bị bỏ thì xóa
+cùng phần đó, đúng danh sách dưới đây; test của phần giữ lại thì sửa cho khớp.
+
+### Phase 5: bỏ ô Proxy
+
+### Task 12: Panel nhập chỉ còn ô Gmail; bảng "Proxy của từng Gmail" lấy từ kho
+
+**Mô tả:**
+
+- `gmail_accounts/service.py`:
+  - thêm `ImportPart(notes, info)`; `AfterImport` trả `ImportPart`;
+  - bỏ `import_input_template`, `import_input_fields`, `prepare_import`, `PrepareImport`, `ExtContext.prepared`.
+- `gmail_accounts/routes.py`:
+  - `import_submit`: ô trống → 422 `EMPTY_PASTE`; trạng thái lạ → 422; lưu; gọi `after_import`; `part.info` khác None và extension có
+    `import_result_template` thì thêm vào `result.sections`;
+  - bỏ `EMPTY_BOXES` và `ext_inputs`/`ext_errors` của `_import_panel`;
+  - toast luôn là "Đã thêm N tài khoản.".
+- `gmail/_import_panel.html`: bỏ khung `.import-boxes` và vòng `ext_inputs`; dấu `*` luôn có; chữ chờ "Đang nhập…".
+- `profiles/gmail_extension.py`:
+  - `PastedProxies` → `ImportAssignments(made, proxy_labels)`;
+  - `after_import` trả `ImportPart`;
+  - bỏ `prepare_import`, `_safe_error`, `BAD_HOST` và các import không còn dùng;
+  - `EXTENSION` bỏ ba trường của ô.
+- `profiles/_gmail_import_result.html`: chỉ còn phần "Proxy của từng Gmail", không nhãn "(mới)". Xóa
+  `profiles/_gmail_import_proxies.html`.
+
+Test:
+
+- `tests/integration/profiles/test_gmail_import_proxies.py` đổi tên thành `test_gmail_import_assignments.py` (`git mv`):
+  - xóa: `test_only_proxies_are_stored_and_checked`, `test_no_password_of_a_pasted_proxy_is_ever_shown`,
+    `test_without_proxies_manage_there_is_no_box_and_sending_one_is_refused`,
+    `test_too_many_proxy_lines_are_refused_with_nothing_saved`;
+  - thay `test_the_panel_has_the_proxy_box` bằng "panel không có ô proxy" (Success Criteria 1, với admin và nhóm chỉ có
+    `gmail.manage`);
+  - thay `test_success_criterion_2_live_proxies_go_first_to_the_new_accounts` bằng Success Criteria 2 của sửa đổi (kho A, B, C; gộp
+    luôn `test_the_table_shows_up_without_a_pasted_proxy_too`);
+  - thêm Success Criteria 4: gửi kèm `proxy_text` có dòng proxy → không proxy nào được thêm, `checker.check` không được gọi, Gmail
+    vẫn vào;
+  - sửa cho khớp: nhóm không có `profiles.manage`, ô "Tạo profile" tắt, không có proxy sống, kết quả không chứa mật khẩu Gmail.
+- `tests/integration/gmail_accounts/test_import_extension.py`:
+  - xóa: `test_the_panel_has_the_extension_box`, `test_a_wrong_box_is_refused_and_nothing_is_saved`, `test_only_the_box_is_enough`;
+  - thay `test_the_box_is_read_before_any_account_is_saved_and_reaches_after_import` bằng "`info` của `after_import` tới phần kết
+    quả của nó; `info` None thì không có phần, nhưng notes vẫn hiện";
+  - thay `test_both_boxes_empty_asks_for_a_line_of_either` bằng "ô trống báo `EMPTY_PASTE` cả khi có extension";
+  - sửa cho khớp: Gmail sai thì dừng trước extension; không có quyền thì `after_import` không chạy; không extension thì câu cũ.
+- `tests/integration/gmail_accounts/test_extension.py` (D34): fake `after_import` trả `ImportPart`.
+- `tests/browser/test_gmail_import.py` (dời từ Task 14 lúc làm: test bố cục hai ô sẽ đỏ ngay khi ô Proxy mất, nên phải đi cùng
+  commit này): ba test bố cục hai ô thay bằng "một ô, panel độ rộng thường (≤ 480 px), ô Gmail chiếm hết bề ngang"; test nút chờ
+  dùng bộ sinh fingerprint chậm thay cho proxy không trả lời.
+
+**Acceptance criteria:**
+
+- [x] `/gmail/import` không có ô "Danh sách proxy" với mọi nhóm quyền; `proxy_text` gửi lên bị bỏ qua (không thêm, không kiểm proxy).
+- [x] Kho A ("Hoạt động", 1 Gmail), B ("Hoạt động", 0 Gmail), C ("Lỗi"), dán 3 Gmail → Gmail 1 nhận B, Gmail 2 và 3 mỗi Gmail một
+      trong A, B; C không nhận; bảng ghi đúng email → proxy.
+- [x] Không còn `prepare_import`, `import_input_`, `PastedProxies`, `proxy_text` trong `app/`; `gmail-accounts` vẫn không import
+      `profiles` hay `proxies` (test ranh giới module xanh).
+
+**Verification:** `uv run pytest tests/integration/gmail_accounts tests/integration/profiles tests/unit/test_module_boundaries.py -q`;
+rồi gate đầy đủ.
+
+**Phụ thuộc:** Task 1–10.
+
+**Files:** `app/modules/gmail_accounts/{service,routes}.py`, `gmail/_import_panel.html`, `app/modules/profiles/gmail_extension.py`,
+`profiles/_gmail_import_result.html`, `profiles/_gmail_import_proxies.html` (xóa); bốn file test trên.
+
+**Cỡ:** M (sáu file nguồn, phần lớn là xóa; phải đi cùng nhau vì ô Proxy được gắn qua chính chỗ gắn bị bỏ).
+
+---
+
+### Task 13: `proxies.import_and_check` bỏ nhánh kiểm cả dòng có ghi loại
+
+**Mô tả:** `proxies/service.py`:
+- bỏ tham số `check_known_schemes`, hàm `_match_stored`, cờ `check_all` của `_check_lines`;
+- bỏ `ImportResult.new_ids` nếu grep không còn chỗ nào dùng (lúc làm: `ids`, `new_ids`, `alive`, `dead` đều chỉ ô Proxy dùng, nên
+  bỏ cả bốn; `ImportResult` về lại ba trường của D34);
+- docstring chỉ còn luật của `/proxies`: dòng "Tự nhận" dò loại và giữ kết quả, dòng có ghi loại lưu "Chưa kiểm tra".
+
+`proxies/routes.py` gọi `import_and_check(state, parsed)`.
+
+`tests/integration/proxies/test_import_check.py`:
+- xóa `test_new_and_stored_proxies_are_all_checked`, `test_a_stored_proxy_is_found_whatever_type_it_was_stored_with`;
+- sửa `test_the_same_proxy_twice_is_listed_and_checked_once` và `test_no_more_proxies_are_checked_at_once_than_the_setting_allows`
+  sang dòng "Tự nhận";
+- đổi tên `test_without_the_flag_lines_naming_their_type_are_not_checked` thành
+  `test_lines_naming_their_type_are_stored_unchecked`;
+- `tests/integration/proxies/test_detect_scheme.py` (D35 Task 2): test cuối bỏ các assert về `ids`, `new_ids`, `alive`, `dead`,
+  kiểm trạng thái lưu thay vào, đổi tên thành `test_import_and_check_stores_each_proxy_of_the_paste_once`.
+
+**Acceptance criteria:**
+
+- [x] `/proxies` → "Nhập hàng loạt" như cũ: dòng "Tự nhận" sống → "Hoạt động" kèm IP, nước, độ trễ; dòng có ghi loại → "Chưa kiểm tra"
+      (test D35 Task 2 và `tests/integration/proxies` xanh).
+- [x] Không còn `check_known_schemes`, `_match_stored` trong `app/`.
+
+**Verification:** `uv run pytest tests/integration/proxies -q`; rồi gate đầy đủ.
+
+**Phụ thuộc:** Task 12.
+
+**Files:** `app/modules/proxies/service.py`, `tests/integration/proxies/test_import_check.py`,
+`tests/integration/proxies/test_detect_scheme.py` (`routes.py` đã gọi `import_and_check(state, parsed)`, không phải sửa).
+
+**Cỡ:** S.
+
+---
+
+### Checkpoint 5
+
+- [x] Gate xanh; `rg "proxy_text|prepare_import|check_known_schemes|import_input_" app` không ra gì; ranh giới module giữ nguyên
+      (2026-12-26: gate `3c3e363` 1662 passed; gate `bea6aae` 1660 passed, coverage 96,67%; hai test của cờ bỏ ở Task 13; chỉ còn
+      `proxy_text` là tên hàm của D34 trong `profiles`, không phải ô Proxy)
+
+---
+
+### Phase 6: giao diện, tài liệu, bench
+
+### Task 14: Bỏ CSS của hai ô
+
+**Mô tả:**
+- `app.css`: bỏ `.import-boxes` và `.panel:has(.import-boxes > .field + .field)`; giữ `.import-busy`.
+- Test trình duyệt đã làm cùng Task 12 (xem ghi chú ở đó). Từ Task 12 không còn phần tử `.import-boxes` nào, nên hai luật này đã
+  là code chết.
+
+**Acceptance criteria:**
+
+- [x] Panel nhập có cùng độ rộng với panel thêm một Gmail; không có luật CSS nào nhắc `.import-boxes`.
+- [x] Nút "Nhập" hiện "Đang nhập…" khi chờ.
+
+**Verification:** `uv run pytest tests/browser/test_gmail_import.py -q`; rồi gate đầy đủ.
+
+**Phụ thuộc:** Task 12.
+
+**Files:** `app/web/static/css/app.css`, `tests/browser/test_gmail_import.py`.
+
+**Cỡ:** S.
+
+---
+
+### Task 15: Tài liệu và e2e chỉ dán Gmail
+
+**Mô tả:**
+- `SPEC-amend-d35.md`: QĐ 4, 5, bảng giao diện, phần "Proxy" của bảng kết quả, hợp đồng, Success Criteria 2 và 5, mỗi chỗ ghi "Bỏ bởi
+  Sửa đổi 1"; sửa khối hợp đồng theo `ImportPart`.
+- `SPEC-gmail-accounts.md`: bỏ ý ô "Danh sách proxy", ghi chỗ gắn `after_import` → `ImportPart`.
+- `SPEC-proxies.md`: chỉ sửa nếu có nhắc nhánh kiểm cả dòng có ghi loại.
+- `README.md`: bỏ đoạn "Dán proxy cùng lúc"; ghi proxy nhập ở `/proxies` rồi nhập Gmail.
+- `CAPABILITY-MAP.md`: dòng D35 ghi Sửa đổi 1.
+
+`e2e/test_gmail.py`: thay `test_pasting_proxies_beside_gmails_hands_out_only_live_ones` bằng một test chỉ dán Gmail:
+- panel không có ô "Danh sách proxy";
+- dán 2 Gmail `e2e-<mã>@example.com  p#1` → 2 Gmail "Đang dùng", có profile;
+- bảng "Proxy của từng Gmail" có 2 dòng (bench có proxy sống thì là proxy, không thì "Chưa có proxy");
+- Gmail mới có trong bộ chọn Gmail Muse (không chọn nó);
+- tự dọn Gmail kèm profile.
+
+Lúc làm: bộ chọn Muse chỉ kiểm các Gmail đã nhận proxy (Muse cần profile có proxy), nên e2e vẫn đúng trên bench không có proxy
+sống. `SPEC-proxies.md` có nhắc cờ `check_known_schemes`, đã sửa.
+
+**Acceptance criteria:**
+
+- [x] Tài liệu không còn mô tả ô Proxy như đang có; mọi chỗ bị bỏ trỏ về Sửa đổi 1.
+- [x] e2e tự bỏ qua phần bộ chọn Muse khi app không có Muse. Chạy thật ở Task 16.
+- [x] Gate xanh.
+
+**Verification:** gate xanh; đọc lại diff tài liệu.
+
+**Phụ thuộc:** Task 12–14.
+
+**Files:** `SPEC-amend-d35.md`, `SPEC-gmail-accounts.md`, `SPEC-proxies.md`, `README.md`, `CAPABILITY-MAP.md`, `e2e/test_gmail.py`.
+
+**Cỡ:** S (tài liệu) + S (e2e).
+
+---
+
+### Task 16: Soát trên bench
+
+**Mô tả:** Theo quy tắc một bench:
+1. Gate xanh, mọi thứ đã commit.
+2. Lấy khóa `~/.claude/bench-locks/support-creatives` bằng một lệnh `mkdir` riêng. Có chủ thì chờ hoặc hỏi; không bao giờ xóa khóa
+   của người khác.
+3. Ở `D:\support-creatives`: kiểm cây sạch, thử `git merge-tree`, rồi `git switch main` và
+   `git merge --no-ff vu-diep/import-munty-email`. Xung đột thì dừng, hỏi.
+4. Kiểm ổ D còn chỗ, rồi `docker compose up -d --build app`. Chờ healthy.
+5. Chạy e2e (`SC_E2E_ADMIN_PASSWORD` theo ghi chú bench, không in ra). Kiểm log app không có mật khẩu.
+6. Bỏ khóa, báo người dùng chỗ cần xem.
+
+**Acceptance criteria:**
+
+- [ ] e2e xanh trên bench; log app của lượt nhập không có mật khẩu.
+- [ ] Người dùng dán danh sách Gmail thật trên bench: không có ô proxy, mỗi Gmail mới có profile và proxy sống từ kho, Gmail hiện
+      trong bộ chọn Gmail Muse.
+- [ ] Khóa bench đã bỏ; chưa push, chưa PR khi người dùng chưa đồng ý.
+
+**Verification:** e2e xanh; người dùng xác nhận trên bench.
+
+**Phụ thuộc:** Task 15.
+
+**Files:** không (chỉ tick plan và todo).
+
+**Cỡ:** S.
+
+---
+
+### Checkpoint cuối của sửa đổi
+
+- [ ] Success Criteria 1–7 của Sửa đổi 1 đạt
 - [ ] Người dùng đồng ý rồi mới push và mở PR (sau PR của D34)

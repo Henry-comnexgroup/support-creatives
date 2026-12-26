@@ -1,25 +1,20 @@
-"""D35: the import panel takes proxies and Gmail accounts side by side, in a real browser."""
+"""D35: the Gmail import panel in a real browser.
 
-import itertools
+Sửa đổi 1 (2026-12-26): the panel has only the Gmail box again, at the normal panel width.
+"""
+
+import time
 from collections.abc import Callable, Iterator
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
 from playwright.sync_api import Page, expect
 
-from app.modules.identity.models import Permission, Role
-from tests.support import proxies as servers
+from tests.integration.profiles.conftest import FakeGenerator
 
 pytestmark = pytest.mark.browser
-_roles = itertools.count(1)
-
-
-def role_with(app: FastAPI, *permissions: str) -> str:
-    key = f"d35_import_{next(_roles)}"
-    with app.state.sessionmaker() as db:
-        db.add(Role(key=key, name=key, permissions=[db.get(Permission, p) for p in permissions]))
-        db.commit()
-    return key
+PANEL_WIDTH = 480  # .panel { width: min(480px, 100vw) }
 
 
 def open_import(page: Page) -> None:
@@ -36,58 +31,44 @@ def box(page: Page, selector: str) -> dict[str, float]:
     return found
 
 
+class SlowGenerator(FakeGenerator):
+    """Camoucat takes its time: about a second per profile."""
+
+    def __call__(self, os: str) -> dict[str, Any]:
+        time.sleep(1)
+        return super().__call__(os)
+
+
 @pytest.fixture
-def slow_checks(live_app: FastAPI) -> Iterator[int]:
-    """A proxy that never answers, with checks giving up after 2 s (the app is session-wide)."""
-    before = live_app.state.settings
-    live_app.state.settings = before.model_copy(update={"proxy_check_timeout": 2})
-    with servers.black_hole() as port:
-        yield port
-    live_app.state.settings = before
+def slow_fingerprints(live_app: FastAPI) -> Iterator[None]:
+    """The live app is shared by the session: put Camoucat back afterwards."""
+    before = getattr(live_app.state, "fingerprint_generator", None)
+    live_app.state.fingerprint_generator = SlowGenerator()
+    yield
+    live_app.state.fingerprint_generator = before
 
 
-def test_on_a_wide_screen_the_two_boxes_share_a_row(page_as: Callable[..., Page]) -> None:
+def test_the_panel_has_one_box_at_the_normal_width(page_as: Callable[..., Page]) -> None:
     page = page_as("admin")
     open_import(page)
 
-    proxies, gmail = box(page, "#f-proxy-text"), box(page, "#f-text")
-    assert abs(proxies["y"] - gmail["y"]) < 2
-    assert proxies["x"] + proxies["width"] <= gmail["x"]
+    expect(page.locator("#panel textarea")).to_have_count(1)
+    expect(page.locator("#panel")).not_to_contain_text("Danh sách proxy")
+    assert box(page, "#panel")["width"] <= PANEL_WIDTH
+    gmail, body = box(page, "#f-text"), box(page, "#panel .panel-b")
+    assert gmail["width"] > body["width"] - 60  # the Gmail box takes the whole width
 
 
-def test_on_a_narrow_screen_the_proxy_box_sits_above(page_as: Callable[..., Page]) -> None:
-    page = page_as("admin")
-    page.set_viewport_size({"width": 600, "height": 900})
-    open_import(page)
-
-    proxies, gmail = box(page, "#f-proxy-text"), box(page, "#f-text")
-    assert proxies["y"] + proxies["height"] <= gmail["y"]
-    assert abs(proxies["x"] - gmail["x"]) < 2
-
-
-def test_without_the_proxy_box_the_gmail_box_takes_the_whole_width(
-    live_app: FastAPI, page_as: Callable[..., Page]
-) -> None:
-    key = role_with(live_app, "gmail.view", "gmail.manage", "profiles.view", "profiles.manage")
-    page = page_as(key)
-    open_import(page)
-
-    expect(page.locator("#f-proxy-text")).to_have_count(0)
-    gmail = box(page, "#f-text")
-    panel = box(page, "#panel .panel-b")
-    assert gmail["width"] > panel["width"] - 60
-
-
-def test_the_button_waits_while_proxies_are_checked(
-    page_as: Callable[..., Page], slow_checks: int
+def test_the_button_waits_while_the_profiles_are_made(
+    page_as: Callable[..., Page], slow_fingerprints: None
 ) -> None:
     page = page_as("admin")
     open_import(page)
-    page.fill("#f-proxy-text", f"http://127.0.0.1:{slow_checks}")
+    page.fill("#f-text", "cho.lau.1@example.org  p#1\ncho.lau.2@example.org  p#2")
 
     page.locator("#panel").get_by_role("button", name="Nhập", exact=True).click()
 
     expect(page.locator("#panel").get_by_role("button", name="Nhập", exact=True)).to_be_disabled()
+    expect(page.locator(".import-busy")).to_have_text("Đang nhập…")
     expect(page.locator(".import-busy")).to_be_visible()
-    expect(page.locator("[data-import-proxies]")).to_be_visible(timeout=15_000)
-    expect(page.locator("[data-proxies-dead]")).to_have_attribute("data-proxies-dead", "1")
+    expect(page.locator("[data-import-assigned]")).to_be_visible(timeout=15_000)
