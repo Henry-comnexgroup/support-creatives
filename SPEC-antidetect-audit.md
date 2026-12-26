@@ -1,7 +1,8 @@
 # Spec: antidetect-audit, vì sao Gmail mới bị Meta checkpoint và sửa ở đâu
 
 Module: sửa đổi `profiles`, `browser-runtime`, `muse-login`, `tool-muse` (không tạo module mới).
-Trạng thái: **bản nháp, chờ duyệt** (2026-12-26). Nhánh `vu-diep/antidetect-browser`, cắt từ `origin/main` `3644fe1`.
+Trạng thái: **đã duyệt** 2026-12-26 (người dùng trả lời 6 câu hỏi mở, xem "Quyết định đã chốt"). Plan:
+`tasks/antidetect-plan.md`, task: `tasks/antidetect-todo.md`. Nhánh `vu-diep/antidetect-browser`, cắt từ `origin/main` `3644fe1`.
 Liên quan: `SPEC-amend-d37.md` (worktree `muse-checkpoint`) lo phần **nhận ra** Gmail bị giữ và xử lý tay. Spec này lo
 phần **phòng**: giảm số lần bị giữ ngay từ đầu.
 
@@ -136,14 +137,20 @@ checkpoint trong cookie hay không (chỉ in tên cookie).
 - Cần phối hợp với D37 phần C (stream qua Xvfb sẽ đổi GPU vẽ).
 
 **F2. Luật proxy.**
-- `SC_MAX_GMAIL_PER_PROXY` (mặc định 1): tự gán (D34/D35) không vượt giới hạn. Hết proxy trống thì Gmail chưa có proxy, kèm
-  câu báo, như khi không có proxy sống. Người dùng vẫn gán tay được, có cảnh báo.
-- Tự gán tránh proxy có IP ra cùng /24 với proxy đã có Gmail. Trang Proxy hiện số Gmail và cảnh báo trùng dải.
-- (Hỏi trước, cần migration) Ghi IP ra của mỗi lần mở profile, và cảnh báo khi IP của profile đổi so với lần trước.
+- `SC_MAX_GMAIL_PER_PROXY` (mặc định **2**, người dùng chốt) là luật cứng, đếm theo Gmail như D35:
+  - tự gán (D34/D35) không vượt giới hạn. Hết chỗ thì Gmail chưa có proxy, kèm câu báo như khi không có proxy sống;
+  - form profile (thêm, sửa, đổi proxy, thêm Gmail) báo lỗi dưới ô proxy khi vượt giới hạn;
+  - proxy đã vượt từ trước (proxy 1 đang có 5 Gmail) giữ nguyên, không tự chuyển Gmail đi (đổi IP cũng là một dấu hiệu
+    rủi ro). Sửa profile mà không đổi proxy hay Gmail thì vẫn lưu được. Trang Proxy hiện số Gmail và cảnh báo "vượt giới hạn".
+- Tự gán ưu tiên proxy có IP ra không cùng /24 với proxy đã có Gmail: tính Gmail của cả dải vào thứ tự chọn. Không chặn hẳn.
+  Trang Proxy cảnh báo trùng dải.
+- Proxy là loại cố định (người dùng xác nhận), nên IP ra phải đứng yên. Lần kiểm nào thấy IP ra khác IP đã lưu thì ghi cảnh
+  báo vào log (không lưu lịch sử, không migration).
 
 **F3. Nhịp và cách đăng nhập.**
 - Hàng đợi đăng nhập chung toàn app: mỗi lúc một lần đăng nhập bằng mật khẩu, hai lần cách nhau ít nhất
-  `SC_LOGIN_MIN_GAP_SECONDS` (đề xuất 300). Nhập hàng loạt chỉ tạo profile, không đăng nhập dồn.
+  `SC_LOGIN_MIN_GAP_SECONDS` (mặc định **60**, người dùng chốt). Nhập hàng loạt chỉ tạo profile, không đăng nhập dồn.
+  Câu trạng thái trong ô chọn Gmail ghi "Đang chờ lượt đăng nhập" khi phải chờ.
 - Vào muse.ai rồi chờ trang tải xong và dừng vài giây ngẫu nhiên trước khi điền.
 - Gõ từng phím có độ trễ (`press_sequentially(delay=…)`) thay cho `fill()`. Bật `humanize` của Camoucat cho chuột.
 - Kiểm `/api/session` mỗi 2–3 giây thay vì 0,5 giây.
@@ -165,8 +172,9 @@ checkpoint trong cookie hay không (chỉ in tên cookie).
 
 1. Gmail ở đây đăng nhập Meta bằng email cộng mật khẩu, và tài khoản Meta đã có sẵn.
 2. Bench là chỗ đo. Đợt Gmail mới để thử thực tế do người dùng cung cấp.
-3. F2 và F3 sửa `autosetup.py` của D34/D35, hiện chỉ có trên local `main` và nhánh `vu-diep/import-munty-email`, chưa có trên
-   `origin/main`. Vì vậy phần đó phải làm trên nhánh cắt từ nhánh D34/D35 (như profile-linux đã làm), PR merge sau D34/D35.
+3. F2 sửa `autosetup.py` của D34/D35, chưa có trên `origin/main`. Nhánh `vu-diep/import-munty-email` và
+   `vu-diep/profile-linux` đã bị xóa, commit còn trong local `main`. F2 cắt từ đầu nhánh profile-linux (`59b3584`, có đủ D34,
+   D35 và Linux), PR merge sau các PR đó. F3 không đụng `autosetup.py` nên cắt từ `origin/main` như các nhóm khác.
 4. Không thêm thư viện. Camoucat đã có sẵn `webgl_config`, `canvas_noise`, `humanize`.
 
 ## Tech Stack
@@ -229,8 +237,8 @@ def camoucat_options(spec: SpecLike, exit_ip: str, settings: Settings, host_gpu:
 ## Boundaries
 
 - **Luôn:** gate xanh trước commit; đo bằng F0 trước và sau; chỉ đọc tên cookie; che IP khi ghi vào tài liệu.
-- **Hỏi trước:** migration database (lịch sử IP của F2); đổi giới hạn mặc định; đăng nhập thật bằng Gmail của người dùng;
-  gắn GPU vào container; làm F4 bản đầy đủ.
+- **Hỏi trước:** mọi migration database; đổi giới hạn mặc định; đăng nhập thật bằng Gmail của người dùng; gắn GPU vào
+  container; làm F4 bản đầy đủ.
 - **Không bao giờ:** tự giải checkpoint, captcha hay mã email của Meta; tạo tài khoản hàng loạt; đổi fingerprint của profile
   đang có Gmail tốt mà không hỏi; push `main`.
 
@@ -239,8 +247,9 @@ def camoucat_options(spec: SpecLike, exit_ip: str, settings: Settings, host_gpu:
 1. F0 chạy được và in đủ các trường trên cho mọi profile. `muse audit` khớp bảng số liệu ở trên.
 2. Sau F1, profile Linux mở không còn LeakWarning `canvas_noise`, hash canvas giống nhau giữa hai lần đọc và hai lần mở, và
    renderer WebGL là GPU máy đang vẽ. (Nếu S1 cho thấy không làm được trên bench, ghi kết quả S1 và chờ quyết định.)
-3. Sau F2, tự gán không bao giờ đặt quá `SC_MAX_GMAIL_PER_PROXY` Gmail lên một proxy, và không chọn proxy trùng /24 với proxy
-   đã có Gmail. Trang Proxy hiện số Gmail mỗi proxy.
+3. Sau F2, cả tự gán lẫn form không bao giờ đưa một proxy vượt `SC_MAX_GMAIL_PER_PROXY` Gmail (proxy đã vượt từ trước thì
+   giữ nguyên). Khi còn proxy ở dải /24 khác, tự gán chọn nó trước proxy cùng dải với proxy đã có Gmail. Trang Proxy hiện số
+   Gmail mỗi proxy kèm cảnh báo vượt giới hạn và trùng dải.
 4. Sau F3, log cho thấy không có hai lần đăng nhập bằng mật khẩu cách nhau dưới `SC_LOGIN_MIN_GAP_SECONDS`, ô email và mật khẩu
    nhận sự kiện từng phím, và `/api/session` được gọi không quá một lần mỗi 2 giây.
 5. Sau F4, `fpcheck` của tool-muse cho múi giờ khớp IP proxy và không có `HeadlessChrome`.
@@ -248,13 +257,19 @@ def camoucat_options(spec: SpecLike, exit_ip: str, settings: Settings, host_gpu:
    `muse audit` cho số liệu.
 7. Gate app và gate tool-muse xanh, coverage không giảm.
 
+## Quyết định đã chốt (2026-12-26, câu trả lời của người dùng)
+
+| # | Câu hỏi | Quyết định |
+|---|---|---|
+| 1 | Gmail #7–#18 từ đâu ra | Mua về dùng, không rõ nguồn gốc. Coi mọi Gmail mua là tài khoản độ tin cậy thấp: càng cần F2, F3 |
+| 2 | Loại proxy | Proxy cố định: IP ra phải đứng yên (F2 chỉ ghi log khi đổi) |
+| 3 | Gmail mỗi proxy | Tối đa **2**, luật mới (`SC_MAX_GMAIL_PER_PROXY=2`) |
+| 4 | Khoảng cách hai lần đăng nhập | Tối đa 1 phút: `SC_LOGIN_MIN_GAP_SECONDS=60` |
+| 5 | Nhóm và thứ tự | Duyệt: F0 → S1 → F1 → F2 → F3 → F4 tối thiểu, mỗi nhóm một PR |
+| 6 | Gmail #7–#14 đang bị giữ | Để nguyên (mẫu cho D37), không đụng tới |
+
+Với 6 proxy và giới hạn 2, tự gán chứa được 12 Gmail. Proxy 1 đang có 5 Gmail, giữ nguyên.
+
 ## Câu hỏi mở
 
-1. **Gmail #7–#18 và tài khoản Meta của chúng từ đâu ra?** Tạo khi nào, ở nước nào, trên máy nào, đã từng đăng nhập Meta ở
-   chỗ khác chưa, có mua lô không? #1 và #6 khác gì? Đây có thể là yếu tố lớn nhất và code không thấy được.
-2. **Proxy là loại gì** (dân cư xoay, dân cư cố định, datacenter)? IP ra có giữ cố định theo phiên không? Mua thêm proxy để mỗi
-   Gmail một IP được không?
-3. **Giới hạn Gmail mỗi proxy:** đề xuất 1. Với 6 proxy hiện có thì 9 Gmail sẽ chưa dùng được cho tới khi có thêm proxy.
-4. **Khoảng cách giữa hai lần đăng nhập:** đề xuất 5 phút. Nhập 10 Gmail khi đó mất khoảng 50 phút mới đăng nhập xong.
-5. **Làm những nhóm nào, theo thứ tự nào?** Đề xuất F0 → S1 → F1 → F2 → F3 → F4 tối thiểu, mỗi nhóm một PR.
-6. **Gmail #7–#14 đang bị giữ:** để nguyên làm mẫu cho D37, hay để người dùng tự xác minh tay rồi dùng làm mẫu "sau khi sửa"?
+1. Sau S1: nếu GPU máy không có trong danh sách của Camoucat thì chọn `canvas_noise=False` hay gắn GPU thật? Hỏi khi có kết quả.
