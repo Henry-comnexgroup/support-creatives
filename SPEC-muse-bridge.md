@@ -130,6 +130,16 @@ Câu gốc của Muse (`limitMsg`) lưu ở `block_message`, hiện khi rê chu�
 - **Ghi vào `muse-login`:** gọi `mark_checkpoint`, nên Gmail sang "Cần xác minh" và rời ô chọn.
 - **Cột `muse_jobs.error_kind`:** lưu `other`, vì ràng buộc CHECK của cột không có `checkpoint` và không chỗ nào đọc lại cột này.
 
+(D41) **Video thay thế và lấy lại video** (`SPEC-amend-d41.md`):
+
+- **Video thay thế:** việc xong có `note` thì tin nhận có thêm dòng "Muse: <ghi chú>" dưới "Video Muse · 10 giây · <gmail>".
+- **Lấy lại video:** chạy `python -m app.tools.muse recover-video --job <id>[,<id>]`.
+  - Chỉ cho việc video đã thất bại, có `thread_url` muse.ai, tin gửi vẫn còn.
+  - Lệnh dùng nick tool-muse đang giữ, không đăng nhập. Nick "die" thì báo lỗi.
+  - tool-muse nhận việc `recheck` trên thread đó. Việc và tin về "đang gửi" với ghi chú "Đang dò lại thread để lấy video đã có
+    (không gửi gì, không tốn lượt)".
+  - Vòng theo dõi giao video như mọi video khác.
+
 ## Tạo ảnh (D36)
 
 - **Bộ chọn có ô Loại** (Video mặc định / Ảnh) cạnh ô Khung, lưu ở `muse_conversations.kind`. Đổi lúc nào cũng được, áp dụng cho

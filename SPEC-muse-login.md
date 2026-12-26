@@ -64,6 +64,10 @@ Module tiếp quản code người dùng đã viết:
    - (D40) Câu hết giờ đó, và câu "Không thấy <mã> sau N giây" của các bước điền, kèm chỗ tab đang dừng:
      "… (tab ở <host><đường dẫn> · «<tiêu đề>»)". Chỉ host và đường dẫn: query và fragment có thể chứa token. Tiêu đề cắt ở
      60 ký tự. Không đọc được tab thì không kèm gì. Không chụp ảnh, vì ảnh trang đăng nhập có thể lộ email.
+   - (D41) `/api/session` trả 200 với `"unavailable"` kéo dài `timing.held` mà tab không bị chuyển sang `auth.meta.com` là
+     **Meta giữ tài khoản**: `Checkpoint("unavailable")`, Gmail sang "Cần xác minh". Áp dụng ở trình duyệt có sẵn phiên, ở lần
+     thử cookie đã lưu hoặc cookie dán vào (không chạy tiếp các bước mật khẩu) và sau khi điền mật khẩu. Trước D41 đây là lỗi
+     thường "thử lại sau", và Gmail vẫn "Đang dùng".
 3. **Xuất cookie:**
    - lấy `context.cookies()`, chỉ giữ cookie của `muse.ai`, `meta.com`, `facebook.com` (cùng luật với `parse_cookies` của
      TOOL-MUSE);

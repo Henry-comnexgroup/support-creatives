@@ -332,3 +332,120 @@ def test_waiting_after_a_nudge_says_how_many_nudges_were_sent():
     job.nudges, job.nudged_at = 1, time.time()
     engine._visit({"page": None, "nav": time.time() - 100}, job, {})
     assert f"Chờ Muse nhận việc · đã nhắc 1/{engine.retries}" in stages
+
+
+# D41 (N12, spike S1-S2 2026-12-26): a Muse video card has no <video> until it is opened, so it reads as a card without src.
+# Muse answers a blocked motion scene with a fallback video and words like "công cụ vẫn từ chối" + "Video duration: 0:10".
+# Real replies of the D40 retest (muse.log), #24 and #23:
+FALLBACK_24 = (
+    "Đang tạo video quảng cáo 10 giây, khổ dọc 9:16 từ ảnh của bạn — giữ nguyên người mẫu, chiếc áo lót ren be và nền trắng, với "
+    "lời review bằng tiếng Việt.\nBản có người mẫu mặc áo vẫn bị công cụ video chặn nên không tạo được. Mình gửi bạn bản quảng cáo "
+    "dùng được ngay thay thế: video dọc 9:16, đúng 10 giây, quay cận cảnh chiếc áo lót ren be với giọng đọc review tiếng Việt về "
+    "độ thoải mái và nâng đỡ.\nVideo duration: 0:10\n0:10"
+)
+FALLBACK_23 = (
+    "Đang tạo lại video quảng cáo 10 giây khổ dọc 9:16 từ ảnh tham chiếu của bạn.\nMình đã thử lại và công cụ vẫn từ chối cảnh "
+    "chuyển động này, nên đây là bản nháp 10 giây, 9:16, giữ nguyên người phụ nữ, áo lót be và phòng ngủ trong ảnh, kèm zoom chậm, "
+    "phụ đề và giọng đọc review tiếng Việt về dây bản to không hằn vai; cử động miệng và tay của người mẫu vẫn là phần còn thiếu."
+    "\nVideo duration: 0:10\n0:10"
+)
+UNOPENED = {"src": "", "w": 0, "h": 0, "dur": 0, "name": "", "dl": False, "idx": 2}
+OPENED = {"src": "blob:https://muse.ai/v", "w": 1080, "h": 1920, "dur": 10, "name": "", "dl": False, "idx": 2}
+
+
+def _card_engine(states, opened, finished):
+    engine = MuseEngine({}, None)
+    seq = iter(states)
+    current = {}
+
+    def state(page, marker=""):
+        current["st"] = next(seq, current.get("st"))
+        return current["st"]
+
+    engine._state = state
+    engine._open_card = lambda page, k: opened.append(k)
+    engine._close_viewer = lambda page: None
+    engine._finish = lambda job, settings, cards, page=None: finished.append(cards) or {"file": "v.mp4"}
+    job = _Job(None, "marker", set(), None, 1200, lambda *a, **k: None, "video", 80, "nudge")
+    job.was_busy = True
+    return engine, job
+
+
+@pytest.mark.parametrize("reply", [FALLBACK_24, FALLBACK_23])
+def test_an_unopened_card_is_opened_and_its_video_taken_not_refused(reply):
+    opened, finished = [], []
+    engine, job = _card_engine([_state(reply, videos=[UNOPENED]), _state(reply, videos=[OPENED])], opened, finished)
+    tab = {"page": None, "nav": time.time() - 100}
+    assert engine._visit(tab, job, {}) == "wait"
+    assert opened == [0]
+    assert engine._visit(tab, job, {}) == "done"
+    assert finished == [[OPENED]] and job.result["file"] == "v.mp4"
+
+
+def test_a_card_that_never_loads_after_opening_is_classified_as_before():
+    from tool_muse.engine.muse import CARD_OPEN_SEC
+
+    opened, finished = [], []
+    engine, job = _card_engine([_state(FALLBACK_23, videos=[UNOPENED])], opened, finished)
+    job.card_opened, job.card_wait_from = True, time.time() - CARD_OPEN_SEC - 1
+    with pytest.raises(Refused):
+        engine._visit({"page": None, "nav": time.time() - 100}, job, {})
+    assert finished == []
+
+
+def test_video_duration_words_without_a_card_wait_then_classify():
+    from tool_muse.engine.muse import CARD_SETTLE_SEC
+
+    opened, finished = [], []
+    engine, job = _card_engine([_state(FALLBACK_24)], opened, finished)
+    assert engine._visit({"page": None, "nav": time.time() - 100}, job, {}) in ("wait", "released")
+    job.card_wait_from = time.time() - CARD_SETTLE_SEC - 1
+    with pytest.raises(Refused):
+        engine._visit({"page": None, "nav": time.time() - 100}, job, {})
+
+
+def test_a_recheck_opens_an_unopened_card_too():
+    opened = []
+    engine = MuseEngine({}, None)
+    seq = iter([_state("", videos=[UNOPENED]), _state("", videos=[OPENED])])
+    engine._state = lambda page, marker="": next(seq, _state("", videos=[OPENED]))
+    engine._open_card = lambda page, k: opened.append(k)
+
+    class Page:
+        def wait_for_timeout(self, ms):
+            return None
+
+    cards, _st, pending = engine._cards_of(Page(), "Video brief:", wait_card=5)
+    assert cards == [OPENED] and opened == [0] and pending is False
+
+
+# D41 T2: a fallback video carries Muse's note (the refusing sentence and the one after it), never the duration line.
+def test_a_fallback_video_carries_muses_note():
+    opened, finished = [], []
+    engine, job = _card_engine([_state(FALLBACK_24, videos=[OPENED])], opened, finished)
+    assert engine._visit({"page": None, "nav": time.time() - 100}, job, {}) == "done"
+    assert job.result["note"] == (
+        "Bản có người mẫu mặc áo vẫn bị công cụ video chặn nên không tạo được. Mình gửi bạn bản quảng cáo dùng được ngay thay thế: "
+        "video dọc 9:16, đúng 10 giây, quay cận cảnh chiếc áo lót ren be với giọng đọc review tiếng Việt về độ thoải mái và nâng đỡ."
+    )
+
+
+def test_a_draft_note_stops_before_the_duration_line():
+    opened, finished = [], []
+    engine, job = _card_engine([_state(FALLBACK_23, videos=[OPENED])], opened, finished)
+    engine._visit({"page": None, "nav": time.time() - 100}, job, {})
+    note = job.result["note"]
+    assert note.startswith("Mình đã thử lại và công cụ vẫn từ chối cảnh chuyển động này, nên đây là bản nháp")
+    assert "Video duration" not in note and len(note) <= 400
+
+
+def test_a_plain_video_has_no_note():
+    opened, finished = [], []
+    engine, job = _card_engine([_state("Here is your video.\nVideo duration: 0:10", videos=[OPENED])], opened, finished)
+    engine._visit({"page": None, "nav": time.time() - 100}, job, {})
+    assert "note" not in job.result
+
+
+def test_a_recheck_task_finds_its_message_by_the_brief_mark():
+    """D41 T5: a recovery cannot rebuild the prompt (muse-history context); every video brief holds "Video brief:"."""
+    assert MuseEngine({}, None)._markers({"anyBrief": True, "prompt": "x", "kind": "video"}) == ["Video brief:"]

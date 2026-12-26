@@ -31,6 +31,12 @@ class FakeEngine:
             self.check_only.append(bool(t.get("checkOnly")))
             progress(t["id"], 50, "Đang render", {"conv": THREAD})
             p = t["prompt"]
+            if t.get("checkOnly") and "LATE" in p:  # D41 T3: the late recheck finds the video Muse made after the nudges
+                done(t["id"], {"file": t["id"] + ".mp4", "path": "", "conv": THREAD})
+                continue
+            if t.get("checkOnly") and "STALL" in p:  # D41 T3: the late recheck finds nothing
+                error(t["id"], "Dò lại thread: Muse vẫn chưa trả video — không gửi lại.", "waited")
+                continue
             if "DROP" in p:  # D40 (N8): sau lời nhắc engine báo lại 10% "Chờ Muse nhận việc"
                 progress(t["id"], 44, "Đang render · is working")
                 progress(t["id"], 10, "Chờ Muse nhận việc · đã nhắc 1/3")
@@ -52,6 +58,8 @@ class FakeEngine:
                 error(t["id"], "Muse không ra video sau 3 lần nhắc: Đang tạo lại video, tôi sẽ gửi file ngay khi hoàn thành.", "stalled")
             elif "WAIT" in p:  # D40 (N3): quá giờ chờ trong một thread đã gửi
                 error(t["id"], "Quá 20 phút Muse chưa trả video.", "waited", {"conv": THREAD})
+            elif "FALLBACK" in p:  # D41: Muse sent a fallback video with a note
+                done(t["id"], {"file": t["id"] + ".mp4", "path": "", "note": "Muse gửi bản thay thế: cận cảnh sản phẩm.", "conv": THREAD})
             elif "FLAKY" in p:  # lỗi khác, không có loại: vẫn thử lại như bản gốc
                 error(t["id"], "Không thấy ô soạn tin trên muse.ai", None)
             elif t.get("kind") == "image":

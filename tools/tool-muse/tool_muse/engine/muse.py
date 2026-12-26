@@ -130,6 +130,13 @@ APPROVE_MAX = 4  # hộp xin phép bấm tới N lần mà không đóng → th�
 VISIT_MSG_SEC = 25  # thăm thread: chờ tin của task hiện (đo 20/10: ~5 s sau khi mở URL thread)
 VISIT_MEDIA_SEC = 60  # thẻ video đã có mà blob chưa về → chờ thêm trong lần thăm này (đo: ~25 s)
 IDLE_SETTLE_SEC = 45  # agent đã dừng mà chưa thấy thẻ → ở lại tab thêm (thẻ hiện ~20 s sau chữ trả lời) rồi mới tính một lần "im"
+# D41 (N12, spike S1-S2 26/12): thẻ video của Muse KHÔNG có <video> cho tới khi được bấm mở (chỉ có chữ "Video duration: 0:10").
+# Bấm mở → thẻ dựng <video> blob (10 s, 1080×1920) trong ~12 s. Thẻ chưa mở = "thẻ chờ mở": mở ra rồi lấy video, TRƯỚC khi xếp
+# loại từ chối / im (Muse hay gửi video thay thế kèm câu "công cụ … từ chối").
+CARD_OPEN_SEC = 30  # sau khi bấm mở, chờ <video> của thẻ có src tối đa chừng này
+CARD_SETTLE_SEC = 60  # chữ "Video duration" đã có mà phần tử thẻ chưa hiện → chờ thẻ tối đa chừng này
+BRIEF_MARK = "Video brief:"  # D41 T5: có trong mọi câu lệnh video (VIDEO_TEMPLATE), không có trong lời nhắc
+VIDEO_MARK_RE = re.compile(r"Video duration:?\s*\d+:\d{2}", re.I)
 VISIT_GAP_SEC = 20  # gửi xong / thăm xong ít nhất N giây mới thăm lại
 NOT_STARTED_SEC = 10 * 60  # gửi rồi mà thread chưa hề bận sau N giây → gửi lại brief một lần (máy ảo thức dậy có khi >5 phút)
 WARMING_RE = re.compile(r"warming|starting|connecting|reconnect", re.I)  # máy ảo chưa kết nối → trạng thái trong tab không tin được
@@ -270,6 +277,38 @@ def _matched_sentence(text: str, rx: re.Pattern, limit: int = 300) -> str:
         return sentence
     lo = max(start, m.start() - max((limit - (m.end() - m.start())) // 2, 0))
     return flat[lo : lo + limit].strip().replace("\n", " ")
+
+
+def _sentences(text: str) -> list:
+    """Các câu của chữ (cắt ở . ! ? … hoặc xuống dòng) → [(đầu, cuối, câu)]."""
+    out, start = [], 0
+    for m in _SENTENCE_END.finditer(text):
+        end = m.start() if m.group() == "\n" else m.end()
+        if seg := text[start:end].strip():
+            out.append((start, end, seg))
+        start = m.end()
+    if tail := text[start:].strip():
+        out.append((start, len(text), tail))
+    return out
+
+
+def _fallback_note(text: str, limit: int = 400) -> str:
+    """D41 (N12): Muse gửi video kèm câu "công cụ … từ chối/chặn" → video thay thế; ghi chú = câu khớp mẫu từ chối và câu ngay
+    sau nó (thường tả bản thay thế), bỏ dòng "Video duration"/thời lượng. "" khi chữ không có lời từ chối."""
+    flat = _nfc(text or "").strip()
+    m = SAFETY_RE.search(flat) or REFUSAL_RE.search(flat)
+    if not m:
+        return ""
+    parts = _sentences(flat)
+    i = next((k for k, (a, b, _s) in enumerate(parts) if a <= m.start() < b), None)
+    if i is None:
+        return _matched_sentence(flat, SAFETY_RE if SAFETY_RE.search(flat) else REFUSAL_RE, limit)
+    note = parts[i][2]
+    if i + 1 < len(parts):
+        nxt = parts[i + 1][2]
+        if not VIDEO_MARK_RE.search(nxt) and not re.fullmatch(r"\d+:\d{2}", nxt):
+            note = f"{note} {nxt}"
+    return note[:limit]
 
 
 def _report_reply(job, why: str, reply: str) -> None:
@@ -464,6 +503,9 @@ class _Job:
         self.started_at = 0.0  # lần đầu thấy thread bận (agent đã nhận việc)
         self.checked_at = 0.0  # lần thăm gần nhất
         self.idle_visits = 0  # số lần thăm liên tiếp thấy agent đã dừng mà chưa có thẻ
+        self.card_wait_from = 0.0  # D41: lúc bắt đầu chờ thẻ chờ mở / chữ "Video duration"
+        self.card_opened = False  # D41: đã bấm mở thẻ chưa
+        self.card_opened_nav = None  # D41: lần nạp trang (tab["nav"]) lúc bấm — tab nạp lại thì thẻ lại đóng, bấm lại
         self.visiting = False  # đang có tab ghé thread này
         self.result = None  # kết quả sau khi tải về (_visit → "done")
 
@@ -1052,6 +1094,12 @@ class MuseEngine(Engine):
         return names, note
 
     def _markers(self, task: dict) -> list:
+        """Dấu tin của task trong thread (xem _markers_of); việc lấy lại video (D41 T5) dùng dấu chung "Video brief:"."""
+        if task.get("anyBrief"):  # D41 T5: việc lấy lại video — mọi câu lệnh video đều có "Video brief:", lời nhắc thì không
+            return [BRIEF_MARK]
+        return self._markers_of(task)
+
+    def _markers_of(self, task: dict) -> list:
         """Dấu tin của task trong thread: mẫu hiện tại trước, rồi mẫu cũ (task gửi trước 2.2.9 chưa có REFERENCE FIDELITY / mô tả
         ảnh) → Lấy lại video / Kiểm tra tiến trình vẫn tìm được tin trong thread đã gửi bằng bản cũ."""
         names, note = self._ref_names(task)
@@ -1398,6 +1446,51 @@ class MuseEngine(Engine):
         cands = [j for j in inflight if not j.visiting and now - j.sent_at >= VISIT_GAP_SEC and now - j.checked_at >= VISIT_GAP_SEC]
         return min(cands, key=lambda j: j.checked_at) if cands else None
 
+    @staticmethod
+    def _pending_cards(st: dict) -> list:
+        """D41: chỉ số (trong danh sách thẻ video của trang) của các thẻ sau tin của mình chưa có src — thẻ chờ mở."""
+        return [i for i, c in enumerate(st.get("videos") or []) if not c.get("src") and c.get("idx", -1) > st.get("userIdx", -1)]
+
+    def _open_card(self, page, k: int) -> None:
+        """D41: bấm mở thẻ video thứ k (thứ tự trong trang) → Muse dựng <video> blob trong thẻ (spike S2)."""
+        card = page.locator(VIDEO_CARD).nth(k)
+        card.scroll_into_view_if_needed(timeout=5000)
+        card.click(timeout=8000)
+
+    @staticmethod
+    def _close_viewer(page) -> None:
+        """D41: đóng hộp xem media mà việc bấm mở thẻ mở ra."""
+        try:
+            page.keyboard.press("Escape")
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _unopened_card(self, page, job: _Job, st: dict, last: str, now: float, nav: float) -> str:
+        """D41 (N12): "open" khi đang mở thẻ chờ mở (ở lại tab), "settle" khi chờ thẻ của chữ "Video duration", "" khi hết hạn
+        (xếp loại như trước)."""
+        pending = self._pending_cards(st)
+        if pending:
+            job.card_wait_from = job.card_wait_from or now
+            if now - job.card_wait_from >= CARD_OPEN_SEC:
+                _dbg("muse: thẻ video không nạp được sau khi mở", int(now - job.card_wait_from), "giây:", job.conv)
+                return ""
+            if job.card_opened_nav != nav:  # chưa bấm trên lần nạp trang này
+                try:
+                    self._open_card(page, pending[-1])
+                except Exception as e:
+                    if _closed_err(e):
+                        raise
+                    _dbg("muse: bấm mở thẻ video lỗi:", str(e)[:120])
+                job.card_opened, job.card_opened_nav = True, nav
+            job.on_progress(86, f"Đang mở {_what(job.want)}")
+            return "open"
+        if VIDEO_MARK_RE.search(last or ""):
+            job.card_wait_from = job.card_wait_from or now
+            if now - job.card_wait_from < CARD_SETTLE_SEC:
+                job.on_progress(86, f"Đang chờ thẻ {_what(job.want)}")
+                return "settle"
+        return ""
+
     def _visit(self, tab: dict, job: _Job, settings: dict) -> str:
         """Một lần đo thread đang mở trong tab → "wait" (ở lại tab thêm), "released" (rời đi, thăm lại sau), "done" (job.result có kết quả).
         Ném LoggedOut / QuotaExceeded / Refused / RuntimeError cho job này."""
@@ -1437,6 +1530,12 @@ class MuseEngine(Engine):
         if cards and not busy:
             try:
                 job.result = self._finish(job, settings, cards, page=page)  # tải từ tab đang mở thread (không phải tab gửi)
+                if job.card_opened:
+                    self._close_viewer(page)
+                rl_done = st.get("replyLast")
+                if note := _fallback_note(reply if rl_done is None else rl_done):  # D41 (N12): video thay thế + ghi chú
+                    job.result["note"] = note
+                    _report_reply(job, "video thay thế", reply if rl_done is None else rl_done)
                 return "done"
             except Exception as e:
                 if _closed_err(e):
@@ -1445,6 +1544,12 @@ class MuseEngine(Engine):
                 loading = True  # nút Download / blob chưa sẵn (máy ảo chưa kết nối) → chờ thêm trong tab rồi thăm lại sau
         last = st.get("replyLast")
         last = reply if last is None else last
+        if not cards and not busy and job.want != "image":
+            waiting = self._unopened_card(page, job, st, last, now, tab["nav"])  # D41 (N12)
+            if waiting == "open":
+                return "wait"  # đã bấm mở: ở lại tab (rời đi thì trang nạp lại, thẻ lại đóng)
+            if waiting == "settle":
+                return "wait" if since_nav < VISIT_MEDIA_SEC else "released"
         if not cards and QUOTA_STRONG_RE.search(last or ""):  # tool-muse: báo hết lượt ngay, không chờ hết bận / nhắc lại
             raise QuotaExceeded("Muse báo hết lượt tạo: " + last.strip().replace("\n", " ")[:600])
         if loading or (not busy and NOT_FOUND_RE.search(reply)):
@@ -1728,12 +1833,23 @@ class MuseEngine(Engine):
         if st.get("userIdx", -1) < 0:
             return [], st, False
         t1 = time.time()
+        opened = False
         while True:
             mine = [c for c in st.get(_cards_key(want)) or [] if c.get("src") and c.get("idx", -1) > st["userIdx"]]
             if mine and not st.get("busy") and not st.get("approval"):
                 return mine, st, False  # 26/10: tải ngay qua nút Download (máy chủ) — không chờ blob nạp xong (có khi hàng phút)
             if st.get("busy") or st.get("approval"):
                 return [], st, bool(mine)  # agent còn chạy → người gọi xếp "working"
+            pending = self._pending_cards(st) if want != "image" else []
+            if pending and not opened:  # D41 (N12): thẻ chưa mở thì không có <video> → bấm mở rồi chờ src
+                opened = True
+                try:
+                    self._open_card(page, pending[-1])
+                except Exception as e:
+                    if _closed_err(e):
+                        raise
+                    _dbg("muse: bấm mở thẻ video lỗi (dò lại):", str(e)[:120])
+                t1 = time.time()
             if time.time() - t1 > wait_card:
                 return [], st, False
             page.wait_for_timeout(2000)

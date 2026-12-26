@@ -254,6 +254,18 @@ Từ lần nhập 8 Gmail và chạy kịch bản ảnh áo lót → video trên
 - **e2e:** mỗi lần chạy dọn các dòng e2e mà lần chạy bị dừng trước đó để lại.
 - **Không thuộc D40:** Meta không làm video người mặc đồ lót (chính sách); nhập mã email bằng tay cho Gmail bị giữ.
 
+## Video thay thế của Muse, lấy lại video bỏ lỡ, phiên "unavailable" (D41, đã duyệt 2026-12-26)
+
+Từ lần test lại D40 trên bench. Spec `SPEC-amend-d41.md`, task `tasks/d41-todo.md`. Sửa `tool-muse`, `muse-bridge`,
+`muse-login`. Không thêm module, không migration. Nhánh `vu-diep/d41-fallback-video`.
+
+### D41
+
+- **tool-muse:** mở thẻ video chưa nạp trước khi xếp loại (giao diện Muse chỉ dựng video khi thẻ được bấm); nhận video thay
+  thế kèm ghi chú; dò lại thread muộn một lần trước khi báo hết lời nhắc; việc `recheck` lấy video có sẵn trong thread.
+- **muse-bridge:** dòng "Muse: <ghi chú>" dưới video thay thế; lệnh `recover-video`.
+- **muse-login:** phiên "unavailable" kéo dài là Meta giữ: "Cần xác minh".
+
 ## Tài liệu
 
 | File | Trạng thái |
@@ -276,4 +288,5 @@ Từ lần nhập 8 Gmail và chạy kịch bản ảnh áo lót → video trên
 | `SPEC-amend-d36.md` | Đã duyệt 2026-12-26 (D36: chat tạo ảnh Muse, dùng lại ảnh để tạo video); code xong T1–T11 (nhánh `vu-diep/muse-image`, xếp chồng lên `vu-diep/mcp`, migration `0015`), chờ soát trên bench; plan `tasks/d36-plan.md` |
 | `SPEC-amend-d37.md` | Đã duyệt 2026-12-26 (D37: Meta chặn xác minh → Gmail "Cần xác minh"; chế độ `stream` xem và thao tác trình duyệt qua web); code xong T1–T12 (nhánh `vu-diep/muse-checkpoint`, cắt từ `origin/main`), đã soát trên bench 2026-12-26, tiêu chí 6 chờ người dùng; plan `tasks/d37-plan.md` |
 | `SPEC-amend-d39.md` | Đã duyệt 2026-12-26 (D39: Muse từ chối bằng tiếng Việt được báo ngay, hết lời nhắc không chạy lại, ô chọn Gmail không kẹt sau đăng nhập, câu chặn an toàn có gợi ý); nhánh `vu-diep/d39-muse-refusal`; plan `tasks/d39-plan.md` |
+| `SPEC-amend-d41.md` | Đã duyệt 2026-12-26 (D41: mở thẻ video của Muse, video thay thế có ghi chú, dò lại muộn, lấy lại video bỏ lỡ, phiên "unavailable" là Meta giữ); nhánh `vu-diep/d41-fallback-video`; task `tasks/d41-todo.md` |
 | `SPEC-amend-d40.md` | Đã duyệt 2026-12-26 (D40: sửa lỗi của đợt khảo sát `import_email.txt`: lời từ chối của công cụ video, câu lỗi và log, quá giờ chờ không gửi lại, tiến độ, lỗi đăng nhập ghi chỗ tab, e2e tự dọn, nước ra của proxy); nhánh `vu-diep/d40-survey-fixes` (N7: `vu-diep/d40-proxy-country`); plan `tasks/d40-plan.md` |

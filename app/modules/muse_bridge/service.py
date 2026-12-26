@@ -486,8 +486,14 @@ def history_note(built: history.Built, own_images: int) -> str:
 
 OPEN = ("queued", "running")
 VIDEO_TEXT = "Video Muse · {duration} giây · {email}"
+# D41 (N12): Muse could not make the scene asked and sent a fallback video; its words go under it
+NOTE_TEXT = "Muse: {note}"
+MAX_NOTE = 500
 IMAGE_TEXT = "Ảnh Muse · {ratio} · {email}"
 CANCELLED = "Việc bị hủy trên tool-muse."
+# D41 T5 (N12): fetching the video of a failed job from its thread
+RECOVER_NOTE = "Đang dò lại thread để lấy video đã có (không gửi gì, không tốn lượt)"
+THREAD_PREFIX = "https://muse.ai/thread/"
 LOST = "tool-muse không còn việc này (dữ liệu của tool-muse đã mất?)."
 
 
@@ -550,6 +556,8 @@ def _deliver(app: FastAPI, job_id: int, view: dict, client: ToolMuseClient) -> N
             else:
                 duration = round(float(view.get("duration") or payload.DURATION))
                 body = VIDEO_TEXT.format(duration=duration, email=email)
+            if note := str(view.get("note") or "").strip()[:MAX_NOTE]:
+                body += "\n" + NOTE_TEXT.format(note=note)
             chat_service.add_incoming(
                 db,
                 conversation_id,
@@ -652,3 +660,59 @@ def _track_one(
     failure = _other(CANCELLED) if status == "cancelled" else errors.classify(view, email, kind)
     fail(app, job_id, failure)
     client.ack(view["id"])
+
+
+# ---------- D41 T5 (N12): fetch the video Muse made in the thread of a failed job ----------
+
+
+class RecoverError(ValueError):
+    """The job cannot be fetched again; the message says why, in Vietnamese."""
+
+
+def recover_video(app: FastAPI, job_id: int, client: ToolMuseClient) -> str:
+    """Ask tool-muse to look at the thread of a failed video job and take the video Muse made there
+    (it sends nothing and spends no quota). The job and its message go back to "sending"; the
+    tracker delivers the video like any other. Uses the account tool-muse already holds: no login
+    from here (the bench retest of 2026-12-26 lost Muse's fallback videos this way)."""
+    with app.state.sessionmaker() as db:
+        job = db.get(MuseJob, job_id)
+        if job is None:
+            raise RecoverError(f"Không có việc #{job_id}.")
+        if (job.kind or MuseKind.VIDEO) != MuseKind.VIDEO:
+            raise RecoverError(f"Việc #{job_id}: Chỉ lấy lại được video.")
+        if job.status != "failed":
+            raise RecoverError(
+                f"Việc #{job_id} đang ở trạng thái {job.status}: chỉ lấy lại việc đã thất bại."
+            )
+        thread = (job.thread_url or "").strip()
+        if not thread.startswith(THREAD_PREFIX):
+            raise RecoverError(f"Việc #{job_id} không có thread muse.ai.")
+        message = db.get(Message, job.message_id) if job.message_id else None
+        if message is None:
+            raise RecoverError(f"Việc #{job_id}: tin gửi của việc này không còn.")
+        gmail_id, message_id, body = job.gmail_account_id, message.id, message.body
+    account_id = f"{ACCOUNT_PREFIX}{gmail_id}"
+    try:
+        if client.account(account_id).get("status") == "die":
+            raise RecoverError(
+                f"Việc #{job_id}: phiên Muse của Gmail này trên tool-muse đã hết; "
+                "gửi một tin mới để đăng nhập lại rồi lấy lại sau."
+            )
+        runner_id = client.submit(
+            account_id,
+            body or "Lấy lại video",
+            [],
+            kind=MuseKind.VIDEO,
+            duration=payload.DURATION,
+            ratio="9:16",
+            ref=f"msg-{message_id}",
+            recheck=thread,
+        )
+    except ToolMuseError as error:
+        raise RecoverError(f"Việc #{job_id}: {error}") from None
+    with app.state.sessionmaker() as db:
+        job = db.get(MuseJob, job_id)
+        job.runner_job_id, job.status, job.error_kind, job.error = runner_id, "queued", "", ""
+        db.commit()
+        chat_service.set_delivery(db, message_id, "sending", note=RECOVER_NOTE)
+    return f"Việc #{job_id}: đang dò lại {thread} (việc tool-muse {runner_id})."

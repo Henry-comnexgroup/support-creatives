@@ -299,6 +299,7 @@ async def _wait_logged_in(page: Any, plan: LoginPlan) -> None:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timing.login
     on_auth_since: float | None = None
+    unavailable_since: float | None = None  # D41 (N11)
     while True:
         if (text := await _error_text(error)) is not None:
             raise LoginFailed(text)
@@ -307,8 +308,15 @@ async def _wait_logged_in(page: Any, plan: LoginPlan) -> None:
             raise Checkpoint(reason)
         if reason is None:
             on_auth_since = None
-            if _usable(*await _session(page)):  # the fetch would go to auth.meta.com otherwise
+            status, body = await _session(page)
+            if _usable(status, body):  # the fetch would go to auth.meta.com otherwise
                 return
+            if body == UNAVAILABLE:  # D41 (N11): held when it lasts, redirect or not
+                unavailable_since = unavailable_since or loop.time()
+                if loop.time() - unavailable_since >= timing.held:
+                    raise Checkpoint("unavailable")
+            else:
+                unavailable_since = None
         else:
             on_auth_since = loop.time() if on_auth_since is None else on_auth_since
             if loop.time() - on_auth_since >= timing.held:
@@ -346,6 +354,8 @@ async def _already_in(page: Any, timing: Timing) -> bool:
         if loop.time() - start >= limit:
             if status is None:
                 raise LoginFailed(f"Không hỏi được trạng thái đăng nhập Muse sau {limit:g} giây")
+            if held:  # D41 (N11): Meta holds it even when muse.ai keeps the tab
+                raise Checkpoint("unavailable")
             raise LoginFailed(
                 f"Muse báo phiên của Gmail này chưa dùng được ({UNAVAILABLE}) sau "
                 f"{limit:g} giây; thử lại sau."
@@ -432,6 +442,8 @@ async def _session_works(page: Any, timing: Timing) -> bool:
         if loop.time() - start >= limit:
             if status is None:
                 raise LoginFailed(f"Không hỏi được trạng thái đăng nhập Muse sau {limit:g} giây")
+            if held:  # D41 (N11): the cookie brings a session Meta holds; no password try after it
+                raise Checkpoint("unavailable")
             return False
         await asyncio.sleep(timing.poll)
 

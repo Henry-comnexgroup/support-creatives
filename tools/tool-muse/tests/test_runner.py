@@ -305,17 +305,36 @@ def test_tool_failure_retries_in_the_same_thread_then_fails(make_runner):
     assert runner.list_jobs([jid])[0]["errorKind"] == "toolfail"
 
 
-def test_a_job_that_ran_out_of_nudges_fails_at_once(make_runner):
-    """D39 (L12): Muse đã được nhắc đủ số lần mà vẫn chỉ trả lời bằng chữ → báo lỗi luôn, không chạy lại cả lượt."""
+def test_a_job_that_ran_out_of_nudges_is_rechecked_once_later_then_fails(make_runner):
+    """D39 (L12) + D41 T3: nudged as often as allowed and still words only → no rerun; one look at the thread 3 minutes
+    later (check only, nothing sent: Muse once finished a video 3 minutes after tool-muse gave up), then the failure."""
     engine = FakeEngine()
     runner = make_runner(engine)
     _ready(runner)
     jid = _job(runner, "STALL")
     runner.schedule()
-    job = runner.list_jobs([jid])[0]
-    assert (job["status"], job["errorKind"]) == ("failed", "other")
-    assert "sau 3 lần nhắc" in job["error"]
-    assert len(engine.calls) == 1
+    job = runner.jobs[jid]
+    assert job["status"] == "queued" and "Dò lại thread sau 3 phút" in job["stage"]
+    assert job["holdUntil"] > time.time() + 170
+    job["holdUntil"] = 0
+    runner.schedule()
+    view = runner.list_jobs([jid])[0]
+    assert (view["status"], view["errorKind"]) == ("failed", "other")
+    assert "sau 3 lần nhắc" in view["error"] and "(đã dò lại thread sau 3 phút)" in view["error"]
+    assert engine.check_only == [False, True] and len(engine.calls) == 2
+    assert runner.jobs[jid]["attempts"] == 1
+
+
+def test_the_late_recheck_takes_a_video_muse_finished_after_the_nudges(make_runner):
+    engine = FakeEngine()
+    runner = make_runner(engine)
+    _ready(runner)
+    jid = _job(runner, "STALL LATE")
+    runner.schedule()
+    runner.jobs[jid]["holdUntil"] = 0
+    runner.schedule()
+    assert runner.list_jobs([jid])[0]["status"] == "done"
+    assert engine.check_only == [False, True]
 
 
 def test_another_error_is_still_retried_on_the_same_account(make_runner):
@@ -446,3 +465,53 @@ def test_progress_never_goes_back_within_a_run(make_runner):
     _job(runner, "DROP")
     runner.schedule()
     assert seen == [(50, "Chờ Muse nhận việc · đã nhắc 1/3")]  # 50 → 44 → 10: giữ mức cao nhất
+
+
+def test_a_fallback_video_keeps_muses_note_in_the_view(make_runner):
+    """D41 T2: the note of a fallback video goes through the runner to the app."""
+    runner = make_runner()
+    _ready(runner)
+    jid = _job(runner, "FALLBACK")
+    runner.schedule()
+    view = runner.list_jobs([jid])[0]
+    assert (view["status"], view["note"]) == ("done", "Muse gửi bản thay thế: cận cảnh sản phẩm.")
+
+
+# ------------------------------------------------------------------ D41 T5: lấy lại video đã có trong thread
+RECHECK = "https://muse.ai/thread/4e3dbde4-2db6-45ac-95f7-501e8e863186"
+
+
+def test_a_recheck_job_only_looks_at_its_thread_and_takes_the_video(make_runner):
+    engine = FakeEngine()
+    runner = make_runner(engine)
+    _ready(runner)
+    jid = runner.add_job({"account_id": "gmail-1", "prompt": "LATE lấy lại video", "recheck": RECHECK, "images": []})
+    job = runner.jobs[jid]
+    assert (job["conv"], job["checkOnly"], job["anyBrief"]) == (RECHECK, True, True)
+    runner.schedule()
+    assert runner.list_jobs([jid])[0]["status"] == "done"
+    assert engine.check_only == [True] and engine.calls[0][2] == RECHECK
+
+
+def test_a_recheck_with_no_video_fails_without_a_late_check_or_retry(make_runner):
+    engine = FakeEngine()
+    runner = make_runner(engine)
+    _ready(runner)
+    jid = runner.add_job({"account_id": "gmail-1", "prompt": "STALL", "recheck": RECHECK})
+    runner.schedule()
+    view = runner.list_jobs([jid])[0]
+    assert (view["status"], view["errorKind"]) == ("failed", "other") and len(engine.calls) == 1
+
+
+def test_a_recheck_is_taken_even_while_the_account_rests_on_quota(make_runner):
+    runner = make_runner()
+    _ready(runner)
+    runner.accounts["gmail-1"]["cool"] = {"until": time.time() + 3600, "reason": "weekly", "kind": "quota", "msg": "", "at": time.time()}
+    assert runner.add_job({"account_id": "gmail-1", "prompt": "LATE", "recheck": RECHECK})
+
+
+def test_a_recheck_must_be_a_muse_thread(make_runner):
+    runner = make_runner()
+    _ready(runner)
+    with pytest.raises(ValueError, match="thread"):
+        runner.add_job({"account_id": "gmail-1", "prompt": "x", "recheck": "https://example.com/thread/1"})

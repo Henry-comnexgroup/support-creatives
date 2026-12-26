@@ -34,6 +34,8 @@ TOOLFAIL_DELAY = 20 * 60  # Muse lỗi công cụ video sau các lần nhắn tr
 TOOLFAIL_ROUNDS = 4
 RETRY_DELAY = 120  # lỗi khác (đã có thread) → thử lại trong thread cũ sau 2 phút
 MAX_ATTEMPTS = 4
+LATE_CHECK_SEC = 180  # D41 T3: hết lời nhắc → dò lại thread (chỉ xem) sau chừng này
+THREAD_URL_RE = re.compile(r"^https://muse\.ai/thread/[0-9a-f-]{8,}$")  # D41 T5: việc lấy lại video chỉ nhận thread muse.ai
 MAX_IMAGES = 9  # engine Muse chỉ đính tối đa 9 ảnh (MAX_REF_IMAGES)
 RATIOS = ("9:16", "16:9", "1:1", "4:3", "3:4", "21:9")
 ACCOUNT_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -380,6 +382,9 @@ class Runner:
         prompt = str(spec.get("prompt") or "").strip()
         if not prompt:
             raise ValueError("Câu lệnh trống.")
+        recheck = str(spec.get("recheck") or "").strip()  # D41 T5: lấy lại video đã có trong thread này
+        if recheck and not THREAD_URL_RE.match(recheck):
+            raise ValueError("recheck phải là URL thread muse.ai (https://muse.ai/thread/…).")
         images = spec.get("images") or []
         if not isinstance(images, list) or len(images) > MAX_IMAGES:
             raise ValueError(f"Tối đa {MAX_IMAGES} ảnh tham chiếu.")
@@ -407,7 +412,7 @@ class Runner:
         if ratio not in RATIOS:
             raise ValueError("Khung chỉ nhận " + ", ".join(RATIOS) + ".")
         with self.lock:
-            cool = self._cooling(acc, kind)
+            cool = None if recheck else self._cooling(acc, kind)  # dò lại thread không tạo gì, không tốn lượt
         if cool:
             raise AccountRestingError(self._limit_info(cool))
         jid = "j-" + uuid.uuid4().hex[:12]
@@ -446,6 +451,8 @@ class Runner:
             "startedAt": 0,
             "finishedAt": 0,
         }
+        if recheck:  # D41 T5: chỉ xem thread, nhận thẻ có sẵn; không gửi gì, không dò lại muộn, không thử lại
+            job.update(conv=recheck, checkOnly=True, waitedOnce=True, lateChecked=True, anyBrief=True, stage="Chờ dò lại thread")
         with self.lock:
             self.jobs[jid] = job
             self.touch()
@@ -472,6 +479,7 @@ class Runner:
             "width": r.get("width"),
             "height": r.get("height"),
             "contentType": self._result_type(r) if r else "",
+            "note": r.get("note") or "",  # D41 (N12): Muse's words on a fallback video
             "ref": j.get("ref") or "",
             "attempts": j.get("attempts", 0),
         }
@@ -595,6 +603,13 @@ class Runner:
         self.touch()
         self.log("lỗi", kind, j["id"], j.get("ref") or "", j.get("conv") or "-", redact(msg)[:200])  # D40 (N2): kèm thread
 
+    @staticmethod
+    def _after_late_check(j: dict, msg: str) -> str:
+        """D41 T3: việc đã được dò lại muộn mà vẫn không có video → câu gốc (hết lời nhắc) kèm ghi chú đã dò lại."""
+        if j.get("lateChecked") and j.get("stalledMsg"):
+            return f"{j['stalledMsg']} (đã dò lại thread sau 3 phút)"
+        return msg
+
     def _requeue(self, j: dict, delay: float, stage: str) -> None:
         j.update(status="queued", stage=stage, progress=0, holdUntil=time.time() + delay)
         self.touch()
@@ -625,6 +640,8 @@ class Runner:
                     t["retryConv"] = {"conv": j["conv"], "accountId": acc["id"]}
                 if j.get("checkOnly"):  # D40 (N3): dò lại sau khi quá giờ chờ — engine không gửi lời tạo lại
                     t["checkOnly"] = True
+                if j.get("anyBrief"):  # D41 T5: tìm tin gốc bằng "Video brief:" (không dựng lại được câu lệnh)
+                    t["anyBrief"] = True
                 tasks.append(t)
             self.touch()
             wrapped = self._wrap(acc)
@@ -658,7 +675,7 @@ class Runner:
                 j = self.jobs.get(tid)
                 if not j:
                     return
-                keep = ("file", "path", "sizeMb", "duration", "width", "height", "contentType")
+                keep = ("file", "path", "sizeMb", "duration", "width", "height", "contentType", "note")  # D41: note
                 r = {k: v for k, v in dict(result or {}).items() if k in keep}
                 j.update(status="done", progress=100, stage="", result=r, finishedAt=time.time(), holdUntil=0, error="", errorKind="")
                 if (result or {}).get("conv"):
@@ -743,7 +760,12 @@ class Runner:
             self._fail(j, msg, "refusal")
             return
         if kind == "stalled":  # D39 (L12): engine đã nhắc đủ số lần trong thread; chạy lại cả lượt chỉ lặp lại đúng chuyện đó
-            self._fail(j, msg, "other")
+            if j.get("conv") and not j.get("lateChecked"):  # D41 T3: Muse từng làm xong video 3 phút sau khi tool bỏ cuộc
+                j["lateChecked"], j["checkOnly"], j["waitedOnce"], j["stalledMsg"] = True, True, True, msg
+                j["attempts"] = max(0, j.get("attempts", 1) - 1)
+                self._requeue(j, LATE_CHECK_SEC, "Dò lại thread sau 3 phút (Muse có thể làm xong muộn, không gửi lại)")
+                return
+            self._fail(j, self._after_late_check(j, msg), "other")
             return
         if kind == "waited":  # D40 (N3): quá giờ chờ → dò lại đúng thread đó MỘT lần, chỉ xem; không "thử lại (n/4)", không tốn lượt
             if j.get("conv") and not j.get("waitedOnce"):
@@ -751,7 +773,7 @@ class Runner:
                 j["attempts"] = max(0, j.get("attempts", 1) - 1)
                 self._requeue(j, 60, "Dò lại thread đã gửi một lần (quá giờ chờ, không gửi lại)")
                 return
-            self._fail(j, msg, "other")
+            self._fail(j, self._after_late_check(j, msg), "other")
             return
         if kind == "toolfail" and j.get("conv") and j.get("toolfailRounds", 0) < TOOLFAIL_ROUNDS:
             j["toolfailRounds"] = j.get("toolfailRounds", 0) + 1
