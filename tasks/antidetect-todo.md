@@ -47,7 +47,7 @@ Trước mỗi commit: soát diff, không để email, IP, cookie hay token củ
   - Files: `app/tools/fpcheck.py`, `tests/unit/tools/test_fpcheck_cli.py` (hoặc thư mục test tools hiện có)
   - Dependencies: T2
 
-- [ ] **T4: Lên bench, ghi mốc** (S)
+- [x] **T4: Lên bench, ghi mốc** (S)
   - Acceptance:
     - các bước bench theo quyết định 8 của plan: lấy khóa, merge, `docker compose up -d --build`, chờ healthy, e2e xanh, trả
       khóa;
@@ -88,8 +88,9 @@ danh sách Linux của Camoucat. `canvas_noise=False` cho canvas ổn định. C
 
 ### Checkpoint S1
 
-- [ ] GPU của chế độ (a) hoặc (b) không có trong danh sách: dừng, hỏi người dùng (câu hỏi mở 1 của plan). Có ở cả hai thì
-  làm tiếp T6.
+- [x] GPU của chế độ (a) hoặc (b) không có trong danh sách: dừng, hỏi người dùng (câu hỏi mở 1 của plan). Có ở cả hai thì
+  làm tiếp T6. **Kết quả:** không có ở cả hai; người dùng chọn cách B (`canvas_noise=False` cho profile Linux), T6 làm theo
+  cách đó thay cho `webgl_config`.
 
 - [ ] **T6: Profile Linux khai GPU máy (`webgl_config`)** (M)
   - Acceptance:
