@@ -11,7 +11,8 @@ from app.main import create_app
 from app.modules.identity.models import Permission, Role, User
 from tests.conftest import MakeUser
 
-MEMBER_KEYS = {"chat.use", "media.view", "media.upload", "media.manage"}  # D27, D31
+# D27, D31; D32 adds muse.use
+MEMBER_KEYS = {"chat.use", "media.view", "media.upload", "media.manage", "muse.use"}
 
 
 def member_keys(db: Session) -> set[str]:

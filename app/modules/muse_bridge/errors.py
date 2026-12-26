@@ -1,0 +1,81 @@
+"""What to tell the user when a send to tool-muse fails, and what to record on the Gmail.
+
+Every sentence the user sees comes from here (SPEC-muse-bridge.md, "Lỗi báo cho người dùng").
+Times are Vietnam time, like the other pages.
+"""
+
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from app.modules.muse_bridge.models import MAX_ERROR
+from app.web.render import LOCAL_TZ
+
+WEEKLY_REASON = "limit tuần"  # tool-muse's limit_until label for a weekly quota
+
+COOKIE_EXPIRED = (
+    "Cookie Muse của {email} đã hết hạn. Chọn Gmail khác, hoặc bấm Gửi lại để đăng nhập lại."
+)
+QUOTA_WEEK = (
+    "{email} đã hết lượt video tuần này, dùng lại từ {when}. Chọn Gmail khác rồi bấm Gửi lại."
+)
+QUOTA_TIME = "{email} đang hết lượt, dùng lại từ {when}. Chọn Gmail khác rồi bấm Gửi lại."
+UNKNOWN = "tool-muse báo lỗi không rõ"
+
+
+@dataclass(frozen=True, slots=True)
+class Failure:
+    """kind: "logout" | "quota_week" | "quota_time" | "other" (MuseJob.error_kind)."""
+
+    kind: str
+    text: str
+    until: datetime | None = None  # UTC; quota only
+    muse_message: str = ""  # Muse's own words (limitMsg), kept on the Gmail as block_message
+
+    @property
+    def block_kind(self) -> str | None:
+        """What muse-login records: "week" | "time" for a quota, None otherwise."""
+        return {"quota_week": "week", "quota_time": "time"}.get(self.kind)
+
+
+def _local(until: datetime) -> datetime:
+    return until.astimezone(LOCAL_TZ)
+
+
+def quota_text(kind: str, email: str, until: datetime) -> str:
+    """kind "week": "01/01 08:00"; kind "time": "14:30 25/12" (the time first, as it is soon)."""
+    local = _local(until)
+    if kind in ("week", "quota_week"):
+        return QUOTA_WEEK.format(email=email, when=local.strftime("%d/%m %H:%M"))
+    return QUOTA_TIME.format(email=email, when=local.strftime("%H:%M %d/%m"))
+
+
+def _until(raw: object) -> datetime | None:
+    try:
+        seconds = float(raw or 0)
+    except (TypeError, ValueError):
+        return None
+    return datetime.fromtimestamp(seconds, UTC) if seconds > 0 else None
+
+
+def classify(job: dict, email: str) -> Failure:
+    """A failed tool-muse job (or a 409 body for a resting account) → what to show and keep."""
+    kind = str(job.get("errorKind") or "")
+    if kind == "logout":
+        return Failure("logout", COOKIE_EXPIRED.format(email=email))
+    if kind == "quota":
+        until = _until(job.get("limitUntil"))
+        muse = str(job.get("limitMsg") or "")[:600]
+        weekly = job.get("limitReason") == WEEKLY_REASON
+        name = "quota_week" if weekly else "quota_time"
+        if until is None:  # no date to give: say it without one rather than invent it
+            text = f"{email} đã hết lượt video. Chọn Gmail khác rồi bấm Gửi lại."
+            return Failure(name, text, None, muse)
+        return Failure(name, quota_text(name, email, until), until, muse)
+    text = str(job.get("error") or "").strip() or UNKNOWN
+    return Failure("other", text[:MAX_ERROR])
+
+
+def blocked(kind: str, email: str, until: datetime) -> Failure:
+    """The Gmail is still inside a quota block recorded by muse-login: fail before tool-muse."""
+    name = "quota_week" if kind == "week" else "quota_time"
+    return Failure(name, quota_text(name, email, until), until)

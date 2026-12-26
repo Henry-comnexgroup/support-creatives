@@ -14,6 +14,9 @@
       <div class="chat-head-title" id="chat-head">
         {% include "chat/_header.html" %}
       </div>
+      {% if conversation_tools %}
+      <div class="chat-tools">{% for tool in conversation_tools %}{% include tool %}{% endfor %}</div>
+      {% endif %}
     </header>
     <div class="chat-scroll" id="chat-scroll">
       <div class="chat-col" id="chat-messages" data-has-older="{{ 'true' if has_older else 'false' }}" data-entries-url="/chat/{{ conversation.id }}/media" data-viewer-actions="chat">

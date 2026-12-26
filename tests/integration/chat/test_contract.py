@@ -172,4 +172,4 @@ def test_unregistering_stops_the_calls(app: FastAPI, db: Session) -> None:
     unregister()
     unregister()  # twice is harmless
 
-    assert service.outgoing_handlers() == ()
+    assert calls.append not in service.outgoing_handlers()  # other modules (muse-bridge) may stay

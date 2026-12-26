@@ -58,6 +58,8 @@ class Message(Base):
     body: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str | None] = mapped_column(String(10))  # outgoing only
     error: Mapped[str | None] = mapped_column(String(500))
+    # a short line under an outgoing message while a send/receive module works on it (C2)
+    delivery_note: Mapped[str | None] = mapped_column(String(200))
     external_id: Mapped[str | None] = mapped_column(String(200))  # set by the send/receive module
     sender_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)

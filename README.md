@@ -239,6 +239,46 @@ theo mặc định, và từ D27 chỉ có bốn quyền này (Chat và Kho medi
 
 - Trang đang mở hỏi tin mới mỗi 5 giây. Trạng thái gửi đổi sau đó (ví dụ "Gửi lỗi") hiện khi mở lại hội thoại.
 
+## Muse: đăng nhập, đăng xuất, reset agent
+
+Module `muse-login` (D32, `SPEC-muse-login.md`) giữ phiên muse.ai của từng Gmail. Module không có màn hình.
+
+- **Gmail dùng được cho Muse:** trạng thái "Chưa dùng" hoặc "Đang dùng", thuộc một profile chỉ có Gmail đó, và profile có proxy
+  (dùng chung proxy được).
+- **Bấm Mở** một profile như vậy: sau "Đang chạy", trình duyệt tự đăng nhập muse.ai theo các mã XPath `input.input`,
+  `login.button_continue`, `login.use_password`, `input.password`, `login.password_confirm`, `login.error_login`, rồi lưu cookie
+  đã mã hóa (bảng `muse_accounts`). Đã đăng nhập sẵn thì chỉ lưu cookie mới. Đăng nhập lỗi không làm hỏng việc mở.
+- **Đăng xuất và reset agent** là hàm để luồng tự động gọi sau này, chưa có nút. Cả hai chỉ chạy khi trình duyệt đang đăng nhập
+  Muse, theo các mã `settings.settings`, `settings.menu_settings`, `logout.logout`, `settings.data_controls`,
+  `settings.reset_muse`, `settings.input_agent_name`, `settings.button_reset`. Không thấy phần tử thì lỗi nêu mã XPath, để sửa
+  giá trị ở trang XPath.
+- **Thử trên bench** (profile của Gmail phải đang tắt trên trang profile):
+
+  ```
+  docker compose exec app python -m app.tools.muse login  --email <gmail>
+  docker compose exec app python -m app.tools.muse logout --email <gmail>
+  docker compose exec app python -m app.tools.muse reset  --email <gmail>   # Muse xóa dữ liệu agent, không hoàn tác
+  ```
+
+## Muse: tạo video từ chat
+
+Module `muse-bridge` (D32, `SPEC-muse-bridge.md`) gửi tin chat sang `tool-muse` để tạo video trên muse.ai, rồi đưa video về
+chat. `tool-muse` (`SPEC-tool-muse.md`, thư mục `tools/tool-muse/`) là service thứ hai của `compose.yaml`: Google Chrome
+trên màn hình ảo, không mở cổng ra máy, app gọi qua `http://tool-muse:8766`.
+
+- **Cài:** đặt `SC_TOOL_MUSE_TOKEN` trong `.env` (`uv run python -m app.tools.genkeys` in một token), rồi
+  `docker compose up -d --build`. Thiếu token thì `tool-muse` không chạy và trang chat ghi "Chưa cấu hình tool-muse".
+  Soát Chrome trong image: `docker compose exec tool-muse xvfb-run -a python -m tool_muse selfcheck` (`exec` không có
+  màn hình X nên phải có `xvfb-run -a`). Mỗi Gmail đang chạy một video là một Chrome: đo trên bench khoảng 800 MiB RAM.
+- **Dùng:** trong một hội thoại, chọn **Gmail Muse** và **Khung** ở đầu khung chat (cần quyền `muse.use`, nhóm `member`
+  có sẵn). Gmail chưa có cookie sống thì tự đăng nhập ngay. Gõ prompt, đính tối đa 9 ảnh JPG/PNG/WEBP, bấm Gửi. Dưới tin
+  hiện tiến độ ("Đang đăng nhập Muse…", "Đã gửi tool-muse", "Đang render · 45%"); xong thì video 10 giây hiện bên trái và
+  có trong `/media`. Hội thoại chưa chọn Gmail chỉ lưu tin như trước.
+- **Lỗi:** cookie hết hạn, hết lượt tuần, hết lượt theo thời gian hiện dưới tin kèm giờ dùng lại; chọn Gmail khác rồi bấm
+  **Gửi lại**. Hệ thống không tự chuyển Gmail. Lỗi khác hiện nguyên câu `tool-muse` báo.
+- **Gate của `tool-muse`:** `uv run --directory tools/tool-muse pytest` và
+  `uv run --directory tools/tool-muse ruff check .` (project uv riêng, ruff của repo bỏ qua thư mục này).
+
 ## Kiểm tra (gate)
 
 Phải xanh trước mỗi commit:
@@ -287,7 +327,7 @@ app/                 mã nguồn: main.py (create_app), config.py, db.py, crypto
                      pagination.py, text.py (search_key: tìm không dấu)
 app/web/             template, static (font, htmx, icon, css, js), render(), toast, trang lỗi, /_ui
 app/modules/         các module nghiệp vụ; identity: đăng nhập, phiên, tài khoản, nhóm quyền, quyền
-app/tools/           lệnh dòng lệnh: genkeys, reset_password
+app/tools/           lệnh dòng lệnh: genkeys, reset_password, chat_demo, muse (thử đăng nhập/đăng xuất/reset Muse)
 migrations/          Alembic
 tests/               unit, integration, linux (chạy trong container)
 e2e/                 Playwright, chạy với bench

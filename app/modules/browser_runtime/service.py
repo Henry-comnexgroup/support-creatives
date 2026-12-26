@@ -7,6 +7,7 @@ are never logged.
 
 import asyncio
 import contextlib
+import logging
 import threading
 from collections.abc import Callable
 from typing import Any
@@ -30,6 +31,10 @@ _BUSY_STATES = ("starting", "running", "stopping")
 _create_lock = threading.Lock()
 _extension_registered = False
 _close_notes: list[Callable[[int], str | None]] = []
+AfterOpen = Callable[[FastAPI, int], None]
+_after_open: list[AfterOpen] = []
+
+logger = logging.getLogger(__name__)
 
 
 def _default_launcher() -> Launcher:
@@ -127,23 +132,39 @@ def open_profile(app: FastAPI, profile_id: int, actor: str | None) -> bool:
         await asyncio.to_thread(_mark_opened, app, profile_id)
 
     queued = runtime_of(app).submit_open(profile_id, actor, prepare, on_opened)
-    # if queued:
-    #     _start_login(app, profile_id)
+    if queued and actor is not None:  # a person opened it; a module opening it runs no hook
+        _start_login(app, profile_id)
     return queued
 
 
-def _start_login(app: FastAPI, profile_id: int) -> None:
-    """Log a Gmail in once the browser runs. Its own thread: waiting would block the loop, and a
-    failed login must never fail the open."""
-    # imported here: login imports this module
-    from app.modules.login import service as login
+def register_after_open(hook: AfterOpen) -> Callable[[], None]:
+    """A module runs `hook(app, profile_id)` after a person opens a profile (muse-login logs its
+    Gmail in). The hook gets the app, so one registration per process serves every app."""
+    if hook not in _after_open:
+        _after_open.append(hook)
 
-    threading.Thread(
-        target=login.run_after_open,
-        args=(app, profile_id),
-        name=f"login-{profile_id}",
-        daemon=True,
-    ).start()
+    def unregister() -> None:
+        with contextlib.suppress(ValueError):
+            _after_open.remove(hook)
+
+    return unregister
+
+
+def _start_login(app: FastAPI, profile_id: int) -> None:
+    """Run the after-open hooks once the open is queued. Their own thread: waiting for the browser
+    would block the caller, and a failed login must never fail the open."""
+    hooks = list(_after_open)
+    if not hooks:
+        return
+
+    def run() -> None:
+        for hook in hooks:
+            try:
+                hook(app, profile_id)
+            except Exception:  # a hook is meant not to raise; never let one end the thread
+                logger.exception("After-open hook for profile %s failed", profile_id)
+
+    threading.Thread(target=run, name=f"login-{profile_id}", daemon=True).start()
 
 
 def _mark_opened(app: FastAPI, profile_id: int) -> None:

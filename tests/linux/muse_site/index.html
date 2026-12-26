@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Muse giả</title>
+<body>
+<div id="app"></div>
+<script>
+// A stand-in for muse.ai with the elements the bench XPath values point at (2026-12-25).
+const app = document.getElementById("app");
+const el = (html) => { const box = document.createElement("div"); box.innerHTML = html; return box.firstElementChild; };
+
+async function start() {
+  const response = await fetch("/api/session?vm_state=live", {credentials: "include"});
+  if (response.status === 200) { home(); } else { login(); }
+}
+
+function login() {
+  app.innerHTML = '<form onsubmit="return false"><input type="text" id="email">'
+    + '<button type="button" data-pel-click="login_contact_continue_click">Continue</button></form>';
+  const form = app.querySelector("form");
+  form.querySelector("button").onclick = () => {
+    const usePassword = el('<button type="button" data-pel-click="login_use_password_click">Use password</button>');
+    form.appendChild(usePassword);
+    usePassword.onclick = () => {
+      const password = el('<input type="password">');
+      const confirm = el('<button type="button" data-pel-click="login_password_confirm_click">Log in</button>');
+      form.append(password, confirm);
+      confirm.onclick = async () => {
+        const body = JSON.stringify({email: document.getElementById("email").value, password: password.value});
+        const response = await fetch("/login", {method: "POST", body});
+        if (response.status === 200) { location.href = "/"; }
+        else { form.appendChild(el('<div role="alert">Sai mật khẩu</div>')); }
+      };
+    };
+  };
+}
+
+function home() {
+  app.innerHTML = '<button aria-label="Settings" id="settings">⚙</button><div id="panel"></div>';
+  // like muse.ai: the dock button opens a menu, and its "Settings" item opens the dialog
+  document.getElementById("settings").onclick = () => {
+    const menu = el('<div role="menu"><div role="menuitem" data-pel-click="keyboard_shortcuts_click">Keyboard shortcuts</div>'
+      + '<div role="menuitem" data-pel-click="settings_nav_click"><span>Settings</span><span>Ctrl+,</span></div></div>');
+    document.body.appendChild(menu);
+    menu.querySelector('[data-pel-click="settings_nav_click"]').onclick = () => { menu.remove(); settings(); };
+  };
+}
+
+function settings() {
+  const panel = document.getElementById("panel");
+  panel.innerHTML = '<button id="logout"><span>Log out</span></button>'
+    + '<button id="data"><span>Data controls</span></button>';
+  document.getElementById("logout").onclick = async () => {
+    await fetch("/logout", {method: "POST"});
+    location.href = "/";
+  };
+  document.getElementById("data").onclick = () => {
+    // "Reset Muse" matches settings.button_reset too: the dialog's button comes after it
+    const row = el('<button id="row"><span>Reset Muse</span><small>Deletes the agent</small></button>');
+    panel.appendChild(row);
+    row.onclick = () => {
+      const dialog = el('<div role="dialog"><input placeholder="Agent name">'
+        + '<button disabled><span>Reset</span></button></div>');
+      document.body.appendChild(dialog);
+      const input = dialog.querySelector("input");
+      const button = dialog.querySelector("button");
+      input.oninput = () => { button.disabled = input.value !== "Muse"; };
+      button.onclick = async () => {
+        await fetch("/reset", {method: "POST", body: input.value});
+        dialog.remove();
+      };
+    };
+  };
+}
+
+start();
+</script>
