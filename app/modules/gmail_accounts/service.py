@@ -15,6 +15,7 @@ from app.modules.gmail_accounts.cookie_text import CookieTextError
 from app.modules.gmail_accounts.cookie_text import parse as parse_cookie
 from app.modules.gmail_accounts.models import STATUSES, GmailAccount
 from app.modules.gmail_accounts.parsing import MAX_CODE, MAX_PASSWORD, parse_many, valid_email
+from app.modules.identity import clock
 from app.modules.identity.models import User
 from app.pagination import Page, paginate
 from app.text import search_key
@@ -267,6 +268,27 @@ def cookie_texts(cipher: Cipher, accounts: Iterable[GmailAccount]) -> dict[int, 
         with contextlib.suppress(Exception):  # a changed key or damaged data
             texts[account.id] = cipher.decrypt(account.cookies_encrypted)
     return texts
+
+
+def untried_cookies(cipher: Cipher, account: GmailAccount) -> list[dict[str, Any]]:
+    """D38, for muse-login: the pasted Muse cookie read into Playwright cookies, while it has not
+    been tried yet; [] when there is none, it was tried, or it cannot be read (never raises)."""
+    if not account.has_cookie or account.cookie_state != "untried":
+        return []
+    try:
+        return parse_cookie(cipher.decrypt(account.cookies_encrypted))
+    except Exception:  # a changed key or damaged data: the password steps still work
+        return []
+
+
+def record_cookie_try(db: Session, account_id: int, worked: bool) -> None:
+    """D38, for muse-login: how the pasted cookie's one try went ("used" or "dead"), and when."""
+    account = db.get(GmailAccount, account_id)
+    if account is None:  # deleted meanwhile
+        return
+    account.cookie_state = "used" if worked else "dead"
+    account.cookie_tried_at = clock.now()
+    db.commit()
 
 
 def cookie_count(cipher: Cipher, account: GmailAccount) -> int:
