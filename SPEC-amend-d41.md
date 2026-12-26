@@ -97,3 +97,35 @@ Ngoài phạm vi:
     events", "not visible"…) thay vì câu bị cắt.
 - **N14 (thấp), ghi chú dính chữ của giao diện.** Job 52: "…khiến công cụ từ chối.Tôi có thể… 9:24 AM" (dính giờ, thiếu dấu
   cách). Đề xuất: bỏ giờ ở cuối (`\d{1,2}:\d{2} (AM|PM)`) và chèn dấu cách sau dấu câu đứng sát chữ hoa.
+
+## Sửa N15, N14 (duyệt 2026-12-26: "Có sửa", tốn thêm 1 lượt video của #23)
+
+Spike S5 (thread #23 `3310fcda`, mỗi cách một lần nạp trang mới, không gửi gì): thẻ không có animation, điểm giữa thẻ là nút
+"Open animated video …" của chính thẻ.
+
+| Cách mở thẻ | `video` có `src` |
+|---|---|
+| `click()` thường | sau 1 giây |
+| `click(force=True)`: chuột thật, bỏ các kiểm tra "ổn định / nhận chuột" của Playwright | sau 1 giây |
+| `dispatch_event("click")` trên thẻ, hay trên nút trong thẻ | không |
+
+Muse cần sự kiện chuột thật, nên đường dự phòng là `force=True`, không phải `dispatch_event`.
+
+- **T9 (N15):**
+  - `_open_card`: bấm thường hết giờ thì ghi lý do Playwright đưa ra rồi bấm `force=True`. Lý do chỉ gồm các dòng đã biết trong
+    Call log ("intercepts pointer events", "element is not stable/visible/enabled", "outside of the viewport"); `redact()` vẫn cắt
+    cả Call log vì có thể chứa header Cookie.
+  - Lần bấm tính từ lúc bấm xong, nên một lần bấm chậm không kéo theo cú bấm lại ngay.
+  - `_visit`: thẻ chờ mở quá `CARD_OPEN_SEC` trên một lần nạp trang thì **không xếp loại** theo chữ (đã có thẻ là đã có video).
+    Lần nạp đầu: rời tab, thăm lại trên trang mới. Sau `CARD_LOADS` (2) lần nạp vẫn không mở được: `WaitedTooLong`, runner dò lại
+    chỉ xem một lần (trang mới, đường đã lấy được 8/8 thẻ ở T8).
+  - Dò lại (`_begin_retry`) thấy thẻ có mà không mở được: `WaitedTooLong` "có thẻ video mà không mở được", **không** nhắn tạo
+    lại (nhắn tạo lại là tốn lượt cho một video đã có) và không báo "Muse vẫn chưa trả video".
+- **T10 (N14), ghi chú:**
+  - chèn dấu cách sau dấu câu dính liền chữ hoa ("từ chối.Tôi" thành "từ chối. Tôi") trước khi tách câu;
+  - giờ của giao diện ("9:24 AM") không phải câu sau, và bị bỏ khỏi ghi chú;
+  - lấy câu từ chối **cuối cùng trước dòng "Video duration"**, tức câu của tin có video. Job 52 có câu từ chối ở tin trước của
+    Muse ("…khiến công cụ từ chối"), còn tin có video nói "…đã bị công cụ chặn…" rồi tả bản thay thế ("Nên mình làm cho bạn một
+    bản quảng cáo khác…"). Câu sau dòng "Video duration" là gợi ý trả lời của Muse, không tính.
+- **T11:** bench, e2e, 1 lượt video trên #23 (chat 44) qua đường gửi thường: nhận video hoặc video thay thế có ghi chú; log có lý
+  do nếu cú bấm thường hỏng.
