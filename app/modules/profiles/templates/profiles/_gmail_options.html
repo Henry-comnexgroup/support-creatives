@@ -1,0 +1,5 @@
+{% for account in accounts %}
+<li><button type="button" class="opt" data-pick="gmail" data-id="{{ account.id }}" data-label="{{ account.email }}"><span>{{ account.email }}</span><small>{{ account.status_label }}</small></button></li>
+{% else %}
+<li class="none">Không tìm thấy tài khoản Gmail còn trống nào khớp.</li>
+{% endfor %}

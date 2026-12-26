@@ -65,13 +65,18 @@
   document.addEventListener("sc:panel-close", () => setTimeout(closePanel, 0));
 
   // ---------- confirm dialog ----------
-  function askConfirm(message, okLabel) {
+  // tone "primary" is for confirmations that destroy nothing (clone); the default is red.
+  function askConfirm(message, okLabel, tone) {
     const dialog = $("#confirm-dialog");
     if (!dialog || typeof dialog.showModal !== "function") {
       return Promise.resolve(window.confirm(message));
     }
     $("#confirm-message").textContent = message;
-    $("#confirm-ok").textContent = okLabel || "Xóa";
+    const ok = $("#confirm-ok");
+    ok.textContent = okLabel || "Xóa";
+    ok.classList.toggle("primary", tone === "primary");
+    ok.classList.toggle("danger", tone !== "primary");
+    ok.classList.toggle("solid", tone !== "primary");
     dialog.returnValue = "";
     dialog.showModal();
     $("#confirm-ok").focus();
@@ -85,7 +90,8 @@
     if (!event.detail.question) return;
     event.preventDefault();
     const okLabel = event.detail.elt.getAttribute("data-confirm-ok");
-    askConfirm(event.detail.question, okLabel).then((ok) => {
+    const tone = event.detail.elt.getAttribute("data-confirm-tone");
+    askConfirm(event.detail.question, okLabel, tone).then((ok) => {
       if (ok) event.detail.issueRequest(true);
     });
   });
@@ -95,7 +101,7 @@
     const form = event.target.closest("form[data-confirm]");
     if (!form || form.dataset.confirmed === "1") return;
     event.preventDefault();
-    askConfirm(form.dataset.confirm, form.dataset.confirmOk).then((ok) => {
+    askConfirm(form.dataset.confirm, form.dataset.confirmOk, form.dataset.confirmTone).then((ok) => {
       if (!ok) return;
       form.dataset.confirmed = "1";
       form.requestSubmit(event.submitter || undefined);
@@ -224,11 +230,56 @@
     document.querySelectorAll("[data-select-all]").forEach((all) => refreshSelection(all.dataset.selectAll));
   });
 
+  // ---------- pickers (the profile panel: one proxy, many Gmail accounts) ----------
+  // The server lists options as <button data-pick="proxy|gmail" data-id data-label>; these two
+  // functions turn a click on one into the form's value.
+  function pickProxy(option) {
+    const root = option.closest('[data-picker="proxy"]');
+    root.querySelector('input[name="proxy_id"]').value = option.dataset.id;
+    root.querySelector("[data-picked]").textContent = option.dataset.label;
+    root.querySelector("[data-picker-warn]").hidden = !option.dataset.warn;
+    root.querySelector("[data-picker-search]").value = "";
+    root.querySelector("[data-picker-results]").replaceChildren();
+  }
+
+  function pickGmail(option) {
+    const root = option.closest('[data-picker="gmail"]');
+    const chip = document.createElement("span");
+    chip.className = "pick-chip";
+    chip.dataset.gmailChip = option.dataset.id;
+    const id = document.createElement("input");
+    id.type = "hidden";
+    id.name = "gmail_ids";
+    id.value = option.dataset.id;
+    const label = document.createElement("span");
+    label.textContent = option.dataset.label;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.dataset.pickRemove = "";
+    remove.setAttribute("aria-label", "Bỏ " + option.dataset.label);
+    remove.textContent = "×";
+    chip.append(id, label, remove);
+    root.querySelector("[data-chosen]").append(chip);
+    option.closest("li").remove(); // chosen: not on offer again in this list
+    root.querySelector("[data-picker-search]").focus();
+  }
+
   // ---------- shared listeners ----------
   document.addEventListener("click", (event) => {
     const target = event.target;
     if (target.closest("[data-panel-close]")) {
       closePanel();
+      return;
+    }
+    const option = target.closest("[data-pick]");
+    if (option) {
+      if (option.dataset.pick === "proxy") pickProxy(option);
+      else if (option.dataset.pick === "gmail") pickGmail(option);
+      return;
+    }
+    const removeChip = target.closest("[data-pick-remove]");
+    if (removeChip) {
+      removeChip.closest(".pick-chip").remove();
       return;
     }
     const toastClose = target.closest("[data-toast-close]");
@@ -262,6 +313,10 @@
   document.addEventListener("keydown", (event) => {
     const dialog = $("#confirm-dialog");
     if (dialog && dialog.open) return; // the native dialog handles its own keys
+    if (event.key === "Enter" && event.target.matches && event.target.matches("[data-picker-search]")) {
+      event.preventDefault(); // Enter in a picker's search box must not save the whole form
+      return;
+    }
     const panel = $("#panel");
     const panelOpen = panel && !panel.hidden;
     if (event.key === "Escape") {

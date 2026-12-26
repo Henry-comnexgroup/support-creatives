@@ -36,6 +36,6 @@ def test_first_login_forces_a_new_password_then_opens_the_app(
             "confirm_password": "mat-khau-cua-rieng-toi",
         },
     )
-    assert changed.url.path == "/"
+    assert changed.url.path == "/profiles"  # the home page sends people with profiles.view here
     assert "Đã đổi mật khẩu." in changed.text
     assert anon_client.get("/_ui").status_code == 200
