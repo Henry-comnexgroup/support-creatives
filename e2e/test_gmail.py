@@ -201,10 +201,14 @@ def test_a_four_column_line_keeps_the_code_and_the_muse_cookie(page: Page, base_
     assert code not in page.locator("#panel").inner_text()
     page.locator("#panel").get_by_role("button", name="Xong").click()
 
+    # localhost is a secure page, so the button uses the Clipboard API: headless Chromium needs
+    # the permission (over http by IP the app falls back to execCommand, tested above)
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=base_url)
     open_gmail(page, base_url, f"e2e-{t}")
     expect(row(page, email).locator(".cookie-preview")).to_have_text(cookie[:16] + "…")
     row(page, email).get_by_role("button", name=f"Sao chép cookie của {email}").click()
     expect(page.locator("#toasts .toast").last).to_contain_text("Đã sao chép.")
+    assert page.evaluate("() => navigator.clipboard.readText()") == cookie
 
     row(page, email).get_by_role("button", name=f"Sửa {email}").click()
     expect(page.locator("#panel")).to_contain_text("Đã lưu 2 cookie · Chưa thử.")
