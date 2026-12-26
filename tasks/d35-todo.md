@@ -396,13 +396,16 @@ Test:
   - thay `test_both_boxes_empty_asks_for_a_line_of_either` bằng "ô trống báo `EMPTY_PASTE` cả khi có extension";
   - sửa cho khớp: Gmail sai thì dừng trước extension; không có quyền thì `after_import` không chạy; không extension thì câu cũ.
 - `tests/integration/gmail_accounts/test_extension.py` (D34): fake `after_import` trả `ImportPart`.
+- `tests/browser/test_gmail_import.py` (dời từ Task 14 lúc làm: test bố cục hai ô sẽ đỏ ngay khi ô Proxy mất, nên phải đi cùng
+  commit này): ba test bố cục hai ô thay bằng "một ô, panel độ rộng thường (≤ 480 px), ô Gmail chiếm hết bề ngang"; test nút chờ
+  dùng bộ sinh fingerprint chậm thay cho proxy không trả lời.
 
 **Acceptance criteria:**
 
-- [ ] `/gmail/import` không có ô "Danh sách proxy" với mọi nhóm quyền; `proxy_text` gửi lên bị bỏ qua (không thêm, không kiểm proxy).
-- [ ] Kho A ("Hoạt động", 1 Gmail), B ("Hoạt động", 0 Gmail), C ("Lỗi"), dán 3 Gmail → Gmail 1 nhận B, Gmail 2 và 3 mỗi Gmail một
+- [x] `/gmail/import` không có ô "Danh sách proxy" với mọi nhóm quyền; `proxy_text` gửi lên bị bỏ qua (không thêm, không kiểm proxy).
+- [x] Kho A ("Hoạt động", 1 Gmail), B ("Hoạt động", 0 Gmail), C ("Lỗi"), dán 3 Gmail → Gmail 1 nhận B, Gmail 2 và 3 mỗi Gmail một
       trong A, B; C không nhận; bảng ghi đúng email → proxy.
-- [ ] Không còn `prepare_import`, `import_input_`, `PastedProxies`, `proxy_text` trong `app/`; `gmail-accounts` vẫn không import
+- [x] Không còn `prepare_import`, `import_input_`, `PastedProxies`, `proxy_text` trong `app/`; `gmail-accounts` vẫn không import
       `profiles` hay `proxies` (test ranh giới module xanh).
 
 **Verification:** `uv run pytest tests/integration/gmail_accounts tests/integration/profiles tests/unit/test_module_boundaries.py -q`;
@@ -411,7 +414,7 @@ rồi gate đầy đủ.
 **Phụ thuộc:** Task 1–10.
 
 **Files:** `app/modules/gmail_accounts/{service,routes}.py`, `gmail/_import_panel.html`, `app/modules/profiles/gmail_extension.py`,
-`profiles/_gmail_import_result.html`, `profiles/_gmail_import_proxies.html` (xóa); ba file test trên.
+`profiles/_gmail_import_result.html`, `profiles/_gmail_import_proxies.html` (xóa); bốn file test trên.
 
 **Cỡ:** M (sáu file nguồn, phần lớn là xóa; phải đi cùng nhau vì ô Proxy được gắn qua chính chỗ gắn bị bỏ).
 
@@ -457,13 +460,12 @@ rồi gate đầy đủ.
 
 ### Phase 6: giao diện, tài liệu, bench
 
-### Task 14: Panel độ rộng thường; test trình duyệt
+### Task 14: Bỏ CSS của hai ô
 
 **Mô tả:**
 - `app.css`: bỏ `.import-boxes` và `.panel:has(.import-boxes > .field + .field)`; giữ `.import-busy`.
-- `tests/browser/test_gmail_import.py`: ba test bố cục hai ô (`…two_boxes_share_a_row`, `…proxy_box_sits_above`,
-  `…gmail_box_takes_the_whole_width`) thay bằng một test: panel có đúng một ô dán, độ rộng bằng panel "Thêm tài khoản".
-- Test nút chờ giữ lại, sửa chữ thành "Đang nhập…".
+- Test trình duyệt đã làm cùng Task 12 (xem ghi chú ở đó). Từ Task 12 không còn phần tử `.import-boxes` nào, nên hai luật này đã
+  là code chết.
 
 **Acceptance criteria:**
 

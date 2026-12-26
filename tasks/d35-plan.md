@@ -191,7 +191,7 @@ mỗi khi D34 có commit cần, không dừng. Câu hỏi cũ giữ lại để 
 ## Sửa đổi 1 (2026-12-26): bỏ ô Proxy khỏi panel nhập
 
 Spec: mục "Sửa đổi 1" đầu `SPEC-amend-d35.md` (đã duyệt 2026-12-26, cả ba câu theo đề xuất). Chi tiết từng task: Task 12–16 trong
-`tasks/d35-todo.md`. Trạng thái: **chờ duyệt**.
+`tasks/d35-todo.md`. Trạng thái: **đã duyệt** ngày 2026-12-26 (người dùng: "duyệt", làm hết Task 12–16).
 
 ### Overview
 
@@ -255,7 +255,7 @@ khi gate của nó xanh; gate đỏ thì sửa bằng commit mới.
 
 #### Phase 5: bỏ ô Proxy
 
-- [ ] Task 12: Panel nhập chỉ còn ô Gmail; `after_import` trả `ImportPart`; bảng "Proxy của từng Gmail" lấy từ kho
+- [x] Task 12: Panel nhập chỉ còn ô Gmail; `after_import` trả `ImportPart`; bảng "Proxy của từng Gmail" lấy từ kho
 - [ ] Task 13: `proxies.import_and_check` bỏ nhánh kiểm cả dòng có ghi loại
 
 #### Checkpoint 5
@@ -264,7 +264,7 @@ khi gate của nó xanh; gate đỏ thì sửa bằng commit mới.
 
 #### Phase 6: giao diện, tài liệu, bench
 
-- [ ] Task 14: Panel độ rộng thường; test trình duyệt
+- [ ] Task 14: Bỏ CSS của hai ô (test trình duyệt dời vào Task 12)
 - [ ] Task 15: Tài liệu và e2e chỉ dán Gmail
 - [ ] Task 16: Soát trên bench, người dùng soát bằng dữ liệu thật
 

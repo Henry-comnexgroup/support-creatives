@@ -24,6 +24,7 @@ from app.modules.gmail_accounts.service import (
     ExtNote,
     FormValues,
     GmailActionError,
+    ImportPart,
     RowInfo,
 )
 from app.modules.profiles import autosetup
@@ -38,7 +39,7 @@ from app.modules.profiles.service import (
 from app.modules.proxies import checker
 from app.modules.proxies import service as proxy_service
 from app.modules.proxies.checker import AUTO, CheckResult
-from app.modules.proxies.parsing import ParsedProxy, ProxyLineError, parse_line, parse_many
+from app.modules.proxies.parsing import ParsedProxy, ProxyLineError, parse_line
 from app.modules.proxies.permissions import PROXIES_MANAGE
 
 logger = logging.getLogger(__name__)
@@ -270,22 +271,31 @@ OVER_LIMIT = (
 )
 
 
-def after_import(ctx: ExtContext, added_ids: list[int], values: FormValues) -> list[str]:
+@dataclass(frozen=True, slots=True)
+class ImportAssignments:
+    """Which stored proxy each new account of a paste got, for the result panel (D35)."""
+
+    made: list[autosetup.Made]
+    proxy_labels: dict[int, str] = field(default_factory=dict)  # proxy id -> "host:port · US"
+
+
+def after_import(ctx: ExtContext, added_ids: list[int], values: FormValues) -> ImportPart:
     """A profile with a live proxy for each new account (the last check decides: no new check)."""
     if not values.get("auto_profile_import"):
-        return []
+        return ImportPart()
     generator = getattr(ctx.state, "fingerprint_generator", None)
     limit = IMPORT_PROFILE_LIMIT
     chosen, rest = added_ids[:limit], added_ids[limit:]
     with ctx.state.sessionmaker() as db:
         result = autosetup.create_for_gmails(db, ctx.state.settings, ctx.actor, chosen, generator)
-        if isinstance(ctx.prepared, PastedProxies):  # D35: which proxy each one got
-            ctx.prepared.made = result.made
-            used = {made.proxy_id for made in result.made if made.proxy_id is not None}
-            ctx.prepared.proxy_labels = {
+        used = {made.proxy_id for made in result.made if made.proxy_id is not None}
+        assignments = ImportAssignments(
+            result.made,
+            {
                 proxy.id: " · ".join(filter(None, [proxy.label, proxy.country_code]))
                 for proxy in proxy_service.get_proxies(db, used).values()
-            }
+            },
+        )
     line = f"Tạo {len(result.made)} profile"
     if result.without_proxy:
         line += f"; {result.without_proxy} profile chưa có proxy (hết proxy sống)"
@@ -296,55 +306,7 @@ def after_import(ctx: ExtContext, added_ids: list[int], values: FormValues) -> l
         lines.append(f"Không tạo được profile cho {shown}{more}. {RETRY}")
     if rest:
         lines.append(OVER_LIMIT.format(count=len(rest), limit=limit))
-    return lines
-
-
-# ---------- D35: proxies pasted beside the accounts ----------
-
-
-@dataclass(slots=True)
-class PastedProxies:
-    """What the proxy box of the import panel did (None: left empty); after_import adds which
-    proxy each new account got, for the result panel."""
-
-    proxies: proxy_service.ImportResult | None = None
-    errors: list[tuple[int, str, str]] = field(default_factory=list)  # never a password
-    made: list[autosetup.Made] = field(default_factory=list)
-    proxy_labels: dict[int, str] = field(default_factory=dict)  # proxy id -> "host:port · US"
-
-    def is_new(self, proxy_id: int | None) -> bool:
-        return self.proxies is not None and proxy_id in self.proxies.new_ids
-
-
-BAD_HOST = "Host không hợp lệ"
-
-
-async def prepare_import(ctx: ExtContext, values: FormValues) -> PastedProxies:
-    """Store and check the pasted proxies before any account is saved, so the live ones are
-    handed out to the new accounts (D35). An empty box still gets the table of which proxy each
-    new account got."""
-    text = str(values.get("proxy_text", ""))
-    if not text.strip():
-        return PastedProxies()
-    if PROXIES_MANAGE not in ctx.permissions:
-        raise HTTPException(status_code=403)  # the box is not offered without it
-    try:
-        parsed = parse_many(text, AUTO)
-    except ProxyLineError as error:  # over the line limit: nothing is stored
-        raise ExtFormError({"proxy_text": str(error)}) from error
-    unreadable = {number for number, _line, _reason in parsed.errors}
-    result = await proxy_service.import_and_check(ctx.state, parsed, check_known_schemes=True)
-    return PastedProxies(result, [_safe_error(e, unreadable) for e in result.errors])
-
-
-def _safe_error(error: tuple[int, str, str], unreadable: set[int]) -> tuple[int, str, str]:
-    """A line that could not be read is shown by its number only: it may hold a password."""
-    number, _line, reason = error
-    if number not in unreadable:
-        return error  # a proxy whose type was not found: labelled host:port by import_and_check
-    if reason.startswith(BAD_HOST):
-        reason = f"{BAD_HOST}."
-    return number, "", reason
+    return ImportPart(lines, assignments if result.made else None)
 
 
 RETRY = "Bấm Tạo profile ở dòng của Gmail để thử lại."
@@ -370,9 +332,6 @@ EXTENSION = AccountExtension(
     after_create=after_create,
     import_template="profiles/_gmail_import_option.html",
     after_import=after_import,
-    import_input_template="profiles/_gmail_import_proxies.html",
-    import_input_fields=("proxy_text",),
-    prepare_import=prepare_import,
     import_result_template="profiles/_gmail_import_result.html",
     before_delete=before_delete,
     bulk_delete_note=BULK_DELETE_NOTE,

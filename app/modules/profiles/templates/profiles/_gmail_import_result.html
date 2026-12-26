@@ -1,33 +1,10 @@
-{#- D35: what happened to the pasted proxies, then which proxy each new account got (`info` is a PastedProxies). Never a password: bad lines show their number and at most host:port. -#}
-{% set p = info.proxies %}
-{% if p %}
-<section class="panel-section" data-import-proxies>
-  <h3>Proxy</h3>
-  <dl class="kv-list import-summary">
-    <dt>Thêm mới</dt><dd data-proxies-added="{{ p.added }}"><b>{{ p.added }}</b></dd>
-    <dt>Đã có, kiểm lại</dt><dd data-proxies-duplicates="{{ p.duplicates }}">{{ p.duplicates }}</dd>
-    <dt>Kiểm tra</dt><dd data-proxies-alive="{{ p.alive }}" data-proxies-dead="{{ p.dead }}">{{ p.alive }} sống · {{ p.dead }} lỗi</dd>
-    <dt>Dòng lỗi</dt><dd>{{ info.errors | length }}</dd>
-  </dl>
-  {% if info.errors %}
-  <ul class="import-errors">
-    {% for number, label, reason in info.errors[:200] %}
-    <li><b>Dòng {{ number }}:</b>{% if label %} <code>{{ label }}</code>{% endif %} <span class="muted">{{ reason }}</span></li>
-    {% endfor %}
-  </ul>
-  {% if info.errors | length > 200 %}<p class="muted">… và {{ info.errors | length - 200 }} dòng lỗi khác.</p>{% endif %}
-  {% endif %}
-</section>
-{% endif %}
-{% if info.made %}
-{#- at most IMPORT_PROFILE_LIMIT rows (D34): the accounts over it are in a note above -#}
+{#- D35: which stored proxy each new account got (`info` is an ImportAssignments), at most IMPORT_PROFILE_LIMIT rows (D34): the accounts over it are in a note above. Never a password. -#}
 <section class="panel-section" data-import-assigned>
   <h3>Proxy của từng Gmail</h3>
   <ul class="import-errors">
     {% for m in info.made %}
     <li data-assigned-email="{{ m.email }}" data-assigned-proxy="{{ m.proxy_id or '' }}"><code>{{ m.email }}</code> →
-      {% if m.proxy_id %}{{ info.proxy_labels.get(m.proxy_id, m.proxy_id) }}{% if info.is_new(m.proxy_id) %} <span class="muted">(mới)</span>{% endif %}{% else %}<span class="muted">Chưa có proxy</span>{% endif %}</li>
+      {% if m.proxy_id %}{{ info.proxy_labels.get(m.proxy_id, m.proxy_id) }}{% else %}<span class="muted">Chưa có proxy</span>{% endif %}</li>
     {% endfor %}
   </ul>
 </section>
-{% endif %}
