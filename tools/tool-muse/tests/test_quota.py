@@ -221,3 +221,45 @@ def test_still_no_video_from_the_reference_is_a_refusal_not_a_nudge():
 )
 def test_progress_lines_are_not_refusals(text):
     assert reply_kind(text) != "refusal"
+
+
+# D40 (N2): câu báo từ chối trích đúng câu đã khớp (trước đây 160 ký tự đầu: "… đang được tạo …" đọc như đang chạy), và câu trả
+# lời đầy đủ cùng thread được ghi vào muse.log để kiểm lại sau (trước đây không còn ở đâu).
+LONG_REFUSAL = (
+    PROGRESS_25_KB1 + "ang review về độ thoải mái của áo. Mình không tạo được video cho cảnh này với ảnh tham chiếu hiện có. "
+    "Nếu bạn muốn, gửi ảnh khác rồi mình làm lại."
+)
+
+
+def test_matched_sentence_is_the_sentence_holding_the_match():
+    from tool_muse.engine.muse import REFUSAL_RE, _matched_sentence
+
+    quote = _matched_sentence(LONG_REFUSAL, REFUSAL_RE)
+    assert quote == "Mình không tạo được video cho cảnh này với ảnh tham chiếu hiện có."
+    assert _matched_sentence("x" * 900, REFUSAL_RE) == "x" * 300  # không khớp: phần đầu, tối đa 300 ký tự
+    long_one = "a" * 500 + " không tạo được video cho cảnh này " + "b" * 500 + "."
+    assert "không tạo được video cho cảnh" in _matched_sentence(long_one, REFUSAL_RE)
+    assert len(_matched_sentence(long_one, REFUSAL_RE)) <= 300
+
+
+def test_a_refusal_quotes_the_refusing_sentence_not_the_start():
+    with pytest.raises(Refused) as caught:
+        _visit_once(_state(LONG_REFUSAL), since_nav=100, was_busy=True)
+    text = str(caught.value)
+    assert text.startswith("Muse từ chối nội dung: Mình không tạo được video cho cảnh này")
+    assert "đang được tạo" not in text
+
+
+def test_a_failed_job_logs_the_whole_reply_and_its_thread(monkeypatch):
+    import tool_muse.engine.muse as muse
+
+    lines = []
+    monkeypatch.setattr(muse, "_dbg", lambda *a: lines.append(" ".join(str(x) for x in a)))
+    engine = MuseEngine({}, None)
+    engine._state = lambda page, marker="": _state(LONG_REFUSAL)
+    job = _Job(None, "marker", set(), None, 1200, lambda *a, **k: None, "video", 80, "nudge")
+    job.was_busy, job.conv = True, "https://muse.ai/thread/d40-test"
+    with pytest.raises(Refused):
+        engine._visit({"page": None, "nav": time.time() - 100}, job, {})
+    logged = [ln for ln in lines if "trả lời đầy đủ" in ln]
+    assert logged and "https://muse.ai/thread/d40-test" in logged[0] and "Nếu bạn muốn, gửi ảnh khác" in logged[0]

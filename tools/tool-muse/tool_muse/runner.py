@@ -569,7 +569,7 @@ class Runner:
         if info:
             j.update(limitUntil=info.get("limitUntil") or 0, limitReason=info.get("limitReason") or "", limitMsg=info.get("limitMsg") or "")
         self.touch()
-        self.log("lỗi", kind, j["id"], j.get("ref") or "", redact(msg)[:200])
+        self.log("lỗi", kind, j["id"], j.get("ref") or "", j.get("conv") or "-", redact(msg)[:200])  # D40 (N2): kèm thread
 
     def _requeue(self, j: dict, delay: float, stage: str) -> None:
         j.update(status="queued", stage=stage, progress=0, holdUntil=time.time() + delay)

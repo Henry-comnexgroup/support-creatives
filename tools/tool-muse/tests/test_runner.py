@@ -375,3 +375,14 @@ def test_limit_until(msg, reason, hours):
     until, label = limit_until(msg, 1000.0)
     assert label == reason
     assert until == pytest.approx(1000.0 + hours * 3600)
+
+
+def test_a_failed_job_is_logged_with_its_thread(make_runner):
+    """D40 (N2): dòng "lỗi" trong tool-muse.log mang thread của việc, để mở lại thread kiểm câu Muse đã nói."""
+    runner = make_runner()
+    _ready(runner)
+    jid = _job(runner, "REFUSE")
+    runner.schedule()
+    with open(runner.path("logs", "tool-muse.log"), encoding="utf-8") as fh:
+        failed = [ln for ln in fh if " lỗi refusal " in ln and jid in ln]
+    assert failed and THREAD in failed[0]

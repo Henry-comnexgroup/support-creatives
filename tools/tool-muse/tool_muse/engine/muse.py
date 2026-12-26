@@ -230,6 +230,33 @@ QUOTA_STRONG_RE = re.compile(
 )
 
 
+_SENTENCE_END = re.compile(r"[.!?…]+(?=\s|$)|\n")
+
+
+def _matched_sentence(text: str, rx: re.Pattern, limit: int = 300) -> str:
+    """D40 (N2): câu chứa chỗ khớp đầu tiên của `rx` (cắt ở . ! ? … hoặc xuống dòng), tối đa `limit` ký tự quanh chỗ khớp.
+    Không khớp: phần đầu của chữ. Trước D40 lỗi lấy 160 ký tự đầu, nên "… đang được tạo …" đứng trước câu từ chối thật."""
+    flat = (text or "").strip()
+    m = rx.search(flat)
+    if not m:
+        return flat.replace("\n", " ")[:limit]
+    start = 0
+    for end in _SENTENCE_END.finditer(flat, 0, m.start()):
+        start = end.end()
+    nxt = _SENTENCE_END.search(flat, m.end())
+    stop = len(flat) if nxt is None else nxt.start() if nxt.group() == "\n" else nxt.end()
+    sentence = flat[start:stop].strip().replace("\n", " ")
+    if len(sentence) <= limit:
+        return sentence
+    lo = max(start, m.start() - max((limit - (m.end() - m.start())) // 2, 0))
+    return flat[lo : lo + limit].strip().replace("\n", " ")
+
+
+def _report_reply(job, why: str, reply: str) -> None:
+    """D40 (N2): câu trả lời đầy đủ của một việc thất bại và thread của nó vào muse.log (lỗi chỉ giữ một câu)."""
+    _dbg("muse: thread", job.conv or "-", why, "· trả lời đầy đủ:", (reply or "").replace("\n", " | ")[:4000])
+
+
 def reply_kind(text: str) -> str:
     """Câu trả lời của Muse (sau tin cuối của mình) → "quota" | "toolfail" | "refusal" | "ask" | "" theo thứ tự ưu tiên:
     hết lượt mạnh > lỗi máy chủ > hết lượt yếu > từ chối > hỏi lại."""
@@ -1416,9 +1443,10 @@ class MuseEngine(Engine):
         if kind == "quota":
             raise QuotaExceeded("Muse báo hết lượt tạo: " + rl.strip().replace("\n", " ")[:600])
         if kind == "refusal":
+            _report_reply(job, "lỗi refusal", rl)
             if SAFETY_RE.search(rl):
-                raise Refused("Muse từ chối: bộ lọc an toàn chặn yêu cầu này. " + rl.strip().replace("\n", " ")[:300])
-            raise Refused("Muse từ chối nội dung: " + rl.strip().replace("\n", " ")[:160])
+                raise Refused("Muse từ chối: bộ lọc an toàn chặn yêu cầu này. " + _matched_sentence(rl, SAFETY_RE))
+            raise Refused("Muse từ chối nội dung: " + _matched_sentence(rl, REFUSAL_RE))
         asked = bool(rl) and bool(ASK_RE.search(rl))  # agent dừng lại hỏi / mời xác nhận → nhắc ngay
         if job.was_busy:
             job.idle_visits += 1
@@ -1468,6 +1496,7 @@ class MuseEngine(Engine):
             job.nudged_at, job.was_busy, job.idle_visits = now, False, 0
             return "released"
         if stalled:
+            _report_reply(job, "lỗi toolfail" if toolfail else "lỗi stalled", rl)
             if toolfail:  # giao diện giữ task rồi tự tạo lại trong thread này sau ít phút (không chat mới, không đổi tài khoản)
                 e = RuntimeError(f"Muse lỗi máy chủ (công cụ video) sau {nudges} lần tạo lại: " + rl.strip().replace("\n", " ")[:160])
                 e.kind = "toolfail"  # type: ignore[attr-defined]
