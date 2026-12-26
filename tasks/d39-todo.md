@@ -75,7 +75,7 @@ Trước mỗi commit:
 
 ## Phần 3: tài liệu và bench
 
-- [ ] **T5: tài liệu** (S)
+- [x] **T5: tài liệu** (S)
   - Acceptance:
     - `SPEC-tool-muse.md` ghi:
       - câu chặn an toàn tiếng Việt và việc chuẩn hóa NFC;
