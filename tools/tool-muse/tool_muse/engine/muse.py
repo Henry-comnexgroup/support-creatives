@@ -76,6 +76,26 @@ AUTH_SETTLE_SEC = 5  # tab nằm ở auth.meta.com chừng này giây thì thôi
 CHECKPOINT_TEXT = "Meta đang bắt xác minh tài khoản (auth.meta.com); cần người làm tay."
 THREAD_NEW_URL = "https://muse.ai/thread/new"  # "New side chat": hội thoại trống, cùng ô soạn / ô chọn tệp (đo 20/10)
 SESSION_URL = "https://muse.ai/api/session?vm_state=live"  # 200 = còn đăng nhập · 401 = hết phiên
+# tool-muse (antidetect-audit F4): hỏi phiên từ một tab Chrome trên muse.ai, không bằng ctx.request (TLS của Node, không phải Chrome)
+SESSION_JS = """async (url) => {
+    const response = await fetch(url, {credentials: "include", cache: "no-store", headers: {accept: "application/json"}});
+    return response.status;
+}"""
+DEFAULT_LOCALE = "en-US"
+
+
+def chrome_identity(account: dict) -> dict:
+    """Múi giờ và ngôn ngữ của Chrome theo nick (antidetect-audit F4): đúng nơi Firefox của profile báo (app gửi kèm PUT /accounts).
+
+    --lang/--accept-lang cho Chrome tự đặt navigator.languages ["en-US","en"] và Accept-Language "en-US,en;q=0.9" như Chrome thật;
+    `locale` của Playwright chỉ gửi "en-US" trơn. Không có múi giờ thì để như cũ (múi giờ của container).
+    """
+    locale = str(account.get("locale") or DEFAULT_LOCALE)
+    base = locale.split("-", 1)[0]
+    accept = locale if base == locale else f"{locale},{base}"
+    return {"timezone_id": account.get("timezone") or None, "args": [f"--lang={locale}", f"--accept-lang={accept}"]}
+
+
 COMPOSER = 'textarea[aria-label="Message"]'
 SEND_BTN = 'button[aria-label="Send"]'
 STOP_BTN = '[data-testid="hatch-composer-stop-button"]'
@@ -187,10 +207,15 @@ def framing_reply(text: str) -> str:
 # D39 (bench 26/12, Gmail #15 và #17): brief tiếng Việt → Muse từ chối bằng tiếng Việt ("Ảnh này đã bị chặn bởi kiểm tra an toàn…",
 # "…bị chặn ở bước kiểm tra an toàn của công cụ video…"). Câu mở đầu "Tôi sẽ tạo…" khớp ASK_RE, nên mẫu tiếng Việt phải nằm ở đây
 # (reply_kind xét SAFETY_RE trước ASK_RE). Không thêm "an toàn" đứng một mình: "chất liệu an toàn cho da" không phải câu chặn.
+# D40 (N1, khảo sát 26/12, Gmail #23 và #24): công cụ video từ chối cảnh chuyển động mà không nói "safety"/"an toàn"
+# ("the tool rejected the same scene again", "công cụ vẫn từ chối cảnh chuyển động này"). Mẫu luôn có "tool"/"công cụ" đi kèm,
+# để câu tiến độ ("Recreating video", "… đang được tạo …") không bị tính là từ chối.
 SAFETY_RE = re.compile(
     r"blocked (the|this|your|that|my) (request|prompt|image|video|generation)|safety (check|filter|system|review|polic(y|ies))|"
     r"(was|were|got) blocked by (a|the|its) safety|"
-    r"bị chặn (bởi|ở) (bước )?(kiểm tra|bộ lọc) an toàn|(kiểm tra|bộ lọc) an toàn của công cụ|bộ lọc an toàn (đã )?chặn",
+    r"bị chặn (bởi|ở) (bước )?(kiểm tra|bộ lọc) an toàn|(kiểm tra|bộ lọc) an toàn của công cụ|bộ lọc an toàn (đã )?chặn|"
+    r"\btool (rejected|refused|blocked)\b|rejected the (same )?(scene|request|prompt|image|video)|"
+    r"công cụ (tạo )?(video |ảnh )?(vẫn |đã |lại )?(từ chối|chặn)",
     re.I,
 )
 
@@ -225,6 +250,33 @@ QUOTA_STRONG_RE = re.compile(
 )
 
 
+_SENTENCE_END = re.compile(r"[.!?…]+(?=\s|$)|\n")
+
+
+def _matched_sentence(text: str, rx: re.Pattern, limit: int = 300) -> str:
+    """D40 (N2): câu chứa chỗ khớp đầu tiên của `rx` (cắt ở . ! ? … hoặc xuống dòng), tối đa `limit` ký tự quanh chỗ khớp.
+    Không khớp: phần đầu của chữ. Trước D40 lỗi lấy 160 ký tự đầu, nên "… đang được tạo …" đứng trước câu từ chối thật."""
+    flat = (text or "").strip()
+    m = rx.search(flat)
+    if not m:
+        return flat.replace("\n", " ")[:limit]
+    start = 0
+    for end in _SENTENCE_END.finditer(flat, 0, m.start()):
+        start = end.end()
+    nxt = _SENTENCE_END.search(flat, m.end())
+    stop = len(flat) if nxt is None else nxt.start() if nxt.group() == "\n" else nxt.end()
+    sentence = flat[start:stop].strip().replace("\n", " ")
+    if len(sentence) <= limit:
+        return sentence
+    lo = max(start, m.start() - max((limit - (m.end() - m.start())) // 2, 0))
+    return flat[lo : lo + limit].strip().replace("\n", " ")
+
+
+def _report_reply(job, why: str, reply: str) -> None:
+    """D40 (N2): câu trả lời đầy đủ của một việc thất bại và thread của nó vào muse.log (lỗi chỉ giữ một câu)."""
+    _dbg("muse: thread", job.conv or "-", why, "· trả lời đầy đủ:", (reply or "").replace("\n", " | ")[:4000])
+
+
 def reply_kind(text: str) -> str:
     """Câu trả lời của Muse (sau tin cuối của mình) → "quota" | "toolfail" | "refusal" | "ask" | "" theo thứ tự ưu tiên:
     hết lượt mạnh > lỗi máy chủ > hết lượt yếu > từ chối > hỏi lại."""
@@ -254,7 +306,10 @@ REFUSAL_RE = re.compile(
     r"not able to (create|generate)|unable to (create|generate)|against (our|the) (policy|guidelines)|"
     r"violat(es|ing)|i won['’]t be able to|safer version|"
     # 23/11: Muse trả lời tiếng Việt "Mình (vẫn) không tạo được video cho khung hình ... Hướng mình có thể làm ..."
-    r"không (thể )?tạo được video cho khung hình|không tạo được video cho cảnh|hướng (khác|mình có thể làm)",
+    r"không (thể )?tạo được video cho khung hình|không tạo được video cho cảnh|hướng (khác|mình có thể làm)|"
+    # D40 (N1, Gmail #24): sau lời nhắc "Lần tạo lại này video vẫn không tạo được từ ảnh tham chiếu" — "vẫn" = hỏng lặp lại,
+    # nhắc thêm vô ích. Lần hỏng đầu (không có "vẫn") vẫn được nhắc như cũ.
+    r"vẫn không tạo được (video )?(từ|cho) (ảnh|cảnh)",
     re.I,
 )
 # 28/10: "couldn't generate / didn't come through / won't repeat" KHÔNG còn tính là từ chối — thread Vyron 21/10 và 4 thread 27/10 đều là
@@ -357,6 +412,13 @@ class Refused(RuntimeError):
     """Muse từ chối nội dung — đổi tài khoản không giúp gì."""
 
     kind = "refusal"
+
+
+class WaitedTooLong(RuntimeError):
+    """D40 (N3): quá giờ chờ trong một thread đã gửi. Runner cho dò lại đúng thread đó một lần ở chế độ chỉ xem (task "checkOnly"),
+    không gửi lời tạo lại (khảo sát 26/12: việc quá 20 phút bị xếp "thử lại (1/4)" và tạo lại trong thread, tốn thêm lượt)."""
+
+    kind = "waited"
 
 
 class Checkpoint(RuntimeError):
@@ -578,11 +640,13 @@ class MuseEngine(Engine):
         return os.path.join(profiles_dir(), sub, key)
 
     def _launch(self, p, account: dict, headless: bool, passive: bool = False):
-        """passive=True: chỉ đọc (kiểm phiên) → headless thật; có gửi tin mà đang chọn chạy ẩn → cửa sổ Chrome ngoài màn hình."""
+        """Chạy ẩn → cửa sổ Chrome ngoài màn hình (cả khi chỉ kiểm phiên, passive: antidetect-audit F4, Chrome headless có chữ
+        "HeadlessChrome" trong user agent); hiddenMode=headless mới dùng Chrome không cửa sổ."""
         prof = self._profile(account)
         os.makedirs(prof, exist_ok=True)
-        offscreen = bool(headless) and not passive and self.hidden_mode == "offscreen"
-        args = ["--disable-blink-features=AutomationControlled", "--no-default-browser-check", "--mute-audio"]
+        offscreen = bool(headless) and self.hidden_mode == "offscreen"
+        identity = chrome_identity(account)
+        args = ["--disable-blink-features=AutomationControlled", "--no-default-browser-check", "--mute-audio", *identity["args"]]
         if offscreen:
             args += _d.OFFSCREEN_ARGS
         elif not headless:
@@ -592,11 +656,13 @@ class MuseEngine(Engine):
         kwargs = dict(
             user_data_dir=prof,
             headless=bool(headless) and not offscreen,
-            locale="en-US",
             accept_downloads=True,
             viewport={"width": 1280, "height": 900},
             args=args,
+            ignore_default_args=["--enable-automation"],  # antidetect-audit F4: Playwright thêm cờ này cho mọi Chrome
         )
+        if identity["timezone_id"]:
+            kwargs["timezone_id"] = identity["timezone_id"]
         if self.browser_path:
             kwargs["executable_path"] = self.browser_path
         proxy = account.get("proxy") or {}
@@ -638,11 +704,15 @@ class MuseEngine(Engine):
 
     @staticmethod
     def _session(ctx) -> str:
-        """Hỏi /api/session bằng kho cookie của hồ sơ (không mở trang) → "in" | "out" | "" (không rõ)."""
-        r = ctx.request.get(SESSION_URL, headers={"referer": HOME_URL, "accept": "application/json"}, timeout=20000, fail_on_status_code=False)
-        if r.status == 200:
+        """Hỏi /api/session từ một tab Chrome trên muse.ai (antidetect-audit F4: không bằng ctx.request, vốn đi bằng TLS của Node và
+        không có client hint của Chrome) → "in" | "out" | "" (không rõ)."""
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        if not str(page.url or "").startswith(HOME_URL):
+            page.goto(HOME_URL, wait_until="domcontentloaded", timeout=60000)
+        status = int(page.evaluate(SESSION_JS, SESSION_URL) or 0)
+        if status == 200:
             return "in"
-        if r.status in (401, 403):
+        if status in (401, 403):
             return "out"
         return ""
 
@@ -1392,7 +1462,7 @@ class MuseEngine(Engine):
             elapsed = now - (job.started_at or job.sent_at)
             if job.started_at and elapsed > job.max_wait:
                 self._stop(page)
-                raise RuntimeError(f"Quá {int(job.max_wait // 60)} phút Muse chưa trả {_what(job.want)} — bấm Tạo lại.")
+                raise WaitedTooLong(f"Quá {int(job.max_wait // 60)} phút Muse chưa trả {_what(job.want)}.")
             job.on_progress(
                 10 + 75 * min(1.0, elapsed / max(30.0, job.expect_sec)),
                 "Đang render" + (f" · {status}" if status and not re.search(r"^connected$|^muse$", status, re.I) else ""),
@@ -1408,9 +1478,10 @@ class MuseEngine(Engine):
         if kind == "quota":
             raise QuotaExceeded("Muse báo hết lượt tạo: " + rl.strip().replace("\n", " ")[:600])
         if kind == "refusal":
+            _report_reply(job, "lỗi refusal", rl)
             if SAFETY_RE.search(rl):
-                raise Refused("Muse từ chối: bộ lọc an toàn chặn yêu cầu này. " + rl.strip().replace("\n", " ")[:300])
-            raise Refused("Muse từ chối nội dung: " + rl.strip().replace("\n", " ")[:160])
+                raise Refused("Muse từ chối: bộ lọc an toàn chặn yêu cầu này. " + _matched_sentence(rl, SAFETY_RE))
+            raise Refused("Muse từ chối nội dung: " + _matched_sentence(rl, REFUSAL_RE))
         asked = bool(rl) and bool(ASK_RE.search(rl))  # agent dừng lại hỏi / mời xác nhận → nhắc ngay
         if job.was_busy:
             job.idle_visits += 1
@@ -1418,7 +1489,8 @@ class MuseEngine(Engine):
         else:
             stalled = toolfail or asked or now - base > NOT_STARTED_SEC  # chưa hề bận: máy ảo chưa thức / tin chưa tới
             if not (toolfail or asked):
-                job.on_progress(10, "Chờ Muse nhận việc")
+                sent = getattr(job, "nudges", 0)  # D40 (N8): ghi rõ đã nhắc mấy lần (tiến độ thì runner giữ không tụt)
+                job.on_progress(10, "Chờ Muse nhận việc" + (f" · đã nhắc {sent}/{self.retries}" if sent else ""))
         nudges = getattr(job, "nudges", 0)
         if stalled and nudges < self.retries:
             if toolfail:
@@ -1460,6 +1532,7 @@ class MuseEngine(Engine):
             job.nudged_at, job.was_busy, job.idle_visits = now, False, 0
             return "released"
         if stalled:
+            _report_reply(job, "lỗi toolfail" if toolfail else "lỗi stalled", rl)
             if toolfail:  # giao diện giữ task rồi tự tạo lại trong thread này sau ít phút (không chat mới, không đổi tài khoản)
                 e = RuntimeError(f"Muse lỗi máy chủ (công cụ video) sau {nudges} lần tạo lại: " + rl.strip().replace("\n", " ")[:160])
                 e.kind = "toolfail"  # type: ignore[attr-defined]
@@ -1480,6 +1553,8 @@ class MuseEngine(Engine):
             raise BadInput("Câu lệnh trống.")
         on_progress(3, "Đang gửi lệnh")
         rc = str(task.get("_retry") or "")
+        if task.get("checkOnly") and not (rc and self.side_chat):  # D40 (N3): chỉ dò lại, không bao giờ gửi chat mới
+            raise WaitedTooLong("Không còn thread đã gửi để dò lại — không gửi lại.")
         if rc and self.side_chat:
             job = self._begin_retry(page, task, rc, on_progress, cancel, max_wait)
             if job is not None:
@@ -1523,18 +1598,29 @@ class MuseEngine(Engine):
 
     def _begin_retry(self, page, task: dict, conv: str, on_progress, cancel, max_wait: float):
         """TẠO LẠI TRONG THREAD CŨ của task: mở đúng thread, có video thì nhận, agent đang chạy thì chờ, còn lại nhắn lời tạo lại ngắn
-        (giữ nguyên ảnh đính kèm + mô tả agent đã làm). → job | None (thread không mở được / không có tin của task → gửi chat mới)."""
+        (giữ nguyên ảnh đính kèm + mô tả agent đã làm). → job | None (thread không mở được / không có tin của task → gửi chat mới).
+        D40 (N3): task "checkOnly" (dò lại sau khi quá giờ chờ) chỉ nhận video có sẵn hoặc chờ agent đang chạy, không nhắc; còn lại
+        → WaitedTooLong, không bao giờ gửi lời tạo lại hay chat mới."""
+        check_only = bool(task.get("checkOnly"))
         try:
             page.goto(conv, wait_until="domcontentloaded", timeout=60000)
             if not self._wait_page(page, 45000).get("hasComposer"):
+                if check_only:
+                    raise WaitedTooLong("Dò lại: không mở được thread đã gửi — không gửi lại.")
                 return None
             cards, st, _pending, marker = self._find_msg(page, task)
+        except WaitedTooLong:
+            raise
         except Exception as e:
             if _closed_err(e):
                 raise
             _dbg("muse: mở thread cũ lỗi:", str(e)[:120])
+            if check_only:
+                raise WaitedTooLong("Dò lại: không mở được thread đã gửi — không gửi lại.") from None
             return None
         if st.get("userIdx", -1) < 0:
+            if check_only:
+                raise WaitedTooLong("Dò lại: thread không còn tin đã gửi — không gửi lại.")
             return None
         on_progress(9, "Tạo lại trong thread cũ", {"conv": conv, "n": 1})
         want = _want(task)
@@ -1552,7 +1638,11 @@ class MuseEngine(Engine):
             return job  # lần thăm đầu thấy thẻ → tải về
         if st.get("busy") or st.get("approval"):
             job.was_busy, job.started_at = True, now
+            if check_only:
+                job.nudges = self.retries  # dừng mà không có thẻ → "stalled" ngay, không nhắc thêm
             return job
+        if check_only:
+            raise WaitedTooLong(f"Dò lại thread: Muse vẫn chưa trả {_what(want)} — không gửi lại.")
         txt = self._retry_text(want)
         self._send(page, txt, self._marker(txt))
         job.nudged_at = now
@@ -1735,7 +1825,7 @@ class MuseEngine(Engine):
                             st = self._session(ctx)
                     except Exception as e:  # noqa: BLE001
                         self._proxy_ok(account)
-                        reason = str(e).splitlines()[0].replace("APIRequestContext.get: ", "")[:90]
+                        reason = str(e).splitlines()[0].replace("Page.evaluate: ", "").replace("Page.goto: ", "")[:90]
                         raise RuntimeError(f"Không kết nối được muse.ai ({reason}) — kiểm tra mạng / proxy của tài khoản.") from None
                     if st:
                         return st

@@ -102,6 +102,7 @@ def register_usage_counters() -> None:
     if _counters_registered:
         return
     proxy_service.register_usage_counter(proxy_users)
+    proxy_service.register_gmail_counter(gmail_by_proxy)
     gmail_service.register_usage_counter(gmail_users)
     _counters_registered = True
 
@@ -167,8 +168,48 @@ def _owners(db: Session, account_ids: list[int], exclude: int | None) -> dict[in
     return {account_id: name for account_id, name in db.execute(stmt)}
 
 
+def proxy_gmail_count(db: Session, proxy_id: int, exclude_profile: int | None = None) -> int:
+    """How many Gmail accounts reach this proxy through their profile (but `exclude_profile`)."""
+    stmt = (
+        select(func.count())
+        .select_from(ProfileGmailAccount)
+        .join(Profile, Profile.id == ProfileGmailAccount.profile_id)
+        .where(Profile.proxy_id == proxy_id)
+    )
+    if exclude_profile is not None:
+        stmt = stmt.where(Profile.id != exclude_profile)
+    return db.scalar(stmt) or 0
+
+
+def gmail_by_proxy(db: Session, proxy_ids: Iterable[int] | None = None) -> dict[int, int]:
+    """Proxy id -> Gmail accounts reaching it (proxies no Gmail reaches are left out)."""
+    stmt = (
+        select(Profile.proxy_id, func.count())
+        .join(ProfileGmailAccount, ProfileGmailAccount.profile_id == Profile.id)
+        .where(Profile.proxy_id.is_not(None))
+        .group_by(Profile.proxy_id)
+    )
+    if proxy_ids is not None:
+        stmt = stmt.where(Profile.proxy_id.in_(list(proxy_ids)))
+    return {proxy_id: count for proxy_id, count in db.execute(stmt)}
+
+
+def _adds_to_proxy(form: ProfileForm, gmail_ids: list[int], profile: Profile | None) -> bool:
+    """Whether this save puts more Gmail on the form's proxy than it already carries."""
+    if form.proxy_id is None or not gmail_ids:
+        return False
+    if profile is None or profile.proxy_id != form.proxy_id:
+        return True
+    held = {link.gmail_account_id for link in profile.gmail_links}
+    return bool(set(gmail_ids) - held)
+
+
 def _check(
-    db: Session, form: ProfileForm, profile: Profile | None, errors: dict[str, str]
+    db: Session,
+    form: ProfileForm,
+    profile: Profile | None,
+    errors: dict[str, str],
+    max_per_proxy: int | None = None,
 ) -> _Clean:
     name = form.name.strip()
     if not name:
@@ -197,16 +238,37 @@ def _check(
                 errors["gmail_ids"] = "; ".join(
                     f"{found[i].email} đang thuộc profile “{owner}”" for i, owner in taken.items()
                 )
+    # antidetect-audit F2: a proxy carries at most `max_per_proxy` Gmail. A save that adds none
+    # (a rename on a proxy already over the cap from before the rule) is left alone.
+    if (
+        max_per_proxy is not None
+        and form.proxy_id is not None
+        and not errors.keys() & {"proxy_id", "gmail_ids"}
+        and _adds_to_proxy(form, gmail_ids, profile)
+    ):
+        others = proxy_gmail_count(db, form.proxy_id, profile.id if profile is not None else None)
+        after = others + len(gmail_ids)
+        if after > max_per_proxy:
+            on_it = profile is not None and profile.proxy_id == form.proxy_id
+            now = others + (len(profile.gmail_links) if on_it and profile is not None else 0)
+            errors["proxy_id"] = (
+                f"Proxy này đã có {now} Gmail, lưu sẽ thành {after} "
+                f"(tối đa {max_per_proxy} Gmail mỗi proxy)."
+            )
     return _Clean(name, notes, form.proxy_id, gmail_ids)
 
 
 def _commit_or_explain(
-    db: Session, form: ProfileForm, profile: Profile | None, failed: IntegrityError
+    db: Session,
+    form: ProfileForm,
+    profile: Profile | None,
+    failed: IntegrityError,
+    max_per_proxy: int | None = None,
 ) -> ProfileFormError:
     """Two people saving at once can slip past the checks; the database has the last word."""
     db.rollback()
     errors: dict[str, str] = {}
-    _check(db, form, profile, errors)
+    _check(db, form, profile, errors, max_per_proxy)
     if errors:
         return ProfileFormError(errors)
     raise failed
@@ -220,7 +282,8 @@ def create_profile(
     generator: fingerprint.Generator | None = None,
 ) -> Profile:
     errors: dict[str, str] = {}
-    clean = _check(db, form, None, errors)
+    cap = settings.max_gmail_per_proxy
+    clean = _check(db, form, None, errors, cap)
     if errors:
         raise ProfileFormError(errors)
 
@@ -230,7 +293,7 @@ def create_profile(
     try:
         db.commit()
     except IntegrityError as failed:
-        raise _commit_or_explain(db, form, None, failed) from None
+        raise _commit_or_explain(db, form, None, failed, cap) from None
     _ensure_folder(settings, profile)
     return profile
 
@@ -263,13 +326,16 @@ def _ensure_folder(settings: Settings, profile: Profile) -> None:
         logger.exception("Cannot create the data folder of profile %s", profile.id)
 
 
-def update_profile(db: Session, profile: Profile, form: ProfileForm) -> bool:
+def update_profile(
+    db: Session, profile: Profile, form: ProfileForm, *, max_gmail_per_proxy: int | None = None
+) -> bool:
     """Save name, notes, proxy and accounts (never the system or the fingerprint).
 
-    True if anything changed.
+    `max_gmail_per_proxy` (SC_MAX_GMAIL_PER_PROXY) refuses a save that puts more Gmail on the
+    proxy; None checks nothing. True if anything changed.
     """
     errors: dict[str, str] = {}
-    clean = _check(db, form, profile, errors)
+    clean = _check(db, form, profile, errors, max_gmail_per_proxy)
     if errors:
         raise ProfileFormError(errors)
 
@@ -293,7 +359,7 @@ def update_profile(db: Session, profile: Profile, form: ProfileForm) -> bool:
     try:
         db.commit()
     except IntegrityError as failed:
-        raise _commit_or_explain(db, form, profile, failed) from None
+        raise _commit_or_explain(db, form, profile, failed, max_gmail_per_proxy) from None
     return True
 
 

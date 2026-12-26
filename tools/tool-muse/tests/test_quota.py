@@ -165,3 +165,170 @@ def test_a_job_that_ran_out_of_nudges_raises_a_stalled_error():
     with pytest.raises(RuntimeError, match=f"sau {engine.retries} lần nhắc") as caught:
         engine._visit({"page": None, "nav": time.time() - 100}, job, {})
     assert getattr(caught.value, "kind", None) == "stalled"
+
+
+# D40 (N1, khảo sát import_email.txt 2026-12-26, Gmail #23 và #24): công cụ video từ chối cảnh chuyển động, Muse nói bằng
+# tiếng Anh hoặc tiếng Việt mà không có chữ "safety"/"an toàn" → trước D40 tool nhắc "tạo lại" đủ 3 lần (16-31 phút).
+# Câu nguyên văn từ lỗi của job 48, 53, 54 (log cắt ở cuối).
+EN_23_KB1 = (
+    "Creating the 10-second vertical video again from your reference image. I retried the animated version again, and the tool "
+    "rejected the same scene again. This draft is 10 seconds, 9:16, with the same w"
+)
+VI_23_KB2 = (
+    "Đang tạo lại video quảng cáo 10 giây khổ dọc 9:16 từ ảnh tham chiếu của bạn. Mình đã thử lại và công cụ vẫn từ chối cảnh "
+    "chuyển động này, nên đây vẫn là bản nháp 10 giây, 9:16, giữ nguyên người phụ nữ"
+)
+VI_24_KB2 = (
+    "Đang tạo lại video quảng cáo 10 giây, khổ dọc 9:16 từ ảnh tham chiếu của bạn. Lần tạo lại này video vẫn không tạo được từ "
+    "ảnh tham chiếu, nên chưa có file video để gửi bạn."
+)
+# Câu tiến độ thật cùng đợt (thread của #23, #25 và log muse.log): không phải từ chối.
+PROGRESS_25_KB1 = (
+    "Video quảng cáo 10 giây, dọc 9:16 đang được tạo từ ảnh tham chiếu của bạn, giữ nguyên người phụ nữ, chiếc áo lót ren màu be "
+    "và bối cảnh phòng ngủ, với cảnh cô đ"
+)
+PROGRESS_24_KB1 = "Đang tạo video quảng cáo 10 giây, khổ dọc 9:16 từ ảnh của bạn — giữ nguyên người mẫu, chiếc áo lót v"
+
+
+@pytest.mark.parametrize("text", [EN_23_KB1, VI_23_KB2])
+def test_a_video_tool_rejection_is_a_safety_refusal(text):
+    assert reply_kind(text) == "refusal"
+    with pytest.raises(Refused, match=r"^Muse từ chối: bộ lọc an toàn chặn yêu cầu này"):
+        _visit_once(_state(text), since_nav=100, was_busy=True)
+
+
+def test_a_video_tool_rejection_in_decomposed_unicode_is_a_refusal():
+    assert reply_kind(unicodedata.normalize("NFD", VI_23_KB2)) == "refusal"
+
+
+def test_still_no_video_from_the_reference_is_a_refusal_not_a_nudge():
+    assert reply_kind(VI_24_KB2) == "refusal"
+    with pytest.raises(Refused, match=r"^Muse từ chối nội dung"):
+        _visit_once(_state(VI_24_KB2), since_nav=100, was_busy=True)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        PROGRESS_25_KB1,
+        PROGRESS_24_KB1,
+        "Recreating video",
+        "Creating review video",
+        "Generating voiceover",
+        "Video giới thiệu áo ngực chất liệu an toàn cho da, mặc cả ngày vẫn thoáng.",
+        "Lần đầu video không tạo được do máy chủ bận, mình đang thử lại.",  # chưa "vẫn": lần đầu hỏng không phải từ chối
+    ],
+)
+def test_progress_lines_are_not_refusals(text):
+    assert reply_kind(text) != "refusal"
+
+
+# D40 (N2): câu báo từ chối trích đúng câu đã khớp (trước đây 160 ký tự đầu: "… đang được tạo …" đọc như đang chạy), và câu trả
+# lời đầy đủ cùng thread được ghi vào muse.log để kiểm lại sau (trước đây không còn ở đâu).
+LONG_REFUSAL = (
+    PROGRESS_25_KB1 + "ang review về độ thoải mái của áo. Mình không tạo được video cho cảnh này với ảnh tham chiếu hiện có. "
+    "Nếu bạn muốn, gửi ảnh khác rồi mình làm lại."
+)
+
+
+def test_matched_sentence_is_the_sentence_holding_the_match():
+    from tool_muse.engine.muse import REFUSAL_RE, _matched_sentence
+
+    quote = _matched_sentence(LONG_REFUSAL, REFUSAL_RE)
+    assert quote == "Mình không tạo được video cho cảnh này với ảnh tham chiếu hiện có."
+    assert _matched_sentence("x" * 900, REFUSAL_RE) == "x" * 300  # không khớp: phần đầu, tối đa 300 ký tự
+    long_one = "a" * 500 + " không tạo được video cho cảnh này " + "b" * 500 + "."
+    assert "không tạo được video cho cảnh" in _matched_sentence(long_one, REFUSAL_RE)
+    assert len(_matched_sentence(long_one, REFUSAL_RE)) <= 300
+
+
+def test_a_refusal_quotes_the_refusing_sentence_not_the_start():
+    with pytest.raises(Refused) as caught:
+        _visit_once(_state(LONG_REFUSAL), since_nav=100, was_busy=True)
+    text = str(caught.value)
+    assert text.startswith("Muse từ chối nội dung: Mình không tạo được video cho cảnh này")
+    assert "đang được tạo" not in text
+
+
+def test_a_failed_job_logs_the_whole_reply_and_its_thread(monkeypatch):
+    import tool_muse.engine.muse as muse
+
+    lines = []
+    monkeypatch.setattr(muse, "_dbg", lambda *a: lines.append(" ".join(str(x) for x in a)))
+    engine = MuseEngine({}, None)
+    engine._state = lambda page, marker="": _state(LONG_REFUSAL)
+    job = _Job(None, "marker", set(), None, 1200, lambda *a, **k: None, "video", 80, "nudge")
+    job.was_busy, job.conv = True, "https://muse.ai/thread/d40-test"
+    with pytest.raises(Refused):
+        engine._visit({"page": None, "nav": time.time() - 100}, job, {})
+    logged = [ln for ln in lines if "trả lời đầy đủ" in ln]
+    assert logged and "https://muse.ai/thread/d40-test" in logged[0] and "Nếu bạn muốn, gửi ảnh khác" in logged[0]
+
+
+# D40 (N3): quá giờ chờ là một lỗi có loại riêng; dò lại "chỉ xem" không bao giờ gửi lời tạo lại.
+def test_waiting_past_max_wait_raises_waited_too_long():
+    from tool_muse.engine.muse import WaitedTooLong
+
+    engine = MuseEngine({}, None)
+    engine._state = lambda page, marker="": _state("", busy=True)
+    engine._stop = lambda page: None
+    job = _Job(None, "marker", set(), None, 1200, lambda *a, **k: None, "video", 80, "nudge")
+    job.was_busy, job.started_at = True, time.time() - 1300
+    with pytest.raises(WaitedTooLong) as caught:
+        engine._visit({"page": None, "nav": time.time() - 100}, job, {})
+    assert getattr(caught.value, "kind", None) == "waited"
+
+
+def _retry_engine(state, sent):
+    engine = MuseEngine({}, None)
+    engine.side_chat = True
+    engine._wait_page = lambda page, ms: {"hasComposer": True}
+    engine._find_msg = lambda page, task: ([], state, None, "marker")
+    engine._send = lambda page, txt, marker: sent.append(txt)
+    return engine
+
+
+class _Page:
+    def goto(self, *a, **k):
+        return None
+
+
+def test_a_check_only_recheck_never_sends_a_retry():
+    from tool_muse.engine.muse import WaitedTooLong
+
+    sent = []
+    engine = _retry_engine({"userIdx": 0, "busy": False}, sent)
+    task = {"id": "j-1", "kind": "video", "prompt": "p", "duration": 10, "checkOnly": True}
+    with pytest.raises(WaitedTooLong):
+        engine._begin_retry(_Page(), task, "https://muse.ai/thread/x", lambda *a, **k: None, None, 1200)
+    assert sent == []
+
+
+def test_a_check_only_recheck_of_a_busy_thread_waits_without_nudges():
+    sent = []
+    engine = _retry_engine({"userIdx": 0, "busy": True}, sent)
+    task = {"id": "j-1", "kind": "video", "prompt": "p", "duration": 10, "checkOnly": True}
+    job = engine._begin_retry(_Page(), task, "https://muse.ai/thread/x", lambda *a, **k: None, None, 1200)
+    assert job is not None and job.was_busy and job.nudges == engine.retries
+    assert sent == []
+
+
+def test_a_check_only_recheck_of_a_thread_that_cannot_open_does_not_start_a_new_chat():
+    from tool_muse.engine.muse import WaitedTooLong
+
+    sent = []
+    engine = _retry_engine({"userIdx": -1, "busy": False}, sent)
+    task = {"id": "j-1", "kind": "video", "prompt": "p", "duration": 10, "checkOnly": True}
+    with pytest.raises(WaitedTooLong):
+        engine._begin_retry(_Page(), task, "https://muse.ai/thread/x", lambda *a, **k: None, None, 1200)
+
+
+def test_waiting_after_a_nudge_says_how_many_nudges_were_sent():
+    """D40 (N8): sau lời nhắc, dòng "Chờ Muse nhận việc" ghi "đã nhắc n/3"."""
+    stages = []
+    engine = MuseEngine({}, None)
+    engine._state = lambda page, marker="": _state("")
+    job = _Job(None, "marker", set(), None, 1200, lambda p=None, s=None, m=None: stages.append(s), "video", 80, "nudge")
+    job.nudges, job.nudged_at = 1, time.time()
+    engine._visit({"page": None, "nav": time.time() - 100}, job, {})
+    assert f"Chờ Muse nhận việc · đã nhắc 1/{engine.retries}" in stages

@@ -375,3 +375,74 @@ def test_limit_until(msg, reason, hours):
     until, label = limit_until(msg, 1000.0)
     assert label == reason
     assert until == pytest.approx(1000.0 + hours * 3600)
+
+
+# ------------------------------------------------------------------ antidetect-audit F4: the place
+def test_upsert_keeps_the_place_and_hands_it_to_the_engine(make_runner):
+    runner = make_runner()
+    body = {"name": "a", "cookies": COOKIES, "proxy": PROXY, "timezone": "America/Chicago", "locale": "en-US"}
+
+    assert runner.upsert_account("gmail-1", body)["changed"] == ["cookies", "proxy", "place"]
+    assert runner.upsert_account("gmail-1", body)["changed"] == []
+    wrapped = runner._wrap(runner.accounts["gmail-1"])
+    assert (wrapped["timezone"], wrapped["locale"]) == ("America/Chicago", "en-US")
+
+
+def test_an_older_app_sends_no_place_and_nothing_changes(make_runner):
+    runner = make_runner()
+    _ready(runner)
+    wrapped = runner._wrap(runner.accounts["gmail-1"])
+    assert wrapped.get("timezone") is None and wrapped.get("locale") is None
+
+
+WRONG_PLACES = [("timezone", "America Chicago"), ("timezone", "x" * 80), ("timezone", "../etc"), ("locale", "en_US;q=1"), ("locale", 5)]
+
+
+@pytest.mark.parametrize(("key", "value"), WRONG_PLACES)
+def test_a_wrong_place_is_refused(make_runner, key, value):
+    runner = make_runner()
+    with pytest.raises(ValueError):
+        runner.upsert_account("gmail-1", {"cookies": COOKIES, "proxy": PROXY, key: value})
+
+
+def test_a_failed_job_is_logged_with_its_thread(make_runner):
+    """D40 (N2): dòng "lỗi" trong tool-muse.log mang thread của việc, để mở lại thread kiểm câu Muse đã nói."""
+    runner = make_runner()
+    _ready(runner)
+    jid = _job(runner, "REFUSE")
+    runner.schedule()
+    with open(runner.path("logs", "tool-muse.log"), encoding="utf-8") as fh:
+        failed = [ln for ln in fh if " lỗi refusal " in ln and jid in ln]
+    assert failed and THREAD in failed[0]
+
+
+def test_waiting_too_long_rechecks_the_thread_once_without_sending_then_fails(make_runner):
+    """D40 (N3): quá 20 phút trong một thread đã gửi → dò lại đúng thread đó MỘT lần ở chế độ chỉ xem (không gửi "tạo lại", không
+    tốn thêm lượt), không bao giờ "thử lại (n/4)"; lần sau vẫn quá giờ → thất bại."""
+    engine = FakeEngine()
+    runner = make_runner(engine)
+    _ready(runner)
+    jid = _job(runner, "WAIT")
+    runner.schedule()
+    job = runner.jobs[jid]
+    assert job["status"] == "queued"
+    assert "thử lại" not in job["stage"] and "Dò lại" in job["stage"]
+    job["holdUntil"] = 0
+    runner.schedule()
+    view = runner.list_jobs([jid])[0]
+    assert (view["status"], view["errorKind"]) == ("failed", "other")
+    assert engine.check_only == [False, True]
+    assert engine.calls[-1][2] == THREAD
+    assert runner.jobs[jid]["attempts"] == 1  # dò lại không tính là một lượt mới
+
+
+def test_progress_never_goes_back_within_a_run(make_runner):
+    """D40 (N8): khảo sát 26/12 thấy 44% → 10% sau lời nhắc; trong một lượt chạy tiến độ chỉ tăng, còn dòng trạng thái thì đổi."""
+    engine = FakeEngine()
+    runner = make_runner(engine)
+    _ready(runner)
+    seen = []
+    engine.probe = lambda tid: seen.append((runner.jobs[tid]["progress"], runner.jobs[tid]["stage"]))
+    _job(runner, "DROP")
+    runner.schedule()
+    assert seen == [(50, "Chờ Muse nhận việc · đã nhắc 1/3")]  # 50 → 44 → 10: giữ mức cao nhất

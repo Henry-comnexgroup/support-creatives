@@ -88,6 +88,11 @@ Bài học từ lần thử, đã đưa vào phần "Thay đổi hành vi":
    - Lỗi khác, kể cả đính ảnh quá 3 phút khi máy ảo Muse còn ngủ: thử lại tối đa 4 lần, vẫn trên nick đó.
    - **Trừ khi đã nhắc đủ số lần** (D39): Muse vẫn chỉ trả lời bằng chữ, không có thẻ, không phải lỗi máy chủ → engine ném lỗi
      `stalled`, runner báo `failed` (`errorKind = other`) ngay, không chạy lại cả lượt.
+   - **Quá giờ chờ** (D40, `SPEC-amend-d40.md`): quá `maxWaitMin` (20 phút) trong một thread đã gửi, engine ném
+     `WaitedTooLong` (`kind = waited`). Runner cho **dò lại đúng thread đó một lần ở chế độ chỉ xem** (task `checkOnly`, không
+     tính là một lượt): có thẻ thì nhận; agent đang chạy thì chờ, không nhắc; còn lại báo `failed` (`errorKind = other`). Không
+     bao giờ gửi lời tạo lại hay mở chat mới ở chế độ này, nên không tốn thêm lượt.
+   - **Tiến độ** (D40): trong một lượt chạy tiến độ chỉ tăng; dòng chờ sau lời nhắc ghi "Chờ Muse nhận việc · đã nhắc n/3".
    - Hết lượt thử thì `errorKind` là `toolfail` hoặc `other`.
 7. **Mỗi nick một video một lúc** (quy trình mục 2: không gửi dồn). `museParallel` mặc định 1, đổi được bằng biến môi trường.
 8. **An toàn API:**
@@ -146,6 +151,13 @@ Theo spike S5 ngày 2026-12-26 (`tasks/d36-spike.md`):
     bị chặn ở bước kiểm tra an toàn của công cụ video …");
   - `SAFETY_RE` có các mẫu đó, xét trước "hỏi lại" (câu mở đầu "Tôi sẽ tạo…" không thắng được);
   - chữ trả lời được chuẩn hóa Unicode về NFC trước khi so mẫu.
+- **Công cụ video từ chối cảnh** (D40, khảo sát 2026-12-26): Muse có khi không nói "safety"/"an toàn" mà nói "*the tool
+  rejected the same scene again*" hay "*công cụ vẫn từ chối cảnh chuyển động này*". Các câu đó nằm trong `SAFETY_RE` (luôn cần
+  "tool"/"công cụ" đi kèm, để câu tiến độ không khớp). "*… vẫn không tạo được (video) từ ảnh …*" (hỏng lặp lại sau lời nhắc)
+  nằm trong `REFUSAL_RE`.
+- **Câu lỗi và log** (D40): lỗi từ chối trích **câu chứa chỗ khớp** (tối đa 300 ký tự), không phải phần đầu câu trả lời.
+  `muse.log` ghi câu trả lời đầy đủ (đã che) và thread của mọi việc bị từ chối, hết lời nhắc hay lỗi máy chủ; dòng "lỗi" trong
+  `tool-muse.log` có thread của việc.
 
 ## Chạy trong Docker
 

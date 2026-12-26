@@ -4,6 +4,7 @@ import logging
 import tempfile
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from fastapi import FastAPI
 from sqlalchemy import and_, func, or_, select
@@ -27,8 +28,12 @@ from app.modules.muse_bridge.models import (
     MuseJob,
     MuseKind,
 )
+from app.modules.muse_login import cookies as cookie_rules
 from app.modules.muse_login import service as muse_login
 from app.modules.muse_login.errors import HELD_TEXT, Checkpoint, LoginFailed, NotEligible
+from app.modules.profiles import service as profiles
+from app.modules.proxies import service as proxies
+from app.modules.proxies.geoip import locale_for
 from app.web.render import LOCAL_TZ
 
 logger = logging.getLogger(__name__)
@@ -96,7 +101,9 @@ def choice(account: muse_login.MuseAccount, now: datetime, running: bool | None 
     resting = resting_label(account, now)
     short = ""
     if muse_login.login_running(account.gmail_id) if running is None else running:
-        label = "đang đăng nhập…"
+        # antidetect-audit F3: password logins take turns, so one may wait before it starts
+        waiting = muse_login.login_waiting(account.gmail_id)
+        label = "đang chờ lượt đăng nhập…" if waiting else "đang đăng nhập…"
     elif resting:
         label, short = resting, resting_short(account)
     elif account.state == "login_failed":
@@ -273,12 +280,40 @@ def _login(app: FastAPI, account: muse_login.MuseAccount, stage: Stage) -> list[
         raise _StopError(_other(f"Đăng nhập Muse lỗi: {error or type(error).__name__}")) from None
 
 
+@dataclass(frozen=True, slots=True)
+class Place:
+    """Where the profile's Firefox says it is: its exit's time zone and main language."""
+
+    timezone: str | None = None
+    locale: str | None = None
+
+
+def place_of(db: Session, geoip: Any, profile_id: int) -> Place:
+    """antidetect-audit F4: the time zone Camoucat gives the profile's Firefox (from its proxy's
+    exit IP) and the language the launch fixes (`locale_for`), for tool-muse's Chrome."""
+    profile = profiles.get_profile(db, profile_id)
+    proxy = proxies.get_proxy(db, profile.proxy_id) if profile and profile.proxy_id else None
+    if proxy is None or not proxy.exit_ip:
+        return Place()
+    timezone = geoip.timezone_of(proxy.exit_ip) if geoip is not None else None
+    return Place(timezone, locale_for(proxy.country_code))
+
+
 class _StopError(Exception):
     """Ends a send early with the failure to show."""
 
     def __init__(self, failure: errors.Failure) -> None:
         super().__init__(failure.text)
         self.failure = failure
+
+
+def _refuse_held(account: muse_login.MuseAccount, cookies: list[dict]) -> None:
+    """antidetect-audit F3: cookies carrying Meta's checkpoint mark never go to tool-muse (it
+    would open Chrome on the held account up to four times) and are not logged in again: the
+    send stops as D37's checkpoint, so the Gmail turns "Cần xác minh"."""
+    if cookie_rules.flags(cookies).checkpoint:
+        text = errors.CHECKPOINT.format(email=account.email)
+        raise _StopError(errors.Failure("checkpoint", text, state_note=HELD_TEXT))
 
 
 def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
@@ -309,6 +344,7 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
                 account = muse_login.muse_account(db, app.state.cipher, gmail_id)
             except NotEligible as error:
                 raise _StopError(_other(f"Gmail này không dùng được cho Muse: {error}")) from None
+            place = place_of(db, getattr(app.state, "geoip", None), account.profile_id)
             built = history.build(
                 history_of(db, db.get(Message, message_id)), content.prompt, content.images
             )
@@ -333,15 +369,31 @@ def send(app: FastAPI, message_id: int, client: ToolMuseClient) -> None:
             stage(carried)
         account_id = f"{ACCOUNT_PREFIX}{gmail_id}"
         cookies = _login(app, account, stage)
+        _refuse_held(account, cookies)
         try:
-            client.put_account(account_id, account.email, cookies, account.proxy_url)
+            client.put_account(
+                account_id,
+                account.email,
+                cookies,
+                account.proxy_url,
+                timezone=place.timezone,
+                locale=place.locale,
+            )
             if client.account(account_id).get("status") == "die":  # step 4.5: log in again, once
                 with app.state.sessionmaker() as db:
                     muse_login.mark_expired(
                         db, gmail_id, "tool-muse báo Muse đã đăng xuất nick này"
                     )
                 cookies = _login(app, account, stage)
-                client.put_account(account_id, account.email, cookies, account.proxy_url)
+                _refuse_held(account, cookies)
+                client.put_account(
+                    account_id,
+                    account.email,
+                    cookies,
+                    account.proxy_url,
+                    timezone=place.timezone,
+                    locale=place.locale,
+                )
             images = [
                 payload.data_url(path, item) for path, item in zip(paths, built.images, strict=True)
             ]

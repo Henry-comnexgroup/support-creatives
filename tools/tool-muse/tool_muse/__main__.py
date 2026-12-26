@@ -1,9 +1,11 @@
-"""python -m tool_muse serve | selfcheck
+"""python -m tool_muse serve | selfcheck | fpcheck --account <id>
 
 serve      bật bộ chạy nền và API (cần SC_TOOL_MUSE_TOKEN; xem SPEC-tool-muse.md, "Cấu hình").
 selfcheck  mở Chrome như một lô (cửa sổ thật đặt ngoài màn hình), vào about:blank, in phiên bản. Không vào muse.ai,
            không cần nick hay token: soát image và máy có Chrome chạy được không. Trên Linux cần màn hình X; lệnh
            docker compose exec không có, nên chạy `xvfb-run -a python -m tool_muse selfcheck`.
+fpcheck    Chrome của một nick cho trang web thấy gì (antidetect-audit F4), ở about:blank, không vào muse.ai; in JSON.
+           Chạy `xvfb-run -a python -m tool_muse fpcheck --account gmail-1`.
 """
 
 from __future__ import annotations
@@ -11,7 +13,7 @@ from __future__ import annotations
 import os
 import sys
 
-USAGE = "Dùng: python -m tool_muse serve | selfcheck"
+USAGE = "Dùng: python -m tool_muse serve | selfcheck | fpcheck --account <id>"
 NO_DISPLAY = "selfcheck cần màn hình X (lô mở cửa sổ thật như việc thật): chạy `xvfb-run -a python -m tool_muse selfcheck`"
 
 
@@ -44,6 +46,30 @@ def selfcheck() -> int:
     return 0
 
 
+def fpcheck(argv: list[str]) -> int:
+    import json
+
+    from . import fpcheck as probe
+
+    if len(argv) != 2 or argv[0] != "--account" or not argv[1]:
+        print("fpcheck cần --account <mã nick>, ví dụ: fpcheck --account gmail-1", file=sys.stderr)
+        return 2
+    account = probe.load_account(argv[1])
+    if account is None:
+        print(f"Không có nick {argv[1]} trong dữ liệu của tool-muse.", file=sys.stderr)
+        return 1
+    if needs_display():
+        print(NO_DISPLAY.replace("selfcheck", "fpcheck --account " + argv[1]), file=sys.stderr)
+        return 2
+    try:
+        result = probe.run(account)
+    except Exception as e:  # noqa: BLE001 — hồ sơ đang dùng (nick chạy lô), proxy chết...: báo, không in dấu vết
+        print(f"Lỗi: {str(e).splitlines()[0][:200]}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
 def serve() -> int:
     from .config import ConfigError, load_config
     from .server import serve as run
@@ -66,6 +92,8 @@ def main(argv: list[str]) -> int:
         return selfcheck()
     if argv[:1] == ["serve"]:
         return serve()
+    if argv[:1] == ["fpcheck"]:
+        return fpcheck(argv[1:])
     print(USAGE, file=sys.stderr)
     return 2
 

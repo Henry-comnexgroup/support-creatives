@@ -87,6 +87,13 @@ bị (`datr`) xuất từ Camoucat được nạp vào Google Chrome của `tool
 #1 và #6 sống qua nhiều ngày với cách này. Vậy đây không phải thứ làm Gmail mới bị giữ ngay, nhưng vẫn là rủi ro lâu dài cho
 Gmail còn tốt (#15).
 
+**P5b. Chrome của tool-muse vẽ WebGL bằng SwiftShader (đo trên bench sau F4, 2026-12-26).** Trang đọc được renderer
+"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device …))". Đó là bộ vẽ phần mềm của Chrome khi máy không có GPU, dấu hiệu quen
+thuộc của máy ảo hay bot. Cờ khởi chạy không đổi được nó. Hướng xử lý cần người dùng chọn (`tasks/antidetect-baseline.md`).
+
+**P8. Camoucat bốc ngôn ngữ ở mỗi lần mở (phát hiện khi làm F4, đã sửa).** Với IP Mỹ là en-US 88%, es-US 9%, còn lại
+zh/ru/ko... Một profile có thể đổi ngôn ngữ giữa các lần mở. Nay lần mở truyền ngôn ngữ phổ biến nhất của nước đó.
+
 **P6. Thử lại liên tục trên tài khoản đã bị giữ (đọc code và log).** Mỗi việc `tool-muse` thử tối đa 4 lần, mỗi lần mở Chrome
 mới. Bridge đăng nhập lại bằng mật khẩu khi thấy `die` (`app/modules/muse_bridge/service.py:318-324`). Phần nhận ra
 checkpoint rồi dừng hẳn là việc của D37.
@@ -135,6 +142,12 @@ checkpoint trong cookie hay không (chỉ in tên cookie).
   server (`/dev/dri`). Hỏi người dùng sau S1.
 - Profile Windows/macOS cũ vẫn bị nhiễu. Hiện cảnh báo trên dòng profile, gợi ý "Tạo lại fingerprint".
 - Cần phối hợp với D37 phần C (stream qua Xvfb sẽ đổi GPU vẽ).
+- **Kết quả S1 và quyết định (2026-12-26):**
+  - S1: cả hai chế độ đều vẽ bằng `llvmpipe` (`Mesa/X.org`), không có trong danh sách (`tasks/antidetect-spike.md`).
+  - Người dùng chọn **B**: profile Linux mở với `canvas_noise=False`. Trên máy có GPU Camoucat biết thì identity vẫn tự khai
+    GPU đó.
+  - Firefox 159 thật có lớp bảo vệ mặc định gắn khóa canvas theo phiên và theo trang. Vì vậy trên trang thật, canvas khác nhau
+    giữa các phiên với mọi người dùng Firefox: giữ nguyên, không tắt (`tasks/antidetect-baseline.md`).
 
 **F2. Luật proxy.**
 - `SC_MAX_GMAIL_PER_PROXY` (mặc định **2**, người dùng chốt) là luật cứng, đếm theo Gmail như D35:
@@ -172,9 +185,7 @@ checkpoint trong cookie hay không (chỉ in tên cookie).
 
 1. Gmail ở đây đăng nhập Meta bằng email cộng mật khẩu, và tài khoản Meta đã có sẵn.
 2. Bench là chỗ đo. Đợt Gmail mới để thử thực tế do người dùng cung cấp.
-3. F2 sửa `autosetup.py` của D34/D35, chưa có trên `origin/main`. Nhánh `vu-diep/import-munty-email` và
-   `vu-diep/profile-linux` đã bị xóa, commit còn trong local `main`. F2 cắt từ đầu nhánh profile-linux (`59b3584`, có đủ D34,
-   D35 và Linux), PR merge sau các PR đó. F3 không đụng `autosetup.py` nên cắt từ `origin/main` như các nhóm khác.
+3. F2 sửa `autosetup.py` của D34/D35. Lúc viết spec, code đó chưa có trên `origin/main`. Đến 2026-12-26 15:00 nó đã lên (PR #11, #13), nên F2 cắt thẳng từ `origin/main`.
 4. Không thêm thư viện. Camoucat đã có sẵn `webgl_config`, `canvas_noise`, `humanize`.
 
 ## Tech Stack
@@ -247,8 +258,9 @@ def camoucat_options(
 ## Success Criteria
 
 1. F0 chạy được và in đủ các trường trên cho mọi profile. `muse audit` khớp bảng số liệu ở trên.
-2. Sau F1, profile Linux mở không còn LeakWarning `canvas_noise`, hash canvas giống nhau giữa hai lần đọc và hai lần mở, và
-   renderer WebGL là GPU máy đang vẽ. (Nếu S1 cho thấy không làm được trên bench, ghi kết quả S1 và chờ quyết định.)
+2. Sau F1 (cách B), profile Linux mở không còn LeakWarning `canvas_noise`. Ở `about:blank`, hash canvas giống nhau giữa hai
+   lần đọc và giữa hai lần mở. Trên trang thật, canvas đứng yên trong một lần mở; giữa hai lần mở thì có thể khác, như Firefox
+   thật (lớp bảo vệ mặc định của Firefox).
 3. Sau F2, cả tự gán lẫn form không bao giờ đưa một proxy vượt `SC_MAX_GMAIL_PER_PROXY` Gmail (proxy đã vượt từ trước thì
    giữ nguyên). Khi còn proxy ở dải /24 khác, tự gán chọn nó trước proxy cùng dải với proxy đã có Gmail. Trang Proxy hiện số
    Gmail mỗi proxy kèm cảnh báo vượt giới hạn và trùng dải.
@@ -274,4 +286,4 @@ Với 6 proxy và giới hạn 2, tự gán chứa được 12 Gmail. Proxy 1 đ
 
 ## Câu hỏi mở
 
-1. Sau S1: nếu GPU máy không có trong danh sách của Camoucat thì chọn `canvas_noise=False` hay gắn GPU thật? Hỏi khi có kết quả.
+Không còn. Câu hỏi sau S1 đã có trả lời: cách B (2026-12-26).

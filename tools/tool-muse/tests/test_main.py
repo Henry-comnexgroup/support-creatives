@@ -28,3 +28,29 @@ def test_a_display_or_a_non_linux_host_needs_nothing_more(monkeypatch, platform,
 def test_an_unknown_command_prints_the_usage(capsys) -> None:
     assert cli.main(["nope"]) == 2
     assert cli.USAGE in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------ antidetect-audit F4: fpcheck
+def test_fpcheck_needs_an_account(capsys) -> None:
+    assert cli.main(["fpcheck"]) == 2
+    assert "--account" in capsys.readouterr().err
+
+
+def test_fpcheck_of_an_unknown_account_says_so(capsys) -> None:
+    assert cli.main(["fpcheck", "--account", "gmail-404"]) == 1
+    assert "gmail-404" in capsys.readouterr().err
+
+
+def test_the_fpcheck_report_hashes_the_canvas_and_keeps_what_a_page_reads() -> None:
+    from tool_muse import fpcheck
+
+    report = fpcheck.report(
+        {
+            "canvas": ["data:a", "data:a"],
+            "navigator": {"userAgent": "Mozilla/5.0 Chrome/159", "webdriver": False, "languages": ["en-US", "en"]},
+            "timezone": "America/Chicago",
+        }
+    )
+    assert report["canvas_stable"] is True and "data:a" not in str(report)
+    assert report["timezone"] == "America/Chicago"
+    assert report["headless_user_agent"] is False

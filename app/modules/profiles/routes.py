@@ -76,9 +76,20 @@ IdList = Annotated[list[int] | None, Form()]
 IdListQuery = Annotated[list[int] | None, Query()]
 
 
-def proxy_text(proxy: Proxy) -> str:
-    """One line for a proxy in a picker: 'Hà Nội 1 · VN · Hoạt động'."""
+def proxy_text(
+    proxy: Proxy,
+    gmail: int | None = None,
+    cap: int | None = None,
+    countries: frozenset[str] = frozenset(),
+) -> str:
+    """One line for a proxy in a picker: 'Hà Nội 1 · VN · Hoạt động', then '· 1/2 Gmail' when
+    the Gmail it carries are given (antidetect-audit F2), then '· ngoài nước cho phép' when it is
+    outside SC_PROXY_EXIT_COUNTRIES (D40: still yours to pick by hand, never picked on its own)."""
     parts = [proxy.label, proxy.country_code or "", PROXY_STATUS_TEXT[proxy.status]]
+    if gmail is not None and cap is not None:
+        parts.append(f"{gmail}/{cap} Gmail")
+    if countries and (proxy.country_code or "").upper() not in countries:
+        parts.append("ngoài nước cho phép")
     return " · ".join(part for part in parts if part)
 
 
@@ -189,7 +200,9 @@ def update(
     # the system is never changed here: only "Tạo lại fingerprint" does, and it is always Linux
     form = ProfileForm(name, _proxy_id(proxy_id), gmail_ids or [], notes)
     try:
-        changed = service.update_profile(db, profile, form)
+        changed = service.update_profile(
+            db, profile, form, max_gmail_per_proxy=request.app.state.settings.max_gmail_per_proxy
+        )
     except ProfileFormError as error:
         return _panel(request, db, form, profile=profile, errors=error.errors, status_code=422)
     if not changed:
@@ -209,7 +222,11 @@ def proxy_options(request: Request, db: DbSession, _user: CanManage, q: str = ""
     for proxy_filter in filters:
         for proxy in proxy_service.list_proxies(db, proxy_filter).items:
             found.setdefault(proxy.id, proxy)
-    shown = [(proxy, proxy_text(proxy)) for proxy in list(found.values())[:OPTION_LIMIT]]
+    listed = list(found.values())[:OPTION_LIMIT]
+    gmail = service.gmail_by_proxy(db, [proxy.id for proxy in listed])
+    settings = request.app.state.settings
+    cap, countries = settings.max_gmail_per_proxy, settings.exit_countries
+    shown = [(proxy, proxy_text(proxy, gmail.get(proxy.id, 0), cap, countries)) for proxy in listed]
     return render(request, "profiles/_proxy_options.html", options=shown)
 
 

@@ -23,13 +23,14 @@ def make_spec(tmp_path: Path, os: str) -> FakeLaunchSpec:
     return FakeLaunchSpec(fingerprint=fp, data_dir=tmp_path / os)
 
 
-def probe_twice(tmp_path: Path, os: str) -> dict[str, Any]:
-    """Open the same profile twice, probe each time, and report as `fpcheck` does."""
+def probe_twice(tmp_path: Path, os: str, *, on_site: bool = False) -> dict[str, Any]:
+    """Open the same profile twice, probe each time, and report as `fpcheck` does: in about:blank
+    by default, or on a page of a local site (`on_site`)."""
     spec = make_spec(tmp_path, os)
     options = camoucat_options(spec, proxies.GEOIP_KNOWN_IP, settings())
     probes: list[dict[str, Any]] = []
     with page_server() as (site, _seen), fpcheck.capture_leak_warnings() as warnings:
-        url = f"http://127.0.0.1:{site}/"
+        url = f"http://127.0.0.1:{site}/" if on_site else fpcheck.BLANK
 
         async def scenario(launcher: CamoucatLauncher) -> None:
             handle = await launcher.launch(options)
@@ -66,3 +67,24 @@ def test_a_windows_identity_on_this_linux_machine_gets_canvas_noise(tmp_path: Pa
 
     assert any(text.startswith(NOISE) for text in report["leak_warnings"])
     assert report["canvas_stable"] is False
+
+
+def test_a_linux_identity_keeps_stock_canvas_on_this_machine(tmp_path: Path) -> None:
+    """antidetect-audit T6 (choice B): this container draws with llvmpipe (spike S1), which
+    Camoucat has no record of; the launch still asks for stock canvas, so the canvas holds still."""
+    report = probe_twice(tmp_path, "linux")
+
+    assert not any(text.startswith(NOISE) for text in report["leak_warnings"])
+    assert report["canvas_stable"] is True
+    assert report["canvas_same_across_launches"] is True
+
+
+def test_on_a_site_a_linux_identity_holds_its_canvas_for_the_whole_launch(tmp_path: Path) -> None:
+    """Stock Firefox 159's baseline fingerprinting protection keys the canvas per session and per
+    site, so on a site it may differ from one launch to the next, as for every Firefox user (found
+    2026-12-26: off with `privacy.baselineFingerprintingProtection=false`). Within a launch it holds
+    still, unlike Camoucat's noise, which changes on every read."""
+    report = probe_twice(tmp_path, "linux", on_site=True)
+
+    assert not any(text.startswith(NOISE) for text in report["leak_warnings"])
+    assert report["canvas_stable"] is True

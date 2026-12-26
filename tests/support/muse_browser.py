@@ -80,11 +80,16 @@ class MuseSite:
         self.cleared: list[tuple[str, str, str]] = []  # (name, domain, path) of filtered clears
         self.session_body = session_body  # the JSON "status" of /api/session (D37); None: not JSON
         self.location: str | None = None  # every tab's address once set: a redirect (D37)
+        self.title = "Muse"  # every tab's title (D40: a login error says where the tab stood)
         self.cookies = cookies if cookies is not None else [cookie("hatch_sess"), cookie("c_user")]
         self.broken_fetches = broken_fetches  # evaluate() raises "context destroyed" this often
         self.elements: dict[str, Element] = {}
         self.on_click: dict[str, Callable[[], None]] = {}
         self.actions: list[tuple[str, str, Any]] = []  # (kind, code, value or pick)
+        # antidetect-audit T16: fields are emptied then typed key by key; `actions` still shows one
+        # ("fill", code, value) per field, these say how it got there
+        self.emptied: list[str] = []
+        self.keys: dict[str, int] = {}
         self.fetches = 0
         self.contexts: list[MuseContext] = []
 
@@ -219,6 +224,23 @@ class MuseLocator:
             raise PlaywrightTimeout(f"cannot fill {self.value}: not visible")
         self.site.actions.append(("fill", self.code, value))
 
+    async def clear(self, **_: object) -> None:
+        if not await self.is_visible():
+            raise PlaywrightTimeout(f"cannot clear {self.value}: not visible")
+        self.site.emptied.append(self.code)
+        self.site.actions.append(("fill", self.code, ""))
+
+    async def press_sequentially(self, text: str, **_: object) -> None:
+        """Keys go to the field; they extend the field's last ("fill", code, value)."""
+        if not await self.is_visible():
+            raise PlaywrightTimeout(f"cannot type into {self.value}: not visible")
+        self.site.keys[self.code] = self.site.keys.get(self.code, 0) + len(text)
+        actions = self.site.actions
+        if actions and actions[-1][0] == "fill" and actions[-1][1] == self.code:
+            actions[-1] = ("fill", self.code, actions[-1][2] + text)
+        else:
+            actions.append(("fill", self.code, text))
+
 
 class MusePage:
     def __init__(self, context: "MuseContext") -> None:
@@ -237,7 +259,7 @@ class MusePage:
         self.visited.append(url)
 
     async def title(self) -> str:
-        return "Muse"
+        return self.site.title
 
     async def evaluate(self, script: str, arg: Any = None) -> Any:
         assert "fetch(" in script and arg == "/api/session?vm_state=live", "only the session check"

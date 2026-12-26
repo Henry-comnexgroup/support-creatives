@@ -76,7 +76,9 @@ def test_a_missing_element_names_its_code_and_not_its_xpath() -> None:
     with pytest.raises(LoginFailed) as caught:
         run(site)
 
-    assert str(caught.value) == "Không thấy login.use_password sau 0.05 giây"
+    assert (
+        str(caught.value) == "Không thấy login.use_password sau 0.05 giây (tab ở muse.ai/ · «Muse»)"
+    )
     assert "//" not in str(caught.value)
 
 
@@ -708,3 +710,88 @@ def test_saved_cookies_whose_session_drops_to_401_before_the_redirect_are_a_chec
 
     assert caught.value.reason == "checkpoint"
     assert site.fills() == []
+
+
+# ----- antidetect-audit T16: typed key by key, with a person's pauses -----
+
+
+def test_the_form_is_typed_key_by_key_never_filled_at_once() -> None:
+    site = MuseSite(status=401).login_page()
+
+    run(site)
+
+    assert site.keys == {"input.input": len("a@gmail.com"), "input.password": len("mat-khau-1")}
+    assert site.emptied == ["input.input", "input.password"]  # emptied first, then typed
+
+
+def test_a_person_pauses_before_typing_between_steps_and_between_keys(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pauses: list[float] = []
+
+    async def record(seconds: float) -> None:
+        pauses.append(seconds)
+
+    monkeypatch.setattr(actions, "PACE", actions.Pace(settle=(3, 3), step=(1, 1), key=(0.1, 0.1)))
+    monkeypatch.setattr(actions, "_sleep", record)
+    site = MuseSite(status=401).login_page()
+
+    run(site)
+
+    keys = len("a@gmail.com") + len("mat-khau-1")
+    assert pauses[0] == 3  # the page has loaded: a look before the first field
+    assert pauses.count(1) == 4  # between the five steps of the form
+    assert pauses.count(0.1) == keys
+
+
+def test_the_session_is_asked_every_2_5_seconds_while_the_login_finishes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(actions, "PACE", actions.Pace())
+    assert actions.login_poll(FAST) == 2.5
+    monkeypatch.setattr(actions, "PACE", actions.NO_PACE)
+    assert actions.login_poll(FAST) == FAST.poll  # tests keep their own short poll
+
+
+# D40 (N6, khảo sát 2026-12-26, Gmail #22 và #26): "Đăng nhập Muse chưa xong sau 60 giây" không
+# cho biết tab dừng ở đâu, nên không phân biệt được captcha, 2FA, sai mật khẩu hay proxy chậm.
+FB_LOGIN = (
+    "https://www.facebook.com/login/device-based/regular/login/?login_attempt=1"
+    "&next=https%3A%2F%2Fmuse.ai&token=secret-123#frag"
+)
+
+
+def test_a_login_that_runs_out_of_time_says_where_the_tab_stood() -> None:
+    site = MuseSite(status=401).login_page(works=False)
+    site.location, site.title = FB_LOGIN, "Log in to Facebook"
+
+    with pytest.raises(LoginFailed) as caught:
+        run(site)
+
+    assert str(caught.value) == (
+        "Đăng nhập Muse chưa xong sau 0.1 giây "
+        "(tab ở www.facebook.com/login/device-based/regular/login/ · «Log in to Facebook»)"
+    )
+    assert not isinstance(caught.value, Checkpoint)
+
+
+def test_the_tab_note_never_shows_the_query_or_the_fragment() -> None:
+    class Page:
+        url = FB_LOGIN
+
+        async def title(self) -> str:
+            return "x" * 100
+
+    note = asyncio.run(actions._tab_note(Page()))
+    assert note == f" (tab ở www.facebook.com/login/device-based/regular/login/ · «{'x' * 60}»)"
+    assert "token" not in note and "next=" not in note and "frag" not in note
+
+
+def test_a_tab_that_cannot_be_read_adds_nothing() -> None:
+    class Page:
+        url = "https://muse.ai/"
+
+        async def title(self) -> str:
+            raise PlaywrightError("Target page, context or browser has been closed")
+
+    assert asyncio.run(actions._tab_note(Page())) == ""

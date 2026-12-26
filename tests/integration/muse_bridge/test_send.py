@@ -355,3 +355,112 @@ def test_a_resting_other_gmail_does_not_count_for_a_video(
     bridge.drain()
 
     assert _message(db).error.endswith(NONE_LEFT)
+
+
+# ----- antidetect-audit T17: cookies Meta holds never go to tool-muse, nor log in again -----
+
+HELD_COOKIES = [
+    {"name": "hatch_sess", "value": "s", "domain": ".muse.ai", "path": "/"},
+    {"name": "__Host-hatch_checkpoint_resume", "value": "r", "domain": "muse.ai", "path": "/"},
+]
+
+
+def test_cookies_carrying_meta_s_checkpoint_stop_the_send_before_tool_muse(
+    bridge: Bridge, client_as, db: Session, monkeypatch
+) -> None:
+    gid = add_muse_gmail(bridge.app, "a@gmail.com")
+    owner, cid = _conversation(bridge, db, gid)
+
+    def held(app, gmail_id, on_stage=None):  # type: ignore[no-untyped-def]
+        bridge.logins.append(gmail_id)
+        return HELD_COOKIES
+
+    monkeypatch.setattr("app.modules.muse_login.service.ensure_cookies", held)
+    _send(client_as(owner), cid, "cảnh A")
+    bridge.drain()
+
+    assert bridge.logins == [gid]  # no second login
+    assert bridge.fake.accounts.get(f"gmail-{gid}") is None  # the cookies never reached tool-muse
+    assert bridge.fake.submitted() == []
+    error = _message(db).error
+    assert error.startswith('Meta đang bắt xác minh a@gmail.com. Gmail này đã chuyển sang "Cần')
+    db.expire_all()
+    from app.modules.gmail_accounts.models import GmailAccount
+
+    assert db.get(GmailAccount, gid).status == "verify"  # D37's "Cần xác minh"
+
+
+def test_a_dead_session_whose_new_cookies_are_held_stops_without_a_third_try(
+    bridge: Bridge, client_as, db: Session, monkeypatch
+) -> None:
+    gid = add_muse_gmail(bridge.app)
+    owner, cid = _conversation(bridge, db, gid)
+    bridge.fake.accounts[f"gmail-{gid}"] = {"id": f"gmail-{gid}", "status": "die"}
+    answers = iter([COOKIES, HELD_COOKIES])
+
+    def login(app, gmail_id, on_stage=None):  # type: ignore[no-untyped-def]
+        bridge.logins.append(gmail_id)
+        return next(answers)
+
+    monkeypatch.setattr("app.modules.muse_login.service.ensure_cookies", login)
+    _send(client_as(owner), cid, "cảnh A")
+    bridge.drain()
+
+    assert bridge.logins == [gid, gid]
+    assert bridge.fake.submitted() == []
+    assert _message(db).error.startswith("Meta đang bắt xác minh")
+
+
+# ----- antidetect-audit T20: tool-muse's Chrome gets the profile's time zone and language -----
+
+
+class _GeoUS:
+    def country_of(self, ip: str) -> str | None:
+        return "US"
+
+    def timezone_of(self, ip: str) -> str | None:
+        return "America/Chicago" if ip == "203.0.113.7" else None
+
+
+def _with_exit(app, gid: int, exit_ip: str | None, country: str | None) -> None:  # type: ignore[no-untyped-def]
+    from app.modules.profiles.models import Profile, ProfileGmailAccount
+    from app.modules.proxies.models import Proxy
+
+    with app.state.sessionmaker() as db:
+        link = db.scalar(
+            select(ProfileGmailAccount).where(ProfileGmailAccount.gmail_account_id == gid)
+        )
+        profile = db.get(Profile, link.profile_id)
+        proxy = db.get(Proxy, profile.proxy_id)
+        proxy.exit_ip, proxy.country_code = exit_ip, country
+        db.commit()
+
+
+def test_the_account_carries_the_exit_s_time_zone_and_main_language(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    bridge.app.state.geoip = _GeoUS()
+    gid = add_muse_gmail(bridge.app)
+    _with_exit(bridge.app, gid, "203.0.113.7", "US")
+    owner, cid = _conversation(bridge, db, gid)
+
+    _send(client_as(owner), cid, "cảnh A")
+    bridge.drain()
+
+    account = bridge.fake.accounts[f"gmail-{gid}"]
+    assert (account["timezone"], account["locale"]) == ("America/Chicago", "en-US")
+
+
+def test_without_an_exit_ip_nothing_is_sent_and_tool_muse_keeps_its_own(
+    bridge: Bridge, client_as, db: Session
+) -> None:
+    bridge.app.state.geoip = _GeoUS()
+    gid = add_muse_gmail(bridge.app)
+    _with_exit(bridge.app, gid, None, None)
+    owner, cid = _conversation(bridge, db, gid)
+
+    _send(client_as(owner), cid, "cảnh A")
+    bridge.drain()
+
+    account = bridge.fake.accounts[f"gmail-{gid}"]
+    assert "timezone" not in account and "locale" not in account

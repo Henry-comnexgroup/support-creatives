@@ -100,6 +100,24 @@ def _thread(target: Callable, *args) -> None:
     threading.Thread(target=target, args=args, daemon=True).start()
 
 
+LOCALE_RE = re.compile(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$")
+# tên múi giờ IANA ("America/Chicago", "UTC"); không dùng zoneinfo: image slim có thể thiếu dữ liệu múi giờ, Chrome tự kiểm lúc mở
+TIMEZONE_RE = re.compile(r"^[A-Za-z_]+(/[A-Za-z0-9_+\-]+){0,2}$")
+
+
+def _place_of(body: dict) -> tuple[str | None, str | None] | None:
+    """(timezone, locale) app gửi kèm (antidetect-audit F4); None khi app không gửi (bản cũ): giữ nguyên như cũ. Sai thì ValueError."""
+    if "timezone" not in body and "locale" not in body:
+        return None
+    timezone, locale = body.get("timezone"), body.get("locale")
+    bad_timezone = not isinstance(timezone, str) or len(timezone) > 64 or not TIMEZONE_RE.match(timezone)
+    if timezone is not None and bad_timezone:
+        raise ValueError("Múi giờ không hợp lệ (dạng America/Chicago).")
+    if locale is not None and (not isinstance(locale, str) or not LOCALE_RE.match(locale)):
+        raise ValueError("Ngôn ngữ không hợp lệ (dạng en-US).")
+    return timezone or None, locale or None
+
+
 class Runner:
     def __init__(self, engine, *, home: str | None = None, spawn: Callable | None = None, proxy_check: Callable | None = None, bridges=None) -> None:
         self.engine = engine
@@ -218,6 +236,8 @@ class Runner:
             "provider": "muse",
             "cookies": acc.get("cookies") or "",
             "proxy": acc.get("proxy") or {},
+            "timezone": acc.get("timezone") or None,  # antidetect-audit F4: nơi Firefox của profile báo
+            "locale": acc.get("locale") or None,
         }
 
     def upsert_account(self, aid: str, body: dict) -> dict:
@@ -234,6 +254,7 @@ class Runner:
         if not proxy_raw:
             raise ValueError("Thiếu proxy: Muse chặn tạo video khi không đi qua proxy Mỹ.")
         name = str(body.get("name") or aid).strip()[:60] or aid
+        place = _place_of(body)
         with self.lock:
             acc = dict(self.accounts.get(aid) or {"id": aid, "createdAt": time.time(), "status": "", "message": ""})
         changed, warn = [], ""
@@ -250,6 +271,9 @@ class Runner:
             warn = self._set_proxy(acc, proxy_raw)
             acc["proxyDigest"] = proxy_digest
             changed.append("proxy")
+        if place is not None and (acc.get("timezone"), acc.get("locale")) != place:
+            acc["timezone"], acc["locale"] = place
+            changed.append("place")
         acc["name"] = name
         with self.lock:
             self.accounts[aid] = acc
@@ -569,7 +593,7 @@ class Runner:
         if info:
             j.update(limitUntil=info.get("limitUntil") or 0, limitReason=info.get("limitReason") or "", limitMsg=info.get("limitMsg") or "")
         self.touch()
-        self.log("lỗi", kind, j["id"], j.get("ref") or "", redact(msg)[:200])
+        self.log("lỗi", kind, j["id"], j.get("ref") or "", j.get("conv") or "-", redact(msg)[:200])  # D40 (N2): kèm thread
 
     def _requeue(self, j: dict, delay: float, stage: str) -> None:
         j.update(status="queued", stage=stage, progress=0, holdUntil=time.time() + delay)
@@ -599,6 +623,8 @@ class Runner:
                 }
                 if j.get("conv"):  # tạo lại / dò lại trong thread cũ — luôn cùng nick
                     t["retryConv"] = {"conv": j["conv"], "accountId": acc["id"]}
+                if j.get("checkOnly"):  # D40 (N3): dò lại sau khi quá giờ chờ — engine không gửi lời tạo lại
+                    t["checkOnly"] = True
                 tasks.append(t)
             self.touch()
             wrapped = self._wrap(acc)
@@ -616,8 +642,8 @@ class Runner:
                 j = self.jobs.get(tid)
                 if not j or j["status"] != "running" or tid in resolved:
                     return
-                if p is not None:
-                    j["progress"] = round(float(p))
+                if p is not None:  # D40 (N8): trong một lượt chạy tiến độ chỉ tăng (_requeue mới đặt về 0)
+                    j["progress"] = max(int(j.get("progress") or 0), round(float(p)))
                 if stage:
                     j["stage"] = stage
                 if meta and meta.get("conv"):
@@ -717,6 +743,14 @@ class Runner:
             self._fail(j, msg, "refusal")
             return
         if kind == "stalled":  # D39 (L12): engine đã nhắc đủ số lần trong thread; chạy lại cả lượt chỉ lặp lại đúng chuyện đó
+            self._fail(j, msg, "other")
+            return
+        if kind == "waited":  # D40 (N3): quá giờ chờ → dò lại đúng thread đó MỘT lần, chỉ xem; không "thử lại (n/4)", không tốn lượt
+            if j.get("conv") and not j.get("waitedOnce"):
+                j["waitedOnce"], j["checkOnly"] = True, True
+                j["attempts"] = max(0, j.get("attempts", 1) - 1)
+                self._requeue(j, 60, "Dò lại thread đã gửi một lần (quá giờ chờ, không gửi lại)")
+                return
             self._fail(j, msg, "other")
             return
         if kind == "toolfail" and j.get("conv") and j.get("toolfailRounds", 0) < TOOLFAIL_ROUNDS:

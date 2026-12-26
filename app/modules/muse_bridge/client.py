@@ -62,8 +62,23 @@ class ToolMuseClient:
     def health(self) -> dict[str, Any]:
         return self._call("GET", "/health")
 
-    def put_account(self, account_id: str, name: str, cookies: list[dict], proxy: str) -> dict:
-        body = {"name": name, "cookies": cookies, "proxy": proxy}
+    def put_account(
+        self,
+        account_id: str,
+        name: str,
+        cookies: list[dict],
+        proxy: str,
+        *,
+        timezone: str | None = None,
+        locale: str | None = None,
+    ) -> dict:
+        """`timezone` and `locale` (antidetect-audit F4): the place the profile's Firefox shows,
+        so tool-muse's Chrome shows the same; left out when unknown."""
+        body: dict[str, Any] = {"name": name, "cookies": cookies, "proxy": proxy}
+        if timezone:
+            body["timezone"] = timezone
+        if locale:
+            body["locale"] = locale
         return self._call("PUT", f"/accounts/{account_id}", json=body)
 
     def account(self, account_id: str) -> dict[str, Any]:

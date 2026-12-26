@@ -298,7 +298,7 @@ def after_import(ctx: ExtContext, added_ids: list[int], values: FormValues) -> I
         )
     line = f"Tạo {len(result.made)} profile"
     if result.without_proxy:
-        line += f"; {result.without_proxy} profile chưa có proxy (hết proxy sống)"
+        line += f"; {result.without_proxy} profile chưa có proxy (hết proxy sống còn chỗ)"
     lines = [line + "."]
     if result.failed:
         shown = "; ".join(f"{email}: {reason}" for _gmail_id, email, reason in result.failed[:5])

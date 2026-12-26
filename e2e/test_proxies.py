@@ -112,18 +112,19 @@ def test_checking_broken_proxies_one_by_one_and_together(page: Page, base_url: s
             password="p",
         )
 
-    open_proxies(page, base_url, f"Hỏng {t}")
-    first = page.locator("#proxies-table tbody tr").first
-    first.get_by_role("button", name="Kiểm tra").click()
-    expect(first).to_contain_text("Lỗi")
-    expect(page.locator("#toasts .toast").last).to_contain_text("Không kết nối được tới proxy")
+    try:
+        open_proxies(page, base_url, f"Hỏng {t}")
+        first = page.locator("#proxies-table tbody tr").first
+        first.get_by_role("button", name="Kiểm tra").click()
+        expect(first).to_contain_text("Lỗi")
+        expect(page.locator("#toasts .toast").last).to_contain_text("Không kết nối được tới proxy")
 
-    page.locator('[data-select-all="proxy-bulk"]').check()
-    expect(page.locator('[data-selected-count="proxy-bulk"]')).to_have_text("2 đã chọn")
-    page.click("#check-selected")
-    expect(page.locator("[data-check-progress]")).to_contain_text(
-        "Đã kiểm tra xong 2 proxy", timeout=20_000
-    )
-    expect(page.locator("#proxies-table tbody tr", has_text="Lỗi")).to_have_count(2)
-
-    delete_rows_matching(page, base_url, f"Hỏng {t}")
+        page.locator('[data-select-all="proxy-bulk"]').check()
+        expect(page.locator('[data-selected-count="proxy-bulk"]')).to_have_text("2 đã chọn")
+        page.click("#check-selected")
+        expect(page.locator("[data-check-progress]")).to_contain_text(
+            "Đã kiểm tra xong 2 proxy", timeout=20_000
+        )
+        expect(page.locator("#proxies-table tbody tr", has_text="Lỗi")).to_have_count(2)
+    finally:  # D40 (N9): a failing check still removes its two proxies
+        delete_rows_matching(page, base_url, f"Hỏng {t}")

@@ -7,6 +7,7 @@ fix the value in the store without touching code. Nothing here logs.
 
 import asyncio
 import contextlib
+import random
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -76,6 +77,42 @@ class Timing:
     login: float = 60  # the session to turn 200 after the password
     held: float = 20  # D37: this long on auth.meta.com (not /checkpoints/) after it = held
     poll: float = 0.5
+
+
+@dataclass(frozen=True)
+class Pace:
+    """How a person fills the login form, in seconds (antidetect-audit F3): a look at the page
+    before the first field, a moment between the steps, a key at a time. `fill()` would set the
+    whole value at once with no key at all, which is how a script types. Tests use NO_PACE."""
+
+    settle: tuple[float, float] = (2.0, 5.0)
+    step: tuple[float, float] = (0.5, 1.5)
+    key: tuple[float, float] = (0.06, 0.18)
+    session_poll: float = 2.5  # the session check while the login finishes (was every 0.5 s)
+
+
+NO_PACE = Pace(settle=(0, 0), step=(0, 0), key=(0, 0), session_poll=0)
+PACE = Pace()  # read at each login, so tests can swap it
+_sleep = asyncio.sleep  # the pauses' sleep, swapped in tests
+
+
+async def _pause(span: tuple[float, float]) -> None:
+    low, high = span
+    if high > 0:
+        await _sleep(random.uniform(low, high))  # noqa: S311 - a pause, not a secret
+
+
+def login_poll(timing: "Timing") -> float:
+    """How long the login's session check waits between two asks."""
+    return max(timing.poll, PACE.session_poll)
+
+
+async def _type(field: Any, text: str, pace: Pace) -> None:
+    """Empty the field, then type `text` key by key with a person's pauses."""
+    await field.clear()
+    for char in text:
+        await field.press_sequentially(char)
+        await _pause(pace.key)
 
 
 @dataclass(frozen=True)
@@ -186,6 +223,29 @@ async def require_session(page: Any, target: Target, timing: Timing, fail: Calla
 # ----- login -----
 
 
+class StepMissing(LoginFailed):
+    """A step of the login form did not show in time (D40: the error says where the tab stood)."""
+
+
+async def _tab_note(page: Any) -> str:
+    """D40 (N6): " (tab ở <host><path> · «<title>»)" for a login error saying a wait ran out.
+
+    Host and path only: a query or a fragment can hold a token. The title is cut at 60
+    characters. A tab that cannot be read adds nothing (bench 2026-12-26, Gmail #22 and #26: the
+    error said only "chưa xong sau 60 giây", so a captcha, a code page, a wrong password and a slow
+    proxy all read the same).
+    """
+    parts = urlsplit(page.url or "")
+    if not parts.hostname:
+        return ""
+    try:
+        title = (await page.title()).strip()
+    except PlaywrightError:
+        return ""
+    shown = f" · «{title[:60]}»" if title else ""
+    return f" (tab ở {parts.hostname}{parts.path or '/'}{shown})"
+
+
 async def _fill(page: Any, plan: LoginPlan) -> None:
     """The user's steps (app/modules/login, 2026-12-25), for the Gmail asked for.
 
@@ -194,19 +254,28 @@ async def _fill(page: Any, plan: LoginPlan) -> None:
     """
     try:
         await _fill_steps(page, plan)
-    except LoginFailed:
+    except LoginFailed as error:
         if reason := held_reason(page.url):
             raise Checkpoint(reason) from None
+        if isinstance(error, StepMissing):  # D40 (N6): say where the tab stood
+            raise StepMissing(str(error) + await _tab_note(page)) from None
         raise
 
 
 async def _fill_steps(page: Any, plan: LoginPlan) -> None:
-    xpaths, timing = plan.xpaths, plan.timing
-    await (await visible(page, xpaths, "input.input", timing, LoginFailed)).fill(plan.target.email)
-    await (await visible(page, xpaths, "login.button_continue", timing, LoginFailed)).click()
-    await (await visible(page, xpaths, "login.use_password", timing, LoginFailed)).click()
-    await (await visible(page, xpaths, "input.password", timing, LoginFailed)).fill(plan.password)
-    await (await visible(page, xpaths, "login.password_confirm", timing, LoginFailed)).click()
+    xpaths, timing, pace = plan.xpaths, plan.timing, PACE
+    await _pause(pace.settle)
+    email = await visible(page, xpaths, "input.input", timing, StepMissing)
+    await _type(email, plan.target.email, pace)
+    await _pause(pace.step)
+    await (await visible(page, xpaths, "login.button_continue", timing, StepMissing)).click()
+    await _pause(pace.step)
+    await (await visible(page, xpaths, "login.use_password", timing, StepMissing)).click()
+    await _pause(pace.step)
+    password = await visible(page, xpaths, "input.password", timing, StepMissing)
+    await _type(password, plan.password, pace)
+    await _pause(pace.step)
+    await (await visible(page, xpaths, "login.password_confirm", timing, StepMissing)).click()
 
 
 async def _error_text(error: Any) -> str | None:
@@ -245,8 +314,9 @@ async def _wait_logged_in(page: Any, plan: LoginPlan) -> None:
             if loop.time() - on_auth_since >= timing.held:
                 raise Checkpoint(reason)
         if loop.time() >= deadline:
-            raise LoginFailed(f"Đăng nhập Muse chưa xong sau {timing.login:g} giây")
-        await asyncio.sleep(timing.poll)
+            note = await _tab_note(page)  # D40 (N6)
+            raise LoginFailed(f"Đăng nhập Muse chưa xong sau {timing.login:g} giây{note}")
+        await asyncio.sleep(login_poll(timing))  # antidetect-audit F3: not every 0.5 s
 
 
 async def _already_in(page: Any, timing: Timing) -> bool:
@@ -366,21 +436,45 @@ async def _session_works(page: Any, timing: Timing) -> bool:
         await asyncio.sleep(timing.poll)
 
 
-async def login(plan: LoginPlan, context: Any) -> list[cookie_rules.Cookie]:
-    """Log in and return the cookies to keep: the browser's own session first, then the Gmail's
-    saved cookies, then the cookie pasted with it (D38, once), then the password steps."""
+async def _export(context: Any) -> list[cookie_rules.Cookie]:
+    try:
+        return cookie_rules.export(await context.cookies())
+    except cookie_rules.CookieError as error:
+        raise LoginFailed(str(error)) from None
+
+
+async def restore(plan: LoginPlan, context: Any) -> list[cookie_rules.Cookie] | None:
+    """The logins that need no password: the browser's own session, then the Gmail's saved
+    cookies, then the cookie pasted with it (D38, once). The cookies to keep, or None when only
+    the password steps are left (antidetect-audit F3: those take a turn, see `pacing`)."""
     page = context.pages[-1] if context.pages else await context.new_page()
     await page.goto(plan.base_url)
     logged_in = await _already_in(page, plan.timing)  # D37: a held session is a Checkpoint here
     if not logged_in:
         logged_in = await _try_stored(page, plan, context) or await _try_seed(page, plan, context)
-    if not logged_in:
-        await _fill(page, plan)
-        await _wait_logged_in(page, plan)
-    try:
-        return cookie_rules.export(await context.cookies())
-    except cookie_rules.CookieError as error:
-        raise LoginFailed(str(error)) from None
+    return await _export(context) if logged_in else None
+
+
+async def password_login(
+    plan: LoginPlan, context: Any, *, reload: bool = False
+) -> list[cookie_rules.Cookie]:
+    """The password steps, once `restore` found no login. `reload` opens muse.ai afresh first:
+    after a wait for the turn the form may have sat there a while."""
+    page = context.pages[-1] if context.pages else await context.new_page()
+    if reload:
+        await page.goto(plan.base_url)
+    await _fill(page, plan)
+    await _wait_logged_in(page, plan)
+    return await _export(context)
+
+
+async def login(plan: LoginPlan, context: Any) -> list[cookie_rules.Cookie]:
+    """Log in and return the cookies to keep: `restore`, then the password steps (no turn: the
+    service takes the turn between the two, see `service._login_on`)."""
+    cookies = await restore(plan, context)
+    if cookies is not None:
+        return cookies
+    return await password_login(plan, context)
 
 
 async def open_home(base_url: str, context: Any) -> None:
