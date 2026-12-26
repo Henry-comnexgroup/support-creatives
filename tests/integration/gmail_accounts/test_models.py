@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.modules.gmail_accounts.models import STATUS_LABELS, STATUSES, GmailAccount
+from app.modules.gmail_accounts.models import COOKIE_STATES, STATUS_LABELS, STATUSES, GmailAccount
 from app.modules.identity.models import Role
 
 
@@ -56,3 +56,30 @@ def test_member_no_longer_gets_the_gmail_permissions_by_default(db: Session) -> 
 
     gmail = {"gmail.view", "gmail.manage", "gmail.reveal"}
     assert not gmail & {p.key for p in member.permissions}  # D27
+
+
+def test_a_new_account_has_no_code_and_no_cookie(db: Session) -> None:
+    account = add(db)
+
+    assert (account.extra_code_encrypted, account.cookies_encrypted) == ("", "")
+    assert account.cookie_state == "" and account.cookie_tried_at is None
+    assert not account.has_extra_code and not account.has_cookie
+    assert account.cookie_state_label == ""
+
+
+@pytest.mark.parametrize(
+    ("state", "label"),
+    [("untried", "Chưa thử"), ("used", "Đã đăng nhập Muse được"), ("dead", "Không vào được Muse")],
+)
+def test_cookie_state_labels(db: Session, state: str, label: str) -> None:
+    account = add(db, cookies_encrypted="gAAAA-cookie", cookie_state=state)
+
+    assert account.has_cookie and account.cookie_state_label == label
+    assert state in COOKIE_STATES
+
+
+def test_repr_hides_the_code_and_the_cookie(db: Session) -> None:
+    account = add(db, extra_code_encrypted="gAAAA-secret-code", cookies_encrypted="gAAAA-secret-ck")
+
+    assert account.has_extra_code
+    assert "-code" not in repr(account) and "-ck" not in repr(account)
