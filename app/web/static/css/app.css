@@ -248,6 +248,7 @@ fieldset.field legend { font-size: 13px; font-weight: 500; color: var(--t2); pad
 fieldset.field.invalid .check { border-color: #FECACA; }
 .secret-box { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px dashed #CBD5E1; border-radius: var(--r); background: var(--bg); }
 .secret-box code { flex: 1; font-size: 16px; letter-spacing: .04em; background: none; padding: 0; color: var(--fg); }
+.secret-box code.wrap { font-size: 13px; letter-spacing: 0; word-break: break-all; }
 
 .form-row { display: grid; grid-template-columns: 1fr 120px; gap: 12px; }
 .form-row.even { grid-template-columns: 1fr 1fr; }
@@ -382,6 +383,11 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .mt:hover .mt-dl, .mt:focus-within .mt-dl { opacity: 1; }
 .mt-dl:hover { background: #fff; color: var(--ac); }
 @media (hover: none) { .mt-dl { opacity: 1; } }
+/* D36: "Dùng làm ảnh tham chiếu" sits under the download button, shown the same way */
+.mt-reuse { position: absolute; top: 42px; right: 6px; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r); background: rgba(255, 255, 255, .92); color: var(--fg); box-shadow: 0 1px 4px rgba(15, 23, 42, .35); opacity: 0; cursor: pointer; transition: opacity .14s ease; }
+.mt:hover .mt-reuse, .mt:focus-within .mt-reuse { opacity: 1; }
+.mt-reuse:hover { background: #fff; color: var(--ac); }
+@media (hover: none) { .mt-reuse { opacity: 1; } }
 /* a tile with a caption (the store grid, the add-media modal): the name always shows under the
    picture (D31), the type's chip sits on its top left corner (D30) */
 .mt:has(.mt-cap) { overflow: visible; border-radius: 0; background: none; }
@@ -610,6 +616,6 @@ body.mv-open { overflow: hidden; }
 .muse-tool { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .muse-picker { display: flex; align-items: center; gap: 10px; }
 .muse-field { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mu); }
-.muse-field select { height: 30px; max-width: 280px; padding: 0 8px; border: 1px solid var(--ln); border-radius: var(--r-sm); background: #fff; color: var(--fg); font-size: 13px; }
+.muse-field select { height: 30px; max-width: 360px; padding: 0 8px; border: 1px solid var(--ln); border-radius: var(--r-sm); background: #fff; color: var(--fg); font-size: 13px; }
 .muse-warn { margin: 0; color: var(--rd); font-size: 12px; }
 .muse-off { color: var(--fa); font-size: 12px; }

@@ -12,6 +12,7 @@ from app.modules import (
     chat,
     gmail_accounts,
     identity,
+    mcp,
     media,
     muse_bridge,
     muse_login,
@@ -33,6 +34,7 @@ MODULES: tuple[ModuleType, ...] = (
     media,
     chat,
     muse_bridge,
+    mcp,
 )
 
 

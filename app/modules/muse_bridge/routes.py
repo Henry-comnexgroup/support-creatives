@@ -11,7 +11,7 @@ from app.modules.chat import service as chat_service
 from app.modules.identity.deps import require
 from app.modules.identity.models import User
 from app.modules.muse_bridge import service
-from app.modules.muse_bridge.models import RATIOS
+from app.modules.muse_bridge.models import RATIOS, MuseKind
 from app.modules.muse_bridge.permissions import MUSE_USE
 from app.modules.muse_login import service as muse_login
 from app.web.render import render
@@ -50,6 +50,8 @@ def _picker(
         selected=selected,
         ratio=row.ratio if row is not None else "9:16",
         ratios=RATIOS,
+        kind=(row.kind if row is not None else None) or MuseKind.VIDEO,
+        kinds=((MuseKind.VIDEO, "Video"), (MuseKind.IMAGE, "Ảnh")),
         current=current,
         warning=error or warning,
         polling=selected is not None and muse_login.login_running(selected),
@@ -69,12 +71,13 @@ def save(
     user: CanMuse,
     gmail_account_id: Annotated[str, Form()] = "",
     ratio: Annotated[str, Form()] = "9:16",
+    kind: Annotated[str | None, Form()] = None,
 ) -> Response:
     if not service.configured(request.app):
         raise HTTPException(status_code=409, detail="Chưa cấu hình tool-muse")
     gmail_id = int(gmail_account_id) if gmail_account_id.strip().isdigit() else None
     try:
-        service.save_settings(request.app, db, user.id, conversation_id, gmail_id, ratio)
+        service.save_settings(request.app, db, user.id, conversation_id, gmail_id, ratio, kind)
     except chat_service.ChatNotFoundError:
         raise HTTPException(status_code=404, detail="Không tìm thấy hội thoại") from None
     except service.SettingsError as error:

@@ -121,3 +121,17 @@ def test_only_usable_images_are_kept(bridge: Bridge, db: Session) -> None:
     [turn] = service.history_of(db, current)
 
     assert [i.original_name for i in turn.images] == ["p.jpg"]
+
+
+def test_an_image_send_is_remembered_as_an_image(bridge: Bridge, db: Session) -> None:
+    cid = create_conversation(db, member(bridge.app).id).id
+    first = _add(db, cid, "a cat", "sent", job=("", "j-1"))
+    refused = _add(db, cid, "a bad cat", "failed", job=("other", "j-2"))
+    for message in (first, refused):
+        db.query(MuseJob).filter(MuseJob.message_id == message.id).update({"kind": "image"})
+    db.commit()
+    current = _add(db, cid, "now", "sending")
+
+    turns = service.history_of(db, current)
+
+    assert [t.outcome for t in turns] == [history.IMAGE, history.NO_IMAGE]

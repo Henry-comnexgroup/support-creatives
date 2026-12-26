@@ -433,6 +433,21 @@
 
   window.Chat = { addEntry };
 
+  // D36: "Dùng làm ảnh tham chiếu" on an image of a message attaches that stored file to the
+  // composer, as the viewer's "Đưa vào tin nhắn" does: no upload, no copy.
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-media-reuse]");
+    if (!button || !composer.form) return;
+    event.preventDefault();
+    let entry;
+    try {
+      entry = JSON.parse(button.dataset.entry || "");
+    } catch {
+      return;
+    }
+    if (addEntry(entry)) say("");
+  });
+
   // The viewer opened from a message offers to attach the file it shows (SPEC-chat 7), to whoever
   // may attach files. Deferred scripts run once the page is parsed, so the composer is there.
   if (window.Media && document.querySelector("#composer[data-can-upload]")) {

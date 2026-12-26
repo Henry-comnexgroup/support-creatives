@@ -3,7 +3,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.modules.muse_bridge import history
+from app.modules.muse_bridge import errors, history
 from app.modules.muse_bridge.models import MuseConversation, MuseJob
 from app.modules.muse_bridge.worker import worker_of
 from tests.integration.muse_bridge.conftest import FIXTURES, Bridge, add_muse_gmail, store
@@ -30,7 +30,7 @@ def test_a_first_message_goes_as_it_is(bridge: Bridge, client_as, db: Session) -
     bridge.drain()
     [job] = bridge.fake.submitted()
     assert job["prompt"] == "Cảnh A" and job["images"] == []
-    assert _last(db).delivery_note == "Đã gửi tool-muse"
+    assert _last(db).delivery_note == errors.with_no_references("Đã gửi tool-muse", "video", 0)
 
 
 def test_after_changing_gmail_the_next_messages_carry_the_conversation(

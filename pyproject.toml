@@ -18,6 +18,7 @@ dependencies = [
     "maxminddb>=3.3,<4",
     "pwdlib[argon2]>=0.4,<0.5",
     "lxml>=6.2,<6.3",
+    "mcp>=2.4,<2.5",
 ]
 
 [dependency-groups]

@@ -22,7 +22,8 @@ class FakeToolMuse:
     down: bool = False
     accounts: dict[str, dict[str, Any]] = field(default_factory=dict)
     jobs: dict[str, dict[str, Any]] = field(default_factory=dict)
-    videos: dict[str, bytes] = field(default_factory=dict)
+    videos: dict[str, bytes] = field(default_factory=dict)  # every result (video or image)
+    types: dict[str, str] = field(default_factory=dict)  # Content-Type of each result
     requests: list[httpx2.Request] = field(default_factory=list)
     acked: list[str] = field(default_factory=list)
     _ids: itertools.count = field(default_factory=lambda: itertools.count(1))
@@ -49,6 +50,33 @@ class FakeToolMuse:
         if kind == "logout":
             acc["status"] = "die"
 
+    def rest_images(
+        self, account_id: str, until: float = 0, reason: str = "", msg: str = ""
+    ) -> None:
+        """D36: the account is out of image quota (video jobs still go)."""
+        acc = self.accounts.setdefault(account_id, {"id": account_id, "status": ""})
+        acc["imageCool"] = {
+            "errorKind": "quota",
+            "limitUntil": until,
+            "limitReason": reason,
+            "limitMsg": msg,
+        }
+
+    def finish_image(
+        self, job_id: str, image: bytes, content_type: str = "image/webp", size=(1152, 2048)
+    ) -> None:
+        self.jobs[job_id].update(
+            status="done",
+            stage="",
+            progress=100,
+            width=size[0],
+            height=size[1],
+            duration=None,
+            contentType=content_type,
+            thread="https://muse.ai/thread/t1",
+        )
+        self.videos[job_id], self.types[job_id] = image, content_type
+
     def run(self, job_id: str, stage: str = "Đang render", progress: int = 45) -> None:
         self.jobs[job_id].update(
             status="running", stage=stage, progress=progress, thread="https://muse.ai/thread/t1"
@@ -64,7 +92,8 @@ class FakeToolMuse:
             duration=10.0,
             thread="https://muse.ai/thread/t1",
         )
-        self.videos[job_id] = video
+        self.videos[job_id], self.types[job_id] = video, "video/mp4"
+        self.jobs[job_id]["contentType"] = "video/mp4"
 
     def fail(
         self,
@@ -157,8 +186,12 @@ class FakeToolMuse:
             acc = self.accounts.get(body.get("account_id") or "")
             if acc is None:
                 return httpx2.Response(400, json={"error": "Chưa có nick này trong tool-muse."})
-            if acc.get("cool"):
-                return httpx2.Response(409, json={"error": "Nick đang nghỉ", **acc["cool"]})
+            kind = body.get("kind") or "video"
+            cool = acc.get("cool") or {}
+            if kind == "image" and cool.get("errorKind") != "logout":
+                cool = acc.get("imageCool") or {}  # D36: a video quota does not stop images
+            if cool:
+                return httpx2.Response(409, json={"error": "Nick đang nghỉ", **cool})
             jid = f"j-{next(self._ids)}"
             self.jobs[jid] = {
                 "id": jid,
@@ -173,20 +206,28 @@ class FakeToolMuse:
                 "limitMsg": "",
                 "account": body["account_id"],
                 "ref": body.get("ref", ""),
+                "kind": kind,
+                "contentType": "",
             }
             return httpx2.Response(200, json={"id": jid})
         if path == "/jobs" and method == "GET":
             ids = [i for i in (request.url.params.get("ids") or "").split(",") if i]
             return httpx2.Response(200, json=[self.jobs[i] for i in ids if i in self.jobs])
-        if m := re.fullmatch(r"/jobs/([^/]+)/(video|ack|cancel)", path):
+        if m := re.fullmatch(r"/jobs/([^/]+)/(video|file|ack|cancel)", path):
             jid, action = m.groups()
             if jid not in self.jobs:
                 return httpx2.Response(404, json={"error": "Không có việc này."})
             if action == "video":
-                if jid not in self.videos:
+                if jid not in self.videos or self.types.get(jid) != "video/mp4":
                     return httpx2.Response(404, json={"error": "Việc chưa có video."})
                 return httpx2.Response(
                     200, content=self.videos[jid], headers={"content-type": "video/mp4"}
+                )
+            if action == "file":
+                if jid not in self.videos:
+                    return httpx2.Response(404, json={"error": "Việc chưa có kết quả."})
+                return httpx2.Response(
+                    200, content=self.videos[jid], headers={"content-type": self.types[jid]}
                 )
             if action == "ack":
                 self.acked.append(jid)

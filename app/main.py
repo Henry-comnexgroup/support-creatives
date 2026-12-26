@@ -3,7 +3,7 @@
 import logging
 import mimetypes
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -37,7 +37,13 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
             hook()
         except Exception:
             logging.getLogger(__name__).exception("Startup hook failed")
-    yield
+    async with AsyncExitStack() as stack:
+        for context in list(app.state.lifespan_contexts):
+            try:
+                await stack.enter_async_context(context())
+            except Exception:
+                logging.getLogger(__name__).exception("Lifespan context failed to start")
+        yield
     for hook in list(app.state.shutdown_hooks):
         try:
             hook()
@@ -71,6 +77,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.startup_hooks = startup_hooks
     shutdown_hooks: list[Callable[[], None]] = []
     app.state.shutdown_hooks = shutdown_hooks
+    # Async context managers that wrap the running app (entered in order, exited in reverse),
+    # e.g. the MCP session manager.
+    lifespan_contexts: list[Callable[[], AbstractAsyncContextManager[None]]] = []
+    app.state.lifespan_contexts = lifespan_contexts
     register_all(app)
     app.include_router(health.router)
     app.include_router(routes.router)

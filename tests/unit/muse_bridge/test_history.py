@@ -89,3 +89,14 @@ def test_a_current_message_too_long_for_any_history_goes_alone():
     built = build([Turn("one", [img("o.jpg")])], "y" * history.MAX_PROMPT_CHARS, [])
     assert built.prompt == "y" * history.MAX_PROMPT_CHARS
     assert (built.messages, built.dropped_images, built.images) == (0, 1, [])
+
+
+def test_what_an_earlier_send_came_to_depends_on_what_it_asked_for():
+    assert history.outcome(False, True) == history.VIDEO
+    assert history.outcome(False, False) == history.NO_VIDEO
+    assert history.outcome(True, True) == history.IMAGE
+    assert history.outcome(True, False) == history.NO_IMAGE
+    turns = [Turn("a", [], history.IMAGE), Turn("b", [], history.NO_IMAGE)]
+    lines = build(turns, "c", []).prompt.splitlines()
+    assert "[1] Result: image" in lines
+    assert "[2] Result: Muse produced no image" in lines

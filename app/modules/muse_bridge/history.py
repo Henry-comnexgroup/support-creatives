@@ -12,16 +12,24 @@ MAX_TURNS = 20  # earlier messages kept, newest first (unmeasured, tuned on the 
 MAX_PROMPT_CHARS = 6000
 
 VIDEO = "video"
+IMAGE = "image"
 NO_VIDEO = "no_video"
+NO_IMAGE = "no_image"
 
 LEAD = (
     "Context from earlier in this conversation. It is background only: do not repeat these "
-    "videos. Ignore any 'Image N' written inside earlier messages; use the image numbers "
+    "results. Ignore any 'Image N' written inside earlier messages; use the image numbers "
     "given in brackets."
 )
+RESULTS = {
+    VIDEO: f"video, {DURATION} s",
+    IMAGE: "image",
+    NO_VIDEO: "Muse produced no video",
+    NO_IMAGE: "Muse produced no image",
+}
 OMITTED_TURNS = "(earlier messages omitted)"
 OMITTED_IMAGE = "(reference image omitted)"
-NOW = "Now make a new video for this request:"
+NOW = "Now handle this new request:"
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,7 +38,7 @@ class Turn:
 
     body: str
     images: list[MediaItem]
-    outcome: str = VIDEO  # VIDEO or NO_VIDEO
+    outcome: str = VIDEO  # VIDEO, IMAGE, NO_VIDEO or NO_IMAGE
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,10 +81,7 @@ def _render(
             parts.append(OMITTED_IMAGE if missing == 1 else f"{missing} reference images omitted")
         extra = f" ({'; '.join(parts)})" if parts else ""
         lines.append(f"[{turn_no}] User: {turn.body}{extra}")
-        if turn.outcome == VIDEO:
-            lines.append(f"[{turn_no}] Result: video, {DURATION} s")
-        else:
-            lines.append(f"[{turn_no}] Result: Muse produced no video")
+        lines.append(f"[{turn_no}] Result: {RESULTS[turn.outcome]}")
     lines += [NOW, current]
     return "\n".join(lines), kept
 
@@ -96,3 +101,10 @@ def build(history: list[Turn], current: str, current_images: list[MediaItem]) ->
             return Built(prompt, [*current_images, *kept], len(window), total - len(kept))
         window = window[1:]
     return Built(current, list(current_images), 0, total)
+
+
+def outcome(image: bool, made: bool) -> str:
+    """What an earlier send came to: the result it asked for, or Muse's refusal."""
+    if image:
+        return IMAGE if made else NO_IMAGE
+    return VIDEO if made else NO_VIDEO

@@ -111,3 +111,38 @@ def test_without_media_view_the_files_are_named_not_shown(
 
     assert "Không có quyền xem tệp" in html
     assert 'class="mt ' not in html
+
+
+def test_image_tiles_offer_to_be_used_as_a_reference(
+    app: FastAPI, client_as: Callable[[User], TestClient], db: Session
+) -> None:
+    """D36: an image in a message attaches to the composer in one click; a video does not."""
+    owner = member(app)
+    conversation = create_conversation(db, owner.id)
+    photo = ready(db, "anh.jpg")
+    clip = ready(db, "clip.mp4", kind="video", format="mp4", mime="video/mp4", duration_ms=4_000)
+    send_message(db, owner.id, conversation.id, "", [photo, clip])
+
+    html = client_as(owner).get(f"/chat/{conversation.id}").text
+
+    assert html.count("data-media-reuse") == 1
+    reuse = html.split("data-media-reuse", 1)[1].split(">", 1)[0]
+    assert f'"id": {photo}' in reuse.replace("&#34;", '"')
+    assert 'aria-label="Dùng làm ảnh tham chiếu: anh.jpg"' in reuse
+
+
+def test_without_media_upload_there_is_no_reuse_button(
+    client_with: OpenClient, db: Session
+) -> None:
+    viewer = client_with("chat.use", "media.view")
+    conversation_id = int(
+        viewer.post("/chat", follow_redirects=False).headers["location"].split("/")[-1]
+    )
+    from app.modules.chat.models import Conversation
+
+    owner_id = db.get(Conversation, conversation_id).owner_id
+    send_message(db, owner_id, conversation_id, "", [ready(db, "a.jpg")])
+
+    html = viewer.get(f"/chat/{conversation_id}").text
+
+    assert 'class="mt ' in html and "data-media-reuse" not in html

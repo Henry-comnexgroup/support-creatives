@@ -1,8 +1,10 @@
 """/account: my details, my sessions, my password."""
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Form, HTTPException, Request
+from fastapi import APIRouter, FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -17,6 +19,31 @@ from app.web.render import render
 from app.web.toast import redirect_with_toast
 
 router = APIRouter(prefix="/account", include_in_schema=False)
+
+
+@dataclass(frozen=True, slots=True)
+class AccountSection:
+    """A block another module adds to /account; `context` builds what its template reads as
+    `section`."""
+
+    template: str
+    context: Callable[[Request, Session, User], dict[str, Any]]
+    permission: str | None = None
+
+
+def register_account_section(app: FastAPI, section: AccountSection) -> None:
+    if not hasattr(app.state, "account_sections"):
+        app.state.account_sections = []
+    app.state.account_sections.append(section)
+
+
+def _sections(request: Request, db: Session, me: User) -> list[tuple[str, dict[str, Any]]]:
+    permissions = getattr(request.state, "permissions", frozenset())
+    return [
+        (section.template, section.context(request, db, me))
+        for section in getattr(request.app.state, "account_sections", [])
+        if section.permission is None or section.permission in permissions
+    ]
 
 
 def _me(db: Session, user: User) -> User:
@@ -47,7 +74,15 @@ def _account_context(db: Session, request: Request, me: User) -> dict[str, Any]:
         "current_session_id": request.state.session.id,
         "name_value": me.name,
         "name_error": None,
+        "account_sections": _sections(request, db, me),
     }
+
+
+def render_account(request: Request, db: Session, user: User, status_code: int = 200) -> Response:
+    """The /account page, for a module whose block posts to its own route and shows the result."""
+    me = _me(db, user)
+    context = _account_context(db, request, me)
+    return render(request, "identity/account.html", status_code=status_code, **context)
 
 
 @router.get("", response_class=HTMLResponse)
