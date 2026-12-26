@@ -96,7 +96,9 @@ def choice(account: muse_login.MuseAccount, now: datetime, running: bool | None 
     resting = resting_label(account, now)
     short = ""
     if muse_login.login_running(account.gmail_id) if running is None else running:
-        label = "đang đăng nhập…"
+        # antidetect-audit F3: password logins take turns, so one may wait before it starts
+        waiting = muse_login.login_waiting(account.gmail_id)
+        label = "đang chờ lượt đăng nhập…" if waiting else "đang đăng nhập…"
     elif resting:
         label, short = resting, resting_short(account)
     elif account.state == "login_failed":
