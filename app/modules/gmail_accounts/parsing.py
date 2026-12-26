@@ -7,7 +7,11 @@ rest of the line, so it may contain any of them.
 
 Four columns (D38, what sellers paste with a Muse cookie): cut at the first three `|`; the cookie
 is the rest of the line, so it may hold `|`, but the password may not. The code (kind unknown) is
-kept as it is; the cookie must read (cookie_text) or be empty. Recovery data is added in the edit
+kept as it is; the cookie must read (cookie_text) or be empty.
+
+Three columns (D38, the user's file of 2026-12-26): exactly two `|`, an email first and a cookie
+last (two cookies or more, or JSON) read as `email|password|cookie`. Any other line with two `|`
+reads as two columns, so a password holding `|` stays whole. Recovery data is added in the edit
 panel.
 """
 
@@ -95,9 +99,31 @@ def _four_columns(line: str) -> ParsedAccount:
     return ParsedAccount(email, password, code, cookie)
 
 
+def _three_columns(line: str) -> ParsedAccount | None:
+    """`email|password|cookie` when the first column is an email and the last one a cookie (two
+    or more, or JSON); None when the line is not one, and it reads as two columns."""
+    email, password, cookie = (part.strip() for part in line.strip().split("|", 2))
+    email = email.lower()
+    if not valid_email(email) or not cookie:
+        return None
+    try:
+        cookies = parse_cookie(cookie)
+    except CookieTextError:
+        return None
+    if len(cookies) < 2 and cookie[0] not in "[{":  # one name=value may well be a password
+        return None
+    if not password:
+        raise AccountLineError("Thiếu mật khẩu. Dòng 3 cột dạng email|mật khẩu|cookie.")
+    if len(password) > MAX_PASSWORD:
+        raise AccountLineError(f"Mật khẩu tối đa {MAX_PASSWORD} ký tự.")
+    return ParsedAccount(email, password, "", cookie)
+
+
 def parse_line(line: str) -> ParsedAccount:
     if line.count("|") >= FOUR_COLUMNS:
         return _four_columns(line)
+    if line.count("|") == FOUR_COLUMNS - 1 and (three := _three_columns(line)) is not None:
+        return three
     email, password = _split(line)
     if not valid_email(email):
         raise AccountLineError("Email không hợp lệ. Mỗi dòng dạng email|mật khẩu.")

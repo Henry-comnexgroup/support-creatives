@@ -104,8 +104,19 @@ Lệnh test theo module (trong worktree ticket):
 
 - [x] CP-B: gate đầy đủ xanh ở worktree gate. `e913801` (gồm bản sửa "dán lại cùng danh sách"): 2145 passed, 27 skipped.
 
-- [ ] T12: Bench (quy tắc một bench)
+- [x] T12: Bench (quy tắc một bench)
   - Acceptance: lấy lock, `git switch main`, `git merge --no-ff` nhánh ticket (xung đột thì dừng hỏi), migration chạy, restart
     app, `e2e/test_gmail.py` xanh, nhả lock, báo người dùng chỗ xem. Đăng nhập Meta thật chỉ khi người dùng đồng ý.
   - Verify: e2e trên bench; xem trang `/gmail`.
   - Files: không
+
+## Kết quả T12 (2026-12-26, lock 14:10–14:31)
+
+- Merge vào bench `main`: `cd68418` (xung đột chỉ ở `CAPABILITY-MAP.md`; người dùng chọn giữ dòng D35 mới của bench và thêm
+  dòng D38 sau nó), rồi `5e9e39e`, `71bc31e`, `61589b8` cho ba bản sửa e2e. App build lại, healthy, migration `0016 (head)`.
+- Ba bản sửa e2e, đều chỉ ở test: cấp quyền clipboard trước khi kiểm nút sao chép (localhost là trang bảo mật, Chromium không
+  đầu cần quyền); chờ panel trượt ra; chờ panel mở hẳn (nội dung vào panel đang ẩn, panel mở ở `htmx:afterSettle`) rồi mới
+  bấm Escape.
+- `e2e/test_gmail.py`: 8 passed. Toàn bộ e2e: 47 passed, 2 skipped (bench không ở chế độ stream; gửi Muse thật cần
+  `SC_E2E_MUSE_GMAIL`). Đã xóa 7 tài khoản giả `e2e-…-k@example.com` của các lần chạy đỏ.
+- Chưa đăng nhập Meta thật bằng một dòng thật (câu hỏi mở 5: chờ người dùng chọn Gmail).

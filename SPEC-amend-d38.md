@@ -57,6 +57,11 @@ Người dùng: người có quyền `gmail.manage` (nhập, sửa). Xem mã c�
 - Dòng có ít hơn 3 dấu `|` đọc **đúng như hôm nay** (email, dấu ngăn đầu tiên, mật khẩu là phần còn lại). Mật khẩu có chứa `|` vẫn
   đúng ở dòng 2 cột.
 - Ở dòng 4 cột, mật khẩu không được chứa `|` (giới hạn được ghi trong chữ hướng dẫn của panel).
+- **Dòng 3 cột `email|mật khẩu|cookie`** (người dùng duyệt sau T12, 2026-12-26: file thật `import_email.txt` có 8 dòng dạng
+  này, không có mã, và D38 bản đầu báo lỗi cả 8 dòng): dòng có **đúng 2 dấu `|`**, cột 1 là email hợp lệ, cột 3 đọc được thành
+  cookie **từ 2 cookie trở lên hoặc JSON** thì đọc là email, mật khẩu, cookie (mã trống). Thiếu một điều kiện thì đọc như dòng
+  2 cột hôm nay, nên `a@x.org|p|w` vẫn là mật khẩu `p|w`. Mật khẩu kiểu `p|x=1; y=2` ở dòng 2 cột sẽ bị đọc thành 3 cột; người
+  dùng chấp nhận.
 - Mã và cookie được để trống: `a@x.org|p||` là Gmail không có mã, không có cookie.
 - Kiểm tra từng cột: email và mật khẩu như hôm nay; mã tối đa 500 ký tự; cookie tối đa 20.000 ký tự, đọc ra được từ 1 tới 200
   cookie (mục 2). Một cột sai thì **cả dòng là dòng lỗi**, không lưu gì của dòng đó. Dòng lỗi chỉ hiện email như hôm nay, không
@@ -71,9 +76,11 @@ Nhận hai dạng (chờ dòng mẫu, câu hỏi mở 1):
 
 - **JSON**: một mảng cookie có `name`, `value`, `domain`. Đọc được cả dạng của Playwright và của tiện ích Cookie-Editor hay
   EditThisCookie (`expirationDate`, `hostOnly`; `sameSite` là `no_restriction`, `lax`, `strict` hoặc `unspecified`).
-- **Chuỗi** `tên=giá trị; tên2=giá trị2`: chuỗi không ghi miền, nên miền được gán theo tên. Cookie `hatch_*` thuộc `.muse.ai`.
-  Cookie `__Host-*` thuộc đúng host `muse.ai`, đường dẫn `/`, có `secure`. Các cookie khác thuộc `.facebook.com`. Mọi cookie
-  có `secure`, `sameSite=None` và hết hạn sau 1 năm, để không mất khi tắt trình duyệt.
+- **Chuỗi** `tên=giá trị; tên2=giá trị2`: chuỗi là header Cookie của **một** trang và không ghi miền. Chuỗi có bất kỳ cookie
+  `hatch_*` nào là cookie của muse.ai: **mọi** cookie trong chuỗi thuộc `.muse.ai` (người dùng duyệt sau T12, 2026-12-26; file
+  thật có `hatch_sess`, `hatch_native_auth_*`, `datr`, `dpr`, `ps_l`, `ps_n`, `wd`). Chuỗi không có `hatch_*` thì thuộc
+  `.facebook.com`. Cookie `__Host-*` thuộc đúng host `muse.ai`, đường dẫn `/`, có `secure`. Mọi cookie có `secure`,
+  `sameSite=None` và hết hạn sau 1 năm, để không mất khi tắt trình duyệt.
 
 ### 3. Lưu trữ
 

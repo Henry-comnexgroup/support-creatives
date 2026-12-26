@@ -6,10 +6,11 @@
     <div class="field">
       <label for="f-text">Danh sách tài khoản<span class="req" aria-hidden="true">*</span></label>
       <textarea id="f-text" name="text" rows="12" class="mono" autofocus autocomplete="off" spellcheck="false" placeholder="ten.mot@gmail.com|mat-khau-1&#10;ten.hai@gmail.com  mat-khau-2&#10;ten.ba@gmail.com|mat-khau-3|ma|c_user=…; xs=…">{{ text }}</textarea>
-      <p class="help">Mỗi dòng một tài khoản dạng <code>email|mật khẩu</code> hoặc <code>email|mật khẩu|mã|cookie</code>, tối đa 5.000 dòng.
+      <p class="help">Mỗi dòng một tài khoản dạng <code>email|mật khẩu</code>, <code>email|mật khẩu|cookie</code> hoặc <code>email|mật khẩu|mã|cookie</code>, tối đa 5.000 dòng.
         Ở dạng 2 cột, dấu ngăn giữa email và mật khẩu có thể là <code>|</code>, <code>:</code>, <code>;</code>, dấu phẩy, tab hoặc dấu cách;
         mật khẩu có chứa các ký tự này vẫn đúng. Ở dạng 4 cột, các cột ngăn bằng <code>|</code> và mật khẩu không được chứa <code>|</code>;
-        mã và cookie để trống được; cookie là phần còn lại của dòng, dạng <code>tên=giá trị; …</code> hoặc JSON. Email đã có thì không thêm
+        mã và cookie để trống được; cookie là phần còn lại của dòng, dạng <code>tên=giá trị; …</code> hoặc JSON. Dòng 3 cột chỉ được đọc là
+        <code>email|mật khẩu|cookie</code> khi cột cuối là cookie (từ 2 cookie trở lên, hoặc JSON). Email đã có thì không thêm
         lại, mật khẩu không bị ghi đè; nếu dòng có mã hoặc cookie thì mã và cookie của tài khoản đó được cập nhật. Email khôi phục và khóa
         2FA thêm sau ở phần Sửa. Dòng trống và dòng bắt đầu bằng # được bỏ qua.</p>
     </div>

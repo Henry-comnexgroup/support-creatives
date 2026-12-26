@@ -60,7 +60,8 @@ Một kho tài khoản Gmail dùng chung, để biết mỗi tài khoản đang 
    - Phần còn lại của dòng (bỏ khoảng trắng hai đầu) là mật khẩu, nên mật khẩu chứa các ký tự trên vẫn đúng.
    - Các thông tin khác (email khôi phục, khóa 2FA, mã dự phòng...) nhập sau ở panel sửa.
    - Email đã có, hoặc lặp lại trong cùng lần dán, thì **bỏ qua**, không ghi đè.
-   - **Sửa bởi D38** (`SPEC-amend-d38.md`): dòng có từ 3 dấu `|` trở lên là `email|mật khẩu|mã|cookie`. Mã (chưa rõ loại) và
+   - **Sửa bởi D38** (`SPEC-amend-d38.md`): dòng có từ 3 dấu `|` trở lên là `email|mật khẩu|mã|cookie`; dòng đúng 2 dấu `|`
+     có cột cuối là cookie (từ 2 cookie, hoặc JSON) là `email|mật khẩu|cookie`. Mã (chưa rõ loại) và
      cookie Muse (nguyên văn, đọc được dạng `tên=giá trị; …` hoặc JSON) được lưu mã hóa; cookie mới ở tình trạng "Chưa thử".
      Email đã có mà dòng có mã hoặc cookie thì mã và cookie của tài khoản đó được cập nhật (mật khẩu, trạng thái, profile giữ
      nguyên) và đếm "Cập nhật mã/cookie".

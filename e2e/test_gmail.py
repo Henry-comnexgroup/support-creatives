@@ -191,12 +191,16 @@ def test_a_four_column_line_keeps_the_code_and_the_muse_cookie(page: Page, base_
     """D38: `email|password|code|cookie`; no profile is made, so no real Muse login happens."""
     t = tag()
     email, code, cookie = f"e2e-{t}-k@example.com", f"MA-{t}", f"c_user=1000{t}; xs=xs-{t}"
+    three = f"e2e-{t}-j@example.com"  # the user's file: email|password|cookie
     open_gmail(page, base_url)
-    paste_list(page, f"{email}|mat-khau-{t}|{code}|{cookie}")
+    paste_list(
+        page,
+        f"{email}|mat-khau-{t}|{code}|{cookie}\n{three}|mat-khau-{t}|hatch_sess=s-{t}; datr=d-{t}",
+    )
 
-    expect(page.locator("[data-import-added]")).to_have_attribute("data-import-added", "1")
+    expect(page.locator("[data-import-added]")).to_have_attribute("data-import-added", "2")
     expect(page.locator("[data-import-with-cookie]")).to_have_attribute(
-        "data-import-with-cookie", "1"
+        "data-import-with-cookie", "2"
     )
     assert code not in page.locator("#panel").inner_text()
     page.locator("#panel").get_by_role("button", name="Xong").click()

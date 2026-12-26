@@ -9,17 +9,25 @@ NOW = 1_800_000_000.0
 YEAR = 365 * 24 * 3600
 
 
-def test_a_header_string_goes_to_facebook_but_hatch_cookies_to_muse() -> None:
-    cookies = parse("c_user=100012345; xs=12%3Aabc; hatch_sess=s1", now=NOW)
+def test_a_header_string_without_hatch_cookies_goes_to_facebook() -> None:
+    cookies = parse("c_user=100012345; xs=12%3Aabc", now=NOW)
 
     assert [(c["name"], c["value"], c["domain"]) for c in cookies] == [
         ("c_user", "100012345", ".facebook.com"),
         ("xs", "12%3Aabc", ".facebook.com"),
-        ("hatch_sess", "s1", ".muse.ai"),
     ]
     first = cookies[0]
     assert first["path"] == "/" and first["secure"] is True and first["sameSite"] == "None"
     assert first["httpOnly"] is False and first["expires"] == NOW + YEAR
+
+
+def test_a_header_string_with_a_hatch_cookie_came_from_muse_ai_whole() -> None:
+    """The user's choice (2026-12-26): one hatch_* cookie makes the whole string muse.ai's, as in
+    the sellers' `hatch_sess=…; datr=…; dpr=…; wd=…` exports."""
+    cookies = parse("datr=d1; hatch_sess=s1; dpr=2; ps_l=1; wd=1280x720", now=NOW)
+
+    assert {c["domain"] for c in cookies} == {".muse.ai"}
+    assert [c["name"] for c in cookies] == ["datr", "hatch_sess", "dpr", "ps_l", "wd"]
 
 
 def test_a_host_prefixed_cookie_is_bound_to_muse_ai_by_url() -> None:
