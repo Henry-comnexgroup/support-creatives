@@ -618,8 +618,8 @@ class Runner:
                 j = self.jobs.get(tid)
                 if not j or j["status"] != "running" or tid in resolved:
                     return
-                if p is not None:
-                    j["progress"] = round(float(p))
+                if p is not None:  # D40 (N8): trong một lượt chạy tiến độ chỉ tăng (_requeue mới đặt về 0)
+                    j["progress"] = max(int(j.get("progress") or 0), round(float(p)))
                 if stage:
                     j["stage"] = stage
                 if meta and meta.get("conv"):

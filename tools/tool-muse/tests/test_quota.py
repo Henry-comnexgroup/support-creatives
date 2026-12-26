@@ -321,3 +321,14 @@ def test_a_check_only_recheck_of_a_thread_that_cannot_open_does_not_start_a_new_
     task = {"id": "j-1", "kind": "video", "prompt": "p", "duration": 10, "checkOnly": True}
     with pytest.raises(WaitedTooLong):
         engine._begin_retry(_Page(), task, "https://muse.ai/thread/x", lambda *a, **k: None, None, 1200)
+
+
+def test_waiting_after_a_nudge_says_how_many_nudges_were_sent():
+    """D40 (N8): sau lời nhắc, dòng "Chờ Muse nhận việc" ghi "đã nhắc n/3"."""
+    stages = []
+    engine = MuseEngine({}, None)
+    engine._state = lambda page, marker="": _state("")
+    job = _Job(None, "marker", set(), None, 1200, lambda p=None, s=None, m=None: stages.append(s), "video", 80, "nudge")
+    job.nudges, job.nudged_at = 1, time.time()
+    engine._visit({"page": None, "nav": time.time() - 100}, job, {})
+    assert f"Chờ Muse nhận việc · đã nhắc 1/{engine.retries}" in stages

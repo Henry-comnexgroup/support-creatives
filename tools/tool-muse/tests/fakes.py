@@ -20,6 +20,7 @@ class FakeEngine:
     def __init__(self):
         self.calls = []
         self.check_only = []  # D40 (N3): task dò lại thread "chỉ xem", không gửi lại
+        self.probe = None  # D40 (N8): test đọc tiến độ của việc giữa chừng
         self.kinds = []
         self.check = {"status": "ready", "message": ""}
 
@@ -30,6 +31,11 @@ class FakeEngine:
             self.check_only.append(bool(t.get("checkOnly")))
             progress(t["id"], 50, "Đang render", {"conv": THREAD})
             p = t["prompt"]
+            if "DROP" in p:  # D40 (N8): sau lời nhắc engine báo lại 10% "Chờ Muse nhận việc"
+                progress(t["id"], 44, "Đang render · is working")
+                progress(t["id"], 10, "Chờ Muse nhận việc · đã nhắc 1/3")
+                if self.probe:
+                    self.probe(t["id"])
             if "CRASH" in p:
                 raise RuntimeError("Chrome crashed")
             if "QUOTA" in p:

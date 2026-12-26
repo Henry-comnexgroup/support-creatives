@@ -1461,7 +1461,8 @@ class MuseEngine(Engine):
         else:
             stalled = toolfail or asked or now - base > NOT_STARTED_SEC  # chưa hề bận: máy ảo chưa thức / tin chưa tới
             if not (toolfail or asked):
-                job.on_progress(10, "Chờ Muse nhận việc")
+                sent = getattr(job, "nudges", 0)  # D40 (N8): ghi rõ đã nhắc mấy lần (tiến độ thì runner giữ không tụt)
+                job.on_progress(10, "Chờ Muse nhận việc" + (f" · đã nhắc {sent}/{self.retries}" if sent else ""))
         nudges = getattr(job, "nudges", 0)
         if stalled and nudges < self.retries:
             if toolfail:

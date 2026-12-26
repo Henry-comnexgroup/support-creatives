@@ -406,3 +406,15 @@ def test_waiting_too_long_rechecks_the_thread_once_without_sending_then_fails(ma
     assert engine.check_only == [False, True]
     assert engine.calls[-1][2] == THREAD
     assert runner.jobs[jid]["attempts"] == 1  # dò lại không tính là một lượt mới
+
+
+def test_progress_never_goes_back_within_a_run(make_runner):
+    """D40 (N8): khảo sát 26/12 thấy 44% → 10% sau lời nhắc; trong một lượt chạy tiến độ chỉ tăng, còn dòng trạng thái thì đổi."""
+    engine = FakeEngine()
+    runner = make_runner(engine)
+    _ready(runner)
+    seen = []
+    engine.probe = lambda tid: seen.append((runner.jobs[tid]["progress"], runner.jobs[tid]["stage"]))
+    _job(runner, "DROP")
+    runner.schedule()
+    assert seen == [(50, "Chờ Muse nhận việc · đã nhắc 1/3")]  # 50 → 44 → 10: giữ mức cao nhất
